@@ -1,0 +1,22 @@
+{
+  "MISSION_STATUS": "IN_PROGRESS",
+  "STOP_CONDITION_MET": false,
+  "PHASE": "2-SIGNATURE-INSTALLATION-CORRECTIVE-C02",
+  "CURRENT_BLOCKER": "INTERVENTION_UTILISATEUR_REQUISE : confirmation données + suppression certificat A (C02 §6 A1) + observation 22/12 + H1/H2/H3 + RefWatch ; validation finale E5 bloquée sur la stabilisation de C01 (crash)",
+  "NEXT_EXACT_ACTION": "Après stabilisation de C01 : refaire 3 déploiements successifs './scripts/deploy-devices.sh all' sur une révision applicative identifiée (commit) et consigner le résultat (validation finale E5) ; le 22/12 relancer 'all' et consigner si la confiance survit au nouveau profil (même certificat)",
+  "REFERENCE_COMMIT": "981164f",
+  "ARBITRAGE_20_12": "IW-01-C01 = crash Watch/installation 99%/historique (session parallèle, missions/iw-01-c01/, corrective-01/) ; IW-01-C02 = stabilité signature/approbation développeur (cette session, corrective-02/). Rapports, checklists et archives séparés. Modifications de la session C01 préservées intactes. Pas de compilation/déploiement concurrents depuis le même working tree.",
+  "FACTS_DIRECT": [
+    "C02 : 2 certificats Apple Development valides en keychain (séries 6630B8…/20CDFA…) ; Xcode signe avec le plus récent (créé 15/12) — lu dans la signature code des bundles",
+    "C02 : scripts/signing-fingerprint.py extrait le certificat réel de signature (thin+fat Mach-O, superblob classique et layout Xcode 26+ BER indéfini) ; testé sur les 2 bundles",
+    "C02 : builds 1↔2 stables (certificat SHA-1, team, bundle IDs, UUID profils identiques) ; CDHash évolue sans effet sur la confiance",
+    "C02 : zéro 'uninstall' dans scripts/ ; devicectl install = remplacement sur place (séquences BD incrémentées, apps présentes avant/après)",
+    "C02 : 3 déploiements successifs './scripts/deploy-devices.sh all' : signatures stables, mises à jour sur place, 6/6 lancements OK (PIDs confirmés) → confiance conservée ; STATUT PROVISOIRE (builds contenant les modifs en cours de C01) — validation finale à refaire après stabilisation C01",
+    "C02 : cause racine de l'approbation récurrente = changement d'identité de signature (certificat B créé 15/12), pas un phénomène par-build ; post-process-ios-app.py aligné sur l'identité exacte d'Xcode",
+    "C02 : verrou anti-concurrence .deploy-lock/ ajouté à deploy-devices.sh (mkdir atomique, reprise stale > 2 h) ; testé : exécution concurrente refusée, verrou libéré après",
+    "C02 : causes évitables de perte de confiance documentées (livrative §6 A1–A4) ; A1 (suppression certificat A inutilisé) = action utilisateur attendue",
+    "C02 : profils expirant 22/12/2026 (7 j) ; comportement de la confiance au renouvellement (même certificat) à observer ce jour-là",
+    "C01 (session parallèle, non modifiée par cette session) : crash P0 localisé HealthKitWorkoutService.ingest_quantity l.200 (.doubleValue(for: .count()) sur FC count/min → SIGABRT) ; fix en cours"
+  ],
+  "DO_NOT_FINALIZE": true
+}

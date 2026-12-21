@@ -1,0 +1,38 @@
+{
+  "MISSION_ID": "IW-UI-01-C02",
+  "MISSION_STATUS": "COMPLETED",
+  "STOP_CONDITION_MET": true,
+  "PHASE": "Terminé : commit de mission créé",
+  "CURRENT_BLOCKER": "NONE",
+  "NEXT_EXACT_ACTION": "AUCUNE — mission terminée, aucune mission suivante autorisée",
+  "DO_NOT_FINALIZE": false,
+  "FINAL_COMMIT": "57212b5 (IW-UI-01-C02 : refonte du détail de séance…)",
+  "BASE_REVISION": "1fd1586 (commit de référence ; baseline : build iOS OK, 271 tests hôte / 52 suites verts)",
+  "DECISIONS": [
+    "Commit de référence unique incluant les travaux C01 (terminés, validés, non commités)",
+    "Écran live conservé en grandes valeurs (22 pt déjà dans la plage secondaire)",
+    "SessionAnalysis.currentVersion 2 → 3 (invalidation des sidecars anciens, recalcul propre sans doublons)",
+    "WeatherSnapshot : humidity/windSpeedMs/windGustMs/windFromDegrees optionnels (jamais de zéro fictif)",
+    "ArchiveWeatherService : API Historical Weather officielle + repli forecast ~92 j pour séances récentes",
+    "Cadence importée = dérivée de la série de pas cumulés (jamais présentée comme mesure directe)",
+    "Altimétrie : ElevationAnalyzer v2, D+/D− HealthKit prioritaires, profil/pentes GPS, champ elevationSource (.healthKit/.coreLocation)",
+    "Splits : total effectif = max(déclarée, fin de série) + garde dans SplitCalculator",
+    "Sommeil : NightDetail × 2 nuits (précédente/suivante) dans RecoveryReport ; T° poignet = .appleSleepingWristTemperature",
+    "§2 : 15 cartes dans SessionDetailCards.swift ; SynchronizedChartsView supprimé (iw_chart_style déplacé dans DesignComponents) ; HeartRateZoneBar supprimé (remplacé par histogramme Z5→Z1) ; xcodegen generate après suppression du fichier",
+    "Météo archivée : une seule requête si séance sans observation puis persistée avec provenance (PhoneAppModel.load_archived_weather) ; cache mémoire acteur côté détail Santé pré-import ; ignorée en mode vérification (captures déterministes)",
+    "Fixture 6e séance semée : course de référence ~13 km (distance système 12 500 m < fin de série ~13 200 m, séries complètes, dénivelé HK) — Debug uniquement",
+    "Identifiants de capture card-* posés sur les 15 cartes du détail (suite UI test_14_detail_cards_c02 + cycle Uni→Allure→FC→Uni)",
+    "Corrections de validation : légende Parcours (bornes masquées en mode Uni) ; allowsHitTesting portée par la carte seule (segmenté utilisable en mode vérification)"
+  ],
+  "RESULTS": {
+    "reference_commit": "1fd1586",
+    "host_tests_baseline": "271 tests / 52 suites verts",
+    "host_tests_final": "294 tests / 53 suites verts (23 nouveaux)",
+    "compile_status": "COMPILE_OK (Swift 6 strict : framework iOS+watchOS, app iOS, extension watch)",
+    "sim_build": "OK (iPhone 17, .deploy-derived)",
+    "uitests_light": "14/14 passés, 43 captures (dont 18 dédiées aux 15 cartes + cycle de coloration)",
+    "uitests_dark": "14/14 passés, 43 captures",
+    "archive": "project-management/iWorkout-IW-UI-01-C02-review.zip (liste blanche stricte : 5 documents + 86 captures, aucun fichier interdit détecté au contrôle final)",
+    "confidentiality_review": "PASS"
+  }
+}

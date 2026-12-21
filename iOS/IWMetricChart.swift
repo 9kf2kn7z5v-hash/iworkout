@@ -1,0 +1,263 @@
+import SwiftUI
+import Charts
+import iWorkoutShared
+
+// IW-UI-01-C04 §3 : système de graphiques commun des métriques de course.
+// - LineMark : courbe, interrompue entre les segments (données absentes / pauses) ;
+// - RuleMark : curseur vertical ; PointMark : valeur au point sélectionné ;
+// - chartXSelection : appui ou glissement ;
+// - axe [ Distance | Temps ] et curseur PARTAGÉS par toutes les cartes de
+//   course du détail (bindings portés par SessionDetailIOSView) : la sélection
+//   d'un graphique est synchronisée sur tous les autres.
+
+/// Composant réutilisable d'un graphique de métrique de séance.
+struct IWMetricChart: View {
+    let tint: Color
+    /// Points préparés (temps écoulé + km cumulés réels + valeur) ; le
+    /// découpage en segments continus est fait ici selon l'axe sélectionné.
+    let points: [MetricChartPoint]
+    /// Min/moyenne/max calculés sur la série complète (avant décimation).
+    let stats: ChartSeriesStats?
+    let axis: MetricChartAxis
+    /// Domaine d'abscisse réel (0 → distance totale en km, ou 0 → durée en s).
+    let xDomain: ClosedRange<Double>
+    /// Curseur partagé (abscisse dans l'unité de l'axe) ; nil = aucune sélection.
+    @Binding var selectionX: Double?
+    /// Dernière abscisse sélectionnée : la sélection Charts est éphémère
+    /// (remise à nil au relâchement du geste) ; on conserve le dernier point
+    /// pour un curseur lisible après le geste (et capturable en test).
+    @State private var lastSelectionX: Double?
+    /// Format de la valeur f(x) avec unité explicite.
+    let formatValue: (Double) -> String
+    /// Format des graduations d'axe Y (nil = numérique).
+    var yTick: ((Double) -> String)? = nil
+    /// Axe Y inversé (allure : les plus rapides vers le haut).
+    var reversedYAxis: Bool = false
+    /// Libellé d'unité de la métrique (axe Y et lecture).
+    let unitLabel: String
+    let unavailableMessage: String
+
+    /// Segments continus de l'axe sélectionné (la courbe ne relie jamais deux
+    /// portions séparées par un trou de mesure).
+    private var segments: [MetricChartSegment] {
+        MetricChartSeries.segments(points, axis: axis)
+    }
+
+    /// Abscisse affichée : la sélection en cours, sinon le dernier point
+    /// sélectionné avant le relâchement du geste.
+    private var display_selection_x: Double? {
+        if let selectionX {
+            return selectionX
+        }
+        return lastSelectionX
+    }
+
+    var body: some View {
+        if segments.isEmpty {
+            UnavailableNote(message: unavailableMessage, systemImage: "chart.line.downtrend.xyaxis")
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                stat_chips
+                chart
+                selection_readout
+            }
+        }
+    }
+
+    /// Minimum / moyenne / maximum au-dessus du graphique (unités explicites).
+    private var stat_chips: some View {
+        StatChipsRow(
+            stats: [
+                (label: "Min", value: chip_value(stats?.min)),
+                (label: "Moyenne", value: chip_value(stats?.mean)),
+                (label: "Max", value: chip_value(stats?.max))
+            ],
+            tint: tint
+        )
+    }
+
+    private func chip_value(_ value: Double?) -> String {
+        var result = "--"
+        if let value {
+            result = formatValue(value)
+        }
+        return result
+    }
+
+    /// Courbe + échelles ; le domaine Y est explicite quand la série tracée est
+    /// constante (le domaine automatique dégénère et fait échouer une assertion
+    /// de Charts : « Linear scale domain must contain two values »).
+    @ViewBuilder
+    private var chart: some View {
+        if let safeDomain = explicit_y_domain {
+            scaled_chart.chartYScale(domain: safeDomain)
+        } else {
+            scaled_chart.chartYScale(domain: .automatic(includesZero: false, reversed: reversedYAxis))
+        }
+    }
+
+    private var scaled_chart: some View {
+        chart_content
+            // Tous les segments reçoivent la même teinte : seule la PLAGE est
+            // imposée (jamais le domaine explicite — un domaine de catégorie à
+            // une valeur déclenche une assertion interne de Charts sur iOS 27).
+            .chartForegroundStyleScale(range: [tint])
+            .chartLegend(.hidden)
+            .chartXSelection(value: $selectionX)
+            .onChange(of: selectionX) { _, newValue in
+                // Conserve la dernière sélection non nulle (le geste la remet
+                // à nil au relâchement).
+                if let newValue {
+                    lastSelectionX = newValue
+                }
+            }
+            .onChange(of: axis) {
+                // L'abscisse est dans l'unité de l'ancien axe : le curseur
+                // conservé n'a plus de sens après Distance ↔ Temps.
+                lastSelectionX = nil
+            }
+            .chartXScale(domain: xDomain)
+            .iw_chart_style(yTick: yTick, xTick: x_tick_label, height: 160)
+    }
+
+    private var chart_content: some View {
+        Chart {
+            ForEach(segments) { segment in
+                ForEach(segment.points) { point in
+                    LineMark(
+                        x: .value(axis_label, x_of(point)),
+                        y: .value(unitLabel, point.value)
+                    )
+                    // Catégorie par segment : chaque segment est une série
+                    // distincte → la courbe s'interrompt aux trous de mesure.
+                    .foregroundStyle(by: .value("Segment", segment.id))
+                    .interpolationMethod(.monotone)
+                }
+            }
+            if let displaySelectionX = display_selection_x, let selectedValue = value_at(displaySelectionX) {
+                RuleMark(x: .value("Sélection", displaySelectionX))
+                    .foregroundStyle(IWTheme.textSecondary.opacity(0.4))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                PointMark(
+                    x: .value("Sélection", displaySelectionX),
+                    y: .value(unitLabel, selectedValue)
+                )
+                .foregroundStyle(tint)
+                .symbolSize(30)
+            }
+        }
+    }
+
+    /// Domaine Y explicite quand TOUTES les valeurs tracées sont identiques :
+    /// élargi de ±5 % (au moins ±1) pour conserver un domaine à deux bornes.
+    private var explicit_y_domain: ClosedRange<Double>? {
+        var minValue: Double?
+        var maxValue: Double?
+        for segment in segments {
+            for point in segment.points {
+                if let currentMin = minValue {
+                    if point.value < currentMin {
+                        minValue = point.value
+                    }
+                } else {
+                    minValue = point.value
+                }
+                if let currentMax = maxValue {
+                    if point.value > currentMax {
+                        maxValue = point.value
+                    }
+                } else {
+                    maxValue = point.value
+                }
+            }
+        }
+        var result: ClosedRange<Double>?
+        if let minValue, let maxValue, minValue == maxValue {
+            let padding = max(1.0, abs(minValue) * 0.05)
+            result = (minValue - padding)...(minValue + padding)
+        }
+        return result
+    }
+
+    /// Libellé de graduation d'abscisse dans l'unité de l'axe (km ou mm:ss / hh:mm:ss).
+    private func x_tick_label(_ raw: Double) -> String {
+        var result = ""
+        if axis == .distance {
+            if raw < 0.01 {
+                // Origine de l'axe km : toujours affichée en km (jamais « 0 m »).
+                result = "0 km"
+            } else {
+                result = Formatters.distance_string(meters: raw * 1000.0)
+            }
+        } else {
+            result = Formatters.duration_string(seconds: raw)
+        }
+        return result
+    }
+
+    private var axis_label: String {
+        if axis == .distance {
+            return "Distance (km)"
+        }
+        return "Temps écoulé"
+    }
+
+    /// Abscisse d'un point dans l'unité de l'axe (jamais nil ici : les points
+    /// sans abscisse réelle ont été écartés à la préparation des segments).
+    private func x_of(_ point: MetricChartPoint) -> Double {
+        var result = 0.0
+        if let value = MetricChartSeries.x_value(point, axis: axis) {
+            result = value
+        }
+        return result
+    }
+
+    /// Lecture sous le graphique : abscisse sélectionnée + valeur f(x).
+    @ViewBuilder
+    private var selection_readout: some View {
+        if let displaySelectionX = display_selection_x, let selectedValue = value_at(displaySelectionX) {
+            HStack(spacing: 8) {
+                Text(x_readout_label(displaySelectionX))
+                Text(formatValue(selectedValue))
+                    .foregroundStyle(tint)
+                Spacer()
+            }
+            .font(IWTheme.label())
+            .monospacedDigit()
+            .foregroundStyle(IWTheme.textSecondary)
+        }
+    }
+
+    private func x_readout_label(_ x: Double) -> String {
+        var result = ""
+        if axis == .distance {
+            result = Formatters.distance_string(meters: x * 1000.0)
+        } else {
+            result = Formatters.duration_string(seconds: x)
+        }
+        return result
+    }
+
+    /// Valeur de la métrique au point le plus proche de l'abscisse sélectionnée.
+    private func value_at(_ x: Double) -> Double? {
+        var result: Double?
+        var bestGap: Double?
+        for segment in segments {
+            for point in segment.points {
+                if let pointX = MetricChartSeries.x_value(point, axis: axis) {
+                    let gap = abs(pointX - x)
+                    if let currentBest = bestGap {
+                        if gap < currentBest {
+                            bestGap = gap
+                            result = point.value
+                        }
+                    } else {
+                        bestGap = gap
+                        result = point.value
+                    }
+                }
+            }
+        }
+        return result
+    }
+}

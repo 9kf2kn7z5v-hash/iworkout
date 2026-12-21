@@ -1,0 +1,66 @@
+{
+  "platform" : "watchos",
+  "locationAuthorizationStatus" : "CLAuthorizationStatus(rawValue: 4)",
+  "healthKitAvailable" : true,
+  "authorizationStatuses" : {
+    "HKQuantityTypeIdentifierHeartRate.read" : "denied",
+    "HKQuantityTypeIdentifierDistanceWalkingRunning.read" : "denied",
+    "HKCategoryTypeIdentifierSleepAnalysis.read" : "denied",
+    "HKQuantityTypeIdentifierRunningStrideLength.read" : "denied",
+    "HKQuantityTypeIdentifierBasalEnergyBurned.read" : "denied",
+    "HKQuantityTypeIdentifierRespiratoryRate.read" : "denied",
+    "HKQuantityTypeIdentifierActiveEnergyBurned.read" : "denied",
+    "HKCharacteristicTypeIdentifierDateOfBirth.read" : "denied",
+    "HKWorkoutTypeIdentifier.read" : "unavailable",
+    "HKQuantityTypeIdentifierRunningPower.read" : "denied",
+    "HKQuantityTypeIdentifierOxygenSaturation.read" : "denied",
+    "workout.write" : "unavailable",
+    "HKQuantityTypeIdentifierVO2Max.read" : "denied",
+    "HKWorkoutRouteTypeIdentifier.read" : "denied",
+    "HKQuantityTypeIdentifierHeartRateVariabilitySDNN.read" : "denied"
+  },
+  "bundleID" : "fr.belmokhtar.iworkout.watchapp",
+  "generatedAt" : "2026-12-20T13:21:29Z",
+  "workoutsQuery" : {
+    "foreignCount" : 11,
+    "inWindow30Days" : 14,
+    "totalReturned" : 14,
+    "firstFive" : [
+      {
+        "uuid" : "BDE115F4-E6C5-4983-9701-83F883FB9D66",
+        "startDate" : "2026-12-20T12:51:53Z",
+        "sourceBundleID" : "fr.belmokhtar.iworkout",
+        "durationSeconds" : 3.7379940748214722,
+        "sourceName" : "iWorkout"
+      },
+      {
+        "durationSeconds" : 0.74300885200500488,
+        "sourceName" : "iWorkout",
+        "uuid" : "585344D1-A5EF-4331-9471-95BCC2D72B43",
+        "startDate" : "2026-12-20T12:51:41Z",
+        "sourceBundleID" : "fr.belmokhtar.iworkout"
+      },
+      {
+        "uuid" : "3FB9EB0C-CD25-4919-95A6-190CDA8FF38B",
+        "startDate" : "2026-12-20T12:51:20Z",
+        "sourceName" : "iWorkout",
+        "sourceBundleID" : "fr.belmokhtar.iworkout",
+        "durationSeconds" : 7.0210330486297607
+      },
+      {
+        "sourceBundleID" : "com.apple.health.C26740FE-7EA7-4008-B851-13770C58D37A",
+        "durationSeconds" : 5740.0106470584869,
+        "sourceName" : "Apple Watch de Mohamed",
+        "startDate" : "2026-12-18T11:37:08Z",
+        "uuid" : "45F71DAC-2CC0-4071-BA8D-B200E33B5A66"
+      },
+      {
+        "sourceName" : "Apple Watch de Mohamed",
+        "uuid" : "C5F574B1-D1FE-49DF-B9AC-79E3D596691B",
+        "startDate" : "2026-12-17T17:25:42Z",
+        "durationSeconds" : 3348.6464830636978,
+        "sourceBundleID" : "com.apple.health.C26740FE-7EA7-4008-B851-13770C58D37A"
+      }
+    ]
+  }
+}

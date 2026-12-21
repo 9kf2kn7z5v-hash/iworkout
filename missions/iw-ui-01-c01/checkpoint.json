@@ -1,0 +1,31 @@
+{
+  "MISSION_ID": "IW-UI-01-C01",
+  "MISSION_STATUS": "COMPLETED",
+  "STOP_CONDITION_MET": true,
+  "PHASE": "Livrables produits et validés",
+  "CURRENT_BLOCKER": "NONE",
+  "NEXT_EXACT_ACTION": "AUCUNE — mission terminée ; aucun commit exigé par le mandat (diff à valider par l'utilisateur avant tout commit ultérieur)",
+  "DO_NOT_FINALIZE": false,
+  "BASE_REVISION": "0cf4260 (commit IW-UI-01 ; arborescence propre sauf 2 schemes locaux non suivis par la mission, préservés byte-à-byte)",
+  "RESULTS": {
+    "host_tests": "271 tests / 52 suites verts (259 conservés + 12 nouveaux : ChartSeriesTests 7, DemoFixturesTests 4, FormattersTests +1)",
+    "ui_tests": "13/13 passés en clair ET en sombre, 25 captures/passe (50 inspectées)",
+    "builds": "app iOS simulateur BUILD SUCCEEDED ; cible watchOS BUILD SUCCEEDED (module partagé porteur des fixtures)"
+  },
+  "DECISIONS": [
+    "Diagnostic P0 allure : fixtures DemoSessionSeeding (3600/v m/s confondu avec km/h, facteur 3,6) + affichage secondes brutes sur axes/chips/curseur ; le calcul de synthèse est correct",
+    "Logique des séries de graphique (décimation + statistiques sources avant décimation) déplacée dans iWorkoutShared (Shared/Metrics/ChartSeries.swift) pour être testable sur hôte",
+    "Mode démonstration : #if DEBUG + argument de lancement obligatoires ; fixture activité Santé de vérification Debug-only datée à -30 h (3e position de la liste)",
+    "Textes agrandis : préférence système sans effet en headless (vérifié) → argument de vérification --demo-large-text (Debug uniquement, .dynamicTypeSize XXXL)",
+    "Aucune modification de la configuration de signature ; refonte Watch non commencée ; aucun commit (non exigé par la mission)"
+  ],
+  "DELIVERABLES": [
+    "project-management/ui/IW-UI-01-C01/CORRECTIONS.md",
+    "project-management/ui/IW-UI-01-C01/MODIFICATIONS.md",
+    "project-management/ui/IW-UI-01-C01/TESTS.md",
+    "project-management/ui/IW-UI-01-C01/VALIDATION.md",
+    "project-management/ui/IW-UI-01-C01/RAPPORT.md",
+    "project-management/ui/IW-UI-01-C01/screenshots/{light,dark}/ 25 captures chacun",
+    "project-management/iWorkout-IW-UI-01-C01-review.zip"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "MISSION_STATUS": "COMPLETED",
+  "STOP_CONDITION_MET": true,
+  "PHASE": "CLÔTURE",
+  "CURRENT_BLOCKER": "NONE",
+  "NEXT_EXACT_ACTION": "Aucune — en attente de la recette appareil physique par l'utilisateur (non exigée par le mandat) ; aucun commit final (non exigé)",
+  "DO_NOT_FINALIZE": false
+}

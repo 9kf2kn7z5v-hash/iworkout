@@ -1,0 +1,66 @@
+{
+  "healthKitAvailable" : true,
+  "workoutsQuery" : {
+    "totalReturned" : 60,
+    "firstFive" : [
+      {
+        "sourceName" : "iWorkout",
+        "uuid" : "BDE115F4-E6C5-4983-9701-83F883FB9D66",
+        "sourceBundleID" : "fr.belmokhtar.iworkout",
+        "startDate" : "2026-12-20T12:51:53Z",
+        "durationSeconds" : 3.7379940748214722
+      },
+      {
+        "sourceBundleID" : "fr.belmokhtar.iworkout",
+        "startDate" : "2026-12-20T12:51:41Z",
+        "durationSeconds" : 0.74300885200500488,
+        "sourceName" : "iWorkout",
+        "uuid" : "585344D1-A5EF-4331-9471-95BCC2D72B43"
+      },
+      {
+        "sourceBundleID" : "fr.belmokhtar.iworkout",
+        "sourceName" : "iWorkout",
+        "durationSeconds" : 7.0210330486297607,
+        "startDate" : "2026-12-20T12:51:20Z",
+        "uuid" : "3FB9EB0C-CD25-4919-95A6-190CDA8FF38B"
+      },
+      {
+        "durationSeconds" : 5740.0106470584869,
+        "uuid" : "45F71DAC-2CC0-4071-BA8D-B200E33B5A66",
+        "sourceName" : "Apple Watch de Mohamed",
+        "sourceBundleID" : "com.apple.health.C26740FE-7EA7-4008-B851-13770C58D37A",
+        "startDate" : "2026-12-18T11:37:08Z"
+      },
+      {
+        "uuid" : "C5F574B1-D1FE-49DF-B9AC-79E3D596691B",
+        "sourceName" : "Apple Watch de Mohamed",
+        "sourceBundleID" : "com.apple.health.C26740FE-7EA7-4008-B851-13770C58D37A",
+        "startDate" : "2026-12-17T17:25:42Z",
+        "durationSeconds" : 3348.6464830636978
+      }
+    ],
+    "foreignCount" : 57,
+    "inWindow30Days" : 60
+  },
+  "platform" : "ios",
+  "generatedAt" : "2026-12-20T13:21:30Z",
+  "authorizationStatuses" : {
+    "HKQuantityTypeIdentifierRespiratoryRate.read" : "denied",
+    "HKQuantityTypeIdentifierHeartRateVariabilitySDNN.read" : "denied",
+    "HKQuantityTypeIdentifierRunningPower.read" : "denied",
+    "HKQuantityTypeIdentifierOxygenSaturation.read" : "denied",
+    "HKQuantityTypeIdentifierVO2Max.read" : "denied",
+    "HKQuantityTypeIdentifierRunningStrideLength.read" : "denied",
+    "workout.write" : "unavailable",
+    "HKWorkoutTypeIdentifier.read" : "unavailable",
+    "HKQuantityTypeIdentifierHeartRate.read" : "denied",
+    "HKQuantityTypeIdentifierActiveEnergyBurned.read" : "denied",
+    "HKWorkoutRouteTypeIdentifier.read" : "denied",
+    "HKCharacteristicTypeIdentifierDateOfBirth.read" : "denied",
+    "HKCategoryTypeIdentifierSleepAnalysis.read" : "denied",
+    "HKQuantityTypeIdentifierDistanceWalkingRunning.read" : "denied",
+    "HKQuantityTypeIdentifierBasalEnergyBurned.read" : "denied"
+  },
+  "locationAuthorizationStatus" : "CLAuthorizationStatus(rawValue: 4)",
+  "bundleID" : "fr.belmokhtar.iworkout"
+}

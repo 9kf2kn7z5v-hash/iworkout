@@ -1,0 +1,234 @@
+import Foundation
+
+/// Statistiques min/moyenne/max d'une série, calculées sur les données sources
+/// complètes (avant toute décimation graphique).
+public struct ChartSeriesStats: Sendable {
+    public let min: Double
+    public let mean: Double
+    public let max: Double
+
+    public init(min: Double, mean: Double, max: Double) {
+        self.min = min
+        self.mean = mean
+        self.max = max
+    }
+}
+
+/// Point préparé pour un graphique (pré-agrégé hors du thread principal au besoin).
+public struct ChartSeriesPoint: Sendable {
+    public let id: Int
+    public let timestamp: Date
+    /// Distance cumulée en km (nil si la série de distance est indisponible).
+    public let km: Double?
+    public let value: Double
+
+    public init(id: Int, timestamp: Date, km: Double?, value: Double) {
+        self.id = id
+        self.timestamp = timestamp
+        self.km = km
+        self.value = value
+    }
+}
+
+/// Données de graphique préparées depuis une séance : points décimés si très
+/// longues (sans altérer les données originales enregistrées) et statistiques
+/// min/moyenne/max calculées sur les séries sources complètes, avant décimation.
+public struct SessionChartData: Sendable {
+    public let heartRatePoints: [ChartSeriesPoint]
+    public let heartRateStats: ChartSeriesStats?
+    public let pacePoints: [ChartSeriesPoint]
+    public let paceStats: ChartSeriesStats?
+    public let cadencePoints: [ChartSeriesPoint]
+    public let cadenceStats: ChartSeriesStats?
+    public let powerPoints: [ChartSeriesPoint]
+    public let powerStats: ChartSeriesStats?
+    // IW-UI-01-C02 : séries réellement lues dans HealthKit (vides si non fournies).
+    /// Vitesse de course instantanée (m/s), type runningSpeed.
+    public let speedPoints: [ChartSeriesPoint]
+    public let speedStats: ChartSeriesStats?
+    /// Longueur de pas (m), type runningStrideLength.
+    public let strideLengthPoints: [ChartSeriesPoint]
+    public let strideLengthStats: ChartSeriesStats?
+    /// Temps de contact au sol (ms), type runningGroundContactTime.
+    public let groundContactMsPoints: [ChartSeriesPoint]
+    public let groundContactMsStats: ChartSeriesStats?
+    /// Oscillation verticale (cm), type runningVerticalOscillation.
+    public let verticalOscillationCmPoints: [ChartSeriesPoint]
+    public let verticalOscillationCmStats: ChartSeriesStats?
+    /// Nombre de pas CUMULÉ horodaté, type stepCount.
+    public let stepCountPoints: [ChartSeriesPoint]
+    public let stepCountStats: ChartSeriesStats?
+    /// Profil altimétrique décimé (distance parcourue en km, altitude en m).
+    public let elevationPoints: [ChartSeriesPoint]
+    public let elevationStats: ChartSeriesStats?
+    public let hasDistanceSamples: Bool
+    /// Série de distance suivie (enregistrée ou dérivée du tracé GPS) : sert à
+    /// construire le KMLookup des séries résolues à la volée (allure/vitesse).
+    public let distanceSeries: [MetricSample]
+    /// Distance totale réelle en km (dernière valeur de la série système) :
+    /// borne haute du domaine d'abscisse « Distance » des graphiques communs.
+    public let totalDistanceKm: Double
+    /// Durée totale de la séance en secondes (horloge murale début → fin) :
+    /// borne basse du domaine d'abscisse « Temps ».
+    public let totalElapsedSeconds: TimeInterval
+
+    /// La série de distance suit l'analyse (enregistrée ou dérivée du tracé GPS pour
+    /// les séances antérieures au schéma v2) ; sans analyse, la série brute de la séance.
+    public static func build(session: RunningSession, analysis: SessionAnalysis?) -> SessionChartData {
+        var distanceSeries = session.distanceSamples
+        if let analysis {
+            distanceSeries = analysis.distanceSamples
+        }
+        let kmLookup = KMLookup(series: distanceSeries)
+        let elevations = session.gpsPoints.map { $0.altitude }
+        // IW-UI-01-C04 §8 : la courbe de cadence est dérivée par fenêtres de
+        // 60 s depuis les pas cumulés (pas/minute réels, pauses interrompues,
+        // aucun pic par division sur intervalle court). Les échantillons bruts
+        // du moteur restent conservés en série de repli.
+        let cadenceSeries = cadence_source_series(session)
+        // Bornes réelles des domaines d'abscisse communs (jamais inventées).
+        var totalKm = 0.0
+        if let lastDistance = distanceSeries.last {
+            totalKm = max(0, lastDistance.value / 1000.0)
+        }
+        let elapsedSeconds = max(0, session.endDate.timeIntervalSince(session.startDate))
+        return SessionChartData(
+            heartRatePoints: prepare(session.heartRateSamples, kmLookup: kmLookup),
+            heartRateStats: stats(of: session.heartRateSamples.map { $0.value }),
+            pacePoints: prepare(session.paceSamples, kmLookup: kmLookup),
+            paceStats: stats(of: session.paceSamples.map { $0.value }),
+            cadencePoints: prepare(cadenceSeries, kmLookup: kmLookup),
+            cadenceStats: stats(of: cadenceSeries.map { $0.value }),
+            powerPoints: prepare(session.powerSamples, kmLookup: kmLookup),
+            powerStats: stats(of: session.powerSamples.map { $0.value }),
+            speedPoints: prepare(session.runningSpeedSamples, kmLookup: kmLookup),
+            speedStats: stats(of: session.runningSpeedSamples.map { $0.value }),
+            strideLengthPoints: prepare(session.strideLengthSamples, kmLookup: kmLookup),
+            strideLengthStats: stats(of: session.strideLengthSamples.map { $0.value }),
+            groundContactMsPoints: prepare(session.groundContactTimeMsSamples, kmLookup: kmLookup),
+            groundContactMsStats: stats(of: session.groundContactTimeMsSamples.map { $0.value }),
+            verticalOscillationCmPoints: prepare(session.verticalOscillationCmSamples, kmLookup: kmLookup),
+            verticalOscillationCmStats: stats(of: session.verticalOscillationCmSamples.map { $0.value }),
+            stepCountPoints: prepare(session.stepCountSamples, kmLookup: kmLookup),
+            stepCountStats: stats(of: session.stepCountSamples.map { $0.value }),
+            elevationPoints: prepare_elevation(session),
+            elevationStats: stats(of: elevations),
+            hasDistanceSamples: distanceSeries.count >= 2,
+            distanceSeries: distanceSeries,
+            totalDistanceKm: totalKm,
+            totalElapsedSeconds: elapsedSeconds
+        )
+    }
+
+    /// Série source de la cadence affichée (IW-UI-01-C04 §8) : fenêtres de 60 s
+    /// sur les pas cumulés quand ils existent (source canonique, commune aux
+    /// séances enregistrées et importées) ; sinon repli sur les échantillons
+    /// bruts du moteur (séances antérieures sans série de pas).
+    public static func cadence_source_series(_ session: RunningSession) -> [MetricSample] {
+        var result: [MetricSample] = []
+        if session.stepCountSamples.count >= 2 {
+            result = SampleSeriesMath.cadence_series_windowed(session.stepCountSamples, sessionStart: session.startDate)
+        } else if !session.cadenceSamples.isEmpty {
+            result = session.cadenceSamples
+        }
+        return result
+    }
+
+    /// Statistiques sur la série complète (nil si vide) — jamais sur le sous-ensemble décimé.
+    private static func stats(of values: [Double]) -> ChartSeriesStats? {
+        var result: ChartSeriesStats?
+        if values.count > 0 {
+            let total = values.reduce(0, +)
+            result = ChartSeriesStats(min: values.min()!, mean: total / Double(values.count), max: values.max()!)
+        }
+        return result
+    }
+
+    /// Décime à moins de 1000 points par pas constant (la donnée brute reste intacte).
+    private static func prepare(_ samples: [MetricSample], kmLookup: KMLookup) -> [ChartSeriesPoint] {
+        let step = max(1, samples.count / 1000)
+        var result: [ChartSeriesPoint] = []
+        var index = 0
+        while index < samples.count {
+            if index % step == 0 {
+                let sample = samples[index]
+                let km = kmLookup.km(at: sample.timestamp)
+                result.append(ChartSeriesPoint(id: index, timestamp: sample.timestamp, km: km, value: sample.value))
+            }
+            index += 1
+        }
+        return result
+    }
+
+    /// Altitude des points GPS validés, décimée ; la distance suit le tracé GPS.
+    private static func prepare_elevation(_ session: RunningSession) -> [ChartSeriesPoint] {
+        let points = session.gpsPoints
+        let step = max(1, points.count / 600)
+        var result: [ChartSeriesPoint] = []
+        var cumulativeMeters = 0.0
+        var previous: GPSSample?
+        for (index, point) in points.enumerated() {
+            if let previous {
+                cumulativeMeters += RunningMath.haversine_meters(
+                    from_lat: previous.latitude,
+                    from_lon: previous.longitude,
+                    to_lat: point.latitude,
+                    to_lon: point.longitude
+                )
+            }
+            if index % step == 0 {
+                result.append(ChartSeriesPoint(
+                    id: index,
+                    timestamp: point.timestamp,
+                    km: cumulativeMeters / 1000.0,
+                    value: point.altitude
+                ))
+            }
+            previous = point
+        }
+        return result
+    }
+}
+
+/// Interpolation de la distance cumulée (m) à un instant, sur la série système.
+public struct KMLookup: Sendable {
+    private let series: [MetricSample]
+
+    public init(series: [MetricSample]) {
+        self.series = series
+    }
+
+    public func km(at date: Date) -> Double? {
+        var result: Double?
+        let count = series.count
+        if count >= 2 {
+            var meters: Double?
+            if date <= series.first!.timestamp {
+                meters = series.first!.value
+            } else if date >= series[count - 1].timestamp {
+                meters = series[count - 1].value
+            } else {
+                var i = 0
+                while i + 1 < count {
+                    let lower = series[i]
+                    let upper = series[i + 1]
+                    if date >= lower.timestamp && date <= upper.timestamp {
+                        let span = upper.timestamp.timeIntervalSince(lower.timestamp)
+                        if span > 0 {
+                            let fraction = date.timeIntervalSince(lower.timestamp) / span
+                            meters = lower.value + (upper.value - lower.value) * fraction
+                        } else {
+                            meters = upper.value
+                        }
+                        break
+                    }
+                    i += 1
+                }
+            }
+            if let meters {
+                result = meters / 1000.0
+            }
+        }
+        return result
+    }
+}

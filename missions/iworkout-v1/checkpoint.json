@@ -1,0 +1,85 @@
+{
+  "MISSION_STATUS": "COMPLETED",
+  "STOP_CONDITION_MET": true,
+  "PHASE": "terminee",
+  "CURRENT_BLOCKER": "NONE",
+  "NEXT_EXACT_ACTION": "Aucune (attente utilisateur : build signe + run simulateur en Xcode complet)",
+  "STEP10_DONE": {
+    "readme": "README.md ecrit : fonctionnalites, architecture, tableau des decisions documentees (distance HealthKit, filtre GPS, allure lisse, temps actif, cadence calculee, VO2max reel uniquement, meteo jamais presentee comme actuelle, vent from+180, boussole + incertitude, media controls natifs uniquement, protocole sync idempotent, trim 20, zones source iPhone), build, tests, confidentialite",
+    "gates_finales": "94 tests Swift Testing verts sur hote (22 suites) ; compile-check OK (framework iOS17+watchOS10, app iOS, extension watch, Swift 6 strict) ; plutil OK (Info.plist watch + iOS)",
+    "conformite_style": "scan global : aucun guard, aucun ternaire, aucun filtre par negation dans Shared/Watch/iOS",
+    "a_faire_cote_utilisateur": "build signe + execution simulateurs en Xcode complet (toolchain partielle ici : pas de xcodebuild/simctl/runtime simulateur) ; #Preview sous CAN_PREVIEW non verifiable ici"
+  },
+  "STEP9_NOTE": "Couverture historique/graphiques/stats faite dans l'etape 8 (app iOS complete) ; rien a ajouter separatement",
+  "STEP8_DONE": {
+    "modele": "iOS/PhoneAppModel (@MainActor @Observable): sessions (store.load_all), settings (UserDefaults JSON, source de vérité), vo2maxLPerMinKg; start_sync (activation WC + refresh_vo2max), save_settings (persist + push immediat), on_session_received -> refresh_sessions",
+    "vo2max": "iOS/HealthKitReader: HKSampleQuery limite 1, tri HKSampleSortIdentifierStartDate desc, unite HKUnit(from: \"L/(min*kg)\"); nil si indisponible/refus (jamais invente); demande d'acces via HealthKitAuthorization.request_access",
+    "ecrans": "ContentView (TabView 3 onglets), HistoryListView (liste + empty state ContentUnavailableView), SessionDetailIOSView (grille 11 metriques, Map+MapPolyline+Marker depart/arrivee, Chart FC + allure (Swift Charts), barres zones, meteo avec age_label, qualite GPS), StatsView (FleetStats + VO2max 'Non disponible' si nil + BarMark 10 dernieres), SettingsView (Steppers bornes zones, ecrêtage strictement croissant, Binding manuel sans @State)",
+    "shared_nouveau": "Shared/Metrics/FleetStats.swift (FleetStatsCalculator.compute pur: sommes, allure globale = dist totale/temps actif total, plus longue, FC moyenne simple, calories somme ou nil)",
+    "coordonnateur": "+ set_settings_provider (var mutable, assigne apres init complete pour capture legale de self); push des params a chaque activation terminee (cote telephone)",
+    "modele_change": "HeartRateZone.upperBoundBpm: let -> var (modifiable dans les reglages)",
+    "tests": "94 tests Swift Testing verts sur hote (22 suites)",
+    "compilation": "framework iOS17+watchOS10, app iOS, extension watch — OK en Swift 6 strict",
+    "api_facts_ios": "HKQuantityType(_ identifier:) sans label; HKSampleQuery.sortDescriptorIdentifiedByStartDate n'existe plus -> HKSampleSortIdentifierStartDate; Marker(titre, systemImage:, coordinate:) (pas .position); HKUnit(from: String) accepte min/k prefixes; UnitDuration n'existe pas",
+    "limites_env": "conversion L/(min*kg) verifiee en compilation seulement (pas de runtime simulateur ici); #Preview non verifiable (CAN_PREVIEW)"
+  },
+  "STEP7_DONE": {
+    "protocole": "Shared/Sync: SyncMessage (enveloppe JSON->base64, 5 types: manifest/missingRequest/sessionChunk/sessionAck/settings), SyncChunker (500 Ko, id de seance commun, reassembly hors ordre + idempotent), SessionConflictResolver (revision gagne, sinon endDate, sinon locale)",
+    "coordinateur": "SyncCoordinator (WCSessionDelegate @MainActor): role par #if os(watchOS); montre publie manifeste (contexte app) au demarrage/apres persistance; telephone demande absentes OU revisions locales plus anciennes; envoi sequentiel de fragments (didTransferUserInfo pompe la file); telephone reassemble, resout, persiste puis accuse; settings poushes dans le contexte app",
+    "moteur": "+ on_session_persisted (republication manifeste), + apply_settings (sans toucher la seance en cours), settings devenu var",
+    "cabling": "WatchApp: sync.start + publish_manifest + on_session_persisted -> publish_manifest + on_settings_received -> engine.apply_settings; iWorkoutApp: SyncCoordinator instancie, sync.start() au onAppear",
+    "tests": "89 tests Swift Testing verts sur hote (21 suites)",
+    "compilation": "framework iOS17+watchOS10, app iOS, extension watch — OK en Swift 6 strict",
+    "api_facts_wc": "activate() (pas activateSession), updateApplicationContext(_:) async throws (pas de closure), watchSessionActivate/phoneSessionBecomeActive inexistants dans ce SDK -> role par plateforme, session(_:activationDidCompleteWith:error:) requis, [String:Any] non Sendable -> extraire les chaines avant saut d'acteur"
+  },
+  "STEP6_DONE": {
+    "meteo": "Shared/Weather: WatchWeatherService (WeatherKit weather(for:including:.current) -> CurrentWeather direct; condition.rawValue; symbolName natif), WeatherPresentation (is_fresh 15 min, age_label 'il y a N min', jamais presentee comme actuelle)",
+    "boussole": "Shared/Compass: CompassService (CMMotionManager .xMagneticNorthZVertical, cap = -yaw normalise, 2Hz), HeadingTracker (lissage circulaire EMA alpha 0.4, fiabilite = fresh <3s ET dispersion circulaire <=45 sur 6s)",
+    "moteur": "+ handle_heading, + boucle meteo 30s (refresh weatherRefreshMinutes, position GPS requise, append session.weather + liveMetrics.latestWeather), pause/resume/stop boussole, NSMotionUsageDescription ajoutee",
+    "ui": "LiveWorkoutView: rose des vents (cap vert, vent bleu = travelDirection = from+180, pointille + '≈' si incertain), WindMath.cardinal_name (16 points)",
+    "tests": "78 tests Swift Testing verts sur hote (18 suites)",
+    "compilation": "framework iOS17+watchOS10, app iOS, extension watch — OK en Swift 6 strict",
+    "api_facts_weatherkit": "weather(for:including:.current) renvoie CurrentWeather directement (pas .current); WeatherCondition = enum String (rawValue)"
+  },
+  "STEP5_DONE": {
+    "ecrans": "Watch/WatchAppExtension: RootView (TabView Course/Historique), HomeView (start + banniere recovery), LiveWorkoutView (chrono, distance, grille metriques, carte, pause/reprise/stop, ecran de fin), HistoryView, SessionDetailView (stats, zones, carte, qualite GPS), TrackMapView (MapPolyline natif watchOS 10)",
+    "moteur": "+ hasPendingSnapshot (observable), + lastCompletedSession, + load_sessions(); trim_to(20) a finalisation et recovery (regle montre)",
+    "helpers_purs": "SessionStore.trim_to(limit:), GPSMath.bounding_region(padding 1.25, plancher 0.005 deg)",
+    "tests": "66 tests Swift Testing verts sur hote (15 suites)",
+    "compilation": "framework iOS17+watchOS10, app iOS, extension watch — OK en Swift 6 strict",
+    "contrainte_env": "toolchain partielle sans plugin SwiftUIMacros -> @State/#Preview non compilables ici; vues ecrites SANS macros SwiftUI (Map(initialPosition:), TabView, let dans App) pour garder la gate de compilation locale; #Preview gardes CAN_PREVIEW fonctionnels en Xcode complet"
+  },
+  "STEP4_DONE": {
+    "gps_pur": "Shared/GPS: GPSPointFilter (precision/dedoublonnage/saut via maxPlausibleSpeedMs*intervalle*toleranceFactor, coupures), GPSQualityAssessor (niveaux seuils documentes), GPSMath (longueur de trace)",
+    "localisation": "Shared/Location/LocationService (@MainActor, CLLocationManager, .fitness, distanceFilter 5m, fond via workout-processing; pausesLocationUpdatesAutomatically/showsBackgroundLocationIndicator #if os(iOS))",
+    "moteur": "handle_position -> filtre -> session.gpsPoints + liveMetrics.lastPosition + compteurs (rejectedPointCount/gpsGaps sync pour snapshots); start/stop sur lifecycle; gpsQuality a finalisation et recovery; distance reste HealthKit (decision etape 1)",
+    "plist": "Watch/WatchAppExtension/Info.plist: NSLocationAlwaysAndWhenInUse + NSHealthShare/Update + WKBackgroundModes workout-processing (plutil OK)",
+    "tests": "60 tests Swift Testing verts sur hote (13 suites)",
+    "compilation": "framework iOS17+watchOS10, app iOS, extension watch — OK en Swift 6 strict"
+  },
+  "STEP3_DONE": {
+    "engine": "Shared/Engine: WorkoutState (machine a etats pure), HealthKitAuthorization, HealthKitWorkoutService (HKWorkoutSession+HKLiveWorkoutBuilder, #if os(watchOS)), WorkoutEngine (@MainActor @Observable)",
+    "store": "Shared/Store: SessionStore (JSON par seance, atomique, idempotent UUID) + SessionSnapshotStore (.in-progress.json, crash recovery)",
+    "metrics": "PaceTracker (fenetre glissante + EMA alpha 0.35), CadenceCalculator (stride*distance), StatsAggregator (agrégats purs)",
+    "tests": "45 tests Swift Testing verts sur hote (10 suites)",
+    "compilation": "framework iOS17+watchOS10, app iOS, extension watch — OK en Swift 6 strict",
+    "api_facts_sdk27": "HKObjectType.identifier = String (pas enum); switch via HKQuantityTypeIdentifier(rawValue:); HKStatistics.sumQuantity()/mostRecentQuantity(); HKWorkoutSessionState sans .failed; HKLiveWorkoutBuilder dispo iOS26+ -> code moteur #if os(watchOS)"
+  },
+  "STEP2_DONE": {
+    "projet": "iWorkout.xcodeproj genere (xcodegen 2.49.1), 6 cibles, 2 schemes, plists valides",
+    "modeles": "9 types dans Shared/Models, RunningMath/WindMath/ZoneCalculator/Formatters",
+    "tests": "24 tests Swift Testing verts sur hote (scripts/run-host-tests.sh)",
+    "compilation": "framework iOS17+watchOS10, app iOS, extension watch — OK en Swift 6 strict (scripts/compile-check.sh)",
+    "go_utilisateur": "recu apres presentation architecture"
+  },
+  "DO_NOT_FINALIZE": true,
+  "ENVIRONMENT_FACTS": {
+    "macos": "27.3 arm64",
+    "xcode": "27.0 (25183) partiel: SDKs ok, sans xcodebuild/xcrun/simctl/actool",
+    "swift": "6.4 (toolchain Xcode) / 6.4.2 (CLT)",
+    "build_verification": "swiftc direct vers SDKs iPhoneSimulator27 / WatchSimulator27 / MacOSX27",
+    "unit_tests_host": "Swift Testing via swiftc manuel (pipeline valide)",
+    "repaired": "toolchain plugins: symlinks libSwift*.dylib + dir XcodeDefaultTools-6.4.0.30.4",
+    "watch_sim_target": "arm64-apple-watchos-simulator (pas arm64_32)"
+  }
+}

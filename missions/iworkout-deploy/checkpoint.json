@@ -1,0 +1,20 @@
+{
+  "MISSION_STATUS": "COMPLETED",
+  "STOP_CONDITION_MET": true,
+  "PHASE": "completed",
+  "CURRENT_BLOCKER": "NONE",
+  "NEXT_EXACT_ACTION": "AUCUNE - mission terminée. Rapport final : missions/iworkout-deploy/rapport-final.md. Notes de reprise complètes : missions/iworkout-deploy/notes-reprise.md + TASK_STATE.md (racine).",
+  "DO_NOT_FINALIZE": false,
+  "ETAT_FINAL_VERIFIE": {
+    "iphone": "iWorkout installee (build .deploy-build-ios66.log, compagnon embarque dans Watch/iWorkout.app avec profil) et LANCEE - confirme utilisateur.",
+    "montre": "iWorkout installee (devicectl, db seq 1201) + LANCEE (PID 754). Cmd+R Xcode : scheme renomme 'iWorkout-Watch' -> erreur de plateforme resolue, build OK, mais installation silencieusement inerte (aucune activite CoreDevice, aucune erreur) : quirk GUI de cette version d'Xcode. Voie fiable : scripts/install-watch.sh.",
+    "app_watch": "iWorkout visible dans la liste de l'app Watch (confirme utilisateur plusieurs fois). Installation depuis la liste : fonctionnelle quand l'app est deja presente sur la montre ; installation FRAICHE bloquee (profil equipe gratuite sans plateforme watchOS -> developpeur non trustable sur la montre, logs appconduitd).",
+    "tests": "112 tests Swift Testing verts sur le build final (.deploy-tests-sim13.log, TEST SUCCEEDED).",
+    "pipeline": "xcodegen generate && python3 scripts/patch-watch-integration.py && xcodebuild -scheme iWorkout -destination 'generic/platform=iOS' build && python3 scripts/post-process-ios-app.py && devicectl install (iPhone et montre)."
+  },
+  "LIMITATIONS_DOCUMENTEES": [
+    "Installation fraiche depuis l'app Watch impossible avec l'equipe gratuite Xcode 27 (anomalie de plateforme du profil auto-sign). Contournement valide : installation directe Mac->montre (devicectl).",
+    "Cmd+R Xcode vers la montre : erreur 'platform doesn't match' persistante (scheme verifie correct ; ambiguite de nommage probable - 2 produits iWorkout.app en DerivedData). Non bloquant.",
+    "Tunnel CoreDevice Mac->montre instable : montre eveillee requise, retries necessaires."
+  ]
+}

@@ -1,0 +1,6746 @@
+{"roots_installed":0,"os_version":"Watch OS 26.6.1 (23U95)","incident_id":"924D6B48-62F8-454E-BCD8-E514109E20A4","timestamp":"2026-12-20 15:39:34.00 +0100","bug_type":"298"}
+{
+  "product" : "Watch6,9",
+  "incident" : "924D6B48-62F8-454E-BCD8-E514109E20A4",
+  "build" : "Watch OS 26.6.1 (23U95)",
+  "date" : "2026-12-20 15:39:34.80 +0100",
+  "codeSigningMonitor" : 1,
+  "crashReporterKey" : "2dc56392e776b3740ea1982061b148fd2b1a9042",
+  "kernel" : "Darwin Kernel Version 25.6.0: Wed Nov  4 04:24:55 PST 2026; root:xnu-12377.164.4~8\/RELEASE_ARM64_T8301",
+  "bug_type" : "298",
+  "developerMode" : 1,
+  "appleIntelligenceStatus" : {"state":"unavailable","reasons":["deviceNotCapable","deviceClassIneligible"]},
+  "memoryStatus" : {
+  "largestZone" : "APFS_4K_OBJS",
+  "pageSize" : 16384,
+  "decompressions" : 6785969,
+  "zoneMapSize" : 115671040,
+  "compressorSize" : 15980,
+  "largestZoneSize" : 10043392,
+  "memoryPages" : {
+    "fileBacked" : 27148,
+    "anonymous" : 31483,
+    "inactive" : 27518,
+    "active" : 29454,
+    "wired" : 17716,
+    "speculative" : 1659,
+    "throttled" : 0,
+    "purgeable" : 438,
+    "free" : 2303
+  },
+  "compressions" : 7327481,
+  "uncompressed" : 43979,
+  "zoneMapCap" : 532365312
+},
+  "genCounter" : 0,
+  "largestProcess" : "Carousel",
+  "timeDelta" : 12,
+  "processes" : [
+  {
+    "rpages" : 111,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 60396474372,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 445,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.082897999999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        100
+      ]
+    },
+    "mem_regions" : 61,
+    "name" : "airplayd",
+    "lifetimeMax" : 121,
+    "pid" : 2698,
+    "uuid" : "bfc822df-e95b-3f64-a7fc-9a3137cfb074",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 108,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 60400303951,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 772,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.093287999999999996,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        99
+      ]
+    },
+    "mem_regions" : 60,
+    "name" : "ospredictiond",
+    "lifetimeMax" : 111,
+    "pid" : 2688,
+    "uuid" : "f58e79f0-5086-368a-b314-0f0312159029",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 377,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 68891,
+    "priority" : 0,
+    "age" : 57168276600,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1404,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.32788499999999998,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        363
+      ]
+    },
+    "mem_regions" : 117,
+    "name" : "NowExercising",
+    "lifetimeMax" : 386,
+    "pid" : 2729,
+    "uuid" : "7035220e-ea5d-3de7-a247-0c35857c2805",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 137,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 1858949289,
+    "priority" : 0,
+    "age" : 79000136838,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.11254400000000001,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        125
+      ]
+    },
+    "mem_regions" : 54,
+    "name" : "SafetyMonitorSuggestionWidgetExt",
+    "lifetimeMax" : 138,
+    "pid" : 2476,
+    "uuid" : "5d527624-2e43-3d99-a274-bce9f0d5495a",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 64,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 49535865711,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 598,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.048958000000000002,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        56
+      ]
+    },
+    "mem_regions" : 32,
+    "name" : "BTAvrcp",
+    "lifetimeMax" : 64,
+    "pid" : 2741,
+    "uuid" : "a8790f7b-2eec-3f3a-bf16-6d0c49bfb23f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 99,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 49533050267,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1232,
+    "csTrustLevel" : 9,
+    "cpuTime" : 0.082310999999999995,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        91
+      ]
+    },
+    "mem_regions" : 53,
+    "name" : "dtfilesandboxd",
+    "lifetimeMax" : 106,
+    "pid" : 2744,
+    "uuid" : "3869c3d1-35a7-3694-9fde-bc9436e1ee76",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 119,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 49532874519,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1230,
+    "csTrustLevel" : 9,
+    "cpuTime" : 0.24557399999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        110
+      ]
+    },
+    "mem_regions" : 54,
+    "name" : "dtfileserviced",
+    "lifetimeMax" : 129,
+    "pid" : 2745,
+    "uuid" : "a6b767ba-9d6d-3f94-a217-5fdccb6178a1",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 307,
+    "states" : [
+      "suspended"
+    ],
+    "csFlags" : 570450689,
+    "priority" : 0,
+    "age" : 47640771753,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 7,
+    "cpuTime" : 0.34841,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        295
+      ]
+    },
+    "mem_regions" : 113,
+    "name" : "StepsComplicationExtension",
+    "lifetimeMax" : 307,
+    "pid" : 2758,
+    "uuid" : "04947c4a-2c2b-3145-bab9-c3b98815e141",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 76,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 12406199270,
+    "priority" : 0,
+    "age" : 59932039949,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 320,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.078080999999999998,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        67
+      ]
+    },
+    "mem_regions" : 40,
+    "name" : "followupd",
+    "lifetimeMax" : 88,
+    "pid" : 2712,
+    "uuid" : "736fee0b-1b11-3187-a1f0-82bb07b326f0",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 136,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 42059457,
+    "priority" : 0,
+    "age" : 59931161612,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 298,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.32067499999999999,
+    "physicalPages" : {
+      "internal" : [
+        22,
+        106
+      ]
+    },
+    "mem_regions" : 42,
+    "name" : "cdpd",
+    "lifetimeMax" : 138,
+    "pid" : 2713,
+    "uuid" : "6266db6e-125e-34c3-b4b1-0aad8f80e832",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 1034,
+    "states" : [
+      "suspended"
+    ],
+    "csFlags" : 570450689,
+    "priority" : 0,
+    "age" : 45356891176,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1412,
+    "csTrustLevel" : 7,
+    "cpuTime" : 5.3998530000000002,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        1019
+      ]
+    },
+    "mem_regions" : 315,
+    "name" : "WhatsAppWatchApp",
+    "lifetimeMax" : 1844,
+    "pid" : 2777,
+    "uuid" : "181551ec-38c0-3734-92ee-30faf825b7cc",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 139,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 43383485801,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 628,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.62739599999999995,
+    "physicalPages" : {
+      "internal" : [
+        35,
+        102
+      ]
+    },
+    "mem_regions" : 59,
+    "name" : "translationd",
+    "lifetimeMax" : 155,
+    "pid" : 2784,
+    "uuid" : "b2b5e624-1dfe-3d17-82a4-4b537c9984a4",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 78,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 43383408369,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 805,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.094520000000000007,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        69
+      ]
+    },
+    "mem_regions" : 35,
+    "name" : "griddatad",
+    "lifetimeMax" : 82,
+    "pid" : 2785,
+    "uuid" : "f4685158-880d-3725-b410-c72401fd1b1d",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 107,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 16198750795,
+    "priority" : 0,
+    "age" : 66579178214,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1314,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.67310099999999995,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        98
+      ]
+    },
+    "mem_regions" : 37,
+    "name" : "installcoordination_proxy",
+    "lifetimeMax" : 212,
+    "pid" : 2645,
+    "uuid" : "1ffe2e15-dec4-3b13-b871-fa3c564060b6",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 145,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 15899169645,
+    "priority" : 0,
+    "age" : 69838000677,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.089371000000000006,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        133
+      ]
+    },
+    "mem_regions" : 62,
+    "name" : "HeartRateWidgetExtension",
+    "lifetimeMax" : 145,
+    "pid" : 2625,
+    "uuid" : "345a6a55-20ee-3fef-bc95-c47e5df4f401",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 223,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 16381781828,
+    "priority" : 0,
+    "age" : 70192317243,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.25237199999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        219
+      ]
+    },
+    "mem_regions" : 73,
+    "name" : "NanoBooksWidgetComplicationsExte",
+    "lifetimeMax" : 244,
+    "pid" : 2595,
+    "uuid" : "74e17bcb-f018-362f-a465-97d044e6f270",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 76,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 4560884425,
+    "priority" : 0,
+    "age" : 74503257036,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 465,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.44542599999999999,
+    "physicalPages" : {
+      "internal" : [
+        17,
+        52
+      ]
+    },
+    "mem_regions" : 37,
+    "name" : "AssetCacheLocatorService",
+    "lifetimeMax" : 84,
+    "pid" : 2510,
+    "uuid" : "6eaebb18-0f02-360a-82fe-759cbc4e1421",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 510,
+    "states" : [
+      "suspended"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 25619832059,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.76002499999999995,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        496
+      ]
+    },
+    "mem_regions" : 195,
+    "name" : "UrchinWidgetsExtension",
+    "lifetimeMax" : 513,
+    "pid" : 2830,
+    "uuid" : "6c22361a-9a49-3377-9c7f-c92ba64a0ff4",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 291,
+    "states" : [
+      "suspended"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 21118150038,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.122992,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        279
+      ]
+    },
+    "mem_regions" : 100,
+    "name" : "DateComplicationsExtension",
+    "lifetimeMax" : 291,
+    "pid" : 2834,
+    "uuid" : "f48643f6-0540-334f-bf24-e0118b08d4d4",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 190,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 174045716,
+    "priority" : 0,
+    "age" : 137385585765,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 636,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.483545,
+    "physicalPages" : {
+      "internal" : [
+        39,
+        142
+      ]
+    },
+    "mem_regions" : 183,
+    "name" : "mediaplaybackd",
+    "lifetimeMax" : 413,
+    "pid" : 2286,
+    "uuid" : "edc789d5-f115-35ef-a061-b3659d7462fe",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 417,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 16912979095,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 100,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.372141,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        401
+      ]
+    },
+    "mem_regions" : 90,
+    "name" : "MTLCompilerService",
+    "lifetimeMax" : 417,
+    "pid" : 2836,
+    "uuid" : "3feae90c-b4c0-3b05-8412-aec6aa9face8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 152,
+    "states" : [
+      "suspended"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 16704356031,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.090195999999999998,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        140
+      ]
+    },
+    "mem_regions" : 65,
+    "name" : "NanoAlarmWidgetExtension",
+    "lifetimeMax" : 153,
+    "pid" : 2855,
+    "uuid" : "94a2d372-fdf9-3677-bf32-cde1554ad1b4",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 144,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 87100389,
+    "priority" : 0,
+    "age" : 774641444561,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 68,
+    "csTrustLevel" : 10,
+    "cpuTime" : 30.436734999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        134
+      ]
+    },
+    "mem_regions" : 40,
+    "name" : "wcd",
+    "lifetimeMax" : 178,
+    "pid" : 999,
+    "uuid" : "79cf1417-5ba8-3818-ab8b-6d45ed9d31ed",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 68,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 26401112426,
+    "priority" : 0,
+    "age" : 43383139913,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1400,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.059981,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        60
+      ]
+    },
+    "mem_regions" : 34,
+    "name" : "locationpushd",
+    "lifetimeMax" : 83,
+    "pid" : 2786,
+    "uuid" : "146fab3b-fbe4-370a-a8df-1c0a483e8dac",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 95,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 16741204151,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 92,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.059644999999999997,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        85
+      ]
+    },
+    "mem_regions" : 42,
+    "name" : "WorkoutKitXPCService",
+    "lifetimeMax" : 101,
+    "pid" : 2844,
+    "uuid" : "17955e40-cf9a-3365-ac07-b7c0f67a9705",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 162,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 43461065983,
+    "priority" : 0,
+    "age" : 60396762247,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 923,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.18492600000000001,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        149
+      ]
+    },
+    "mem_regions" : 65,
+    "name" : "avconferenced",
+    "lifetimeMax" : 171,
+    "pid" : 2697,
+    "uuid" : "715c2b57-302e-395b-8a92-3b52b309ec63",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 134,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 68414333,
+    "priority" : 0,
+    "age" : 62497029709,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 634,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.40923599999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        123
+      ]
+    },
+    "mem_regions" : 54,
+    "name" : "announced",
+    "lifetimeMax" : 142,
+    "pid" : 2677,
+    "uuid" : "18b70930-c9a1-3fba-b307-8b83587a4d2e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 174,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 16717895141,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 653,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.439803,
+    "physicalPages" : {
+      "internal" : [
+        35,
+        133
+      ]
+    },
+    "mem_regions" : 69,
+    "name" : "amsondevicestoraged",
+    "lifetimeMax" : 194,
+    "pid" : 2853,
+    "uuid" : "bcd73c76-8399-3710-9dd4-d9b5eb99ed69",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 154,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 160402275,
+    "priority" : 0,
+    "age" : 16732583081,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 564,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.31902999999999998,
+    "physicalPages" : {
+      "internal" : [
+        29,
+        115
+      ]
+    },
+    "mem_regions" : 55,
+    "name" : "nanomaild",
+    "lifetimeMax" : 171,
+    "pid" : 2845,
+    "uuid" : "5138cf9b-c0e4-3c8b-8e3a-0f4ea2aaadf9",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 86,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 386964696,
+    "priority" : 0,
+    "age" : 16717717937,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 630,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.055620999999999997,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        78
+      ]
+    },
+    "mem_regions" : 62,
+    "name" : "FamilyControlsAgent",
+    "lifetimeMax" : 87,
+    "pid" : 2854,
+    "uuid" : "81076a58-4be6-3a48-8518-72b8d04ec669",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 184,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 141367007,
+    "priority" : 0,
+    "age" : 16732137690,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 576,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.37231199999999998,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        174
+      ]
+    },
+    "mem_regions" : 126,
+    "name" : "suggestd",
+    "lifetimeMax" : 187,
+    "pid" : 2848,
+    "uuid" : "032cdb8e-c8dc-3943-8889-7f5dbb6aef20",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 170,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 104608434,
+    "priority" : 0,
+    "age" : 16731330209,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 930,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.42763699999999999,
+    "physicalPages" : {
+      "internal" : [
+        8,
+        166
+      ]
+    },
+    "mem_regions" : 56,
+    "name" : "storekitd",
+    "lifetimeMax" : 187,
+    "pid" : 2849,
+    "uuid" : "a46edcde-3193-34d4-bba6-40cc452d2901",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 127,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 16244743467,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 266,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.25410300000000002,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        120
+      ]
+    },
+    "mem_regions" : 52,
+    "name" : "dmd",
+    "lifetimeMax" : 129,
+    "pid" : 2860,
+    "uuid" : "df8c6b6a-3fd2-375b-a0b9-683c8c357648",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 209,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 210259773,
+    "priority" : 0,
+    "age" : 16746960780,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 294,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.55175099999999999,
+    "physicalPages" : {
+      "internal" : [
+        19,
+        162
+      ]
+    },
+    "mem_regions" : 65,
+    "name" : "iconservicesagent",
+    "lifetimeMax" : 757,
+    "pid" : 2842,
+    "uuid" : "c7403eb5-94bc-3468-b188-9c61da9472bd",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 68,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 632392065,
+    "priority" : 0,
+    "age" : 16241340268,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 843,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.048842000000000003,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        59
+      ]
+    },
+    "mem_regions" : 39,
+    "name" : "MTLAssetUpgraderD",
+    "lifetimeMax" : 71,
+    "pid" : 2862,
+    "uuid" : "05b0a7df-2d37-3024-a89a-b33c00a524ac",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 92,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 14606525175,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 821,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.086884000000000003,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        82
+      ]
+    },
+    "mem_regions" : 37,
+    "name" : "resourcegrabberd",
+    "lifetimeMax" : 109,
+    "pid" : 2864,
+    "uuid" : "b7d2d8ba-c76a-3bf0-b488-394e54a28d93",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 59,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 27561139748,
+    "priority" : 0,
+    "age" : 43382981077,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 150,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.029432,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        51
+      ]
+    },
+    "mem_regions" : 36,
+    "name" : "logd_helper",
+    "lifetimeMax" : 59,
+    "pid" : 2788,
+    "uuid" : "dfad0211-38ac-3049-8e9d-49abe4986a46",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 155,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 3610849024,
+    "priority" : 0,
+    "age" : 64591852061,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 296,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.40259299999999998,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        145
+      ]
+    },
+    "mem_regions" : 52,
+    "name" : "contactsd",
+    "lifetimeMax" : 209,
+    "pid" : 2656,
+    "uuid" : "886452c7-64dc-34a2-9419-5127067c101f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 142,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 12803575819,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 502,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.097658999999999996,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        131
+      ]
+    },
+    "mem_regions" : 68,
+    "name" : "fitcoresessiond",
+    "lifetimeMax" : 147,
+    "pid" : 2867,
+    "uuid" : "3a01461e-2fb2-318e-ae06-2f4b47b59d21",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 94,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 17027131653,
+    "priority" : 0,
+    "age" : 31695393191,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 587,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.118557,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        83
+      ]
+    },
+    "mem_regions" : 50,
+    "name" : "parsec-fbf",
+    "lifetimeMax" : 104,
+    "pid" : 2819,
+    "uuid" : "ff911b71-c321-3c75-924e-664a1868afc5",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 105,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 12461188598,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 526,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.069752999999999996,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        93
+      ]
+    },
+    "mem_regions" : 52,
+    "name" : "FitnessIntelligenceSnapshotServi",
+    "lifetimeMax" : 110,
+    "pid" : 2874,
+    "uuid" : "2487a4fa-a984-30d3-9e40-690e17855fbd",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 129,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 12467176073,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 526,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.474107,
+    "physicalPages" : {
+      "internal" : [
+        63,
+        72
+      ]
+    },
+    "mem_regions" : 159,
+    "name" : "fitnessintelligenced",
+    "lifetimeMax" : 129,
+    "pid" : 2873,
+    "uuid" : "17a5fc10-c4d4-328b-84c7-84a51eac4365",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 58,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 26795261000,
+    "priority" : 0,
+    "age" : 43384330518,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 544,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.047752999999999997,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        50
+      ]
+    },
+    "mem_regions" : 37,
+    "name" : "seputil",
+    "lifetimeMax" : 63,
+    "pid" : 2781,
+    "uuid" : "fb6d77fc-71a5-3ff9-bf72-955e89900e33",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 1071,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 9938749944,
+    "priority" : 0,
+    "age" : 54813575115,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1405,
+    "csTrustLevel" : 10,
+    "cpuTime" : 4.4866590000000004,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        1079
+      ]
+    },
+    "mem_regions" : 342,
+    "name" : "Podcasts",
+    "lifetimeMax" : 1133,
+    "pid" : 2733,
+    "uuid" : "52e072a0-e9e5-3592-b17d-9d18cabab08b",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 156,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 19125596720,
+    "priority" : 0,
+    "age" : 70091224461,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.121154,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        144
+      ]
+    },
+    "mem_regions" : 56,
+    "name" : "WorkoutWidgetExtension",
+    "lifetimeMax" : 157,
+    "pid" : 2607,
+    "uuid" : "eacb5727-f679-3c9f-bd1c-776207e804f4",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 193,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 19127854284,
+    "priority" : 0,
+    "age" : 69953519798,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.13572899999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        181
+      ]
+    },
+    "mem_regions" : 57,
+    "name" : "NanoNowPlayingWidgets",
+    "lifetimeMax" : 251,
+    "pid" : 2618,
+    "uuid" : "271e08ac-e6af-39ad-b242-614e2aadb9ad",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 98,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 1826299889,
+    "priority" : 0,
+    "age" : 70691768017,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 584,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.2966660000000001,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        87
+      ]
+    },
+    "mem_regions" : 42,
+    "name" : "extensionkitservice",
+    "lifetimeMax" : 108,
+    "pid" : 2547,
+    "uuid" : "b1baa022-7be5-3b47-939d-30c1b45d9967",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 161,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 1798316491,
+    "priority" : 0,
+    "age" : 82241753860,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 584,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.4510700000000001,
+    "physicalPages" : {
+      "internal" : [
+        33,
+        121
+      ]
+    },
+    "mem_regions" : 54,
+    "name" : "mlhostd",
+    "lifetimeMax" : 177,
+    "pid" : 2459,
+    "uuid" : "c3b590db-4c4d-3a40-a3cb-1caed0da118c",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 65,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 10523969424,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 530,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.030054999999999998,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        55
+      ]
+    },
+    "mem_regions" : 35,
+    "name" : "OTATaskingAgent",
+    "lifetimeMax" : 67,
+    "pid" : 2876,
+    "uuid" : "bd39ed2d-be11-3e12-9a08-13f8f2c62f49",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 92,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 23082255975,
+    "priority" : 0,
+    "age" : 49530748923,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 376,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.20416899999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        83
+      ]
+    },
+    "mem_regions" : 39,
+    "name" : "osanalyticshelper",
+    "lifetimeMax" : 102,
+    "pid" : 2753,
+    "uuid" : "925ddc4a-05a0-3025-8f22-fe9822998ed7",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 64,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 49623916704,
+    "priority" : 0,
+    "age" : 60397366630,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 589,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.027196000000000001,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        54
+      ]
+    },
+    "mem_regions" : 36,
+    "name" : "crash_mover",
+    "lifetimeMax" : 66,
+    "pid" : 2693,
+    "uuid" : "62e917bf-2c4c-3ae7-b5e3-1040413beea2",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 101,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 49587365633,
+    "priority" : 0,
+    "age" : 60397219625,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 30,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.16572700000000001,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        89
+      ]
+    },
+    "mem_regions" : 40,
+    "name" : "ProxiedCrashCopier",
+    "lifetimeMax" : 109,
+    "pid" : 2694,
+    "uuid" : "ab66dd04-3427-35b1-9854-7a9c484bbb0e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 121,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 21356741857,
+    "priority" : 0,
+    "age" : 74504225693,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 192,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.2124360000000001,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        111
+      ]
+    },
+    "mem_regions" : 61,
+    "name" : "findmybeaconingd",
+    "lifetimeMax" : 136,
+    "pid" : 2505,
+    "uuid" : "8856b667-490f-37ec-9156-f32fadb2a0e1",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 166,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 2151017674,
+    "priority" : 0,
+    "age" : 113049772805,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 286,
+    "csTrustLevel" : 10,
+    "cpuTime" : 8.2821529999999992,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        153
+      ]
+    },
+    "mem_regions" : 49,
+    "name" : "nanomapsgd",
+    "lifetimeMax" : 180,
+    "pid" : 2362,
+    "uuid" : "2f7e5556-09f7-3610-80dd-361a96cb319e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 132,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 7313977536,
+    "priority" : 0,
+    "age" : 60398516355,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 212,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.230266,
+    "physicalPages" : {
+      "internal" : [
+        18,
+        108
+      ]
+    },
+    "mem_regions" : 45,
+    "name" : "IMDPersistenceAgent",
+    "lifetimeMax" : 144,
+    "pid" : 2689,
+    "uuid" : "14b58238-2806-3899-bbba-eadee70fec1f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 94,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 176445907,
+    "priority" : 0,
+    "age" : 1391730746,
+    "csFlags" : 570436361,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 306,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.044970999999999997,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        85
+      ]
+    },
+    "mem_regions" : 94,
+    "name" : "cryptexd",
+    "lifetimeMax" : 100,
+    "pid" : 2880,
+    "uuid" : "8bd32caa-03b6-3a3d-9eed-1d28426a03f1",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 106,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 172743559,
+    "priority" : 0,
+    "age" : 1338416092,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 758,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.188163,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        95
+      ]
+    },
+    "mem_regions" : 83,
+    "name" : "mobile_storage_proxy",
+    "lifetimeMax" : 114,
+    "pid" : 2884,
+    "uuid" : "99d7a6ab-98ec-32f8-9a54-91b9b082ced3",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 61,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 167582328,
+    "priority" : 0,
+    "age" : 1361306241,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1312,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.051887999999999997,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        53
+      ]
+    },
+    "mem_regions" : 38,
+    "name" : "mobile_assertion_agent",
+    "lifetimeMax" : 64,
+    "pid" : 2883,
+    "uuid" : "7c92a071-2adf-3c04-a751-0732e232c887",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 103,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 1420451866,
+    "purgeable" : 0,
+    "fds" : 100,
+    "coalition" : 34,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.24882799999999999,
+    "physicalPages" : {
+      "internal" : [
+        45,
+        53
+      ]
+    },
+    "mem_regions" : 39,
+    "name" : "remoted",
+    "lifetimeMax" : 114,
+    "pid" : 2878,
+    "uuid" : "f4a2571d-4350-3547-8500-563d0459b748",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 178,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 684968035,
+    "priority" : 0,
+    "age" : 91341246848,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 156,
+    "csTrustLevel" : 10,
+    "cpuTime" : 3.4669099999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        167
+      ]
+    },
+    "mem_regions" : 61,
+    "name" : "batteryintelligenced",
+    "lifetimeMax" : 295,
+    "pid" : 2400,
+    "uuid" : "72aba696-7d93-3d4b-9a5a-3699fb03f74e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 150,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 7179792533,
+    "priority" : 0,
+    "age" : 1359778406386,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 240,
+    "csTrustLevel" : 10,
+    "cpuTime" : 48.949815999999998,
+    "physicalPages" : {
+      "internal" : [
+        83,
+        60
+      ]
+    },
+    "mem_regions" : 48,
+    "name" : "wifip2pd",
+    "lifetimeMax" : 168,
+    "pid" : 154,
+    "uuid" : "9749690d-0fa1-3783-993b-a91fa89f054b",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 180,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 17305324,
+    "priority" : 0,
+    "age" : 1359880026937,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 190,
+    "csTrustLevel" : 10,
+    "cpuTime" : 38.786776000000003,
+    "physicalPages" : {
+      "internal" : [
+        83,
+        91
+      ]
+    },
+    "mem_regions" : 68,
+    "name" : "nearbyd",
+    "lifetimeMax" : 243,
+    "pid" : 125,
+    "uuid" : "897801ef-ac5c-382f-8f03-3f3ee3359a3f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 580,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 9742129564,
+    "priority" : 0,
+    "age" : 1357202506592,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 150.022075,
+    "physicalPages" : {
+      "internal" : [
+        7,
+        565
+      ]
+    },
+    "mem_regions" : 183,
+    "name" : "ActivityComplicationExtension",
+    "lifetimeMax" : 634,
+    "pid" : 284,
+    "uuid" : "a1a4fb69-8563-37c0-918d-704e93947043",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 114,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11739969285,
+    "priority" : 0,
+    "age" : 49531573022,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 491,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.210253,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        103
+      ]
+    },
+    "mem_regions" : 66,
+    "name" : "UsageTrackingAgent",
+    "lifetimeMax" : 127,
+    "pid" : 2751,
+    "uuid" : "ef13469c-3c41-39ce-b797-7ee839d152c4",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 234,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 81420704,
+    "priority" : 0,
+    "age" : 338458074178,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 214,
+    "csTrustLevel" : 10,
+    "cpuTime" : 4.7703949999999997,
+    "physicalPages" : {
+      "internal" : [
+        66,
+        158
+      ]
+    },
+    "mem_regions" : 144,
+    "name" : "CommCenterMobileHelper",
+    "lifetimeMax" : 248,
+    "pid" : 1882,
+    "uuid" : "470d1f6d-1423-3014-a602-5b3efb8e9ffa",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 142,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9421430320,
+    "priority" : 0,
+    "age" : 43382698612,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 318,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.72925099999999998,
+    "physicalPages" : {
+      "internal" : [
+        34,
+        101
+      ]
+    },
+    "mem_regions" : 39,
+    "name" : "wifianalyticsd",
+    "lifetimeMax" : 145,
+    "pid" : 2790,
+    "uuid" : "16c9c474-e9fa-3862-aa2f-6a870137e7a1",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 286,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11855881182,
+    "priority" : 0,
+    "age" : 117925689280,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 102,
+    "csTrustLevel" : 10,
+    "cpuTime" : 4.1609680000000004,
+    "physicalPages" : {
+      "internal" : [
+        111,
+        175
+      ]
+    },
+    "mem_regions" : 97,
+    "name" : "amsaccountsd",
+    "lifetimeMax" : 308,
+    "pid" : 2325,
+    "uuid" : "57a4eb9f-a3c8-3d59-ba2a-026b050775ec",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 92,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 1976204485,
+    "priority" : 0,
+    "age" : 71987123821,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 88,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.38497100000000001,
+    "physicalPages" : {
+      "internal" : [
+        34,
+        52
+      ]
+    },
+    "mem_regions" : 50,
+    "name" : "NFStorageServer",
+    "lifetimeMax" : 102,
+    "pid" : 2519,
+    "uuid" : "66b85d21-c0e8-3003-a447-9ccfdc2e8d1f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 327,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 365346811,
+    "priority" : 0,
+    "age" : 1359589327250,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 300,
+    "csTrustLevel" : 10,
+    "cpuTime" : 17.523143000000001,
+    "physicalPages" : {
+      "internal" : [
+        60,
+        260
+      ]
+    },
+    "mem_regions" : 115,
+    "name" : "findmylocated",
+    "lifetimeMax" : 360,
+    "pid" : 187,
+    "uuid" : "eaa449d1-ebcc-3bb7-bd8e-44cf890b4a7d",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 202,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 15715787674,
+    "priority" : 0,
+    "age" : 360717483050,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 222,
+    "csTrustLevel" : 10,
+    "cpuTime" : 4.1374500000000003,
+    "physicalPages" : {
+      "internal" : [
+        27,
+        168
+      ]
+    },
+    "mem_regions" : 106,
+    "name" : "servicetowerd",
+    "lifetimeMax" : 212,
+    "pid" : 1854,
+    "uuid" : "195d4ef0-4f00-3cb5-95e3-3fa6f0e7a26b",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 141,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 4957027717,
+    "priority" : 0,
+    "age" : 1359804861020,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 220,
+    "csTrustLevel" : 10,
+    "cpuTime" : 4.491625,
+    "physicalPages" : {
+      "internal" : [
+        53,
+        79
+      ]
+    },
+    "mem_regions" : 43,
+    "name" : "usernotificationsd",
+    "lifetimeMax" : 153,
+    "pid" : 144,
+    "uuid" : "3a8163dc-3d3d-3cd1-bc0c-0c03eb8d19ff",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 111,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 677726595,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 471,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.093124999999999999,
+    "physicalPages" : {
+      "internal" : [
+        36,
+        67
+      ]
+    },
+    "mem_regions" : 41,
+    "name" : "communicationtrustd",
+    "lifetimeMax" : 115,
+    "pid" : 2893,
+    "uuid" : "9c8f1fdf-9a1f-32a3-9b79-ba5ab1eb5ae8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 125,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 914657970,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1234,
+    "csTrustLevel" : 9,
+    "cpuTime" : 0.13170999999999999,
+    "physicalPages" : {
+      "internal" : [
+        41,
+        78
+      ]
+    },
+    "mem_regions" : 53,
+    "name" : "dtappserviced",
+    "lifetimeMax" : 134,
+    "pid" : 2885,
+    "uuid" : "6aa8e3c2-4f70-347c-9bae-726ba9f1c7e7",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 166,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 367912681,
+    "priority" : 0,
+    "age" : 1359900877148,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 176,
+    "csTrustLevel" : 10,
+    "cpuTime" : 3.1972680000000002,
+    "physicalPages" : {
+      "internal" : [
+        50,
+        109
+      ]
+    },
+    "mem_regions" : 57,
+    "name" : "nanoregistryd",
+    "lifetimeMax" : 191,
+    "pid" : 118,
+    "uuid" : "db4c8afb-1b4e-3ff1-a73d-f41966168d19",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 239,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 70137354,
+    "priority" : 0,
+    "age" : 1359953205235,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 136,
+    "csTrustLevel" : 10,
+    "cpuTime" : 33.777327999999997,
+    "physicalPages" : {
+      "internal" : [
+        139,
+        93
+      ]
+    },
+    "mem_regions" : 73,
+    "name" : "audioaccessoryd",
+    "lifetimeMax" : 267,
+    "pid" : 98,
+    "uuid" : "d5828c8c-ffd8-37e6-8a2b-aeef96d23aa7",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 93,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 8740890601,
+    "priority" : 0,
+    "age" : 74502401434,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 152,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.73805500000000002,
+    "physicalPages" : {
+      "internal" : [
+        54,
+        34
+      ]
+    },
+    "mem_regions" : 45,
+    "name" : "powerexperienced",
+    "lifetimeMax" : 99,
+    "pid" : 2516,
+    "uuid" : "2607030a-acd9-342b-ad67-e63301fde291",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 1713,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 576880119,
+    "priority" : 0,
+    "age" : 1357955085047,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 256,
+    "coalition" : 90,
+    "csTrustLevel" : 10,
+    "cpuTime" : 47.540132,
+    "physicalPages" : {
+      "internal" : [
+        271,
+        1416
+      ]
+    },
+    "mem_regions" : 823,
+    "name" : "NTKFaceSnapshotService",
+    "lifetimeMax" : 2866,
+    "pid" : 269,
+    "uuid" : "0cb6679e-e684-33ba-8046-9cd7d2d72a32",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 101,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11842976699,
+    "priority" : 0,
+    "age" : 16802891155,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 358,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.210919,
+    "physicalPages" : {
+      "internal" : [
+        59,
+        36
+      ]
+    },
+    "mem_regions" : 85,
+    "name" : "com.apple.MobileInstallationHelp",
+    "lifetimeMax" : 107,
+    "pid" : 2839,
+    "uuid" : "4af2de4b-a736-3123-a4b5-654d6640cc20",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 68,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 2717920009,
+    "priority" : 0,
+    "age" : 621215188,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 18,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.049306999999999997,
+    "physicalPages" : {
+      "internal" : [
+        62,
+        0
+      ]
+    },
+    "mem_regions" : 37,
+    "name" : "keybagd",
+    "lifetimeMax" : 73,
+    "pid" : 2894,
+    "uuid" : "ea87b62f-ba49-3f9a-bcaa-c7ba46be1ae1",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 116,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11947248252,
+    "priority" : 0,
+    "age" : 1269010418955,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 326,
+    "csTrustLevel" : 10,
+    "cpuTime" : 8.3854009999999999,
+    "physicalPages" : {
+      "internal" : [
+        38,
+        71
+      ]
+    },
+    "mem_regions" : 53,
+    "name" : "applekeystored",
+    "lifetimeMax" : 125,
+    "pid" : 426,
+    "uuid" : "4f5a3b11-10f3-3efe-8ca8-35f41dc47fbc",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 135,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11707156450,
+    "priority" : 0,
+    "age" : 376251372043,
+    "csFlags" : 2717920001,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 242,
+    "csTrustLevel" : 10,
+    "cpuTime" : 4.5863829999999997,
+    "physicalPages" : {
+      "internal" : [
+        62,
+        65
+      ]
+    },
+    "mem_regions" : 47,
+    "name" : "deleted",
+    "lifetimeMax" : 173,
+    "pid" : 1851,
+    "uuid" : "ed18ffcd-e6f1-37a2-8f50-fa2391fdb9b6",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 236,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11850564897,
+    "priority" : 0,
+    "age" : 118059510576,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 312,
+    "csTrustLevel" : 10,
+    "cpuTime" : 19.797691,
+    "physicalPages" : {
+      "internal" : [
+        155,
+        134
+      ]
+    },
+    "mem_regions" : 60,
+    "name" : "medialibraryd",
+    "lifetimeMax" : 856,
+    "pid" : 2319,
+    "uuid" : "57766377-db43-3c37-b256-0c4640a3abf7",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 74,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11852025756,
+    "priority" : 0,
+    "age" : 16419664749,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 476,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.12905700000000001,
+    "physicalPages" : {
+      "internal" : [
+        56,
+        12
+      ]
+    },
+    "mem_regions" : 40,
+    "name" : "mediaartworkd",
+    "lifetimeMax" : 81,
+    "pid" : 2858,
+    "uuid" : "a0ae3fd2-93c7-308a-85cd-038be2b492bf",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 77,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 280288198,
+    "priority" : 0,
+    "age" : 16745590840,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 162,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.082515000000000005,
+    "physicalPages" : {
+      "internal" : [
+        47,
+        22
+      ]
+    },
+    "mem_regions" : 40,
+    "name" : "MobileGestaltHelper",
+    "lifetimeMax" : 85,
+    "pid" : 2843,
+    "uuid" : "9c92827b-594d-3731-9a6c-af6e75886171",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 86,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11954964002,
+    "priority" : 0,
+    "age" : 118039869676,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 208,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.68673899999999999,
+    "physicalPages" : {
+      "internal" : [
+        58,
+        23
+      ]
+    },
+    "mem_regions" : 43,
+    "name" : "misagent",
+    "lifetimeMax" : 105,
+    "pid" : 2320,
+    "uuid" : "86e416ce-313e-303d-9c35-b227f0db175e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 118,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 247947853,
+    "priority" : 0,
+    "age" : 786398877956,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 20,
+    "csTrustLevel" : 10,
+    "cpuTime" : 21.627552999999999,
+    "physicalPages" : {
+      "internal" : [
+        84,
+        29
+      ]
+    },
+    "mem_regions" : 56,
+    "name" : "containermanagerd",
+    "lifetimeMax" : 157,
+    "pid" : 977,
+    "uuid" : "61cff2af-1e07-362f-a273-8791eece98cb",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 171,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11670723088,
+    "priority" : 0,
+    "age" : 16807659616,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 356,
+    "csTrustLevel" : 10,
+    "cpuTime" : 7.0157049999999996,
+    "physicalPages" : {
+      "internal" : [
+        128,
+        37
+      ]
+    },
+    "mem_regions" : 84,
+    "name" : "installd",
+    "lifetimeMax" : 187,
+    "pid" : 2838,
+    "uuid" : "cd1609fa-2a3a-37d5-b963-4098f0ba2f14",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 128,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11697221863,
+    "priority" : 0,
+    "age" : 16814281836,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 368,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.762335,
+    "physicalPages" : {
+      "internal" : [
+        99,
+        22
+      ]
+    },
+    "mem_regions" : 51,
+    "name" : "installcoordinationd",
+    "lifetimeMax" : 158,
+    "pid" : 2837,
+    "uuid" : "4b6471ab-5d54-3951-affc-250a18057607",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 350,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9658854350,
+    "priority" : 0,
+    "age" : 70290482282,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 116,
+    "csTrustLevel" : 10,
+    "cpuTime" : 2.1563560000000002,
+    "physicalPages" : {
+      "internal" : [
+        95,
+        312
+      ]
+    },
+    "mem_regions" : 137,
+    "name" : "remindd",
+    "lifetimeMax" : 426,
+    "pid" : 2587,
+    "uuid" : "432ecbc1-0026-37af-9d42-f0a0d5cbc444",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 70,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9441287021,
+    "priority" : 0,
+    "age" : 74502848116,
+    "csFlags" : 2717920009,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 112,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.17702200000000001,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        62
+      ]
+    },
+    "mem_regions" : 34,
+    "name" : "usermanagerd",
+    "lifetimeMax" : 72,
+    "pid" : 2513,
+    "uuid" : "3375bdc9-97f3-38ea-bd13-600dd8f9ee5a",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 96,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9662049297,
+    "priority" : 0,
+    "age" : 74502725720,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 430,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.34764499999999998,
+    "physicalPages" : {
+      "internal" : [
+        48,
+        42
+      ]
+    },
+    "mem_regions" : 36,
+    "name" : "pairedunlockd",
+    "lifetimeMax" : 107,
+    "pid" : 2514,
+    "uuid" : "948cb29c-98f7-3b48-9f7b-f0fd9b1e2d1f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 167,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11728141463,
+    "priority" : 0,
+    "age" : 16730629000,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 110,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.39763599999999999,
+    "physicalPages" : {
+      "internal" : [
+        91,
+        69
+      ]
+    },
+    "mem_regions" : 58,
+    "name" : "mobiletimerd",
+    "lifetimeMax" : 195,
+    "pid" : 2851,
+    "uuid" : "9b3173b9-4640-3bb5-8957-2b1a7d00c045",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 171,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 509262307,
+    "priority" : 0,
+    "age" : 1359953073821,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 142,
+    "csTrustLevel" : 10,
+    "cpuTime" : 20.889841000000001,
+    "physicalPages" : {
+      "internal" : [
+        90,
+        75
+      ]
+    },
+    "mem_regions" : 47,
+    "name" : "nanoprefsyncd",
+    "lifetimeMax" : 215,
+    "pid" : 101,
+    "uuid" : "e0193fb6-8d11-3374-a68f-9b723275451e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 848,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9879250342,
+    "priority" : 0,
+    "age" : 983527372274,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 881,
+    "csTrustLevel" : 10,
+    "cpuTime" : 10.922548000000001,
+    "physicalPages" : {
+      "internal" : [
+        273,
+        562
+      ]
+    },
+    "mem_regions" : 577,
+    "name" : "NTKComplicationSnapshotService",
+    "lifetimeMax" : 942,
+    "pid" : 884,
+    "uuid" : "ba6e4d8a-7131-3f64-9812-96c8cad865b1",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 628,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9879889547,
+    "priority" : 0,
+    "age" : 1359900617808,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 178,
+    "csTrustLevel" : 10,
+    "cpuTime" : 7.6243150000000002,
+    "physicalPages" : {
+      "internal" : [
+        213,
+        402
+      ]
+    },
+    "mem_regions" : 473,
+    "name" : "nanosystemsettingsd",
+    "lifetimeMax" : 680,
+    "pid" : 119,
+    "uuid" : "286078e5-599f-318a-94db-a270dcdeb632",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 228,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11759377531,
+    "priority" : 0,
+    "age" : 16794950970,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 172,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.94287799999999999,
+    "physicalPages" : {
+      "internal" : [
+        134,
+        87
+      ]
+    },
+    "mem_regions" : 70,
+    "name" : "donotdisturbd",
+    "lifetimeMax" : 266,
+    "pid" : 2840,
+    "uuid" : "14bd3876-7c55-3720-b410-e65bd280f9ed",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 259,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 583231936,
+    "priority" : 0,
+    "age" : 1359715377440,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 272,
+    "csTrustLevel" : 10,
+    "cpuTime" : 14.761950000000001,
+    "physicalPages" : {
+      "internal" : [
+        170,
+        83
+      ]
+    },
+    "mem_regions" : 46,
+    "name" : "nanopassd",
+    "lifetimeMax" : 304,
+    "pid" : 171,
+    "uuid" : "3e544d4f-71fa-3534-8f8a-8aac5af10e04",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 70,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11832355088,
+    "priority" : 0,
+    "age" : 16396458623,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 416,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.0604119999999999,
+    "physicalPages" : {
+      "internal" : [
+        49,
+        16
+      ]
+    },
+    "mem_regions" : 36,
+    "name" : "com.apple.StreamingUnzipService",
+    "lifetimeMax" : 160,
+    "pid" : 2859,
+    "uuid" : "27d47bfe-f922-3efa-bf4f-2149d23a524d",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 102,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11759185164,
+    "priority" : 0,
+    "age" : 158294068313,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 411,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.860595,
+    "physicalPages" : {
+      "internal" : [
+        69,
+        27
+      ]
+    },
+    "mem_regions" : 42,
+    "name" : "privacyaccountingd",
+    "lifetimeMax" : 142,
+    "pid" : 2262,
+    "uuid" : "0707bc37-8e8c-3bf9-88b2-5f305d8111bd",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 323,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 303314733,
+    "priority" : 0,
+    "age" : 1359099582446,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 374,
+    "csTrustLevel" : 10,
+    "cpuTime" : 59.638703999999997,
+    "physicalPages" : {
+      "internal" : [
+        140,
+        174
+      ]
+    },
+    "mem_regions" : 70,
+    "name" : "activitysharingd",
+    "lifetimeMax" : 410,
+    "pid" : 229,
+    "uuid" : "6ffe4cda-aeae-3100-9e79-9cb0361508b8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 126,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 755663241,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 456,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.21425,
+    "physicalPages" : {
+      "internal" : [
+        75,
+        44
+      ]
+    },
+    "mem_regions" : 48,
+    "name" : "siriinferenced",
+    "lifetimeMax" : 135,
+    "pid" : 2887,
+    "uuid" : "4044a47a-0cee-33f9-9ed2-d04bb6e25f34",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 388,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 303362451,
+    "priority" : 0,
+    "age" : 1359157302264,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 370,
+    "csTrustLevel" : 10,
+    "cpuTime" : 172.17542900000001,
+    "physicalPages" : {
+      "internal" : [
+        213,
+        167
+      ]
+    },
+    "mem_regions" : 60,
+    "name" : "activityawardsd",
+    "lifetimeMax" : 714,
+    "pid" : 225,
+    "uuid" : "2dc66731-66a0-337e-8204-579234a6cb66",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 163,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9851982812,
+    "priority" : 0,
+    "age" : 1359955029080,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 52,
+    "csTrustLevel" : 10,
+    "cpuTime" : 5.9682360000000001,
+    "physicalPages" : {
+      "internal" : [
+        103,
+        54
+      ]
+    },
+    "mem_regions" : 60,
+    "name" : "sleepd",
+    "lifetimeMax" : 207,
+    "pid" : 56,
+    "uuid" : "3a0e758d-fd23-36a4-8b98-837333ccfc21",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 114,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11946837080,
+    "priority" : 0,
+    "age" : 16768196025,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 268,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.26717999999999997,
+    "physicalPages" : {
+      "internal" : [
+        6,
+        103
+      ]
+    },
+    "mem_regions" : 43,
+    "name" : "pkd",
+    "lifetimeMax" : 145,
+    "pid" : 2841,
+    "uuid" : "e4828164-3f88-3e82-bb34-13d0f201e396",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 404,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11728436746,
+    "priority" : 0,
+    "age" : 1359895535731,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 182,
+    "csTrustLevel" : 10,
+    "cpuTime" : 18.136111,
+    "physicalPages" : {
+      "internal" : [
+        178,
+        216
+      ]
+    },
+    "mem_regions" : 106,
+    "name" : "callservicesd",
+    "lifetimeMax" : 447,
+    "pid" : 121,
+    "uuid" : "41c6ee25-edd2-3630-9abe-be90858f8116",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 392,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9483720802,
+    "priority" : 0,
+    "age" : 1358671927785,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 399,
+    "csTrustLevel" : 10,
+    "cpuTime" : 24.825123000000001,
+    "physicalPages" : {
+      "internal" : [
+        189,
+        203
+      ]
+    },
+    "mem_regions" : 119,
+    "name" : "siriactionsd",
+    "lifetimeMax" : 444,
+    "pid" : 249,
+    "uuid" : "2bbf96ac-ee7f-3816-9cb3-79c8c95c1873",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 232,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9879859203,
+    "priority" : 0,
+    "age" : 1359306265289,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 354,
+    "csTrustLevel" : 10,
+    "cpuTime" : 8.2161449999999991,
+    "physicalPages" : {
+      "internal" : [
+        121,
+        103
+      ]
+    },
+    "mem_regions" : 89,
+    "name" : "BundleComplicationMigrationServi",
+    "lifetimeMax" : 277,
+    "pid" : 217,
+    "uuid" : "feb21c83-51d5-3456-ae92-b7c591d49bfd",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 372,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9308417,
+    "priority" : 0,
+    "age" : 1359918349217,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 166,
+    "csTrustLevel" : 10,
+    "cpuTime" : 31.600133,
+    "physicalPages" : {
+      "internal" : [
+        134,
+        265
+      ]
+    },
+    "mem_regions" : 117,
+    "name" : "coreduetd",
+    "lifetimeMax" : 451,
+    "pid" : 113,
+    "uuid" : "c637df07-6e7d-3ded-a749-b721ccf0a180",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 82,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 6690950269,
+    "priority" : 0,
+    "age" : 118118087977,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 841,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.24112700000000001,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        73
+      ]
+    },
+    "mem_regions" : 41,
+    "name" : "aned",
+    "lifetimeMax" : 131,
+    "pid" : 2315,
+    "uuid" : "0b04d7bc-3cd5-3812-bc69-12b0c21b9ed7",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 95,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11368259007,
+    "priority" : 0,
+    "age" : 533494851148,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 542,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.82749899999999998,
+    "physicalPages" : {
+      "internal" : [
+        51,
+        38
+      ]
+    },
+    "mem_regions" : 46,
+    "name" : "online-auth-agent",
+    "lifetimeMax" : 125,
+    "pid" : 1414,
+    "uuid" : "561fd8eb-4ebf-31a5-83dd-2d60b00b4875",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 136,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11958824795,
+    "priority" : 0,
+    "age" : 16728627810,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 379,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.56065900000000002,
+    "physicalPages" : {
+      "internal" : [
+        31,
+        97
+      ]
+    },
+    "mem_regions" : 68,
+    "name" : "linkd",
+    "lifetimeMax" : 159,
+    "pid" : 2852,
+    "uuid" : "a18ebec3-05b2-3f63-a212-de811063b1bc",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 69,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 9694320219,
+    "priority" : 0,
+    "age" : 74503181504,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 385,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.17052200000000001,
+    "physicalPages" : {
+      "internal" : [
+        36,
+        28
+      ]
+    },
+    "mem_regions" : 45,
+    "name" : "uarphidd",
+    "lifetimeMax" : 72,
+    "pid" : 2511,
+    "uuid" : "962b87d6-c914-35d5-b951-88eff9ab26f3",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 188,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11525468320,
+    "priority" : 0,
+    "age" : 66578708946,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 216,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.636949,
+    "physicalPages" : {
+      "internal" : [
+        118,
+        61
+      ]
+    },
+    "mem_regions" : 91,
+    "name" : "profiled",
+    "lifetimeMax" : 221,
+    "pid" : 2646,
+    "uuid" : "53064836-81a0-3079-bc86-d9ff57366a4d",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 93,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 6683534,
+    "priority" : 0,
+    "age" : 16730975740,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 210,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.157363,
+    "physicalPages" : {
+      "internal" : [
+        44,
+        42
+      ]
+    },
+    "mem_regions" : 41,
+    "name" : "nehelper",
+    "lifetimeMax" : 110,
+    "pid" : 2850,
+    "uuid" : "9c1f9ebf-09e5-34ed-8e2f-b423dfd7faca",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 162,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "age" : 1369268807,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1310,
+    "csTrustLevel" : 9,
+    "cpuTime" : 0.50101200000000001,
+    "physicalPages" : {
+      "internal" : [
+        97,
+        59
+      ]
+    },
+    "mem_regions" : 69,
+    "name" : "dtuhidd",
+    "lifetimeMax" : 177,
+    "pid" : 2882,
+    "uuid" : "6b1baafc-2bfd-321e-b407-5327cd92164c",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 384,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 339765675,
+    "priority" : 0,
+    "age" : 1359872039008,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 196,
+    "csTrustLevel" : 10,
+    "cpuTime" : 197.281599,
+    "physicalPages" : {
+      "internal" : [
+        129,
+        248
+      ]
+    },
+    "mem_regions" : 68,
+    "name" : "geod",
+    "lifetimeMax" : 484,
+    "pid" : 128,
+    "uuid" : "fe69ca95-eb79-3ee1-ba13-d27557b9f5c3",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 139,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 192735488,
+    "priority" : 0,
+    "age" : 540518216946,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 218,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.4408970000000001,
+    "physicalPages" : {
+      "internal" : [
+        18,
+        115
+      ]
+    },
+    "mem_regions" : 46,
+    "name" : "mobileactivationd",
+    "lifetimeMax" : 173,
+    "pid" : 1379,
+    "uuid" : "082784f7-6ac2-308b-babf-ced7cfa2a823",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 132,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 407816473,
+    "priority" : 0,
+    "age" : 782263472753,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 186,
+    "csTrustLevel" : 10,
+    "cpuTime" : 20.410874,
+    "physicalPages" : {
+      "internal" : [
+        85,
+        38
+      ]
+    },
+    "mem_regions" : 48,
+    "name" : "tccd",
+    "lifetimeMax" : 183,
+    "pid" : 985,
+    "uuid" : "746dcf16-d230-3305-99dd-39e912b419d9",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 148,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 572462423,
+    "priority" : 0,
+    "age" : 782263882818,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 250,
+    "csTrustLevel" : 10,
+    "cpuTime" : 16.992055000000001,
+    "physicalPages" : {
+      "internal" : [
+        106,
+        35
+      ]
+    },
+    "mem_regions" : 48,
+    "name" : "CloudTelemetryService",
+    "lifetimeMax" : 188,
+    "pid" : 984,
+    "uuid" : "d4680df9-beb8-3972-94a3-6f760794a4fc",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 617,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 307163400,
+    "priority" : 0,
+    "age" : 782283083196,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 78,
+    "csTrustLevel" : 10,
+    "cpuTime" : 40.235326999999998,
+    "physicalPages" : {
+      "internal" : [
+        220,
+        409
+      ]
+    },
+    "mem_regions" : 322,
+    "name" : "accountsd",
+    "lifetimeMax" : 667,
+    "pid" : 983,
+    "uuid" : "ba007f0c-5bcb-31b8-bb13-5169559c1d2e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 392,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 570970622,
+    "priority" : 0,
+    "age" : 782291224208,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 100,
+    "coalition" : 250,
+    "csTrustLevel" : 10,
+    "cpuTime" : 202.73815300000001,
+    "physicalPages" : {
+      "internal" : [
+        255,
+        145
+      ]
+    },
+    "mem_regions" : 92,
+    "name" : "cloudd",
+    "lifetimeMax" : 682,
+    "pid" : 982,
+    "uuid" : "b7128ec6-9207-3114-878a-0bf174f571be",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "physicalPages" : {
+      "internal" : [
+        277,
+        34
+      ]
+    },
+    "cpuTime" : 8.9543440000000007,
+    "killDelta" : 35196,
+    "idleDelta" : 9614785264,
+    "coalition" : 28,
+    "uuid" : "df70f68d-babb-3947-9385-e5bf7af592c3",
+    "name" : "UARPUpdaterServiceHID",
+    "lifetimeMax" : 320,
+    "freeze_skip_reason:" : "none",
+    "fds" : 25,
+    "purgeable" : 0,
+    "csFlags" : 570434305,
+    "priority" : 0,
+    "reason" : "per-process-limit",
+    "csTrustLevel" : 10,
+    "rpages" : 320,
+    "age" : 31439258509,
+    "genCount" : 0,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "mem_regions" : 86,
+    "pid" : 2821
+  },
+  {
+    "rpages" : 74,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 449372827,
+    "priority" : 0,
+    "age" : 1359227122955,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 360,
+    "csTrustLevel" : 10,
+    "cpuTime" : 15.136113,
+    "physicalPages" : {
+      "internal" : [
+        51,
+        18
+      ]
+    },
+    "mem_regions" : 37,
+    "name" : "adid",
+    "lifetimeMax" : 207,
+    "pid" : 220,
+    "uuid" : "7fe30a1c-9990-3223-8260-0132460b774b",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 106,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11447747825,
+    "priority" : 0,
+    "age" : 540484652132,
+    "csFlags" : 570499841,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 238,
+    "csTrustLevel" : 10,
+    "cpuTime" : 4.3452640000000002,
+    "physicalPages" : {
+      "internal" : [
+        81,
+        19
+      ]
+    },
+    "mem_regions" : 39,
+    "name" : "ctkd",
+    "lifetimeMax" : 149,
+    "pid" : 1383,
+    "uuid" : "0d8d117b-a3cb-3f39-8ee0-7d9fe8941a30",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 216,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 448786805,
+    "priority" : 0,
+    "age" : 1359442247219,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 336,
+    "csTrustLevel" : 10,
+    "cpuTime" : 35.811911000000002,
+    "physicalPages" : {
+      "internal" : [
+        141,
+        68
+      ]
+    },
+    "mem_regions" : 59,
+    "name" : "akd",
+    "lifetimeMax" : 252,
+    "pid" : 207,
+    "uuid" : "d713a7ad-d1eb-3adf-9d24-035b3b883ddd",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 594,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 2682654580,
+    "priority" : 0,
+    "age" : 1359954599477,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 72,
+    "csTrustLevel" : 10,
+    "cpuTime" : 115.209357,
+    "physicalPages" : {
+      "internal" : [
+        316,
+        256
+      ]
+    },
+    "mem_regions" : 135,
+    "name" : "passd",
+    "lifetimeMax" : 1114,
+    "pid" : 66,
+    "uuid" : "9cfbe5c5-0bb0-3822-ba30-5783abc0ff86",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 233,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11639560299,
+    "priority" : 0,
+    "age" : 1359703493639,
+    "csFlags" : 570499841,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 278,
+    "csTrustLevel" : 10,
+    "cpuTime" : 11.516,
+    "physicalPages" : {
+      "internal" : [
+        125,
+        105
+      ]
+    },
+    "mem_regions" : 110,
+    "name" : "liveactivitiesd",
+    "lifetimeMax" : 281,
+    "pid" : 174,
+    "uuid" : "f02ae849-b96c-3112-86ec-3ccdcb964b51",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 221,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 126941846,
+    "priority" : 0,
+    "age" : 774221458528,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 158,
+    "csTrustLevel" : 10,
+    "cpuTime" : 49.397894999999998,
+    "physicalPages" : {
+      "internal" : [
+        114,
+        100
+      ]
+    },
+    "mem_regions" : 51,
+    "name" : "PowerUIAgent",
+    "lifetimeMax" : 266,
+    "pid" : 1004,
+    "uuid" : "6a45715d-eb29-37b0-9df3-f13380ee2b47",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 104,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 67774076,
+    "priority" : 0,
+    "age" : 1338093505587,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 582,
+    "csTrustLevel" : 10,
+    "cpuTime" : 31.118320000000001,
+    "physicalPages" : {
+      "internal" : [
+        84,
+        14
+      ]
+    },
+    "mem_regions" : 43,
+    "name" : "sensorkitd",
+    "lifetimeMax" : 119,
+    "pid" : 395,
+    "uuid" : "9abda3b3-23e9-3011-b5fc-52a1198b3fcc",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 534,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 10219869771,
+    "priority" : 0,
+    "age" : 70042006954,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.8124910000000001,
+    "physicalPages" : {
+      "internal" : [
+        380,
+        143
+      ]
+    },
+    "mem_regions" : 181,
+    "name" : "NanoWeatherWidgetsExtension",
+    "lifetimeMax" : 564,
+    "pid" : 2613,
+    "uuid" : "a245e006-1af6-38cc-9b0f-61fce0aa2b99",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 104,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11399919449,
+    "priority" : 0,
+    "age" : 540482695245,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 48,
+    "csTrustLevel" : 10,
+    "cpuTime" : 2.2221540000000002,
+    "physicalPages" : {
+      "internal" : [
+        51,
+        47
+      ]
+    },
+    "mem_regions" : 64,
+    "name" : "coreauthd",
+    "lifetimeMax" : 113,
+    "pid" : 1384,
+    "uuid" : "52fae9c8-f964-37ed-b230-c1290bfefd58",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 190,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11755275280,
+    "priority" : 0,
+    "age" : 64590587006,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 80,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.86326899999999995,
+    "physicalPages" : {
+      "internal" : [
+        23,
+        159
+      ]
+    },
+    "mem_regions" : 60,
+    "name" : "axassetsd",
+    "lifetimeMax" : 217,
+    "pid" : 2662,
+    "uuid" : "d5199cc0-1d06-35cb-8324-ab2160d43e6f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 102,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11769595748,
+    "priority" : 0,
+    "age" : 16625146655,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 334,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.33212199999999997,
+    "physicalPages" : {
+      "internal" : [
+        23,
+        73
+      ]
+    },
+    "mem_regions" : 48,
+    "name" : "SetStoreUpdateService",
+    "lifetimeMax" : 113,
+    "pid" : 2856,
+    "uuid" : "ea723cae-8edc-3e31-8adf-633e4fd71e96",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 320,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 11720969154,
+    "priority" : 0,
+    "age" : 530018243682,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 334,
+    "csTrustLevel" : 10,
+    "cpuTime" : 53.926651999999997,
+    "physicalPages" : {
+      "internal" : [
+        124,
+        188
+      ]
+    },
+    "mem_regions" : 69,
+    "name" : "siriknowledged",
+    "lifetimeMax" : 569,
+    "pid" : 1434,
+    "uuid" : "ddcd10ac-9ce5-33fa-b48e-13eb772e1626",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 201,
+    "states" : [
+      "daemon",
+      "idle"
+    ],
+    "idleDelta" : 37778918,
+    "priority" : 0,
+    "age" : 754779776,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 432,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.71630799999999994,
+    "physicalPages" : {
+      "internal" : [
+        132,
+        61
+      ]
+    },
+    "mem_regions" : 65,
+    "name" : "mapssyncd",
+    "lifetimeMax" : 253,
+    "pid" : 2889,
+    "uuid" : "5538cc37-c438-3cf7-8816-3ebf78b3cbdf",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 640,
+    "states" : [
+      "suspended"
+    ],
+    "idleDelta" : 10365974545,
+    "priority" : 0,
+    "age" : 69800263475,
+    "csFlags" : 570450689,
+    "purgeable" : 40,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 7,
+    "cpuTime" : 12.738025,
+    "physicalPages" : {
+      "internal" : [
+        573,
+        97
+      ]
+    },
+    "mem_regions" : 165,
+    "name" : "WatchWidgetExtension",
+    "lifetimeMax" : 731,
+    "pid" : 2627,
+    "uuid" : "c18c519c-874e-33de-91f1-b7901fb96709",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 362,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 67673285,
+    "priority" : 10,
+    "age" : 540481851609,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 458,
+    "csTrustLevel" : 10,
+    "cpuTime" : 19.698640999999999,
+    "physicalPages" : {
+      "internal" : [
+        194,
+        163
+      ]
+    },
+    "mem_regions" : 119,
+    "name" : "nanoweatherd",
+    "lifetimeMax" : 430,
+    "pid" : 1386,
+    "uuid" : "0a916941-53df-3232-994b-cf01f2f5bc64",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 102,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 250861363,
+    "priority" : 10,
+    "age" : 1358999835827,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 75.305178999999995,
+    "physicalPages" : {
+      "internal" : [
+        78,
+        16
+      ]
+    },
+    "mem_regions" : 43,
+    "name" : "extensionkitservice",
+    "lifetimeMax" : 133,
+    "pid" : 231,
+    "uuid" : "b1baa022-7be5-3b47-939d-30c1b45d9967",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 62,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 10,
+    "age" : 1391480047,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 756,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.023283999999999999,
+    "physicalPages" : {
+      "internal" : [
+        36,
+        22
+      ]
+    },
+    "mem_regions" : 35,
+    "name" : "notification_proxy",
+    "lifetimeMax" : 66,
+    "pid" : 2881,
+    "uuid" : "a8d2379c-66c7-380a-8c75-e097e20ab264",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 781,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 66214641,
+    "priority" : 10,
+    "age" : 71482448077,
+    "csFlags" : 570434305,
+    "purgeable" : 112,
+    "fds" : 100,
+    "coalition" : 92,
+    "csTrustLevel" : 10,
+    "cpuTime" : 36.616295999999998,
+    "physicalPages" : {
+      "internal" : [
+        623,
+        320
+      ]
+    },
+    "mem_regions" : 305,
+    "name" : "healthd",
+    "lifetimeMax" : 1010,
+    "pid" : 2520,
+    "uuid" : "755f55cd-1099-344e-b21e-a4fb735a2b20",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 1606,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 18232235,
+    "priority" : 10,
+    "age" : 1359419259365,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 338,
+    "csTrustLevel" : 10,
+    "cpuTime" : 476.20651099999998,
+    "physicalPages" : {
+      "internal" : [
+        762,
+        842
+      ]
+    },
+    "mem_regions" : 235,
+    "name" : "chronod",
+    "lifetimeMax" : 1920,
+    "pid" : 208,
+    "uuid" : "0637416f-ce51-358e-ad1e-a633e5e1e7f3",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 185,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 10,
+    "age" : 1399522394,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 168,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.22278000000000001,
+    "physicalPages" : {
+      "internal" : [
+        66,
+        110
+      ]
+    },
+    "mem_regions" : 184,
+    "name" : "lockdownd.watch",
+    "lifetimeMax" : 190,
+    "pid" : 2879,
+    "uuid" : "9e5f4027-9d94-37ae-8e71-ebc850d08a8f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 169,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 9669646860,
+    "priority" : 10,
+    "age" : 1359862446111,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 198,
+    "csTrustLevel" : 10,
+    "cpuTime" : 33.967708999999999,
+    "physicalPages" : {
+      "internal" : [
+        102,
+        60
+      ]
+    },
+    "mem_regions" : 71,
+    "name" : "audioanalyticsd",
+    "lifetimeMax" : 180,
+    "pid" : 132,
+    "uuid" : "76f76c86-00b9-3696-a188-13b8ab2d6a43",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 161,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 12729192,
+    "priority" : 10,
+    "age" : 707358951855,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 140,
+    "csTrustLevel" : 10,
+    "cpuTime" : 15.884353000000001,
+    "physicalPages" : {
+      "internal" : [
+        89,
+        65
+      ]
+    },
+    "mem_regions" : 50,
+    "name" : "safetyalertsd",
+    "lifetimeMax" : 170,
+    "pid" : 1105,
+    "uuid" : "fb1904fd-d826-37ff-ad74-7e02eed16dea",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 179,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 237280928,
+    "priority" : 10,
+    "age" : 64590874700,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 280,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.511428,
+    "physicalPages" : {
+      "internal" : [
+        106,
+        66
+      ]
+    },
+    "mem_regions" : 46,
+    "name" : "fmflocatord",
+    "lifetimeMax" : 193,
+    "pid" : 2659,
+    "uuid" : "671fdc5d-8a18-3a85-b073-38e800d6283b",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 340,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 282917333,
+    "priority" : 10,
+    "age" : 726601262456,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 366,
+    "csTrustLevel" : 10,
+    "cpuTime" : 17.765559,
+    "physicalPages" : {
+      "internal" : [
+        185,
+        203
+      ]
+    },
+    "mem_regions" : 81,
+    "name" : "appstored",
+    "lifetimeMax" : 419,
+    "pid" : 1057,
+    "uuid" : "9b375a92-ea03-3f94-96c9-5223c07c2334",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 174,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 12619178486,
+    "priority" : 10,
+    "age" : 81676408147,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 282,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.591673,
+    "physicalPages" : {
+      "internal" : [
+        79,
+        87
+      ]
+    },
+    "mem_regions" : 52,
+    "name" : "findmydeviced",
+    "lifetimeMax" : 187,
+    "pid" : 2467,
+    "uuid" : "d30eaaf4-15c8-32f7-883b-e47e7cded822",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 167,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 21514521210,
+    "priority" : 10,
+    "age" : 75711328890,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 422,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.86540600000000001,
+    "physicalPages" : {
+      "internal" : [
+        92,
+        68
+      ]
+    },
+    "mem_regions" : 68,
+    "name" : "seserviced",
+    "lifetimeMax" : 196,
+    "pid" : 2497,
+    "uuid" : "6c7a365d-a7ae-3f64-8cfe-a279b7dba8e6",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 251,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 1894706,
+    "priority" : 10,
+    "age" : 1359953864079,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 106,
+    "csTrustLevel" : 10,
+    "cpuTime" : 158.18022099999999,
+    "physicalPages" : {
+      "internal" : [
+        149,
+        94
+      ]
+    },
+    "mem_regions" : 77,
+    "name" : "biomed",
+    "lifetimeMax" : 285,
+    "pid" : 83,
+    "uuid" : "43b8d148-aa77-359e-b388-3162dc937297",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 486,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 5013266475,
+    "priority" : 10,
+    "age" : 1359793275884,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 228,
+    "csTrustLevel" : 10,
+    "cpuTime" : 52.214078999999998,
+    "physicalPages" : {
+      "internal" : [
+        225,
+        253
+      ]
+    },
+    "mem_regions" : 181,
+    "name" : "searchpartyd",
+    "lifetimeMax" : 755,
+    "pid" : 148,
+    "uuid" : "e09fb333-fb35-33dc-bdf0-a04c07b9c847",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 166,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 235767636,
+    "priority" : 10,
+    "age" : 1359907052136,
+    "csFlags" : 570434305,
+    "purgeable" : 32,
+    "fds" : 25,
+    "coalition" : 174,
+    "csTrustLevel" : 10,
+    "cpuTime" : 125.18029300000001,
+    "physicalPages" : {
+      "internal" : [
+        141,
+        51
+      ]
+    },
+    "mem_regions" : 81,
+    "name" : "trustd",
+    "lifetimeMax" : 227,
+    "pid" : 117,
+    "uuid" : "1192910e-bfcf-3728-931a-15a41bd29d68",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 420,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 351789648,
+    "priority" : 10,
+    "age" : 376274982107,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 328,
+    "csTrustLevel" : 10,
+    "cpuTime" : 18.431611,
+    "physicalPages" : {
+      "internal" : [
+        322,
+        128
+      ]
+    },
+    "mem_regions" : 87,
+    "name" : "itunescloudd",
+    "lifetimeMax" : 515,
+    "pid" : 1849,
+    "uuid" : "e30c0785-fb20-3e06-b8bf-7a9670c8d885",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 757,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 188180587,
+    "priority" : 10,
+    "age" : 81675269735,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 292,
+    "csTrustLevel" : 10,
+    "cpuTime" : 43.227366000000004,
+    "physicalPages" : {
+      "internal" : [
+        248,
+        612
+      ]
+    },
+    "mem_regions" : 189,
+    "name" : "fitcored",
+    "lifetimeMax" : 1381,
+    "pid" : 2469,
+    "uuid" : "3c3c2f56-6940-3036-a914-91af8cfb7bbd",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 940,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 322120218,
+    "priority" : 10,
+    "age" : 1359585645600,
+    "csFlags" : 570434305,
+    "purgeable" : 7,
+    "fds" : 50,
+    "coalition" : 304,
+    "csTrustLevel" : 10,
+    "cpuTime" : 62.735435000000003,
+    "physicalPages" : {
+      "internal" : [
+        295,
+        654
+      ]
+    },
+    "mem_regions" : 235,
+    "name" : "homed",
+    "lifetimeMax" : 978,
+    "pid" : 189,
+    "uuid" : "94ed0370-ac45-3139-86a7-7547b997306f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 166,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 10,
+    "age" : 30691787,
+    "purgeable" : 2,
+    "fds" : 25,
+    "coalition" : 262,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.20616699999999999,
+    "physicalPages" : {
+      "internal" : [
+        163,
+        0
+      ]
+    },
+    "mem_regions" : 68,
+    "name" : "biomesyncd",
+    "lifetimeMax" : 166,
+    "pid" : 2895,
+    "uuid" : "067ba340-d460-3b61-8941-c6f83ae6c3fd",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 336,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 264890701,
+    "priority" : 10,
+    "age" : 1359923228276,
+    "csFlags" : 570434305,
+    "purgeable" : 16,
+    "fds" : 25,
+    "coalition" : 160,
+    "csTrustLevel" : 10,
+    "cpuTime" : 209.36049199999999,
+    "physicalPages" : {
+      "internal" : [
+        249,
+        170
+      ]
+    },
+    "mem_regions" : 129,
+    "name" : "securityd",
+    "lifetimeMax" : 451,
+    "pid" : 110,
+    "uuid" : "06347d13-f207-3882-b477-aeead604ffaf",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 378,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 2984372907,
+    "priority" : 10,
+    "age" : 117179244090,
+    "csFlags" : 570434305,
+    "purgeable" : 8,
+    "fds" : 25,
+    "coalition" : 170,
+    "csTrustLevel" : 10,
+    "cpuTime" : 67.573605000000001,
+    "physicalPages" : {
+      "internal" : [
+        247,
+        146
+      ]
+    },
+    "mem_regions" : 92,
+    "name" : "mobileassetd",
+    "lifetimeMax" : 1016,
+    "pid" : 2340,
+    "uuid" : "c2e2d07f-5cad-3807-ba51-6d9ddeafd576",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 165,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 9228206299,
+    "priority" : 10,
+    "age" : 31458972529,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 28,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.9335329999999999,
+    "physicalPages" : {
+      "internal" : [
+        95,
+        64
+      ]
+    },
+    "mem_regions" : 63,
+    "name" : "accessoryupdaterd",
+    "lifetimeMax" : 168,
+    "pid" : 2820,
+    "uuid" : "99c2920f-a59c-3189-af1f-37b2ff29f117",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 95,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 11576627482,
+    "priority" : 10,
+    "age" : 16732220538,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 928,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.81621500000000002,
+    "physicalPages" : {
+      "internal" : [
+        74,
+        15
+      ]
+    },
+    "mem_regions" : 42,
+    "name" : "swcd",
+    "lifetimeMax" : 105,
+    "pid" : 2847,
+    "uuid" : "8206b35e-2fd5-335f-a4ef-9b890b239058",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 88,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 15,
+    "age" : 777272045,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 596,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.091060000000000002,
+    "physicalPages" : {
+      "internal" : [
+        5,
+        77
+      ]
+    },
+    "mem_regions" : 58,
+    "name" : "corespotlightd",
+    "lifetimeMax" : 92,
+    "pid" : 2886,
+    "uuid" : "acda5ade-d5de-3c88-8a7b-550f5d2dab20",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 257,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 15,
+    "age" : 701657645,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 352,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.369562,
+    "physicalPages" : {
+      "internal" : [
+        208,
+        46
+      ]
+    },
+    "mem_regions" : 107,
+    "name" : "calaccessd",
+    "lifetimeMax" : 297,
+    "pid" : 2891,
+    "uuid" : "c6855fed-b3ce-3691-8532-d1e6c0ebab5a",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 168,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 10901559909,
+    "priority" : 15,
+    "age" : 16732469542,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 416,
+    "csTrustLevel" : 10,
+    "cpuTime" : 2.0455909999999999,
+    "physicalPages" : {
+      "internal" : [
+        126,
+        35
+      ]
+    },
+    "mem_regions" : 39,
+    "name" : "appconduitd",
+    "lifetimeMax" : 194,
+    "pid" : 2846,
+    "uuid" : "7bc5067e-0616-30bd-8c35-6ac2efd2cd4a",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 918,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 9111916572,
+    "priority" : 15,
+    "age" : 1359954212623,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 90,
+    "csTrustLevel" : 10,
+    "cpuTime" : 17.172225000000001,
+    "physicalPages" : {
+      "internal" : [
+        351,
+        554
+      ]
+    },
+    "mem_regions" : 573,
+    "name" : "nanotimekitd",
+    "lifetimeMax" : 1103,
+    "pid" : 75,
+    "uuid" : "b4234b4c-f378-3369-9177-7de8757f1171",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 297,
+    "states" : [
+      "suspended",
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 30,
+    "age" : 1355498643737,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 496,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.33096100000000001,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        286
+      ],
+      "frozen_to_swap_pages" : 40
+    },
+    "mem_regions" : 118,
+    "name" : "Urchin",
+    "lifetimeMax" : 297,
+    "pid" : 329,
+    "uuid" : "11d042d7-215c-3c82-89b6-60d135359a9d",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 319,
+    "states" : [
+      "suspended",
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 30,
+    "age" : 1355375532657,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 498,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.31667400000000001,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        309
+      ],
+      "frozen_to_swap_pages" : 103
+    },
+    "mem_regions" : 106,
+    "name" : "NanoWeather",
+    "lifetimeMax" : 319,
+    "pid" : 330,
+    "uuid" : "edcd3cf4-addb-3dae-a985-3c0ccd297371",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 317,
+    "states" : [
+      "suspended",
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 30,
+    "age" : 1354093270630,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 532,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.23247399999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        306
+      ],
+      "frozen_to_swap_pages" : 91
+    },
+    "mem_regions" : 95,
+    "name" : "NanoHealthBalance",
+    "lifetimeMax" : 317,
+    "pid" : 362,
+    "uuid" : "86a9eb26-3fb9-34fb-99a4-d43e2afd53e8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 244,
+    "states" : [
+      "suspended",
+      "active"
+    ],
+    "idleDelta" : 47671286239,
+    "priority" : 30,
+    "age" : 1355687060258,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 489,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.22246199999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        232
+      ],
+      "frozen_to_swap_pages" : 70
+    },
+    "mem_regions" : 117,
+    "name" : "QuickboardViewService",
+    "lifetimeMax" : 244,
+    "pid" : 323,
+    "uuid" : "8f69faae-4729-36d2-9187-4d1d4b504e32",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 983,
+    "states" : [
+      "suspended",
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 30,
+    "age" : 1354859941465,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 510,
+    "csTrustLevel" : 10,
+    "cpuTime" : 7.0661680000000002,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        1012
+      ],
+      "frozen_to_swap_pages" : 646
+    },
+    "mem_regions" : 229,
+    "name" : "NanoCalendar",
+    "lifetimeMax" : 1182,
+    "pid" : 341,
+    "uuid" : "87afb545-4098-33f3-a08e-2ada0ce4ea2c",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 1903,
+    "states" : [
+      "suspended",
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 30,
+    "age" : 1355634148468,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 493,
+    "csTrustLevel" : 10,
+    "cpuTime" : 18.977366,
+    "physicalPages" : {
+      "internal" : [
+        9,
+        1627
+      ],
+      "frozen_to_swap_pages" : 1102
+    },
+    "mem_regions" : 357,
+    "name" : "ActivityMonitorApp",
+    "lifetimeMax" : 2747,
+    "pid" : 325,
+    "uuid" : "c1db9387-048e-35e8-bef4-1747c03ef729",
+    "freeze_skip_reason:" : "excess-shared-memory"
+  },
+  {
+    "rpages" : 545,
+    "states" : [
+      "suspended",
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 30,
+    "age" : 12834843872,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1437,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.72448900000000005,
+    "physicalPages" : {
+      "internal" : [
+        7,
+        507
+      ],
+      "frozen_to_swap_pages" : 379
+    },
+    "mem_regions" : 158,
+    "name" : "SessionTrackerApp",
+    "lifetimeMax" : 806,
+    "pid" : 2866,
+    "uuid" : "8cd15756-7320-3cbc-8d40-5839251743ed",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 215,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 30,
+    "age" : 694376000,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 580,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.23904600000000001,
+    "physicalPages" : {
+      "internal" : [
+        150,
+        59
+      ]
+    },
+    "mem_regions" : 74,
+    "name" : "AccessibilityUIServer",
+    "lifetimeMax" : 227,
+    "pid" : 2892,
+    "uuid" : "47ef7833-de90-3b83-b5a8-575dce5528fe",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 284,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359771673462,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 254,
+    "csTrustLevel" : 10,
+    "cpuTime" : 13.207731000000001,
+    "physicalPages" : {
+      "internal" : [
+        117,
+        214
+      ]
+    },
+    "mem_regions" : 84,
+    "name" : "StatusKitAgent",
+    "lifetimeMax" : 329,
+    "pid" : 161,
+    "uuid" : "5b7b904a-1344-383e-b1c8-b2dbbae36224",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 100,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359753844516,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 260,
+    "csTrustLevel" : 10,
+    "cpuTime" : 11.96279,
+    "physicalPages" : {
+      "internal" : [
+        68,
+        27
+      ]
+    },
+    "mem_regions" : 38,
+    "name" : "IDSCredentialsAgent",
+    "lifetimeMax" : 109,
+    "pid" : 164,
+    "uuid" : "7a3e9fcd-b655-3a1a-ad29-75b1ee9476d4",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 383,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359854003557,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 204,
+    "csTrustLevel" : 10,
+    "cpuTime" : 87.497594000000007,
+    "physicalPages" : {
+      "internal" : [
+        195,
+        180
+      ]
+    },
+    "mem_regions" : 91,
+    "name" : "corespeechd",
+    "lifetimeMax" : 404,
+    "pid" : 135,
+    "uuid" : "5136b35b-dd63-3ef0-9b64-8ec3438f2996",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 106,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359531826750,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 316,
+    "csTrustLevel" : 10,
+    "cpuTime" : 20.102606999999999,
+    "physicalPages" : {
+      "internal" : [
+        73,
+        27
+      ]
+    },
+    "mem_regions" : 38,
+    "name" : "useractivityd",
+    "lifetimeMax" : 122,
+    "pid" : 197,
+    "uuid" : "abfbadd1-5d88-3bf8-9c74-3e3c6954c263",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 92,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359954729506,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 66,
+    "csTrustLevel" : 10,
+    "cpuTime" : 2.532724,
+    "physicalPages" : {
+      "internal" : [
+        28,
+        57
+      ]
+    },
+    "mem_regions" : 42,
+    "name" : "aonsensed",
+    "lifetimeMax" : 95,
+    "pid" : 63,
+    "uuid" : "3ded741f-65b0-3312-9a39-d344d142a92e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 125,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1358872236148,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 389,
+    "csTrustLevel" : 10,
+    "cpuTime" : 17.136973000000001,
+    "physicalPages" : {
+      "internal" : [
+        67,
+        51
+      ]
+    },
+    "mem_regions" : 52,
+    "name" : "heartratecoordinatord",
+    "lifetimeMax" : 136,
+    "pid" : 241,
+    "uuid" : "016b73d3-9151-354e-9749-fdef1ecc5d47",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 204,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 7553087,
+    "priority" : 40,
+    "age" : 1359117605905,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 372,
+    "csTrustLevel" : 10,
+    "cpuTime" : 58.344859,
+    "physicalPages" : {
+      "internal" : [
+        128,
+        69
+      ]
+    },
+    "mem_regions" : 50,
+    "name" : "heard",
+    "lifetimeMax" : 217,
+    "pid" : 228,
+    "uuid" : "c9e5056d-cb89-3e92-8ba2-9eb7105b24fb",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 386,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359760974634,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 258,
+    "csTrustLevel" : 10,
+    "cpuTime" : 364.50853599999999,
+    "physicalPages" : {
+      "internal" : [
+        277,
+        103
+      ]
+    },
+    "mem_regions" : 74,
+    "name" : "nsurlsessiond",
+    "lifetimeMax" : 678,
+    "pid" : 163,
+    "uuid" : "09ad8470-a2e5-38f1-896c-55a62a0a9d21",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 182,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1348205532998,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 570,
+    "csTrustLevel" : 10,
+    "cpuTime" : 42.256917999999999,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        171
+      ]
+    },
+    "mem_regions" : 52,
+    "name" : "intentrecommendd",
+    "lifetimeMax" : 384,
+    "pid" : 389,
+    "uuid" : "28d23a50-2cd7-35c7-a9f4-2487cd0cb8fa",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 154,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 68999291949,
+    "priority" : 40,
+    "age" : 1359850606561,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 148,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.205926,
+    "physicalPages" : {
+      "internal" : [
+        3,
+        153
+      ]
+    },
+    "mem_regions" : 82,
+    "name" : "AudioConverterService",
+    "lifetimeMax" : 157,
+    "pid" : 136,
+    "uuid" : "04084fc4-85cd-3bb9-b315-8f06a53604f5",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 734,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 9436822,
+    "priority" : 40,
+    "age" : 1359481784408,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 330,
+    "csTrustLevel" : 10,
+    "cpuTime" : 357.36219899999998,
+    "physicalPages" : {
+      "internal" : [
+        294,
+        432
+      ]
+    },
+    "mem_regions" : 182,
+    "name" : "assistant_service",
+    "lifetimeMax" : 835,
+    "pid" : 204,
+    "uuid" : "700a1775-3e5c-3ab1-87cb-2036e0144ec9",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 78,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 212403740610,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1226,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.322189,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        68
+      ]
+    },
+    "mem_regions" : 41,
+    "name" : "diskarbitrationd",
+    "lifetimeMax" : 83,
+    "pid" : 2096,
+    "uuid" : "b138f14c-7059-3fbf-843e-c37ceb81b441",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 109,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 197799609,
+    "priority" : 40,
+    "age" : 1359368839190,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 344,
+    "csTrustLevel" : 10,
+    "cpuTime" : 5.3375690000000002,
+    "physicalPages" : {
+      "internal" : [
+        58,
+        44
+      ]
+    },
+    "mem_regions" : 41,
+    "name" : "magicswitchd",
+    "lifetimeMax" : 114,
+    "pid" : 211,
+    "uuid" : "3132bdea-d284-38fd-b0f2-1874cf1e80a7",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 172,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 38903627233,
+    "priority" : 40,
+    "age" : 118347948855,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1228,
+    "csTrustLevel" : 9,
+    "cpuTime" : 2.5304359999999999,
+    "physicalPages" : {
+      "internal" : [
+        88,
+        79
+      ]
+    },
+    "mem_regions" : 74,
+    "name" : "dtdeviceinfod",
+    "lifetimeMax" : 179,
+    "pid" : 2303,
+    "uuid" : "a55f0080-5375-3ba1-aad4-8fb0e9a15fb0",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 216,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359796838385,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 224,
+    "csTrustLevel" : 10,
+    "cpuTime" : 33.497528000000003,
+    "physicalPages" : {
+      "internal" : [
+        132,
+        77
+      ]
+    },
+    "mem_regions" : 87,
+    "name" : "wirelessinsightsd",
+    "lifetimeMax" : 226,
+    "pid" : 146,
+    "uuid" : "30a9ea11-ef1c-3d66-87c3-380d90ac68bb",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 93,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1356353933764,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 469,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.32691500000000001,
+    "physicalPages" : {
+      "internal" : [
+        61,
+        27
+      ]
+    },
+    "mem_regions" : 40,
+    "name" : "CMFSyncAgent",
+    "lifetimeMax" : 99,
+    "pid" : 308,
+    "uuid" : "527b1ba3-8d76-3739-9160-1b58afe14b9c",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 116,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1087315617071,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 700,
+    "csTrustLevel" : 10,
+    "cpuTime" : 2.7060300000000002,
+    "physicalPages" : {
+      "internal" : [
+        58,
+        53
+      ]
+    },
+    "mem_regions" : 77,
+    "name" : "videocodecd",
+    "lifetimeMax" : 870,
+    "pid" : 628,
+    "uuid" : "761f2612-b010-3706-993e-3cc528457581",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 853,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 29586280,
+    "priority" : 40,
+    "age" : 1359955254221,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 42,
+    "csTrustLevel" : 10,
+    "cpuTime" : 708.10772999999995,
+    "physicalPages" : {
+      "internal" : [
+        555,
+        315
+      ]
+    },
+    "mem_regions" : 163,
+    "name" : "routined",
+    "lifetimeMax" : 998,
+    "pid" : 51,
+    "uuid" : "b8ae42c4-b31f-3de0-82b7-446b85b8c4cb",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 295,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 19044980,
+    "priority" : 40,
+    "age" : 1359793810166,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 226,
+    "csTrustLevel" : 10,
+    "cpuTime" : 49.508172999999999,
+    "physicalPages" : {
+      "internal" : [
+        187,
+        102
+      ]
+    },
+    "mem_regions" : 89,
+    "name" : "networkserviceproxy",
+    "lifetimeMax" : 364,
+    "pid" : 147,
+    "uuid" : "3473ce1e-bcae-31bc-8055-7b5dde279af2",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 1248,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 122694143,
+    "priority" : 40,
+    "age" : 1359954772282,
+    "csFlags" : 570434305,
+    "purgeable" : 7,
+    "fds" : 100,
+    "coalition" : 64,
+    "csTrustLevel" : 10,
+    "cpuTime" : 113.902192,
+    "physicalPages" : {
+      "internal" : [
+        310,
+        933
+      ]
+    },
+    "mem_regions" : 242,
+    "name" : "assistantd",
+    "lifetimeMax" : 1843,
+    "pid" : 62,
+    "uuid" : "3630a8df-7fef-3e86-8c91-f993df7e488c",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 495,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359955851446,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 14,
+    "csTrustLevel" : 10,
+    "cpuTime" : 105.392239,
+    "physicalPages" : {
+      "internal" : [
+        287,
+        192
+      ]
+    },
+    "mem_regions" : 260,
+    "name" : "CommCenter",
+    "lifetimeMax" : 1388,
+    "pid" : 37,
+    "uuid" : "e6a18285-202c-322f-b215-884b57bf0ebf",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 379,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359955898153,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 12,
+    "csTrustLevel" : 10,
+    "cpuTime" : 401.36064099999999,
+    "physicalPages" : {
+      "internal" : [
+        308,
+        64
+      ]
+    },
+    "mem_regions" : 79,
+    "name" : "dasd",
+    "lifetimeMax" : 424,
+    "pid" : 35,
+    "uuid" : "761e50c7-0574-32ae-a62c-18489e7521e8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 286,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359953385209,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 128,
+    "csTrustLevel" : 10,
+    "cpuTime" : 149.85371599999999,
+    "physicalPages" : {
+      "internal" : [
+        193,
+        85
+      ]
+    },
+    "mem_regions" : 92,
+    "name" : "contextstored",
+    "lifetimeMax" : 310,
+    "pid" : 94,
+    "uuid" : "c6efe6a3-73c7-380c-9e4b-574139192c61",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 236,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359955683481,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 22,
+    "csTrustLevel" : 10,
+    "cpuTime" : 125.129431,
+    "physicalPages" : {
+      "internal" : [
+        129,
+        97
+      ]
+    },
+    "mem_regions" : 112,
+    "name" : "WirelessRadioManagerd",
+    "lifetimeMax" : 249,
+    "pid" : 41,
+    "uuid" : "5cd38e8a-0be7-358b-a6d0-1cbce5d25953",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 276,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 40,
+    "age" : 1359953029974,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 144,
+    "csTrustLevel" : 10,
+    "cpuTime" : 128.90802600000001,
+    "physicalPages" : {
+      "internal" : [
+        193,
+        78
+      ]
+    },
+    "mem_regions" : 59,
+    "name" : "healthlited",
+    "lifetimeMax" : 347,
+    "pid" : 102,
+    "uuid" : "a59d8696-fe22-3476-991f-d4dacbec346c",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 75,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 70,
+    "age" : 1359954514480,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 76,
+    "csTrustLevel" : 10,
+    "cpuTime" : 1.958766,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        64
+      ]
+    },
+    "mem_regions" : 42,
+    "name" : "IOMFB_bics_daemon",
+    "lifetimeMax" : 219,
+    "pid" : 68,
+    "uuid" : "05a95b26-d6ca-3467-a2ec-40998cede91e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 710,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 80,
+    "age" : 1359709766793,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 274,
+    "csTrustLevel" : 10,
+    "cpuTime" : 275.23802799999999,
+    "physicalPages" : {
+      "internal" : [
+        478,
+        224
+      ]
+    },
+    "mem_regions" : 187,
+    "name" : "relevanced",
+    "lifetimeMax" : 765,
+    "pid" : 172,
+    "uuid" : "e76af819-2abf-3434-ad96-8db60051f2b8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 135,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 90,
+    "age" : 1359580168451,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 204,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.682141,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        123
+      ]
+    },
+    "mem_regions" : 46,
+    "name" : "localspeechrecognition",
+    "lifetimeMax" : 148,
+    "pid" : 190,
+    "uuid" : "6ca6d0db-9641-3b9f-91b9-53a2d4af94ed",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 181,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 90,
+    "age" : 62282008711,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1402,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.35243600000000003,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        170
+      ]
+    },
+    "mem_regions" : 71,
+    "name" : "kbd",
+    "lifetimeMax" : 195,
+    "pid" : 2680,
+    "uuid" : "253c278f-131c-30b8-a6c7-79f68a650f9f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 3238,
+    "states" : [
+      "active",
+      "frontmost"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 100,
+    "age" : 1359364492678,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 348,
+    "csTrustLevel" : 10,
+    "cpuTime" : 377.03012799999999,
+    "physicalPages" : {
+      "internal" : [
+        1458,
+        1611
+      ]
+    },
+    "mem_regions" : 1323,
+    "name" : "ClockFace",
+    "lifetimeMax" : 3558,
+    "pid" : 213,
+    "uuid" : "cd72423b-42fd-3d5b-9710-ef6f4d07efd0",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 1505,
+    "states" : [
+      "active",
+      "frontmost"
+    ],
+    "idleDelta" : 861101098,
+    "priority" : 100,
+    "age" : 1358974814294,
+    "csFlags" : 570434305,
+    "purgeable" : 22,
+    "fds" : 25,
+    "coalition" : 381,
+    "csTrustLevel" : 10,
+    "cpuTime" : 216.95198400000001,
+    "physicalPages" : {
+      "internal" : [
+        849,
+        397
+      ]
+    },
+    "mem_regions" : 373,
+    "name" : "WidgetRenderer_Default",
+    "lifetimeMax" : 2162,
+    "pid" : 234,
+    "uuid" : "0214a1cd-8b8a-31a7-919d-a477a4a8404c",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 120,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 2695737929,
+    "priority" : 100,
+    "age" : 1359786343692,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 232,
+    "csTrustLevel" : 10,
+    "cpuTime" : 8.5409050000000004,
+    "physicalPages" : {
+      "internal" : [
+        53,
+        61
+      ]
+    },
+    "mem_regions" : 41,
+    "name" : "gizmoappd",
+    "lifetimeMax" : 164,
+    "pid" : 150,
+    "uuid" : "00a140db-ac14-3116-a6e7-c4228af5941d",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 84,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 110,
+    "age" : 1347590714636,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 574,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.54443799999999998,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        74
+      ]
+    },
+    "mem_regions" : 36,
+    "name" : "companion_proxy",
+    "lifetimeMax" : 102,
+    "pid" : 391,
+    "uuid" : "58120060-34bb-3de6-bcce-f69fc79fa748",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 397,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 120,
+    "age" : 1359954816607,
+    "purgeable" : 0,
+    "fds" : 100,
+    "coalition" : 62,
+    "csTrustLevel" : 10,
+    "cpuTime" : 339.18559499999998,
+    "physicalPages" : {
+      "internal" : [
+        298,
+        241
+      ]
+    },
+    "mem_regions" : 451,
+    "name" : "bluetoothd",
+    "lifetimeMax" : 478,
+    "pid" : 61,
+    "uuid" : "1843ca73-659d-3fc6-a02e-f76f95474290",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 371,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 188295918,
+    "priority" : 120,
+    "age" : 1359679725726,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 290,
+    "csTrustLevel" : 10,
+    "cpuTime" : 27.721198000000001,
+    "physicalPages" : {
+      "internal" : [
+        9,
+        354
+      ]
+    },
+    "mem_regions" : 116,
+    "name" : "BTLEServer",
+    "lifetimeMax" : 587,
+    "pid" : 180,
+    "uuid" : "371c6b4e-de3b-3fbf-8202-c6f8284b71a7",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 97,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 120,
+    "age" : 1359856905539,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 202,
+    "csTrustLevel" : 10,
+    "cpuTime" : 15.024138000000001,
+    "physicalPages" : {
+      "internal" : [
+        68,
+        21
+      ]
+    },
+    "mem_regions" : 41,
+    "name" : "systemstatusd",
+    "lifetimeMax" : 106,
+    "pid" : 134,
+    "uuid" : "fec50134-fadc-3903-a503-f8bb3ae4606a",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 163,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359782111024,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 236,
+    "csTrustLevel" : 10,
+    "cpuTime" : 32.299441000000002,
+    "physicalPages" : {
+      "internal" : [
+        115,
+        41
+      ]
+    },
+    "mem_regions" : 53,
+    "name" : "terminusd",
+    "lifetimeMax" : 177,
+    "pid" : 152,
+    "uuid" : "27bf0585-8aa8-3bf5-9025-cf803af5dcd4",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 76,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359784815637,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 234,
+    "csTrustLevel" : 10,
+    "cpuTime" : 3.4748549999999998,
+    "physicalPages" : {
+      "internal" : [
+        44,
+        25
+      ]
+    },
+    "mem_regions" : 41,
+    "name" : "SCHelper",
+    "lifetimeMax" : 80,
+    "pid" : 151,
+    "uuid" : "6ffab917-20ca-35f6-b9e6-ea9f766d8fa9",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 248,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359955299110,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 40,
+    "csTrustLevel" : 10,
+    "cpuTime" : 53.275903999999997,
+    "physicalPages" : {
+      "internal" : [
+        189,
+        99
+      ]
+    },
+    "mem_regions" : 182,
+    "name" : "rapportd",
+    "lifetimeMax" : 262,
+    "pid" : 50,
+    "uuid" : "c15917c5-655c-32b4-972a-3de2ece9962b",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 152,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359954256232,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 88,
+    "csTrustLevel" : 10,
+    "cpuTime" : 9.5487490000000008,
+    "physicalPages" : {
+      "internal" : [
+        86,
+        61
+      ]
+    },
+    "mem_regions" : 87,
+    "name" : "nfcd",
+    "lifetimeMax" : 165,
+    "pid" : 74,
+    "uuid" : "953fe157-fbf2-306c-a6eb-1a3e59451dcb",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 204,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359775507913,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 246,
+    "csTrustLevel" : 10,
+    "cpuTime" : 167.50301999999999,
+    "physicalPages" : {
+      "internal" : [
+        150,
+        47
+      ]
+    },
+    "mem_regions" : 64,
+    "name" : "symptomsd",
+    "lifetimeMax" : 215,
+    "pid" : 157,
+    "uuid" : "58a3a4d7-e4cb-319b-9c74-7a388039c05c",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 400,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359953161497,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 138,
+    "csTrustLevel" : 10,
+    "cpuTime" : 820.27755300000001,
+    "physicalPages" : {
+      "internal" : [
+        283,
+        109
+      ]
+    },
+    "mem_regions" : 65,
+    "name" : "wifid",
+    "lifetimeMax" : 627,
+    "pid" : 99,
+    "uuid" : "f3b722e6-3f5a-35e8-9a10-73d1dff974d0",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 287,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 48916087,
+    "priority" : 140,
+    "age" : 1359954902047,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 58,
+    "csTrustLevel" : 10,
+    "cpuTime" : 89.158604999999994,
+    "physicalPages" : {
+      "internal" : [
+        161,
+        117
+      ]
+    },
+    "mem_regions" : 68,
+    "name" : "mediaremoted",
+    "lifetimeMax" : 414,
+    "pid" : 59,
+    "uuid" : "c467714a-7395-3e08-8a73-5e9ceae774ae",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 551,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359955385256,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 36,
+    "csTrustLevel" : 10,
+    "cpuTime" : 33.844247000000003,
+    "physicalPages" : {
+      "internal" : [
+        247,
+        294
+      ]
+    },
+    "mem_regions" : 152,
+    "name" : "imagent",
+    "lifetimeMax" : 599,
+    "pid" : 48,
+    "uuid" : "998bc1d9-171d-3164-9d34-381e697bd56d",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 1064,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 212406759808,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 1224,
+    "csTrustLevel" : 10,
+    "cpuTime" : 0.22511300000000001,
+    "physicalPages" : {
+      "internal" : [
+        4,
+        1054
+      ]
+    },
+    "mem_regions" : 43,
+    "name" : "diskimagesiod",
+    "lifetimeMax" : 1064,
+    "pid" : 2095,
+    "uuid" : "2bc95eb1-d58c-3af5-bcf0-598e85e7a8f8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 97,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 8420579281,
+    "priority" : 140,
+    "age" : 91055237166,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 324,
+    "csTrustLevel" : 10,
+    "cpuTime" : 2.0575009999999998,
+    "physicalPages" : {
+      "internal" : [
+        56,
+        34
+      ]
+    },
+    "mem_regions" : 52,
+    "name" : "accessoryd",
+    "lifetimeMax" : 113,
+    "pid" : 2406,
+    "uuid" : "bff9a0ae-fe2e-3931-8ab5-73fae3097a00",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 149,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 722141153098,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 395,
+    "csTrustLevel" : 10,
+    "cpuTime" : 18.390744000000002,
+    "physicalPages" : {
+      "internal" : [
+        9,
+        135
+      ]
+    },
+    "mem_regions" : 55,
+    "name" : "gpsd",
+    "lifetimeMax" : 255,
+    "pid" : 1064,
+    "uuid" : "de020244-5291-3008-823d-843d45e03f07",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 1020,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 722146051390,
+    "purgeable" : 8,
+    "fds" : 100,
+    "coalition" : 120,
+    "csTrustLevel" : 10,
+    "cpuTime" : 538.12094000000002,
+    "physicalPages" : {
+      "internal" : [
+        734,
+        309
+      ]
+    },
+    "mem_regions" : 217,
+    "name" : "locationd",
+    "lifetimeMax" : 1223,
+    "pid" : 1062,
+    "uuid" : "705ad44e-2236-35f7-8697-10f9d91fc360",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 315,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 10340535,
+    "priority" : 140,
+    "age" : 1359858157577,
+    "csFlags" : 570434305,
+    "purgeable" : 80,
+    "fds" : 25,
+    "coalition" : 200,
+    "csTrustLevel" : 10,
+    "cpuTime" : 611.76587300000006,
+    "physicalPages" : {
+      "internal" : [
+        269,
+        115
+      ]
+    },
+    "mem_regions" : 69,
+    "name" : "analyticsd",
+    "lifetimeMax" : 529,
+    "pid" : 133,
+    "uuid" : "bc376fec-8cbe-331f-8162-69e848a1dabc",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 504,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 10543462943,
+    "priority" : 140,
+    "age" : 376231507516,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 38,
+    "csTrustLevel" : 10,
+    "cpuTime" : 79.149636000000001,
+    "physicalPages" : {
+      "internal" : [
+        338,
+        217
+      ]
+    },
+    "mem_regions" : 127,
+    "name" : "atc",
+    "lifetimeMax" : 656,
+    "pid" : 1852,
+    "uuid" : "73a90cb0-6baa-3c90-a5e9-307070b43bf8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 910,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359935395623,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 148,
+    "csTrustLevel" : 10,
+    "cpuTime" : 256.90095500000001,
+    "physicalPages" : {
+      "internal" : [
+        476,
+        350
+      ]
+    },
+    "mem_regions" : 297,
+    "name" : "audiomxd",
+    "lifetimeMax" : 1048,
+    "pid" : 104,
+    "uuid" : "792adaaa-7d4c-3213-96c1-2ef2ea9893b8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 121,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359955070985,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 50,
+    "csTrustLevel" : 10,
+    "cpuTime" : 22.501638,
+    "physicalPages" : {
+      "internal" : [
+        58,
+        56
+      ]
+    },
+    "mem_regions" : 51,
+    "name" : "timed",
+    "lifetimeMax" : 134,
+    "pid" : 55,
+    "uuid" : "35a9caed-9361-3b73-bb2c-a25e46821dea",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 212,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359954039835,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 98,
+    "csTrustLevel" : 10,
+    "cpuTime" : 151.37130300000001,
+    "physicalPages" : {
+      "internal" : [
+        144,
+        61
+      ]
+    },
+    "mem_regions" : 53,
+    "name" : "powerd",
+    "lifetimeMax" : 238,
+    "pid" : 79,
+    "uuid" : "e49a5e7c-739c-3d91-a456-9ccfc6ff551e",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 308,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359955469935,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 32,
+    "csTrustLevel" : 10,
+    "cpuTime" : 79.805767000000003,
+    "physicalPages" : {
+      "internal" : [
+        199,
+        103
+      ]
+    },
+    "mem_regions" : 86,
+    "name" : "sharingd",
+    "lifetimeMax" : 330,
+    "pid" : 46,
+    "uuid" : "4db8f849-4e6d-3f29-a700-b2c1d142436f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 148,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570499841,
+    "priority" : 140,
+    "age" : 1359936428893,
+    "purgeable" : 2,
+    "fds" : 50,
+    "coalition" : 146,
+    "csTrustLevel" : 10,
+    "cpuTime" : 175.22094999999999,
+    "physicalPages" : {
+      "internal" : [
+        114,
+        107
+      ]
+    },
+    "mem_regions" : 91,
+    "name" : "cfprefsd",
+    "lifetimeMax" : 278,
+    "pid" : 103,
+    "uuid" : "a4fe98e1-7e9d-31d1-bb0a-2d0049065a35",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 197,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359921383901,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 164,
+    "csTrustLevel" : 10,
+    "cpuTime" : 39.330578000000003,
+    "physicalPages" : {
+      "internal" : [
+        142,
+        47
+      ]
+    },
+    "mem_regions" : 39,
+    "name" : "lsd",
+    "lifetimeMax" : 337,
+    "pid" : 112,
+    "uuid" : "dc62325a-e7e9-3f8e-bbbf-6e22336663a6",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 781,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359954859573,
+    "purgeable" : 0,
+    "fds" : 100,
+    "coalition" : 60,
+    "csTrustLevel" : 10,
+    "cpuTime" : 577.10582799999997,
+    "physicalPages" : {
+      "internal" : [
+        489,
+        306
+      ]
+    },
+    "mem_regions" : 134,
+    "name" : "identityservicesd",
+    "lifetimeMax" : 907,
+    "pid" : 60,
+    "uuid" : "984d65b6-1493-3981-b1a2-3e57d72a9ae3",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 180,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359892906788,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 184,
+    "csTrustLevel" : 10,
+    "cpuTime" : 45.204562000000003,
+    "physicalPages" : {
+      "internal" : [
+        135,
+        37
+      ]
+    },
+    "mem_regions" : 48,
+    "name" : "apsd",
+    "lifetimeMax" : 245,
+    "pid" : 122,
+    "uuid" : "83415535-94fe-385c-8224-01ebbb2f8882",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 148,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 140,
+    "age" : 1359775854678,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 244,
+    "csTrustLevel" : 10,
+    "cpuTime" : 161.15744000000001,
+    "physicalPages" : {
+      "internal" : [
+        87,
+        53
+      ]
+    },
+    "mem_regions" : 58,
+    "name" : "mDNSResponder",
+    "lifetimeMax" : 155,
+    "pid" : 156,
+    "uuid" : "343c6552-54ac-3610-9528-b45cbf7c076b",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 4559,
+    "states" : [
+      "active",
+      "frontmost"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 160,
+    "age" : 1359955893531,
+    "purgeable" : 4,
+    "fds" : 100,
+    "coalition" : 10,
+    "csTrustLevel" : 10,
+    "cpuTime" : 835.71274100000005,
+    "physicalPages" : {
+      "internal" : [
+        2389,
+        1780
+      ]
+    },
+    "mem_regions" : 1381,
+    "name" : "Carousel",
+    "lifetimeMax" : 6065,
+    "pid" : 36,
+    "uuid" : "6e5931f3-197c-3ce6-8bd0-1a59a7c1a927",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 3145,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 170,
+    "age" : 1359953995774,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 100,
+    "csTrustLevel" : 10,
+    "cpuTime" : 2068.4665610000002,
+    "physicalPages" : {
+      "internal" : [
+        1326,
+        1339
+      ]
+    },
+    "mem_regions" : 1067,
+    "name" : "backboardd",
+    "lifetimeMax" : 10046,
+    "pid" : 80,
+    "uuid" : "4bc6d261-fcc7-35a6-a925-22ff5564ea3f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 289,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 180,
+    "age" : 1359954644297,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 70,
+    "csTrustLevel" : 10,
+    "cpuTime" : 47.320734999999999,
+    "physicalPages" : {
+      "internal" : [
+        204,
+        79
+      ]
+    },
+    "mem_regions" : 80,
+    "name" : "fseventsd",
+    "lifetimeMax" : 330,
+    "pid" : 65,
+    "uuid" : "90d4a674-bf76-3225-bf14-2f082dc42fee",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 191,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 180,
+    "age" : 1359956000886,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 8,
+    "csTrustLevel" : 10,
+    "cpuTime" : 24.769105,
+    "physicalPages" : {
+      "internal" : [
+        170,
+        377
+      ]
+    },
+    "mem_regions" : 292,
+    "name" : "logd",
+    "lifetimeMax" : 220,
+    "pid" : 34,
+    "uuid" : "6ccdec98-5654-3c26-82c9-eabdc4530887",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 141,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 180,
+    "age" : 1359953470091,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 124,
+    "csTrustLevel" : 10,
+    "cpuTime" : 24.778179000000002,
+    "physicalPages" : {
+      "internal" : [
+        63,
+        72
+      ]
+    },
+    "mem_regions" : 44,
+    "name" : "fairplayd.G1",
+    "lifetimeMax" : 145,
+    "pid" : 92,
+    "uuid" : "9cdcf4ec-480a-31a6-975a-f92187307e3d",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 112,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 180,
+    "age" : 1359953254104,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 134,
+    "csTrustLevel" : 10,
+    "cpuTime" : 32.781989000000003,
+    "physicalPages" : {
+      "internal" : [
+        74,
+        31
+      ]
+    },
+    "mem_regions" : 44,
+    "name" : "thermalmonitord",
+    "lifetimeMax" : 117,
+    "pid" : 97,
+    "uuid" : "6cef4e37-6c8c-3759-9743-f50abb30cc94",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 318,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 2717920001,
+    "priority" : 180,
+    "age" : 1359954082723,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 96,
+    "csTrustLevel" : 10,
+    "cpuTime" : 407.96524899999997,
+    "physicalPages" : {
+      "internal" : [
+        255,
+        47
+      ]
+    },
+    "mem_regions" : 63,
+    "name" : "runningboardd",
+    "lifetimeMax" : 380,
+    "pid" : 78,
+    "uuid" : "d63baa91-1f20-323e-800b-d65e9f6b2bc7",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 336,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570438401,
+    "priority" : 180,
+    "age" : 1359957978129,
+    "purgeable" : 0,
+    "fds" : 400,
+    "coalition" : 6,
+    "csTrustLevel" : 10,
+    "cpuTime" : 298.13651399999998,
+    "physicalPages" : {
+      "internal" : [
+        250,
+        76
+      ]
+    },
+    "mem_regions" : 163,
+    "name" : "UserEventAgent",
+    "lifetimeMax" : 354,
+    "pid" : 33,
+    "uuid" : "848c57ff-a723-3751-ba17-92388b0dbc91",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 186,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 7532835039,
+    "priority" : 180,
+    "age" : 1359953341879,
+    "csFlags" : 570434305,
+    "purgeable" : 0,
+    "fds" : 100,
+    "coalition" : 130,
+    "csTrustLevel" : 10,
+    "cpuTime" : 43.66498,
+    "physicalPages" : {
+      "internal" : [
+        83,
+        109
+      ]
+    },
+    "mem_regions" : 82,
+    "name" : "remotepairingdeviced",
+    "lifetimeMax" : 281,
+    "pid" : 95,
+    "uuid" : "c9992887-0575-3628-98d5-c1b1d9f260d0",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 109,
+    "states" : [
+      "active"
+    ],
+    "idleDelta" : 3028886460,
+    "priority" : 180,
+    "age" : 1354623015070,
+    "csFlags" : 2717920001,
+    "purgeable" : 0,
+    "fds" : 100,
+    "coalition" : 519,
+    "csTrustLevel" : 10,
+    "cpuTime" : 17.558592999999998,
+    "physicalPages" : {
+      "internal" : [
+        74,
+        30
+      ]
+    },
+    "mem_regions" : 38,
+    "name" : "filecoordinationd",
+    "lifetimeMax" : 125,
+    "pid" : 354,
+    "uuid" : "951a7877-fae1-352f-ab1d-13008788ca31",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 80,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 180,
+    "age" : 1359954125849,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 94,
+    "csTrustLevel" : 10,
+    "cpuTime" : 7.4137000000000004,
+    "physicalPages" : {
+      "internal" : [
+        50,
+        25
+      ]
+    },
+    "mem_regions" : 34,
+    "name" : "distnoted",
+    "lifetimeMax" : 83,
+    "pid" : 77,
+    "uuid" : "628f4ce9-f83e-3127-a8d3-2050138cfb61",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 412,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 180,
+    "age" : 88162247792,
+    "purgeable" : 24,
+    "fds" : 25,
+    "coalition" : 104,
+    "csTrustLevel" : 10,
+    "cpuTime" : 46.489761999999999,
+    "physicalPages" : {
+      "internal" : [
+        376,
+        55
+      ]
+    },
+    "mem_regions" : 80,
+    "name" : "PerfPowerServices",
+    "lifetimeMax" : 479,
+    "pid" : 2411,
+    "uuid" : "1d1f9815-d33c-364c-9409-09368ed1317f",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 93,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 180,
+    "age" : 1359955808753,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 16,
+    "csTrustLevel" : 10,
+    "cpuTime" : 12.827612999999999,
+    "physicalPages" : {
+      "internal" : [
+        30,
+        58
+      ]
+    },
+    "mem_regions" : 52,
+    "name" : "watchdogd",
+    "lifetimeMax" : 100,
+    "pid" : 38,
+    "uuid" : "b0e70c0d-34f5-34a4-a458-0945c83fcc9c",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 162,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 180,
+    "age" : 1359955598265,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 26,
+    "csTrustLevel" : 10,
+    "cpuTime" : 217.44385500000001,
+    "physicalPages" : {
+      "internal" : [
+        95,
+        59
+      ]
+    },
+    "mem_regions" : 62,
+    "name" : "configd",
+    "lifetimeMax" : 215,
+    "pid" : 43,
+    "uuid" : "bbcd2d15-f438-3708-bd57-e09f2d9365b8",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 167,
+    "states" : [
+      "daemon"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 200,
+    "age" : 1359954987110,
+    "purgeable" : 0,
+    "fds" : 25,
+    "coalition" : 54,
+    "csTrustLevel" : 10,
+    "cpuTime" : 72.077168999999998,
+    "physicalPages" : {
+      "internal" : [
+        139,
+        23
+      ]
+    },
+    "mem_regions" : 38,
+    "name" : "notifyd",
+    "lifetimeMax" : 178,
+    "pid" : 57,
+    "uuid" : "271d4b31-1730-3f25-b0d0-9f78012486f6",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 594,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 570434305,
+    "priority" : 999,
+    "age" : 1360160803601,
+    "purgeable" : 0,
+    "fds" : 50,
+    "coalition" : 3,
+    "csTrustLevel" : 10,
+    "cpuTime" : 170.93191400000001,
+    "physicalPages" : {
+      "internal" : [
+        480,
+        109
+      ]
+    },
+    "mem_regions" : 55,
+    "name" : "launchd",
+    "lifetimeMax" : 606,
+    "pid" : 1,
+    "uuid" : "c3533740-9b6b-3db6-99fb-b8ae9e72c7a4",
+    "freeze_skip_reason:" : "none"
+  },
+  {
+    "rpages" : 12,
+    "states" : [
+      "active"
+    ],
+    "csFlags" : 1,
+    "priority" : 999,
+    "age" : 1360160892213,
+    "purgeable" : 0,
+    "fds" : 0,
+    "coalition" : 3,
+    "csTrustLevel" : 0,
+    "cpuTime" : 2869.068244,
+    "mem_regions" : 1366,
+    "name" : "kernel_task",
+    "lifetimeMax" : 209,
+    "pid" : 0,
+    "uuid" : "00000000-0000-0000-0000-000000000000",
+    "freeze_skip_reason:" : "none"
+  }
+]
+}

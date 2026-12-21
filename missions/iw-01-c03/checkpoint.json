@@ -1,0 +1,22 @@
+{
+  "MISSION_STATUS": "IN_PROGRESS",
+  "STOP_CONDITION_MET": false,
+  "PHASE": "5-CLOTURE-COTE-AGENT",
+  "CURRENT_BLOCKER": "RECETTE PHYSIQUE EN ATTENTE UTILISATEUR (5 cas + captures dans corrective-03/captures/)",
+  "NEXT_EXACT_ACTION": "Aucune action agent. En attente de la recette physique Series 7 par l'utilisateur ; à réception : intégrer les captures/anomalies dans corrective-03/, mettre à jour checklist/checkpoint, cloture définitive.",
+  "FINAL_REVISION": "8293724 (commit C03 : code + tests + livrables + archive)",
+  "BASE_REVISION": "bf5ad2c (sauvegarde C01, recette physique C01 NON terminée)",
+  "DO_NOT_TOUCH": "Corrections de signature C02 (project.yml signing/team, schemes, scripts de déploiement), aucune autre mission",
+  "FACTS_DIRECT": [
+    "compile-check.sh : 4 cibles OK (Swift 6 strict)",
+    "Tests hôte : 259/259 verts (baseline 240 + 19 nouveaux, 4 suites)",
+    "Tests simulateur iOS (iPhone 17) : TEST SUCCEEDED, 259 tests / 50 suites",
+    "Build watchOS générique : BUILD SUCCEEDED",
+    "Builds device iOS + watchOS : BUILD SUCCEEDED + codesign --verify --deep --strict OK (seul incident : .tbd obsolète purgé, artefact régénérable)",
+    "Signature stable vs build précédent : cdhash seul (aucune re-confiance requise)",
+    "Bug compilateur Xcode 27.3 dans #Preview (failed to produce diagnostic for expression) : contourné en sortant la construction de la séance du macro ; cause sémantique initiale = affectation d'une propriété get-only (avgPaceSecPerKm)",
+    "Aucun runtime simulateur watchOS sur la machine de build : pas de captures automate (documenté dans corrective-03/captures/README.md)"
+  ],
+  "PENDING_USER": "Recette physique Series 7 (5 cas) + captures dans corrective-03/captures/",
+  "DO_NOT_FINALIZE": true
+}

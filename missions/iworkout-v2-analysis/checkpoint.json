@@ -1,0 +1,85 @@
+{
+  "MISSION_STATUS": "IN_PROGRESS",
+  "STOP_CONDITION_MET": false,
+  "PHASE": "G-validation-utilisateur",
+  "CURRENT_BLOCKER": "NONE",
+  "NEXT_EXACT_ACTION": "Appareil iPhone 16 Pro injoignable (state=unavailable) : rebrancher/deverrouiller puis installer .deploy-derived/Build/Products/Debug-iphoneos/iWorkout.app + lancer fr.belmokhtar.iworkout ; ensuite utilisateur valide (historique doit etre alimente par import auto des activites Sante, stats remplies, detail avec splits) ; commit a la demande",
+  "COMPLETED_HEALTH_IMPORT_AND_CHART_FIX": {
+    "contexte": "Colere utilisateur 16/12 ~10:15 : 'statistiques rien, detail n'a pas change'. Cause verifiee dans le conteneur de donnees iPhone : dossier sessions VIDE — aucune seance iWorkout locale, toutes les courses etaient des activites Sante (ancienne vue simple + stats a zero)",
+    "fix_import_sante": "HealthWorkoutImporter (nouveau, Shared/Models) : activity HealthKit -> RunningSession complete (traces GPS, courbe FC, distance, zones, VO2max, allure derivee du trace) ; idempotent par UUID HealthKit ; PhoneAppModel.import_health_workouts() appele au demarrage (start_sync) + bouton manuel 'Importer Sante' dans l'historique ; HistoryEntry.merge_and_sort dedouble (seance importee remplace l'entree Sante)",
+    "fix_crash_charts": "Crash latent phase F decouvert en verification simulateur : SynchronizedChartsView.pace_speed_domain renvoyait upper...lower (ClosedRange invalide, upper > lower) = SIGTRAP systematique des qu'un graphique allure s'affichait avec des donnees ; remplace par .chartYScale(domain: .automatic(includesZero: false, reversed: paceMode == .pace)) ; propriete morte supprimee",
+    "verification_simulateur": "2 seances synthetiques v1 injectees dans ~/Library/Application Support/iWorkout/sessions du conteneur (piège : applicationSupportDirectory = Library/Application Support, PAS Application Support) ; mode demo --demo-screen detail|stats (iOS/LaunchArguments.swift, sans effet sans argument) ; captures verifiees : detail v1 = resume complet + note provenance GPS + splits 6 km + meilleur/lent + regularite + temps standards + 4300 pas estimes ; stats = 2 seances, 13,3 km, records + temps standards 400m..5km",
+    "verified": "compile-check.sh exit=0 ; run-host-tests.sh 219/219 (+4 tests : importer 3, dedoublonnage 1) ; xcodebuild iOS appareil BUILD SUCCEEDED ; framework bundle verifie (HealthWorkoutImporter present) ; INSTALL iPhone EN ATTENTE (dispositif unavailable)"
+  },
+  "COMPLETED_V1_BACKFILL": {
+    "contexte": "Utilisateur : les anciennes seances n'affichaient presque rien. Demande explicite : calculer TOUT ce qui est calculable depuis les donnees deja enregistrees ; afficher 'indisponible' seulement pour le reste",
+    "shared": "DistanceSeriesResolver (nouveau, Shared/Metrics) : serie de distance effective = enregistree si presente, sinon derivee du trace GPS accepte (TrackSeries.cumulative_distance_samples), provenance recorded|derivedFromGps|none ; SessionAnalysis v2 (+distanceSamples +distanceSeriesSource, init(from:) retrocompatible) ; SessionAnalysisCalculator utilise la serie effective pour splits/performance/drift + DataQuality signale la derivation ; StrideAnalyzer v2 : pas par integration temporelle de la cadence quand aucune longueur de pas (repli, trace limitatif mis a jour) ; FleetExtendedStats v2 : serie effective pour records/temps standards",
+    "iphone": "SessionAnalysisService : sidecars version < currentVersion invalides (recalcul auto au 1er acces) + rapport de recuperation conserve a travers le recalcul ; SessionChartData.build(session:analysis:) ; SessionDetailIOSView : cellule Pas avec repli strides.totalSteps ; PerformanceSection : note de provenance GPS",
+    "verified": "compile-check.sh exit=0 ; run-host-tests.sh 215/215 (+9 tests : resolver 4, analyse pre-v2 3, repli cadence 2) ; xcodebuild iOS appareil BUILD SUCCEEDED ; deploye + lance sur iPhone 16 Pro (framework 10:02 verifie)"
+  },
+  "SCOPE": "Evolution iWorkout en plateforme d'analyse avancee : segments/splits, derive cardiaque, decouplage, TRIMP, cadence/pas, deniveau, vent relatif, batterie, connectivite, medias, meteo enrichie, metadata appareil, sommeil/recuperation, onglet Course iPhone, detail session par sections, graphiques synchronises, comparaisons, exports GPX/CSV/JSON, schema v2 retrocompatible, sync live + commandes",
+  "ENVIRONMENT_FACTS": {
+    "xcode": "27.3 (27C47), xcodebuild fonctionnel",
+    "simulators": "iPhone 18 Pro boot (tests iOS ok), runtimes watchOS non installes (build generic/platform=watchOS)",
+    "repo": "commits 0171082 + ec3480d (16/12 09:24) pousses vers origin local ~/git-backups/iWorkout.git",
+    "state_prev": "phases A-E completes (199/199 tests hote, builds OK) ; app deployee 16/12 ~09:19 sans changements UI visibles car phase F non demarree"
+  },
+  "PHASE_PLAN": {
+    "A": "Calculs purs Shared/Metrics + Shared/Export + tests hote (splits, derive, decouplage, trimp, foullee, deniveau, vent, batterie, sommeil, records, exports, provenance)",
+    "B": "Modeles : RunningSession schema v2 retrocompatible, SessionAnalysis sidecar, DeviceInfo, ConnectivitySample, BatteryReport, MediaEvent, WeatherSnapshot enrichi, AppSettings enrichi",
+    "C": "Moteur watchOS : collecte distanceSamples/stepCountSamples/deviceInfo/batterie/connectivite/medias, finalisation",
+    "D": "Sync : liveUpdate (montre->tel) + commandes pause/reprise/stop (tel->montre)",
+    "E": "Services iPhone : SessionAnalysisService (recalcul), RecoveryService (sommeil+FC+HRV+baseline), VO2max a la date, meteo enrichie",
+    "F": "UI iPhone : onglet Course (live/idle), detail session 9 sections, graphiques curseur synchro + bascule allure/vitesse, splits, comparaison 2 seances, stats etendues, exports, reglages TRIMP/unites",
+    "G": "Builds iOS+watchOS, tests simulateur, rapport final"
+  },
+  "COMPLETED": {
+    "A": "187 tests hote verts (run-host-tests.sh) : splits km/500m/100m + blocs actifs, derive FC 150->165 = 10%, decouplage 9,09% (vitesse et puissance), TRIMP Banister H/F, foullee 1250 pas/km, deniveau deadband 2m, vent 0/90/180/270, batterie 100->90 sur 2h = 5%/h, sommeil (selection nuit, FC nocturne, HRV SDNN), records + charges 7/28j, exports GPX/CSV/JSON, provenance",
+    "B": "RunningSession schema v2 retrocompatible (init(from:) custom), SessionAnalysis sidecar + SessionAnalysisStore, DeviceInfo/ConnectivitySample/MediaEvent/VO2maxInfo, WeatherSnapshot +uv/pression/pluie, AppSettings +FC repos/max +genre TRIMP +unites, Formatters imperial + decimal_export, SessionAnalysisCalculator + DataQualityCalculator + WindReportCalculator",
+    "VERIFIED": "compile-check.sh OK (framework iOS+watchOS, app iOS, extension watch, Swift 6 strict) ; run-host-tests.sh 187/187 ; bug plateau distance corrige dans sanitized_distance_series (interpolation fidelle aux pauses)"
+  },
+  "COMPLETED_C": {
+    "engine": "WorkoutEngine enrichi : distanceSamples + strideLengthSamples + stepCountSamples (pas cumulés = Δdistance/longueur de pas), FC debut/fin/min + totalSteps/avgStepLengthMeters/minCadence à la finalisation, DeviceInfo (WKInterfaceDevice.model/systemVersion + version app, phone nil), batterie montre debut/fin (batteryLevel Float 0..1 *100, batteryState, isBatteryMonitoringEnabled activé), connectivité ~1/min (ConnectivityMonitor NWPathMonitor + WCSession.isReachable), médias MPNowPlayingInfoCenter ~15s (événements réellement observés uniquement, playState 'observed')",
+    "weather": "WatchWeatherService enrichi : uvIndex (Double(UVIndex.value) Int WeatherKit), pression hPa (current.pressure -> .hectopascals), précipitations mm/h (prevision horaire la plus proche, precipitationAmount -> millimeters)",
+    "new_files": "Shared/Engine/ConnectivityMonitor.swift (NWPathMonitor thread-safe)",
+    "verified": "compile-check.sh OK sur les 4 cibles ; run-host-tests.sh 187/187"
+  },
+  "COMPLETED_D": {
+    "protocol": "SyncMessage : +kinds .liveUpdate et .command ; LiveSessionSnapshot (sessionID, state, timestamp, temps actif, distance, allures, FC, zone, puissance, isPaused, lat/lon) ; SyncCommandAction pause/resume/stop",
+    "coordinator": "publish_live_update (montre) + send_command (tel) ; handle_live_update / handle_command ; callbacks on_live_update_received (tel) + on_command_received (montre)",
+    "engine": "on_live_snapshot publié toutes les 5 s (avec le snapshot disk) + publish_final_live_snapshot(state 'ended') à la finalisation ; handle_command borné par la machine à états",
+    "wiring": "WatchApp.start_sync branche les 4 flux (manifeste, settings, live, commandes)",
+    "verified": "compile-check.sh OK ; run-host-tests.sh 190/190 (3 tests sync live/command ajoutés)"
+  },
+  "COMPLETED_E": {
+    "analysis": "iOS/SessionAnalysisService : compute_and_save (sidecar <id>.analysis.json), load_analysis, delete_analysis, update_recovery (creé un sidecar partiel si absent pour ne jamais perdre la recuperation). set_settings_provider (@MainActor, appelé après init complète).",
+    "recovery": "iOS/RecoveryService : refresh_recovery -> compute_report (nuit suivante via select_night + baselines 7/28 j) ; is_window_closed (fenêtre [fin-2h, fin+36h]). iOS/HealthKitRecoveryReader : stades sommeil (segments bruts -> épisodes), FC, HRV SDNN, respiration, SpO2 sur fenêtre.",
+    "sleep_math": "Shared/Metrics/SleepRecoveryMath : +SleepSegment, episodes_from_segments (regroupement par continuité, tolérance 60 s, rognage des chevauchements), night_heart_rate_average, night_hrv_average, baseline_night_average (moyenne des moyennes nocturnes, fenêtre glissante, seuils minNights 3/10).",
+    "vo2max": "HealthKitReader.fetch_vo2max(on:) : dernière mesure antérieure ou égale à la date (mesure réelle, jamais estimée). fetch_latest_vo2max délégué.",
+    "units": "iOS/HealthKitUnits : conversions ciblées (FC + respiration en count/min, HRV en ms, SpO2 en %). Aligné sur la convention déjà validée sur appareil du lecteur d'activités (count/min pour la FC).",
+    "phone_model": "PhoneAppModel : +liveSnapshot (LiveSessionSnapshot?), handle_live_snapshot (état 'ended' -> refresh_sessions), send_command (via liveSnapshot.sessionID), analysis(for:)/recalculate_analysis, recovery(for:)/refresh_recovery, backfill_recovery (5 séances récentes, fenêtre fermée, sans rapport).",
+    "health_auth": "HealthKitAuthorization.read_types : +HRV SDNN, respiration, SpO2, sommeil (HKCategoryType(.sleepAnalysis)).",
+    "api_facts": "SDK Xcode 27.3 : HKQuantityTypeIdentifier.peripheralOxygenSaturation n'existe PAS -> .oxygenSaturation. Pas de fabrique HKCategoryType.sleepAnalysis() -> HKCategoryType(.sleepAnalysis). HKSampleQuery limit: Int (HKObjectQueryNoLimit, pas nil). HKCategorySample.value est NSInteger brut -> reconstruire HKCategoryValueSleepAnalysis(rawValue:). HKQuantity n'expose ni .unit ni isCompatible(with:) en Swift (seulement doubleValue(for:)/compare).",
+    "project": "iWorkout.xcodeproj était STALE (v1, 0 ref TrimpCalculator) -> régénéré xcodegen generate + patch-watch-integration.py. xcodebuild iWorkout (iOS Sim) + iWorkout-Watch (watchOS Sim) = BUILD SUCCEEDED.",
+    "verified": "compile-check.sh OK 4 cibles ; run-host-tests.sh 199/199 (+9 tests sommeil/baselines) ; xcodebuild 2 schemes verts"
+  },
+  "COMPLETED_F": {
+    "shared": "LiveSessionSnapshot +cadenceSpm/totalSteps/watchBatteryPercent/temperatureCelsius (optionnels, retrocompatibles) ; WorkoutEngine.publish_live_snapshot les remplit (données réelles) ; FleetExtendedStats pur (records standards, meilleur km, fenêtres 7/28j, TRIMP sommé, ratio aigu/chronique, semaines actives 8 sem.) ; bug latent TrimpCalculator.compute corrigé (0..<(count-1) crash sur série vide)",
+    "ui_new_files": "iOS/RunTabView.swift (onglet Course live/idle + commandes pause/reprise/stop + batterie iPhone + carte live), iOS/SynchronizedChartsView.swift (curseur synchro FC/allure/cadence/puissance, axe temps|distance, bascule allure|vitesse, domaine Y inversé pour l'allure), iOS/SessionAnalysisSections.swift (Performance/Splits, Physiologie zones+dérive+découplage+TRIMP, Biomécanique, Environnement météo multi-instantanés+vent relatif, Technique appareil+batterie+connectivité+qualité, Média, Récupération nuit+baselines), iOS/SessionComparisonView.swift (2 séances côte à côte + splits A/B/écart), iOS/SessionDetailIOSView.swift réécrit (9 sections, carte colorée par allure/FC, profil altimétrique, exports GPX/CSV/JSON via ShareLink, recalcul manuel, refresh récupération)",
+    "ui_edited": "ContentView +onglet Course (1er) ; HistoryListView +bouton Comparer (toolbar) ; StatsView +sections Records et Charge/régularité (FleetExtendedStats en .task) ; SettingsView +sections TRIMP (FC repos/max, sexe) et Unités (métrique/impérial)",
+    "decisions": "iPhone ne démarre pas de séance (enregistrement sur la montre) : écran idle informatif, aucun faux bouton ; marqueurs de tour/événements absents (non supportés par le protocole moteur) ; unité d'affichage propagée via model.settings.unitSystem dans tous les formateurs",
+    "verified": "compile-check.sh exit=0 (4 cibles, Swift 6 strict) ; run-host-tests.sh 206/206 (+7 tests FleetExtendedStats dont le crash TRIMP vide) ; xcodegen generate + patch-watch-integration ; xcodebuild iWorkout (iOS Sim) BUILD SUCCEEDED ; xcodebuild iWorkout-Watch (watchOS) BUILD SUCCEEDED"
+  },
+  "DECISIONS": [
+    "Analyse post-seance stockee en sidecar <id>.analysis.json (versionne formules) : ne touche pas la donnee brute, recalcul manuel uniquement",
+    "Live Activity / App Intents : hors perimetre (exigerait extension WidgetKit + app group ; justifie dans le rapport)",
+    "Export FIT : non implemente (pas d'implmentation fiable dispo) -> non affiche comme disponible",
+    "Medias : MPNowPlayingInfoCenter seulement (API publique reelle) ; lecture des autres apps inaccessible sur iOS/watchOS -> limitation documentee, evenements observes conserves",
+    "Puissance normalisee : non implementee (aucune methode validee integree) -> absente, jamais estimee",
+    "Biomécanique avancée (temps de contact, oscillation verticale, balance G/D) : non fournie par les capteurs Apple -> statut 'indisponible' explicite, jamais inventé",
+    "TRIMP : Banister homme/femme, FC repos + FC max configurables, echantillons invalides exclus, pondération par durée réelle",
+    "F : l'iPhone ne demarre pas de seance (architecture : enregistrement sur la montre) ; l'onglet Course idle informe et renvoie vers l'historique, aucun faux bouton de demarrage",
+    "F : marqueurs de tour/événements non implémentés dans le protocole moteur -> absents de l'UI (jamais affichés comme disponibles)"
+  ],
+  "DO_NOT_FINALIZE": true
+}

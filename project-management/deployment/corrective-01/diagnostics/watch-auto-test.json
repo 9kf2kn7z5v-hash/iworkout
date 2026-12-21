@@ -1,0 +1,41 @@
+{
+  "completedAtPresent" : true,
+  "gpsPointCount" : 7,
+  "steps" : [
+    {
+      "elapsedActiveSeconds" : 9.3914541006088257,
+      "distanceMeters" : 0,
+      "heartRateBpm" : null,
+      "step" : "start",
+      "state" : "running"
+    },
+    {
+      "heartRateBpm" : null,
+      "elapsedActiveSeconds" : 9.3914541006088257,
+      "distanceMeters" : 0,
+      "state" : "paused",
+      "step" : "pause"
+    },
+    {
+      "step" : "resume",
+      "state" : "running",
+      "elapsedActiveSeconds" : 17.616405129432678,
+      "heartRateBpm" : null,
+      "distanceMeters" : 0
+    },
+    {
+      "distanceMeters" : 0,
+      "elapsedActiveSeconds" : 17.616405129432678,
+      "heartRateBpm" : null,
+      "step" : "end",
+      "state" : "completed"
+    }
+  ],
+  "isInterrupted" : false,
+  "heartRateSampleCount" : 0,
+  "activeDuration" : 18.441502094268799,
+  "generatedAt" : "2026-12-20T13:23:59Z",
+  "sessionID" : "221658D3-A9B0-4E86-93CD-482AE84F9C0B",
+  "finalState" : "completed",
+  "distanceMeters" : 0
+}

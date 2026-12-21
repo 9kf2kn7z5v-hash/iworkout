@@ -1,0 +1,255 @@
+# Spécification XcodeGen du projet iWorkout.
+# Régénérer le projet : `xcodegen generate` (optionnel, le xcodeproj est versionné).
+# Le framework partagé multiplateforme génère deux cibles :
+# iWorkoutShared_iOS et iWorkoutShared_watchOS (produit iWorkoutShared.framework).
+name: iWorkout
+
+options:
+  # NB : le préfixe com.iworkout était déjà enregistré par un autre développeur
+  # Apple (identifiants globalement uniques) ; préfixe personnel choisi le 15/12.
+  bundleIdPrefix: fr.belmokhtar.iworkout
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  developmentLanguage: fr
+  createIntermediateGroups: true
+  groupSortPosition: top
+  # Version d'Xcode de référence : écrit LastUpgradeCheck/LastUpgradeVersion
+  # du projet et des schemes générés (pas d'effet sur l'embarquement watch).
+  xcodeVersion: "26.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_LANGUAGE: fr
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+
+  # Module partagé : modèles, calculs, formats, store, synchronisation et moteur de séance.
+  # Cible iOS du framework partagé.
+  iWorkoutShared_iOS:
+    type: framework
+    platform: iOS
+    sources:
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.shared
+        PRODUCT_NAME: iWorkoutShared
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+        CODE_SIGN_STYLE: Automatic
+        # Xcode 27 exige un Info.plist (généré) pour signer toute cible.
+        GENERATE_INFOPLIST_FILE: YES
+
+  # Cible watchOS du framework partagé.
+  iWorkoutShared_watchOS:
+    type: framework
+    platform: watchOS
+    sources:
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.shared
+        PRODUCT_NAME: iWorkoutShared
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+        CODE_SIGN_STYLE: Automatic
+        # Xcode 27 exige un Info.plist (généré) pour signer toute cible.
+        GENERATE_INFOPLIST_FILE: YES
+
+  # Application iOS compagnon (consultation, graphiques, statistiques, réglages).
+  # Embarque l'app watch (iWorkoutWatchApp) dans PlugIns/ pour qu'elle apparaisse
+  # dans la liste des apps installables de l'app Watch sur l'iPhone.
+  iWorkout:
+    type: application
+    platform: iOS
+    sources:
+      - path: iOS
+    info:
+      path: iOS/Info.plist
+      # Justifications HealthKit affichées par le système lors des demandes d'accès.
+      # Sans NSHealthUpdateUsageDescription, la demande d'autorisation d'écriture
+      # (HKWorkoutType) provoque un crash au lancement (NSInvalidArgumentException).
+      properties:
+        NSHealthShareUsageDescription: "iWorkout lit votre VO2max et vos mesures de santé pour personnaliser vos séances."
+        NSHealthUpdateUsageDescription: "iWorkout enregistre vos séances de course dans l'app Santé."
+        # Justification localisation (la montre demande via l'iPhone compagnon ;
+        # sans cette clé la demande d'autorisation échoue immédiatement).
+        NSLocationWhenInUseUsageDescription: "iWorkout utilise votre position pour tracer votre course."
+    entitlements:
+      path: iOS/iWorkout.entitlements
+      # Santé : lecture cardio / VO2max / distance (disponible sur team personnelle gratuite).
+      properties:
+        com.apple.developer.healthkit: true
+    dependencies:
+      - target: iWorkoutShared_iOS
+        embed: true
+      # App watch embarquée (déjà signée par sa propre cible : pas de re-signature).
+      # Embarquement natif dans PlugINS/ (spec 13) : exigence des installateurs
+      # Xcode 26+ ; remplace le patch post-génération de scripts/patch-watch-integration.py
+      # (bug XcodeGen #1613 : la phase par défaut visait encore Watch/, spec 16).
+      - target: iWorkoutWatchApp
+        embed: true
+        codeSign: false
+        copy:
+          destination: plugins
+          subpath: ""
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout
+        PRODUCT_NAME: iWorkout
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        # ID de provisioning réel de la team personnelle (OU du certificat) ;
+        # 372VSQDP67 est l'ID affiché dans Xcode mais le build le refuse.
+        DEVELOPMENT_TEAM: "33UUY9GC43"
+        # Active les blocs #Preview dans Xcode.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CAN_PREVIEW"
+
+  # Application watchOS en cible unique : @main et toute l'interface sont
+  # compilés directement dans le bundle (le type watchapp2 est inutilisable ici :
+  # il impose un binaire stub WK du SDK qui entre en conflit avec l'exécutable
+  # lié — « Multiple commands produce » — et le type watchkit2-extension a été
+  # retiré d'Xcode 27). Le bundle s'appelle donc iWorkout.app (type application
+  # générique) ; l'installateur watchOS l'accepte car il contient l'exécutable,
+  # et l'app Watch sur l'iPhone le détecte via PlugIns/.
+  iWorkoutWatchApp:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Watch/WatchApp
+        excludes:
+          - Info.plist
+          - iWorkoutWatchApp.entitlements
+      - path: Watch/WatchAppExtension
+        excludes:
+          - Info.plist
+          - iWorkoutWatchAppExtension.entitlements
+          - Assets.xcassets
+    info:
+      path: Watch/WatchApp/Info.plist
+      # Association de la montre à l'app iPhone compagnon (requis sur appareil physique).
+      properties:
+        WKCompanionAppBundleIdentifier: fr.belmokhtar.iworkout
+        # Marqueur d'app watchOS single-target moderne (équivalent du template
+        # Xcode ; vérifié sur un bundle compagnon fonctionnel buildé avec le
+        # même Xcode 27). NB : WKWatchKitApp marquerait un conteneur legacy
+        # WatchKit, refusé par l'installateur (erreur 133 « WatchKit 1.0 »).
+        WKApplication: true
+        # Justifications HealthKit affichées par le système lors des demandes d'accès
+        # (l'app enregistre les séances de course dans l'app Santé).
+        NSHealthShareUsageDescription: "iWorkout lit votre VO2max et vos mesures de santé pour personnaliser vos séances."
+        NSHealthUpdateUsageDescription: "iWorkout enregistre vos séances de course dans l'app Santé."
+        # Justification localisation : sans cette clé, requestWhenInUseAuthorization()
+        # échoue immédiatement (doc Apple) et le tracé GPS d'une séance est vide.
+        NSLocationWhenInUseUsageDescription: "iWorkout utilise votre position pour tracer votre course."
+        # Mode arrière-plan « location » : requis pour allowsBackgroundLocationUpdates
+        # (tracé GPS continu pendant la séance, montre en arrière-plan).
+        UIBackgroundModes:
+          - location
+    entitlements:
+      path: Watch/WatchApp/iWorkoutWatchApp.entitlements
+      # Santé : enregistrement de la séance sur la montre (disponible sur team personnelle gratuite).
+      properties:
+        com.apple.developer.healthkit: true
+    dependencies:
+      - target: iWorkoutShared_watchOS
+        embed: true
+    settings:
+      base:
+        # Bundle ID neuf : l'ancien (watchkit-app) est enregistré comme app ID
+        # iOS côté team, ce qui fait signer le bundle avec un profil iOS refusé
+        # par l'app Watch. Un ID vierge est enregistré comme app watchOS.
+        PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.watchapp
+        PRODUCT_NAME: iWorkout
+        # Alignement sur le template officiel Xcode 27 (cible watch single-target).
+        SKIP_INSTALL: YES
+        # Le bundle est déplacé dans Watch/ APRÈS build (scripts/
+        # post-process-ios-app.py) : c'est ce layout que l'app Watch détecte.
+        CODE_SIGN_STYLE: Automatic
+        # ID de provisioning réel de la team personnelle (OU du certificat) ;
+        # 372VSQDP67 est l'ID affiché dans Xcode mais le build le refuse.
+        DEVELOPMENT_TEAM: "33UUY9GC43"
+        # Active les blocs #Preview dans Xcode.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CAN_PREVIEW"
+        # Le type application générique sur watchOS n'hérite pas du rpath
+        # Frameworks standard : sans lui, dyld ne trouve pas
+        # iWorkoutShared.framework au lancement (crash « Library not loaded »).
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+        # Sans déclaration explicite, le GUI Xcode traite la cible comme iOS
+        # et refuse les destinations montre (« platform doesn't match »).
+        SUPPORTED_PLATFORMS: "watchos watchsimulator"
+
+  # Tests d'interface (iPhone) : navigation sans intervention manuelle vers
+  # chaque écran principal + captures de vérification visuelle (IW-UI-01).
+  # Les captures PNG sont écrites sur l'hôte dans $TMPDIR/iw-ui01-shots/.
+  iWorkoutUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/iWorkoutUITests
+    dependencies:
+      - target: iWorkout
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.uitests
+        CODE_SIGN_STYLE: Automatic
+        # Signature sur appareil physique requise (suite UI en validation
+        # physique IW-STABILITY-01) ; même team que l'app compagnon.
+        DEVELOPMENT_TEAM: "33UUY9GC43"
+        # Xcode 27 exige un Info.plist (généré) pour signer toute cible.
+        GENERATE_INFOPLIST_FILE: YES
+
+  # Tests unitaires du module partagé (exécutés sur simulateur iOS dans Xcode,
+  # et en miroir sur l'hôte macOS via scripts/run-host-tests.sh).
+  iWorkoutSharedTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/iWorkoutSharedTests
+    dependencies:
+      - target: iWorkoutShared_iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.sharedtests
+        CODE_SIGN_STYLE: Automatic
+        # Signature sur appareil physique requise (suite UI en validation
+        # physique IW-STABILITY-01) ; même team que l'app compagnon.
+        DEVELOPMENT_TEAM: "33UUY9GC43"
+        # Xcode 27 exige un Info.plist (généré) pour signer toute cible.
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  iWorkout:
+    build:
+      targets:
+        iWorkout: all
+        iWorkoutShared_iOS: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - iWorkoutSharedTests
+        - iWorkoutUITests
+  # Nom volontairement distinct de « iWorkout » : après un reboot Xcode, le
+  # scheme actif revenait à l'app iOS et le ⌘R vers la montre échouait avec
+  # une erreur de plateforme. executable + macroExpansion explicites : sans eux
+  # XcodeGen pointe les actions Test/Launch/Profile vers le framework partagé
+  # (« mismatched platform » au ⌘R), ce que corrigeait scripts/patch-watch-integration.py.
+  iWorkout-Watch:
+    build:
+      targets:
+        iWorkoutWatchApp: all
+        iWorkoutShared_watchOS: all
+    run:
+      config: Debug
+      executable: iWorkoutWatchApp
+      macroExpansion: iWorkoutWatchApp
+    test:
+      config: Debug
+      macroExpansion: iWorkoutWatchApp

@@ -1,0 +1,22 @@
+{
+  "MISSION_STATUS": "IN_PROGRESS",
+  "STOP_CONDITION_MET": false,
+  "PHASE": "6-COMPLEMENT-VALIDE-BUILD-INSTALLE-RECETTE-PHYSIQUE-ATTENDUE",
+  "CURRENT_BLOCKER": "AUCUN bloquant — en attente utilisateur : exécution de la recette Series 7 (iPhone éteint, Wi-Fi montre coupé) ; puis archive de revue",
+  "NEXT_EXACT_ACTION": "(1) L'utilisateur exécute RECETTE-SERIES-7.md et consigne les résultats (OK/KO par étape) ; (2) cocher checklist §8–§11 + VALIDATION-PHYSIQUE §6 au fil des confirmations ; (3) créer l'archive iWorkout-IW-01-C01-review.zip (liste blanche stricte : CAUSES-RACINES.md, CORRECTIONS.md, VALIDATION-PHYSIQUE.md, RECETTE-SERIES-7.md, ROADMAP.md, checkpoint, checklist — AUCUN code source, AUCUN .ips brut, AUCUN snapshot GPS réel, masquage team ID/UDID/préfixe bundle) + contrôle automatique du contenu ; (4) rapport final en français + ligne d'arrêt",
+  "REFERENCE_COMMIT": "981164f",
+  "SAVE_REVISION": "bf5ad2c (état C01 complet commité le 20/12 avant ouverture de IW-01-C03 ; recette physique Series 7 NON terminée, en attente utilisateur)",
+  "FACTS_DIRECT": [
+    "Complément C01 « Autonomie Apple Watch » (§8–§11) REVU ET REVALIDÉ par cette session (20/12 ~14:50) : code conforme aux règles projet (snake_case, un seul return, pas de ternaire, conditions positives), mes corrections C01 préservées intactes (diff vérifié).",
+    "Validation propre de cette session : compile-check 4 cibles OK ; 240 tests hôte verts ; 240 tests simulateur iPhone 17 verts (TEST SUCCEEDED) ; builds device iOS+watchOS BUILD SUCCEEDED + codesign --verify --deep --strict OK ; signature stable (cdhash seul changé).",
+    "Build du complément installé sur iPhone ET montre (20/12 ~14:50) ; binaire watch vérifié : 186 symboles WatchHistoryProvider/HistoryCacheStore/SyncedSessionTracker + libellés des 4 pages live présents ; marqueurs de diagnostic dans le framework.",
+    "Séance utilisateur de 14:38 (9FDB4DBB, arrêt depuis l'iPhone) conservée sur l'iPhone (json + analyse) malgré l'installation fraîche de la montre → aucune perte de données.",
+    "Crash CR-1 corrigé et VALIDÉ SUR APPAREIL : auto-test complet (14:23, finalState=completed, 0 crash) + séance manuelle 14:19 (67 s, 23 pts GPS, 1 échantillon FC) sans crash ; FC visible en direct confirmée par l'utilisateur sur le build suivant (quelques secondes de décalage).",
+    "HKWorkout de l'auto-test écrit dans Santé (requête réelle : « iWorkout » 18,7 s du 20/12 13:23:11 UTC, B56C4F3F…) ; sync watch→iPhone validée (2 séances dans les deux stores) ; absence de doublons confirmée (UUIDs HK iWorkout absents du store local iPhone, foreignCount 57→56).",
+    "Diagnostics HealthKit sur appareil (2 apps) : reads capteurs « denied », localisation authorizedWhenInUse, lecture workouts OPÉRATIONNELLE (60 iPhone / 14 watch) → historique non bloqué par un refus de lecture.",
+    "Installation app Watch re-testée sur le build corrigé (14:35, installation FRAÎCHE) : TOUJOURS BLOQUÉE (100 % puis retour au bouton, bundle absent) → NON déclarée résolue ; contournement devicectl validé ; capture journaux impossible dans cet environnement (sysdiagnose/diagnose = DiagnoseError 0, log sans option appareil) — alternative GUI Xcode console documentée.",
+    "Arguments de lancement devicectl non transmis aux apps watchOS (vérifié) → déclencheurs par marqueur fichier (run-healthkit-diag.flag / run-auto-test.flag, consommés après exécution).",
+    "Profils expirent le 22/12/2026 : reconstruire avant expiration (avertissement script)."
+  ],
+  "DO_NOT_FINALIZE": true
+}

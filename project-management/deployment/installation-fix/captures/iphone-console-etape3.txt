@@ -1,0 +1,345 @@
+Dec 20 00:08:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 00:18:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 00:28:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.cdscheduler" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.install" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.authd" sharing output destination "/var/log/asl" with ASL Module "com.apple.asl".
+	Output parameters from ASL Module "com.apple.asl" override any specified in ASL Module "com.apple.authd".
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.authd" sharing output destination "/var/log/system.log" with ASL Module "com.apple.asl".
+	Output parameters from ASL Module "com.apple.asl" override any specified in ASL Module "com.apple.authd".
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.authd" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.eventmonitor" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.mail" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.performance" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.iokit.power" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.contacts.ContactsAutocomplete" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.mkb" sharing output destination "/private/var/log/keybagd.log" with ASL Module "com.apple.mkb.internal".
+	Output parameters from ASL Module "com.apple.mkb.internal" override any specified in ASL Module "com.apple.mkb".
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.mkb" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:30:05 crista05-wifi syslogd[399]: Configuration Notice:
+	ASL Module "com.apple.MessageTracer" claims selected messages.
+	Those messages may not appear in standard system log files or in the ASL database.
+Dec 20 00:38:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 00:48:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 00:58:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 01:08:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 01:18:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 01:28:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 01:38:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 01:48:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 01:58:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 02:08:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 02:18:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 02:28:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 02:38:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 02:48:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 02:58:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 03:08:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 03:18:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 03:28:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 03:38:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 03:48:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 03:58:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 04:08:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 04:18:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 04:28:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 04:38:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 04:48:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 04:58:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 05:08:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 05:18:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 05:28:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 05:38:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 05:48:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 05:58:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 06:08:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 06:18:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 06:28:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 06:38:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 06:48:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 06:58:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 07:08:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 07:18:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 07:28:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 07:38:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 07:48:07 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 07:58:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 08:08:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 08:18:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 08:28:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 08:38:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 08:48:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 08:58:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 09:08:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 09:18:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 09:28:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 09:38:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 09:48:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 09:58:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 10:08:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 10:18:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 10:28:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 10:38:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 10:48:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 10:58:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 11:08:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 11:18:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 11:28:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 11:38:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 11:48:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 11:58:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 12:08:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 12:18:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 12:28:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 12:38:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 12:48:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691685661 11 AVE : Compiled AppleAVE2-913.71.1 on Nov 14 2026 18:29:46
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691685794 11 AVE : Temporary Path: /Users/mohamed/Library/Containers/com.apple.MobileSMS/Data/tmp/
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691685810 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Enter 1752589105 0x1efce59f0 0x772f630670 0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691685869 12 AVE INFO: AVE_Session_HEVC_Create Enter 0x774eaa0020 0x0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691686363 12 AVE INFO: AVE_Session_HEVC_Create Exit 0x774eaa0020 0x0 660 494 0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691686399 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Exit 1752589105 0x1efce59f0 0x772f630670 660 0x774eaa0000 0x774eaa0020 1384 0 0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691686419 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Enter 0x774eaa0000 0x772f630660 0x7741e10240 256 256 0x1efce59f0 0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691686434 12 AVE INFO: AVE_Session_HEVC_StartTileSession Enter 0x774eaa0020 0x15bc852b0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691686469 12 AVE INFO: AVE_Session_HEVC_StartTileSession Exit 0x774eaa0020 0x15bc852b0 0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691686482 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Exit 0x774eaa0000 0x772f630660 0x7741e10240 256 256 0x1efce59f0 660 63 0 0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691687319 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Enter 0x774eaa0000 0 0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691687343 12 AVE INFO: AVE_Session_HEVC_Prepare Enter 0x774eaa0020
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691688928 12 AVE INFO: AVE_Session_HEVC_Prepare Exit 0x774eaa0020 0
+Dec 20 12:51:31 crista05-wifi Messages[78892]: 280691688956 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Exit 0x774eaa0000 0 660 1637 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691717869 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Enter 0x774eaa0000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691718016 12 AVE INFO: AVE_Session_HEVC_Stop Enter 0x774eaa0020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691718270 12 AVE INFO: AVE_Session_HEVC_Stop Exit 0x774eaa0020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691718330 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Exit 0x774eaa0000 660 461 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691718518 11 AVE INFO: AVE_Plugin_HEVC_Finalize Enter 0x774eaa0000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691718555 12 AVE INFO: AVE_Session_HEVC_Destroy Enter 0x774eaa0020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691720263 2 AVE : ID: 660 Type: 1 Enc: 2 | Input: 1 Proc: 1 Drop: 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691722628 12 AVE INFO: AVE_Session_HEVC_Destroy Exit 0x774eaa0020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691722670 11 AVE INFO: AVE_Plugin_HEVC_Finalize Exit 0x774eaa0000 660 4152 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691723992 11 AVE : Compiled AppleAVE2-913.71.1 on Nov 14 2026 18:29:46
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691724025 11 AVE : Temporary Path: /Users/mohamed/Library/Containers/com.apple.MobileSMS/Data/tmp/
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691724039 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Enter 1752589105 0x1efce59f0 0x772f630670 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691724062 12 AVE INFO: AVE_Session_HEVC_Create Enter 0x774eae0020 0x0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691724320 12 AVE INFO: AVE_Session_HEVC_Create Exit 0x774eae0020 0x0 670 258 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691724337 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Exit 1752589105 0x1efce59f0 0x772f630670 670 0x774eae0000 0x774eae0020 596 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691726685 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Enter 0x774eae0000 0x772f630660 0x7741ddbe00 256 256 0x1efce59f0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691727069 12 AVE INFO: AVE_Session_HEVC_StartTileSession Enter 0x774eae0020 0x15bc85230
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691727115 12 AVE INFO: AVE_Session_HEVC_StartTileSession Exit 0x774eae0020 0x15bc85230 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691727133 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Exit 0x774eae0000 0x772f630660 0x7741ddbe00 256 256 0x1efce59f0 670 448 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691727200 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Enter 0x774eae0000 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691727217 12 AVE INFO: AVE_Session_HEVC_Prepare Enter 0x774eae0020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691727636 12 AVE INFO: AVE_Session_HEVC_Prepare Exit 0x774eae0020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691727654 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Exit 0x774eae0000 0 670 453 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691744843 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Enter 0x774eae0000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691744922 12 AVE INFO: AVE_Session_HEVC_Stop Enter 0x774eae0020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691745108 12 AVE INFO: AVE_Session_HEVC_Stop Exit 0x774eae0020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691745887 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Exit 0x774eae0000 670 1044 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691745996 11 AVE INFO: AVE_Plugin_HEVC_Finalize Enter 0x774eae0000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691746015 12 AVE INFO: AVE_Session_HEVC_Destroy Enter 0x774eae0020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691747791 2 AVE : ID: 670 Type: 1 Enc: 2 | Input: 1 Proc: 1 Drop: 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691750014 12 AVE INFO: AVE_Session_HEVC_Destroy Exit 0x774eae0020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691750051 11 AVE INFO: AVE_Plugin_HEVC_Finalize Exit 0x774eae0000 670 4055 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691751927 11 AVE : Compiled AppleAVE2-913.71.1 on Nov 14 2026 18:29:46
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691751978 11 AVE : Temporary Path: /Users/mohamed/Library/Containers/com.apple.MobileSMS/Data/tmp/
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691751991 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Enter 1752589105 0x1efce59f0 0x772f630670 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691752020 12 AVE INFO: AVE_Session_HEVC_Create Enter 0x774ea80020 0x0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691752306 12 AVE INFO: AVE_Session_HEVC_Create Exit 0x774ea80020 0x0 680 286 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691752325 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Exit 1752589105 0x1efce59f0 0x772f630670 680 0x774ea80000 0x774ea80020 641 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691752342 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Enter 0x774ea80000 0x772f630660 0x7743f4b6c0 256 256 0x1efce59f0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691752354 12 AVE INFO: AVE_Session_HEVC_StartTileSession Enter 0x774ea80020 0x15bc852b0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691752377 12 AVE INFO: AVE_Session_HEVC_StartTileSession Exit 0x774ea80020 0x15bc852b0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691752388 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Exit 0x774ea80000 0x772f630660 0x7743f4b6c0 256 256 0x1efce59f0 680 46 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691752843 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Enter 0x774ea80000 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691753486 12 AVE INFO: AVE_Session_HEVC_Prepare Enter 0x774ea80020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691754032 12 AVE INFO: AVE_Session_HEVC_Prepare Exit 0x774ea80020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691754059 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Exit 0x774ea80000 0 680 1216 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691771192 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Enter 0x774ea80000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691771242 12 AVE INFO: AVE_Session_HEVC_Stop Enter 0x774ea80020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691771409 12 AVE INFO: AVE_Session_HEVC_Stop Exit 0x774ea80020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691771433 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Exit 0x774ea80000 680 241 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691771508 11 AVE INFO: AVE_Plugin_HEVC_Finalize Enter 0x774ea80000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691771525 12 AVE INFO: AVE_Session_HEVC_Destroy Enter 0x774ea80020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691773202 2 AVE : ID: 680 Type: 1 Enc: 2 | Input: 1 Proc: 1 Drop: 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691775387 12 AVE INFO: AVE_Session_HEVC_Destroy Exit 0x774ea80020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691775421 11 AVE INFO: AVE_Plugin_HEVC_Finalize Exit 0x774ea80000 680 3913 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691775964 11 AVE : Compiled AppleAVE2-913.71.1 on Nov 14 2026 18:29:46
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691776003 11 AVE : Temporary Path: /Users/mohamed/Library/Containers/com.apple.MobileSMS/Data/tmp/
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691776016 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Enter 1752589105 0x1efce59f0 0x772f630670 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691776050 12 AVE INFO: AVE_Session_HEVC_Create Enter 0x7743400020 0x0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691776289 12 AVE INFO: AVE_Session_HEVC_Create Exit 0x7743400020 0x0 690 239 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691776304 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Exit 1752589105 0x1efce59f0 0x772f630670 690 0x7743400000 0x7743400020 565 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691776317 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Enter 0x7743400000 0x772f630660 0x7743f49f20 256 256 0x1efce59f0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691776329 12 AVE INFO: AVE_Session_HEVC_StartTileSession Enter 0x7743400020 0x15bc85230
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691777177 12 AVE INFO: AVE_Session_HEVC_StartTileSession Exit 0x7743400020 0x15bc85230 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691777215 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Exit 0x7743400000 0x772f630660 0x7743f49f20 256 256 0x1efce59f0 690 898 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691777283 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Enter 0x7743400000 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691777301 12 AVE INFO: AVE_Session_HEVC_Prepare Enter 0x7743400020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691777692 12 AVE INFO: AVE_Session_HEVC_Prepare Exit 0x7743400020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691777712 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Exit 0x7743400000 0 690 429 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691794932 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Enter 0x7743400000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691794983 12 AVE INFO: AVE_Session_HEVC_Stop Enter 0x7743400020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691795149 12 AVE INFO: AVE_Session_HEVC_Stop Exit 0x7743400020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691795173 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Exit 0x7743400000 690 241 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691795243 11 AVE INFO: AVE_Plugin_HEVC_Finalize Enter 0x7743400000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691795260 12 AVE INFO: AVE_Session_HEVC_Destroy Enter 0x7743400020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691796942 2 AVE : ID: 690 Type: 1 Enc: 2 | Input: 1 Proc: 1 Drop: 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691799397 12 AVE INFO: AVE_Session_HEVC_Destroy Exit 0x7743400020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691799432 11 AVE INFO: AVE_Plugin_HEVC_Finalize Exit 0x7743400000 690 4189 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691800971 11 AVE : Compiled AppleAVE2-913.71.1 on Nov 14 2026 18:29:46
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801013 11 AVE : Temporary Path: /Users/mohamed/Library/Containers/com.apple.MobileSMS/Data/tmp/
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801028 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Enter 1752589105 0x1efce59f0 0x772f630670 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801056 12 AVE INFO: AVE_Session_HEVC_Create Enter 0x7743480020 0x0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801279 12 AVE INFO: AVE_Session_HEVC_Create Exit 0x7743480020 0x0 700 223 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801294 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Exit 1752589105 0x1efce59f0 0x772f630670 700 0x7743480000 0x7743480020 541 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801307 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Enter 0x7743480000 0x772f630660 0x7743f4b760 256 256 0x1efce59f0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801319 12 AVE INFO: AVE_Session_HEVC_StartTileSession Enter 0x7743480020 0x15bc852b0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801422 12 AVE INFO: AVE_Session_HEVC_StartTileSession Exit 0x7743480020 0x15bc852b0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801452 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Exit 0x7743480000 0x772f630660 0x7743f4b760 256 256 0x1efce59f0 700 145 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801519 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Enter 0x7743480000 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801537 12 AVE INFO: AVE_Session_HEVC_Prepare Enter 0x7743480020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801952 12 AVE INFO: AVE_Session_HEVC_Prepare Exit 0x7743480020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691801970 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Exit 0x7743480000 0 700 451 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691819118 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Enter 0x7743480000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691819168 12 AVE INFO: AVE_Session_HEVC_Stop Enter 0x7743480020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691819324 12 AVE INFO: AVE_Session_HEVC_Stop Exit 0x7743480020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691819350 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Exit 0x7743480000 700 232 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691819416 11 AVE INFO: AVE_Plugin_HEVC_Finalize Enter 0x7743480000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691819431 12 AVE INFO: AVE_Session_HEVC_Destroy Enter 0x7743480020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691821057 2 AVE : ID: 700 Type: 1 Enc: 2 | Input: 1 Proc: 1 Drop: 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691823155 12 AVE INFO: AVE_Session_HEVC_Destroy Exit 0x7743480020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691823184 11 AVE INFO: AVE_Plugin_HEVC_Finalize Exit 0x7743480000 700 3769 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691823729 11 AVE : Compiled AppleAVE2-913.71.1 on Nov 14 2026 18:29:46
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691823779 11 AVE : Temporary Path: /Users/mohamed/Library/Containers/com.apple.MobileSMS/Data/tmp/
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691823792 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Enter 1752589105 0x1efce59f0 0x772f630670 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691823814 12 AVE INFO: AVE_Session_HEVC_Create Enter 0x774eae0020 0x0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691824555 12 AVE INFO: AVE_Session_HEVC_Create Exit 0x774eae0020 0x0 710 741 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691824581 11 AVE INFO: AVE_Plugin_HEVC_CreateInstance Exit 1752589105 0x1efce59f0 0x772f630670 710 0x774eae0000 0x774eae0020 1075 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691824600 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Enter 0x774eae0000 0x772f630660 0x7741dd8540 256 256 0x1efce59f0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691824614 12 AVE INFO: AVE_Session_HEVC_StartTileSession Enter 0x774eae0020 0x15bc85230
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691824698 12 AVE INFO: AVE_Session_HEVC_StartTileSession Exit 0x774eae0020 0x15bc85230 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691824714 11 AVE INFO: AVE_Plugin_HEVC_StartTileSession Exit 0x774eae0000 0x772f630660 0x7741dd8540 256 256 0x1efce59f0 710 114 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691824768 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Enter 0x774eae0000 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691824781 12 AVE INFO: AVE_Session_HEVC_Prepare Enter 0x774eae0020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691825176 12 AVE INFO: AVE_Session_HEVC_Prepare Exit 0x774eae0020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691825193 11 AVE INFO: AVE_Plugin_HEVC_PrepareToEncodeTiles Exit 0x774eae0000 0 710 425 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691842332 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Enter 0x774eae0000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691842376 12 AVE INFO: AVE_Session_HEVC_Stop Enter 0x774eae0020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691842541 12 AVE INFO: AVE_Session_HEVC_Stop Exit 0x774eae0020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691842557 11 AVE INFO: AVE_Plugin_HEVC_Invalidate Exit 0x774eae0000 710 225 0 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691842623 11 AVE INFO: AVE_Plugin_HEVC_Finalize Enter 0x774eae0000 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691842637 12 AVE INFO: AVE_Session_HEVC_Destroy Enter 0x774eae0020
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691844276 2 AVE : ID: 710 Type: 1 Enc: 2 | Input: 1 Proc: 1 Drop: 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691846352 12 AVE INFO: AVE_Session_HEVC_Destroy Exit 0x774eae0020 0
+Dec 20 12:51:32 crista05-wifi Messages[78892]: 280691846392 11 AVE INFO: AVE_Plugin_HEVC_Finalize Exit 0x774eae0000 710 3769 0 0
+Dec 20 12:58:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 13:08:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 13:18:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 13:28:10 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 13:39:40 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 13:47:20 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-iphoneos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta
+Dec 20 13:47:33 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-watchos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta
+Dec 20 13:53:16 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 14:04:17 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 14:05:11 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-iphoneos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta
+Dec 20 14:05:21 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-watchos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta
+Dec 20 14:06:08 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-iphoneos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta
+Dec 20 14:06:17 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-watchos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta
+Dec 20 14:07:04 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-iphoneos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta
+Dec 20 14:07:13 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-watchos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta
+Dec 20 14:14:02 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-iphoneos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta
+Dec 20 14:14:11 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-watchos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta
+Dec 20 14:14:23 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 14:20:43 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-iphoneos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta
+Dec 20 14:20:55 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-watchos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta
+Dec 20 14:28:02 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 14:35:15 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-watchos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta
+Dec 20 14:38:35 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 14:47:50 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-iphoneos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout/614b10348d5fd7299f0a80464f3626a2fab097abcc0615c90a8d55f12b862ad9/462C601D-1465-4C34-AE1B-7F5533BBD638/fr.belmokhtar.iworkout/ComputedDelta
+Dec 20 14:48:18 crista05-wifi CoreDeviceService[1958]: MDMCreateDeltaDirectory:1954 calling MDMDirectoryDiff with:
+	state->old_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/Stashed/iWorkout.app
+	state->new_bundle: /Users/mohamed/git/xcode/iWorkout/.deploy-derived/Build/Products/Debug-watchos/iWorkout.app
+	state->dst_bundle: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta/Payload//iWorkout.app, binaryDiff flag: FALSE
+		dst_ipa: /Users/mohamed/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas/fr.belmokhtar.iworkout.watchapp/76a00d7f79de9714c4de202fb024d80e3721453d83935e4e9b607b7981d3326e/890966E6-15FB-4B6D-BC6A-E6CA578D430F/fr.belmokhtar.iworkout.watchapp/ComputedDelta
+Dec 20 14:48:35 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 14:59:23 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 15:10:40 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 15:21:02 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 15:33:11 crista05-wifi syslogd[399]: ASL Sender Statistics
+Dec 20 15:43:15 crista05-wifi syslogd[399]: ASL Sender Statistics

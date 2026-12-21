@@ -1,0 +1,117 @@
+import Foundation
+
+/// Activité lue depuis l'app Santé, enregistrée par une autre source que cette
+/// application (par exemple l'application native de l'Apple Watch).
+public struct HealthWorkout: Codable, Hashable, Sendable {
+    /// Identifiant stable de l'échantillon HKWorkout dans HealthKit.
+    public let id: String
+    public let startDate: Date
+    public let duration: TimeInterval
+    /// Nom localisé du type d'activité (ex. « Course en extérieur »).
+    public let activityTypeName: String
+    /// Source qui a enregistré l'activité (ex. « Apple Watch »).
+    public let sourceName: String
+    public var distanceMeters: Double?
+    public var avgPaceSecPerKm: Double?
+    public var minHeartRate: Double?
+    public var avgHeartRate: Double?
+    public var maxHeartRate: Double?
+    public var activeEnergyKcal: Double?
+    /// Tracé GPS de l'activité (vide si aucune route n'a été enregistrée).
+    public var routePoints: [GPSSample]
+    /// Courbe de fréquence cardiaque pendant l'activité (vide si indisponible).
+    public var heartRateSamples: [MetricSample]
+    /// VO2max calculé par la source pour cette activité, en mL/(kg·min) (nil si absent).
+    public var vo2maxMlPerKgMin: Double?
+    /// Précision horizontale moyenne du tracé GPS, en mètres (nil si pas de tracé).
+    public var gpsMeanAccuracyMeters: Double?
+    /// Précision horizontale la plus faible (valeur max) du tracé GPS, en mètres.
+    public var gpsWorstAccuracyMeters: Double?
+
+    // Séries HealthKit complètes (IW-UI-01-C02) : nil/vide = réellement absent.
+
+    /// Dénivelé positif déclaré par la source, en mètres (HKMetadataKeyElevationAscended).
+    public var elevationGainMeters: Double?
+    /// Dénivelé négatif déclaré par la source, en mètres (HKMetadataKeyElevationDescended).
+    public var elevationLossMeters: Double?
+    /// Vitesse de course instantanée (m/s), type runningSpeed.
+    public var runningSpeedSamples: [MetricSample]
+    /// Puissance de course (watts), type runningPower.
+    public var powerSamples: [MetricSample]
+    /// Longueur de pas (m, un pas = un appui), type runningStrideLength.
+    public var strideLengthSamples: [MetricSample]
+    /// Temps de contact au sol (ms), type runningGroundContactTime.
+    public var groundContactTimeMsSamples: [MetricSample]
+    /// Oscillation verticale (cm), type runningVerticalOscillation.
+    public var verticalOscillationCmSamples: [MetricSample]
+    /// Nombre de pas CUMULÉ horodaté, type stepCount (compteurs d'intervalle intégrés).
+    public var stepCountSamples: [MetricSample]
+    /// Distance cumulée (m) horodatée, type distanceWalkingRunning.
+    public var distanceSamples: [MetricSample]
+    /// Observation météo portée dans les métadonnées du HKWorkout (nil si absente).
+    public var weatherMetadata: WeatherSnapshot?
+    /// Nom d'activité donné par la source (HKMetadataKeyActivityName, nil si absent).
+    public var name: String?
+    /// Commentaire de la source (HKMetadataKeyComments, nil si absent).
+    public var comment: String?
+
+    public init(
+        id: String,
+        startDate: Date,
+        duration: TimeInterval,
+        activityTypeName: String,
+        sourceName: String,
+        distanceMeters: Double?,
+        avgPaceSecPerKm: Double?,
+        minHeartRate: Double?,
+        avgHeartRate: Double?,
+        maxHeartRate: Double?,
+        activeEnergyKcal: Double?,
+        routePoints: [GPSSample],
+        heartRateSamples: [MetricSample],
+        vo2maxMlPerKgMin: Double?,
+        gpsMeanAccuracyMeters: Double?,
+        gpsWorstAccuracyMeters: Double?,
+        elevationGainMeters: Double? = nil,
+        elevationLossMeters: Double? = nil,
+        runningSpeedSamples: [MetricSample] = [],
+        powerSamples: [MetricSample] = [],
+        strideLengthSamples: [MetricSample] = [],
+        groundContactTimeMsSamples: [MetricSample] = [],
+        verticalOscillationCmSamples: [MetricSample] = [],
+        stepCountSamples: [MetricSample] = [],
+        distanceSamples: [MetricSample] = [],
+        weatherMetadata: WeatherSnapshot? = nil,
+        name: String? = nil,
+        comment: String? = nil
+    ) {
+        self.id = id
+        self.startDate = startDate
+        self.duration = duration
+        self.activityTypeName = activityTypeName
+        self.sourceName = sourceName
+        self.distanceMeters = distanceMeters
+        self.avgPaceSecPerKm = avgPaceSecPerKm
+        self.minHeartRate = minHeartRate
+        self.avgHeartRate = avgHeartRate
+        self.maxHeartRate = maxHeartRate
+        self.activeEnergyKcal = activeEnergyKcal
+        self.routePoints = routePoints
+        self.heartRateSamples = heartRateSamples
+        self.vo2maxMlPerKgMin = vo2maxMlPerKgMin
+        self.gpsMeanAccuracyMeters = gpsMeanAccuracyMeters
+        self.gpsWorstAccuracyMeters = gpsWorstAccuracyMeters
+        self.elevationGainMeters = elevationGainMeters
+        self.elevationLossMeters = elevationLossMeters
+        self.runningSpeedSamples = runningSpeedSamples
+        self.powerSamples = powerSamples
+        self.strideLengthSamples = strideLengthSamples
+        self.groundContactTimeMsSamples = groundContactTimeMsSamples
+        self.verticalOscillationCmSamples = verticalOscillationCmSamples
+        self.stepCountSamples = stepCountSamples
+        self.distanceSamples = distanceSamples
+        self.weatherMetadata = weatherMetadata
+        self.name = name
+        self.comment = comment
+    }
+}

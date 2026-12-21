@@ -1,0 +1,470 @@
+import Foundation
+
+/// Analyse de la nuit suivant une séance et comparaison au niveau habituel.
+///
+/// Règles documentées :
+/// - La « nuit suivante » n'est PAS la première période de sommeil de la journée :
+///   les épisodes candidats sont ceux qui chevauchent [fin de séance − 2 h, fin + 36 h],
+///   et l'épisode le plus long démarrant après la fin de la séance est privilégié.
+/// - Les échantillons de FC hors de l'épisode ne comptent pas ; les horodatages
+///   dupliqués sont dédupliqués. La moyenne pondérée par le temps est proposée en
+///   complément quand l'échantillonnage est irrégulier.
+/// - La HRV est présentée avec SON type de mesure (SDNN ici) : jamais convertie
+///   artificiellement en RMSSD.
+/// - Ces valeurs sont des TENDANCES, pas un diagnostic de récupération : stress,
+///   alcool, maladie, chaleur et autres facteurs influencent ces mesures.
+public enum SleepRecoveryMath {
+
+    public static let formulaVersion = 1
+
+    /// Fenêtre de recherche de la nuit : de fin de séance − 2 h à fin + 36 h.
+    public static let searchWindowStartOffset: TimeInterval = -2 * 3600
+    public static let searchWindowEndOffset: TimeInterval = 36 * 3600
+    /// Fenêtre de recherche de la nuit PRÉCÉDENTE (IW-UI-01-C02) :
+    /// de début de séance − 36 h à début + 2 h.
+    public static let previousWindowStartOffset: TimeInterval = -36 * 3600
+    public static let previousWindowEndOffset: TimeInterval = 2 * 3600
+    /// Durée minimale d'un épisode pour être considéré comme une nuit significative.
+    public static let minEpisodeSeconds: TimeInterval = 3 * 3600
+    /// Plafond d'intervalle pondéré pour la moyenne temporelle de FC (secondes).
+    public static let maxWeightedGapSeconds: TimeInterval = 10 * 60
+
+    /// Segment brut de sommeil tel que fourni par HealthKit (un stade sur une plage).
+    public struct SleepSegment: Codable, Hashable, Sendable {
+        public let start: Date
+        public let end: Date
+        /// Nom du stade (« profond », « paradoxal », « essentiel », « éveillé », …).
+        public let stageName: String
+        /// Source des données (nom de l'app qui a enregistré).
+        public let sourceName: String
+
+        public init(start: Date, end: Date, stageName: String, sourceName: String) {
+            self.start = start
+            self.end = end
+            self.stageName = stageName
+            self.sourceName = sourceName
+        }
+    }
+
+    /// Tolérance de continuité entre deux segments d'une même nuit (secondes).
+    public static let segmentMergeToleranceSeconds: TimeInterval = 60
+
+    /// Regroupe les segments bruts en épisodes : les segments consécutifs ou
+    /// chevauchants (tolérance incluse) forment une même nuit, stades sommés.
+    public static func episodes_from_segments(_ segments: [SleepSegment]) -> [Episode] {
+        var result: [Episode] = []
+        let sorted = segments.sorted { $0.start < $1.start }
+        var currentStart: Date?
+        var currentEnd: Date?
+        var currentStages: [String: TimeInterval] = [:]
+        var currentSource = ""
+        func flush() {
+            if let currentStart, let currentEnd {
+                result.append(Episode(start: currentStart, end: currentEnd, stageSeconds: currentStages, sourceName: currentSource))
+            }
+            currentStart = nil
+            currentEnd = nil
+            currentStages = [:]
+            currentSource = ""
+        }
+        for segment in sorted {
+            let segmentEnd = max(segment.start, segment.end)
+            let delta = max(0, segmentEnd.timeIntervalSince(segment.start))
+            if let previousEnd = currentEnd {
+                // Le segment continue la nuit en cours s'il la chevauche ou la prolonge sans trou notable.
+                if segment.start <= previousEnd.addingTimeInterval(Self.segmentMergeToleranceSeconds) {
+                    // La partie chevauchant l'épisode existant ne compte qu'une fois.
+                    let effectiveStart = max(segment.start, currentStart ?? segment.start)
+                    let clippedDelta = max(0, segmentEnd.timeIntervalSince(effectiveStart))
+                    currentEnd = max(previousEnd, segmentEnd)
+                    currentStages[segment.stageName, default: 0] += clippedDelta
+                } else {
+                    flush()
+                    currentStart = segment.start
+                    currentEnd = segmentEnd
+                    currentStages = [segment.stageName: delta]
+                    currentSource = segment.sourceName
+                }
+            } else {
+                currentStart = segment.start
+                currentEnd = segmentEnd
+                currentStages = [segment.stageName: delta]
+                currentSource = segment.sourceName
+            }
+        }
+        flush()
+        return result
+    }
+
+    /// Épisode de sommeil (stades en secondes).
+    public struct Episode: Codable, Hashable, Sendable {
+        public let start: Date
+        public let end: Date
+        /// Secondes par stade, clé = nom du stade (« profond », « paradoxal », « essentiel », « éveillé »).
+        public let stageSeconds: [String: TimeInterval]
+        /// Source des données (ex. « Apple Watch », nom de l'app Santé).
+        public let sourceName: String
+
+        public var duration: TimeInterval {
+            max(0, end.timeIntervalSince(start))
+        }
+
+        public init(start: Date, end: Date, stageSeconds: [String: TimeInterval], sourceName: String) {
+            self.start = start
+            self.end = end
+            self.stageSeconds = stageSeconds
+            self.sourceName = sourceName
+        }
+    }
+
+    /// Résumé de la nuit associée à une séance.
+    public struct NightReport: Codable, Hashable, Sendable {
+        public let episodeStart: Date
+        public let episodeEnd: Date
+        public let totalSleepSeconds: TimeInterval
+        public let deepSleepSeconds: Double?
+        public let remSleepSeconds: Double?
+        public let coreSleepSeconds: Double?
+        public let awakeSeconds: Double?
+        public let nightHeartRateAverageBpm: Double?
+        public let nightHeartRateMinimumBpm: Double?
+        public let nightHeartRateMaximumBpm: Double?
+        /// Moyenne de FC pondérée par le temps (complément si échantillonnage irrégulier).
+        public let nightHeartRateTimeWeightedBpm: Double?
+        /// HRV SDNN moyenne nocturne en ms (nil si aucune mesure SDNN).
+        public let hrvSdnnMsAverage: Double?
+        public let hrvSampleCount: Int
+        public let respiratoryRateAverage: Double?
+        public let spo2AveragePercent: Double?
+        public let spo2MinPercent: Double?
+        public let heartRateSampleCount: Int
+        public let sourceName: String
+        public let trace: MetricTrace
+
+        public init(
+            episodeStart: Date,
+            episodeEnd: Date,
+            totalSleepSeconds: TimeInterval,
+            deepSleepSeconds: Double?,
+            remSleepSeconds: Double?,
+            coreSleepSeconds: Double?,
+            awakeSeconds: Double?,
+            nightHeartRateAverageBpm: Double?,
+            nightHeartRateMinimumBpm: Double?,
+            nightHeartRateMaximumBpm: Double?,
+            nightHeartRateTimeWeightedBpm: Double?,
+            hrvSdnnMsAverage: Double?,
+            hrvSampleCount: Int,
+            respiratoryRateAverage: Double?,
+            spo2AveragePercent: Double?,
+            spo2MinPercent: Double?,
+            heartRateSampleCount: Int,
+            sourceName: String,
+            trace: MetricTrace
+        ) {
+            self.episodeStart = episodeStart
+            self.episodeEnd = episodeEnd
+            self.totalSleepSeconds = totalSleepSeconds
+            self.deepSleepSeconds = deepSleepSeconds
+            self.remSleepSeconds = remSleepSeconds
+            self.coreSleepSeconds = coreSleepSeconds
+            self.awakeSeconds = awakeSeconds
+            self.nightHeartRateAverageBpm = nightHeartRateAverageBpm
+            self.nightHeartRateMinimumBpm = nightHeartRateMinimumBpm
+            self.nightHeartRateMaximumBpm = nightHeartRateMaximumBpm
+            self.nightHeartRateTimeWeightedBpm = nightHeartRateTimeWeightedBpm
+            self.hrvSdnnMsAverage = hrvSdnnMsAverage
+            self.hrvSampleCount = hrvSampleCount
+            self.respiratoryRateAverage = respiratoryRateAverage
+            self.spo2AveragePercent = spo2AveragePercent
+            self.spo2MinPercent = spo2MinPercent
+            self.heartRateSampleCount = heartRateSampleCount
+            self.sourceName = sourceName
+            self.trace = trace
+        }
+    }
+
+    /// Sélectionne l'épisode « nuit suivante » et liste les autres nuits consultables.
+    public static func select_night(session_end sessionEnd: Date, episodes: [Episode]) -> (selected: Episode?, others: [Episode]) {
+        let windowStart = sessionEnd.addingTimeInterval(searchWindowStartOffset)
+        let windowEnd = sessionEnd.addingTimeInterval(searchWindowEndOffset)
+        var candidates: [Episode] = []
+        for episode in episodes {
+            // Un candidat chevauche la fenêtre de recherche et a une durée significative.
+            if episode.end >= windowStart && episode.start <= windowEnd && episode.duration >= minEpisodeSeconds {
+                candidates.append(episode)
+            }
+        }
+        var selected: Episode?
+        // Priorité : l'épisode le plus long démarrant APRÈS la fin de la séance.
+        let afterSession = candidates.filter { $0.start >= sessionEnd }
+        if !afterSession.isEmpty {
+            selected = afterSession.max { $0.duration < $1.duration }
+        } else {
+            // Sinon : le plus long chevauchant la fenêtre (séance tardive, endormissement proche).
+            selected = candidates.max { $0.duration < $1.duration }
+        }
+        var others: [Episode] = []
+        if let selected {
+            for episode in candidates {
+                if episode.start != selected.start || episode.end != selected.end {
+                    others.append(episode)
+                }
+            }
+            others.sort { $0.start < $1.start }
+        } else {
+            others = candidates.sorted { $0.start < $1.start }
+        }
+        return (selected, others)
+    }
+
+    /// Sélectionne la nuit PRÉCÉDENTE à une séance (IW-UI-01-C02) : les candidats
+    /// chevauchent [début − 36 h, début + 2 h] ; priorité à l'épisode le plus long
+    /// FINISSANT avant le début de la séance (sinon le plus long du window).
+    public static func select_previous_night(session_start sessionStart: Date, episodes: [Episode]) -> Episode? {
+        var result: Episode?
+        let windowStart = sessionStart.addingTimeInterval(previousWindowStartOffset)
+        let windowEnd = sessionStart.addingTimeInterval(previousWindowEndOffset)
+        var candidates: [Episode] = []
+        for episode in episodes {
+            if episode.end >= windowStart && episode.start <= windowEnd && episode.duration >= minEpisodeSeconds {
+                candidates.append(episode)
+            }
+        }
+        if !candidates.isEmpty {
+            let beforeSession = candidates.filter { $0.end <= sessionStart }
+            if !beforeSession.isEmpty {
+                result = beforeSession.max { $0.duration < $1.duration }
+            } else {
+                result = candidates.max { $0.duration < $1.duration }
+            }
+        }
+        return result
+    }
+
+    /// Segments bruts chevauchant l'épisode, rognés à ses bornes (hypnogramme :
+    /// vrais intervalles, aucun stade inventé pour les trous).
+    public static func segments_in_episode(_ segments: [SleepSegment], episode: Episode) -> [SleepSegment] {
+        var result: [SleepSegment] = []
+        for segment in segments {
+            let clippedStart = max(segment.start, episode.start)
+            let clippedEnd = min(segment.end, episode.end)
+            if clippedEnd > clippedStart {
+                result.append(SleepSegment(
+                    start: clippedStart,
+                    end: clippedEnd,
+                    stageName: segment.stageName,
+                    sourceName: segment.sourceName
+                ))
+            }
+        }
+        return result
+    }
+
+    /// Réveils d'une nuit : nombre d'intervalles « éveillé » et durée cumulée
+    /// (sur segments déjà rognés à l'épisode).
+    public static func wake_statistics(segments: [SleepSegment]) -> (count: Int, totalSeconds: Double) {
+        var count = 0
+        var totalSeconds: Double = 0
+        for segment in segments {
+            if segment.stageName == "éveillé" {
+                let delta = max(0, segment.end.timeIntervalSince(segment.start))
+                if delta > 0 {
+                    count += 1
+                    totalSeconds += delta
+                }
+            }
+        }
+        return (count, totalSeconds)
+    }
+
+    /// Construit le résumé de la nuit depuis les échantillons tombant dans l'épisode.
+    public static func night_report(
+        episode: Episode,
+        heartRateSamples: [MetricSample],
+        hrvSdnnSamples: [MetricSample],
+        respiratoryRateSamples: [MetricSample],
+        spo2Samples: [MetricSample]
+    ) -> NightReport {
+        let hr = in_episode(heartRateSamples, episode: episode)
+        let hrv = in_episode(hrvSdnnSamples, episode: episode)
+        let resp = in_episode(respiratoryRateSamples, episode: episode)
+        let spo2 = in_episode(spo2Samples, episode: episode)
+        let hrValues = hr.map(\.value)
+        var hrAverage: Double?
+        if !hrValues.isEmpty {
+            hrAverage = RunningMath.mean(hrValues)
+        }
+        let hrWeighted = time_weighted_average(hr)
+        let hrvValues = hrv.map(\.value)
+        var hrvAverage: Double?
+        if !hrvValues.isEmpty {
+            hrvAverage = RunningMath.mean(hrvValues)
+        }
+        let respValues = resp.map(\.value)
+        var respAverage: Double?
+        if !respValues.isEmpty {
+            respAverage = RunningMath.mean(respValues)
+        }
+        let spo2Values = spo2.map(\.value)
+        var spo2Average: Double?
+        if !spo2Values.isEmpty {
+            spo2Average = RunningMath.mean(spo2Values)
+        }
+        let reliability: MetricReliability
+        if hrValues.count >= 30 {
+            reliability = .high
+        } else if hrValues.count > 0 {
+            reliability = .medium
+        } else {
+            reliability = .low
+        }
+        let trace = MetricTrace(
+            source: .healthKit,
+            reliability: reliability,
+            sampleCount: hrValues.count,
+            coveredSeconds: episode.duration,
+            formulaVersion: Self.formulaVersion,
+            limitations: "Échantillons ponctuels HealthKit ; tendances, pas un diagnostic."
+        )
+        return NightReport(
+            episodeStart: episode.start,
+            episodeEnd: episode.end,
+            totalSleepSeconds: episode.duration,
+            deepSleepSeconds: episode.stageSeconds["profond"],
+            remSleepSeconds: episode.stageSeconds["paradoxal"],
+            coreSleepSeconds: episode.stageSeconds["essentiel"],
+            awakeSeconds: episode.stageSeconds["éveillé"],
+            nightHeartRateAverageBpm: hrAverage,
+            nightHeartRateMinimumBpm: hrValues.min(),
+            nightHeartRateMaximumBpm: hrValues.max(),
+            nightHeartRateTimeWeightedBpm: hrWeighted,
+            hrvSdnnMsAverage: hrvAverage,
+            hrvSampleCount: hrvValues.count,
+            respiratoryRateAverage: respAverage,
+            spo2AveragePercent: spo2Average,
+            spo2MinPercent: spo2Values.min(),
+            heartRateSampleCount: hrValues.count,
+            sourceName: episode.sourceName,
+            trace: trace
+        )
+    }
+
+    /// Écart relatif à une base habituelle, en % : (courant − base) / base × 100.
+    /// nil si la base est absente ou nulle.
+    public static func relative_deviation_percent(current: Double, baseline: Double?) -> Double? {
+        var result: Double?
+        if let baseline, baseline > 0 {
+            result = (current - baseline) / baseline * 100.0
+        }
+        return result
+    }
+
+    /// Nombre minimal de nuits valides avant de publier une baseline (moins → nil, rien n'est inventé).
+    public static let baselineMinNights7Days = 3
+    public static let baselineMinNights28Days = 10
+
+    /// FC moyenne d'une nuit (moyenne des échantillons tombant dans l'épisode, nil si aucun).
+    public static func night_heart_rate_average(episode: Episode, heartRateSamples: [MetricSample]) -> Double? {
+        let values = in_episode(heartRateSamples, episode: episode).map(\.value)
+        var result: Double?
+        if !values.isEmpty {
+            result = RunningMath.mean(values)
+        }
+        return result
+    }
+
+    /// HRV SDNN moyenne d'une nuit (nil si aucune mesure dans l'épisode).
+    public static func night_hrv_average(episode: Episode, hrvSdnnSamples: [MetricSample]) -> Double? {
+        let values = in_episode(hrvSdnnSamples, episode: episode).map(\.value)
+        var result: Double?
+        if !values.isEmpty {
+            result = RunningMath.mean(values)
+        }
+        return result
+    }
+
+    /// Baselines habituelles : moyenne des moyennes nocturnes des nuits dont le DÉBUT
+    /// tombe dans [référence − N jours, référence]. Les nuits trop courtes (< minEpisodeSeconds)
+    /// sont ignorées. Nil par grandeur si moins de `minNights` nuits valides.
+    public static func baseline_night_average(
+        episodes: [Episode],
+        heartRateSamples: [MetricSample],
+        hrvSdnnSamples: [MetricSample],
+        referenceDate: Date,
+        days: Int,
+        minNights: Int
+    ) -> (heartRateBpm: Double?, hrvMs: Double?) {
+        let windowStart = referenceDate.addingTimeInterval(TimeInterval(-days * 24 * 3600))
+        var hrNightValues: [Double] = []
+        var hrvNightValues: [Double] = []
+        for episode in episodes {
+            // Une nuit compte si elle commence avant la référence et après le début de fenêtre.
+            if episode.start >= windowStart && episode.start < referenceDate && episode.duration >= minEpisodeSeconds {
+                if let hr = night_heart_rate_average(episode: episode, heartRateSamples: heartRateSamples) {
+                    hrNightValues.append(hr)
+                }
+                if let hrv = night_hrv_average(episode: episode, hrvSdnnSamples: hrvSdnnSamples) {
+                    hrvNightValues.append(hrv)
+                }
+            }
+        }
+        var hrResult: Double?
+        if hrNightValues.count >= minNights {
+            hrResult = RunningMath.mean(hrNightValues)
+        }
+        var hrvResult: Double?
+        if hrvNightValues.count >= minNights {
+            hrvResult = RunningMath.mean(hrvNightValues)
+        }
+        return (hrResult, hrvResult)
+    }
+
+    // MARK: - Helpers
+
+    /// Échantillons dont l'horodatage tombe dans l'épisode, triés, horodatages dupliqués retirés.
+    private static func in_episode(_ samples: [MetricSample], episode: Episode) -> [MetricSample] {
+        var result: [MetricSample] = []
+        let sorted = samples.sorted { $0.timestamp < $1.timestamp }
+        var previousTimestamp: Date?
+        for sample in sorted {
+            if sample.timestamp >= episode.start && sample.timestamp <= episode.end {
+                if let previousTimestamp {
+                    // Un même horodatage ne compte qu'une fois (le dernier, le plus récent).
+                    if sample.timestamp == previousTimestamp {
+                        result[result.count - 1] = sample
+                    } else {
+                        result.append(sample)
+                    }
+                } else {
+                    result.append(sample)
+                }
+                previousTimestamp = sample.timestamp
+            }
+        }
+        return result
+    }
+
+    /// Moyenne pondérée par le temps : chaque valeur pèse jusqu'à l'échantillon suivant
+    /// (plafonné à `maxWeightedGapSeconds` pour éviter les trous de mesure).
+    private static func time_weighted_average(_ samples: [MetricSample]) -> Double? {
+        var result: Double?
+        let count = samples.count
+        if count >= 2 {
+            var weightedSum = 0.0
+            var totalWeight: TimeInterval = 0
+            for index in 0..<(count - 1) {
+                let gap = samples[index + 1].timestamp.timeIntervalSince(samples[index].timestamp)
+                let weight = min(gap, maxWeightedGapSeconds)
+                if weight > 0 {
+                    weightedSum += samples[index].value * weight
+                    totalWeight += weight
+                }
+            }
+            if totalWeight > 0 {
+                result = weightedSum / totalWeight
+            }
+        }
+        return result
+    }
+}

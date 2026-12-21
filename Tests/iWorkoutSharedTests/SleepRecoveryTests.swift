@@ -1,0 +1,371 @@
+import Foundation
+import Testing
+import iWorkoutShared
+
+@Suite("SleepRecoveryMath")
+struct SleepRecoveryTests {
+
+    private let sessionEnd = Date(timeIntervalSince1970: 1_700_000_000) // fin de séance
+
+    @Test("Nuit suivante : épisode le plus long démarrant après la séance")
+    func select_night_after_session() {
+        // Séance finit à T ; sieste courte avant (hors fenêtre), nuit principale 22h-6h30.
+        let nap = SleepRecoveryMath.Episode(
+            start: sessionEnd.addingTimeInterval(-3 * 3600),
+            end: sessionEnd.addingTimeInterval(-2.5 * 3600),
+            stageSeconds: [:],
+            sourceName: "test"
+        )
+        let night = SleepRecoveryMath.Episode(
+            start: sessionEnd.addingTimeInterval(4 * 3600),
+            end: sessionEnd.addingTimeInterval(12.5 * 3600),
+            stageSeconds: ["profond": 3600, "paradoxal": 5400, "essentiel": 18000, "éveillé": 900],
+            sourceName: "Apple Watch"
+        )
+        let result = SleepRecoveryMath.select_night(session_end: sessionEnd, episodes: [nap, night])
+        #expect(result.selected != nil)
+        if let selected = result.selected {
+            #expect(selected.start == night.start, "la nuit principale doit être sélectionnée")
+            #expect(abs(selected.duration - 8.5 * 3600) < 1)
+        }
+    }
+
+    @Test("Plusieurs épisodes : le plus long gagne, les autres restent consultables")
+    func select_longest_episode() {
+        let shortNight = SleepRecoveryMath.Episode(
+            start: sessionEnd.addingTimeInterval(3 * 3600),
+            end: sessionEnd.addingTimeInterval(7 * 3600),
+            stageSeconds: [:],
+            sourceName: "test"
+        )
+        let longNight = SleepRecoveryMath.Episode(
+            start: sessionEnd.addingTimeInterval(20 * 3600),
+            end: sessionEnd.addingTimeInterval(28 * 3600),
+            stageSeconds: [:],
+            sourceName: "test"
+        )
+        let result = SleepRecoveryMath.select_night(session_end: sessionEnd, episodes: [shortNight, longNight])
+        #expect(result.selected?.start == longNight.start)
+        #expect(result.others.count == 1)
+        if let other = result.others.first {
+            #expect(other.start == shortNight.start)
+        }
+    }
+
+    @Test("Sommeil avant la séance (hors fenêtre) : non sélectionné")
+    func sleep_before_session_not_selected() {
+        let before = SleepRecoveryMath.Episode(
+            start: sessionEnd.addingTimeInterval(-30 * 3600),
+            end: sessionEnd.addingTimeInterval(-22 * 3600),
+            stageSeconds: [:],
+            sourceName: "test"
+        )
+        let result = SleepRecoveryMath.select_night(session_end: sessionEnd, episodes: [before])
+        #expect(result.selected == nil)
+    }
+
+    @Test("Aucun épisode significatif → nil")
+    func no_significant_episode() {
+        let microNap = SleepRecoveryMath.Episode(
+            start: sessionEnd.addingTimeInterval(5 * 3600),
+            end: sessionEnd.addingTimeInterval(6 * 3600), // 1 h < 3 h minimum
+            stageSeconds: [:],
+            sourceName: "test"
+        )
+        let result = SleepRecoveryMath.select_night(session_end: sessionEnd, episodes: [microNap])
+        #expect(result.selected == nil)
+    }
+
+    @Test("FC nocturne : moyenne/min/max sur l'épisode uniquement")
+    func night_heart_rate() {
+        let start = sessionEnd.addingTimeInterval(4 * 3600)
+        let end = sessionEnd.addingTimeInterval(8 * 3600)
+        let episode = SleepRecoveryMath.Episode(start: start, end: end, stageSeconds: [:], sourceName: "test")
+        // Échantillons : 2 hors épisode (ignorés), puis 50, 55, 60 dans l'épisode.
+        var samples: [MetricSample] = [
+            MetricSample(timestamp: start.addingTimeInterval(-3600), value: 70),
+            MetricSample(timestamp: end.addingTimeInterval(3600), value: 72)
+        ]
+        for (index, bpm) in [50.0, 55.0, 60.0].enumerated() {
+            samples.append(MetricSample(timestamp: start.addingTimeInterval(Double(index) * 600), value: bpm))
+        }
+        let report = SleepRecoveryMath.night_report(
+            episode: episode,
+            heartRateSamples: samples,
+            hrvSdnnSamples: [],
+            respiratoryRateSamples: [],
+            spo2Samples: []
+        )
+        #expect(abs((report.nightHeartRateAverageBpm ?? 0) - 55) < 0.001, "moyenne obtenue : \(report.nightHeartRateAverageBpm ?? -1)")
+        #expect(abs((report.nightHeartRateMinimumBpm ?? 0) - 50) < 0.001)
+        #expect(abs((report.nightHeartRateMaximumBpm ?? 0) - 60) < 0.001)
+        #expect(report.heartRateSampleCount == 3)
+    }
+
+    @Test("Horodatages dupliqués : comptés une seule fois")
+    func duplicate_timestamps_deduplicated() {
+        let start = sessionEnd.addingTimeInterval(4 * 3600)
+        let end = sessionEnd.addingTimeInterval(8 * 3600)
+        let episode = SleepRecoveryMath.Episode(start: start, end: end, stageSeconds: [:], sourceName: "test")
+        let t = start.addingTimeInterval(600)
+        let samples: [MetricSample] = [
+            MetricSample(timestamp: t, value: 50),
+            MetricSample(timestamp: t, value: 52), // même horodatage : remplacé, pas doublé
+            MetricSample(timestamp: t.addingTimeInterval(600), value: 58)
+        ]
+        let report = SleepRecoveryMath.night_report(
+            episode: episode,
+            heartRateSamples: samples,
+            hrvSdnnSamples: [],
+            respiratoryRateSamples: [],
+            spo2Samples: []
+        )
+        #expect(report.heartRateSampleCount == 2, "compte obtenu : \(report.heartRateSampleCount)")
+        // Le dernier échantillon du doublon (52) est conservé : moyenne (52+58)/2 = 55.
+        #expect(abs((report.nightHeartRateAverageBpm ?? 0) - 55) < 0.001)
+    }
+
+    @Test("FC manquante → valeurs nil, fiabilité faible")
+    func missing_heart_rate() {
+        let start = sessionEnd.addingTimeInterval(4 * 3600)
+        let end = sessionEnd.addingTimeInterval(8 * 3600)
+        let episode = SleepRecoveryMath.Episode(start: start, end: end, stageSeconds: [:], sourceName: "test")
+        let report = SleepRecoveryMath.night_report(
+            episode: episode,
+            heartRateSamples: [],
+            hrvSdnnSamples: [],
+            respiratoryRateSamples: [],
+            spo2Samples: []
+        )
+        #expect(report.nightHeartRateAverageBpm == nil)
+        #expect(report.trace.reliability == .low)
+    }
+
+    @Test("HRV SDNN : moyenne des mesures, type conservé (jamais converti en RMSSD)")
+    func hrv_sdnn_average() {
+        let start = sessionEnd.addingTimeInterval(4 * 3600)
+        let end = sessionEnd.addingTimeInterval(8 * 3600)
+        let episode = SleepRecoveryMath.Episode(start: start, end: end, stageSeconds: [:], sourceName: "test")
+        let hrv: [MetricSample] = [
+            MetricSample(timestamp: start.addingTimeInterval(600), value: 45),
+            MetricSample(timestamp: start.addingTimeInterval(1800), value: 55)
+        ]
+        let report = SleepRecoveryMath.night_report(
+            episode: episode,
+            heartRateSamples: [],
+            hrvSdnnSamples: hrv,
+            respiratoryRateSamples: [],
+            spo2Samples: []
+        )
+        #expect(abs((report.hrvSdnnMsAverage ?? 0) - 50) < 0.001)
+        #expect(report.hrvSampleCount == 2)
+    }
+
+    @Test("Moyenne pondérée par le temps : échantillonnage irrégulier")
+    func time_weighted_average() {
+        let start = sessionEnd.addingTimeInterval(4 * 3600)
+        let end = sessionEnd.addingTimeInterval(8 * 3600)
+        let episode = SleepRecoveryMath.Episode(start: start, end: end, stageSeconds: [:], sourceName: "test")
+        // 50 bpm pendant 300 s, puis 60 bpm : pondérée = (50×300 + 60×0…)/300 = 50.
+        let samples: [MetricSample] = [
+            MetricSample(timestamp: start.addingTimeInterval(0), value: 50),
+            MetricSample(timestamp: start.addingTimeInterval(300), value: 60)
+        ]
+        let report = SleepRecoveryMath.night_report(
+            episode: episode,
+            heartRateSamples: samples,
+            hrvSdnnSamples: [],
+            respiratoryRateSamples: [],
+            spo2Samples: []
+        )
+        #expect(report.nightHeartRateTimeWeightedBpm != nil)
+        if let weighted = report.nightHeartRateTimeWeightedBpm {
+            #expect(abs(weighted - 50) < 0.001, "pondérée obtenue : \(weighted)")
+        }
+    }
+
+    @Test("Écart relatif à la baseline : (courant − base) / base × 100")
+    func relative_deviation() {
+        #expect(abs((SleepRecoveryMath.relative_deviation_percent(current: 60, baseline: 50) ?? 0) - 20) < 0.001)
+        #expect(abs((SleepRecoveryMath.relative_deviation_percent(current: 40, baseline: 50) ?? 0) - (-20)) < 0.001)
+        #expect(SleepRecoveryMath.relative_deviation_percent(current: 60, baseline: nil) == nil)
+        #expect(SleepRecoveryMath.relative_deviation_percent(current: 60, baseline: 0) == nil)
+    }
+
+    @Test("Segments bruts : regroupés en une nuit, stades sommés")
+    func episodes_from_segments_merged() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let segments: [SleepRecoveryMath.SleepSegment] = [
+            SleepRecoveryMath.SleepSegment(start: start, end: start.addingTimeInterval(3600), stageName: "éveillé", sourceName: "Apple Watch"),
+            SleepRecoveryMath.SleepSegment(start: start.addingTimeInterval(3600), end: start.addingTimeInterval(7200), stageName: "essentiel", sourceName: "Apple Watch"),
+            SleepRecoveryMath.SleepSegment(start: start.addingTimeInterval(7200), end: start.addingTimeInterval(10800), stageName: "profond", sourceName: "Apple Watch"),
+            SleepRecoveryMath.SleepSegment(start: start.addingTimeInterval(10800), end: start.addingTimeInterval(14400), stageName: "paradoxal", sourceName: "Apple Watch")
+        ]
+        let episodes = SleepRecoveryMath.episodes_from_segments(segments)
+        #expect(episodes.count == 1, "attendu 1 épisode, obtenu \(episodes.count)")
+        if let episode = episodes.first {
+            #expect(abs(episode.duration - 14400) < 1)
+            #expect(abs((episode.stageSeconds["éveillé"] ?? 0) - 3600) < 1)
+            #expect(abs((episode.stageSeconds["essentiel"] ?? 0) - 3600) < 1)
+            #expect(abs((episode.stageSeconds["profond"] ?? 0) - 3600) < 1)
+            #expect(abs((episode.stageSeconds["paradoxal"] ?? 0) - 3600) < 1)
+            #expect(episode.sourceName == "Apple Watch")
+        }
+    }
+
+    @Test("Segments bruts : trou > tolérance → deux nuits distinctes")
+    func episodes_from_segments_split_on_gap() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        // Nuit 1 : 4 h ; trou de 2 h ; nuit 2 : 4 h.
+        let segments: [SleepRecoveryMath.SleepSegment] = [
+            SleepRecoveryMath.SleepSegment(start: start, end: start.addingTimeInterval(4 * 3600), stageName: "essentiel", sourceName: "Apple Watch"),
+            SleepRecoveryMath.SleepSegment(start: start.addingTimeInterval(6 * 3600), end: start.addingTimeInterval(10 * 3600), stageName: "essentiel", sourceName: "Apple Watch")
+        ]
+        let episodes = SleepRecoveryMath.episodes_from_segments(segments)
+        #expect(episodes.count == 2, "attendu 2 épisodes, obtenu \(episodes.count)")
+    }
+
+    @Test("Segments bruts : chevauchement fusionné sans double comptage")
+    func episodes_from_segments_overlap() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        // Deux segments qui se chevauchent d'une heure : la nuit fait 5 h, pas 7.
+        let segments: [SleepRecoveryMath.SleepSegment] = [
+            SleepRecoveryMath.SleepSegment(start: start, end: start.addingTimeInterval(4 * 3600), stageName: "essentiel", sourceName: "A"),
+            SleepRecoveryMath.SleepSegment(start: start.addingTimeInterval(3 * 3600), end: start.addingTimeInterval(5 * 3600), stageName: "profond", sourceName: "A")
+        ]
+        let episodes = SleepRecoveryMath.episodes_from_segments(segments)
+        #expect(episodes.count == 1)
+        if let episode = episodes.first {
+            #expect(abs(episode.duration - 5 * 3600) < 1, "durée obtenue : \(episode.duration)")
+        }
+    }
+
+    @Test("Segments vides : aucun épisode")
+    func episodes_from_segments_empty() {
+        #expect(SleepRecoveryMath.episodes_from_segments([]).isEmpty)
+    }
+
+    // Nuit de test : épisode de `durationHours` démarrant à `startOffsetHours` de la fin de séance,
+    // avec des échantillons de FC espacés de 5 min (moyenne nocturne = moyenne des valeurs).
+    private func make_night(startOffsetHours: Double, durationHours: Double, hrValues: [Double]) -> (episode: SleepRecoveryMath.Episode, samples: [MetricSample]) {
+        let start = sessionEnd.addingTimeInterval(startOffsetHours * 3600)
+        let end = start.addingTimeInterval(durationHours * 3600)
+        let episode = SleepRecoveryMath.Episode(start: start, end: end, stageSeconds: [:], sourceName: "test")
+        var samples: [MetricSample] = []
+        for (index, bpm) in hrValues.enumerated() {
+            let timestamp = start.addingTimeInterval(Double(index + 1) * 300)
+            samples.append(MetricSample(timestamp: timestamp, value: bpm))
+        }
+        return (episode, samples)
+    }
+
+    @Test("Baseline 7 j : moyenne des moyennes nocturnes (4 nuits → 53 bpm)")
+    func baseline_7_days_average() {
+        let nights = [
+            make_night(startOffsetHours: -6 * 24, durationHours: 8, hrValues: [50, 50]),
+            make_night(startOffsetHours: -4 * 24, durationHours: 8, hrValues: [52, 52]),
+            make_night(startOffsetHours: -2 * 24, durationHours: 8, hrValues: [54, 54]),
+            make_night(startOffsetHours: -1 * 24, durationHours: 8, hrValues: [56, 56])
+        ]
+        let episodes = nights.map(\.episode)
+        let samples = nights.flatMap(\.samples)
+        let base7 = SleepRecoveryMath.baseline_night_average(
+            episodes: episodes, heartRateSamples: samples, hrvSdnnSamples: [],
+            referenceDate: sessionEnd, days: 7, minNights: SleepRecoveryMath.baselineMinNights7Days
+        )
+        #expect(abs((base7.heartRateBpm ?? 0) - 53) < 0.001, "baseline obtenue : \(String(describing: base7.heartRateBpm))")
+        // 4 nuits seulement < 10 : la baseline 28 j est absente, pas inventée.
+        let base28 = SleepRecoveryMath.baseline_night_average(
+            episodes: episodes, heartRateSamples: samples, hrvSdnnSamples: [],
+            referenceDate: sessionEnd, days: 28, minNights: SleepRecoveryMath.baselineMinNights28Days
+        )
+        #expect(base28.heartRateBpm == nil)
+    }
+
+    @Test("Baseline : moins de nuits que le minimum → nil")
+    func baseline_too_few_nights() {
+        let nights = [
+            make_night(startOffsetHours: -4 * 24, durationHours: 8, hrValues: [50, 50]),
+            make_night(startOffsetHours: -1 * 24, durationHours: 8, hrValues: [52, 52])
+        ]
+        let base7 = SleepRecoveryMath.baseline_night_average(
+            episodes: nights.map(\.episode), heartRateSamples: nights.flatMap(\.samples), hrvSdnnSamples: [],
+            referenceDate: sessionEnd, days: 7, minNights: SleepRecoveryMath.baselineMinNights7Days
+        )
+        #expect(base7.heartRateBpm == nil)
+    }
+
+    @Test("Baseline : fenêtre glissante (nuit de −8 j exclue de 7 j, incluse de 28 j)")
+    func baseline_window_boundary() {
+        let nights = [
+            make_night(startOffsetHours: -8 * 24, durationHours: 8, hrValues: [99, 99]),
+            make_night(startOffsetHours: -6 * 24, durationHours: 8, hrValues: [50, 50]),
+            make_night(startOffsetHours: -4 * 24, durationHours: 8, hrValues: [52, 52]),
+            make_night(startOffsetHours: -2 * 24, durationHours: 8, hrValues: [54, 54])
+        ]
+        let episodes = nights.map(\.episode)
+        let samples = nights.flatMap(\.samples)
+        let base7 = SleepRecoveryMath.baseline_night_average(
+            episodes: episodes, heartRateSamples: samples, hrvSdnnSamples: [],
+            referenceDate: sessionEnd, days: 7, minNights: 3
+        )
+        // La nuit de −8 j (99 bpm) n'entre pas dans la fenêtre 7 j : (50+52+54)/3 = 52.
+        #expect(abs((base7.heartRateBpm ?? 0) - 52) < 0.001, "baseline 7 j obtenue : \(String(describing: base7.heartRateBpm))")
+        let base28 = SleepRecoveryMath.baseline_night_average(
+            episodes: episodes, heartRateSamples: samples, hrvSdnnSamples: [],
+            referenceDate: sessionEnd, days: 28, minNights: 3
+        )
+        // Sur 28 j, la nuit de −8 j compte : (99+50+52+54)/4 = 63,75.
+        #expect(abs((base28.heartRateBpm ?? 0) - 63.75) < 0.001, "baseline 28 j obtenue : \(String(describing: base28.heartRateBpm))")
+    }
+
+    @Test("Baseline : HRV et FC évaluées indépendamment (seuils séparés)")
+    func baseline_hrv_independent() {
+        let nights = [
+            make_night(startOffsetHours: -6 * 24, durationHours: 8, hrValues: [50, 50]),
+            make_night(startOffsetHours: -4 * 24, durationHours: 8, hrValues: [52, 52]),
+            make_night(startOffsetHours: -2 * 24, durationHours: 8, hrValues: [54, 54])
+        ]
+        // HRV seulement sur 2 nuits : 40 ms puis 60 ms → moyenne nocturne 40 et 60.
+        var hrvSamples: [MetricSample] = []
+        let firstStart = sessionEnd.addingTimeInterval(-6 * 24 * 3600)
+        let secondStart = sessionEnd.addingTimeInterval(-4 * 24 * 3600)
+        hrvSamples.append(MetricSample(timestamp: firstStart.addingTimeInterval(600), value: 40))
+        hrvSamples.append(MetricSample(timestamp: secondStart.addingTimeInterval(600), value: 60))
+        let base = SleepRecoveryMath.baseline_night_average(
+            episodes: nights.map(\.episode), heartRateSamples: nights.flatMap(\.samples), hrvSdnnSamples: hrvSamples,
+            referenceDate: sessionEnd, days: 7, minNights: 3
+        )
+        #expect(abs((base.heartRateBpm ?? 0) - 52) < 0.001, "FC obtenue : \(String(describing: base.heartRateBpm))")
+        #expect(base.hrvMs == nil, "2 nuits HRV < 3 minimum : doit rester nil")
+    }
+
+    @Test("Baseline : nuit trop courte (< 3 h) ignorée")
+    func baseline_short_night_ignored() {
+        let longNight = make_night(startOffsetHours: -4 * 24, durationHours: 8, hrValues: [50, 50])
+        let shortNap = make_night(startOffsetHours: -1 * 24, durationHours: 1, hrValues: [99, 99])
+        let base = SleepRecoveryMath.baseline_night_average(
+            episodes: [longNight.episode, shortNap.episode],
+            heartRateSamples: longNight.samples + shortNap.samples, hrvSdnnSamples: [],
+            referenceDate: sessionEnd, days: 7, minNights: 1
+        )
+        #expect(abs((base.heartRateBpm ?? 0) - 50) < 0.001, "la sieste de 1 h ne doit pas compter")
+    }
+
+    @Test("Épisode chevauchant minuit : géré par les dates absolues")
+    func night_crossing_midnight() {
+        // Nuit 23h → 5h le lendemain : durée 6 h, sans aucune logique « heure ».
+        let dayStart = Calendar.current.startOfDay(for: sessionEnd)
+        let night = SleepRecoveryMath.Episode(
+            start: dayStart.addingTimeInterval(23 * 3600),
+            end: dayStart.addingTimeInterval(29 * 3600),
+            stageSeconds: [:],
+            sourceName: "test"
+        )
+        #expect(abs(night.duration - 6 * 3600) < 1)
+        // Séance finissant ce soir-là : la nuit est bien dans la fenêtre.
+        let sessionEndTonight = dayStart.addingTimeInterval(18 * 3600)
+        let result = SleepRecoveryMath.select_night(session_end: sessionEndTonight, episodes: [night])
+        #expect(result.selected?.start == night.start)
+    }
+}

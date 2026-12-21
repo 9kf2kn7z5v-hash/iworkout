@@ -1,0 +1,28 @@
+{
+  "MISSION_ID": "IW-01-DEPLOY-FIX",
+  "MISSION_STATUS": "IN_PROGRESS",
+  "STOP_CONDITION_MET": false,
+  "PHASE": "ETAPE_3_REPRODUCTION (tentative faite 15:39, attente journal iPhone + creation projet temoin)",
+  "CURRENT_BLOCKER": "Attente utilisateur : (a) enregistrement du journal Console.app iPhone de la tentative 15:39 vers captures/iphone-console-etape3.txt ; (b) creation du projet temoin natif dans Xcode (dossier /Users/mohamed/iw-witness/, app 'refwatch' + app Watch compagnon, bundle watch modifie en fr.belmokhtar.iworkout.watchos)",
+  "NEXT_EXACT_ACTION": "Analyser le journal iPhone (premier echec causal), consigner 02-ERREURS-REELLES.md, puis demarrer l'etape 5 (tests T1-T5 sur le temoin)",
+  "DO_NOT_FINALIZE": true,
+  "DECISIONS": [
+    "Etape 0 : sauvegarde = HEAD 9c12736 (arborescence propre, C01 bf5ad2c / C02 60f2c52 / C03 8293724 commites) ; branche fix/iw-01-deploy-fix creee depuis main ; aucune session de compilation concurrente",
+    "Etape 1 : abandon du diagnostic par le champ Platform du profil ; doc Apple citee confirme que la categorie 'iOS App Development' couvre iOS ET watchOS ; hypotheses H1-H8 ouvertes",
+    "Etape 2 : inventaire consigne dans project-management/deployment/installation-fix/01-ENVIRONNEMENT.md",
+    "Anomalie A1 (inventaire) : le produit iOS courant .deploy-derived contient UN DOUBLON du compagnon : Watch/iWorkout.app (16/12 09:44, vestige post-process) + PlugINS/iWorkout.app (20/12 15:13, build C03)",
+    "Anomalie A2 : scripts/post-process-ios-app.py n'est appele par aucun script actif (legacy) ; deploy-devices.sh ne l'appelle pas",
+    "Anomalie A4 : devicectl device info apps renvoie vide sur la montre (limitation) ; presence/absence de bundle watch a verifier par process launch probe + visuel",
+    "App iPhone installee : fr.belmokhtar.iworkout (v1.0 build 1) sur l'iPhone ; rien a supprimer",
+    "ETAPE 3 (15:39) : tentative Installer faite par l'utilisateur ; absence effective du bundle watch sur la montre CONFIRMEE par probe de lancement devicectl (fr.belmokhtar.iworkout.watchapp : not installed, OSStatus -10814) ; snapshot JetsamEvent montre 15:39:34 capture (pression memoire, Carousel plus gros process, appconduitd/installd/trustd en cours, aucun iworkout) ; sysdiagnose montre = DiagnoseError 0 (refute, idem CR-2) ; logs montre indisponibles dans Console.app (a documenter) ; journal iPhone attendu de l'utilisateur",
+    "Probes d'etat initial pour le temoin : fr.belmokhtar.iworkout.watchos ABSENT de la montre ; fr.belmokhtar.refwatch ABSENT de l'iPhone -> T2/T3 seront des installations fraiches",
+    "Decision utilisateur (etape 4) : reutilisation des IDs de test existants pour le temoin : iOS = fr.belmokhtar.refwatch, watch = fr.belmokhtar.iworkout.watchos (0 nouvel App ID)"
+  ],
+  "EVIDENCE_LEVELS": {
+    "profil_platform_ios_sans_watchos": "DIRECT_CONFIGURATION (7 profils lus ce jour)",
+    "doc_apple_ios_app_development_couvre_watchos": "DIRECT_SOURCE (page lue ce jour)",
+    "doublon_watch_plugins": "DIRECT (diff -rq + timestamps)",
+    "framework_produit_standalone_non_signe": "DIRECT (codesign -dvvv)",
+    "devicectl_info_apps_vide_watch": "DIRECT (sortie brute)"
+  }
+}

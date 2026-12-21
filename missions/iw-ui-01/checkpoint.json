@@ -1,0 +1,39 @@
+{
+  "MISSION_ID": "IW-UI-01",
+  "MISSION_STATUS": "COMPLETED",
+  "STOP_CONDITION_MET": true,
+  "PHASE": "CLOTURE (rapports + archive + commit final)",
+  "CURRENT_BLOCKER": "NONE",
+  "NEXT_EXACT_ACTION": "AUCUNE - mission terminee ; prochaine mission : refonte Apple Watch (a lancer apres validation)",
+  "DO_NOT_FINALIZE": false,
+  "DECISIONS": [
+    "Sauvegarde de reference : commit 42ac7f3 (arborescence propre) avant toute modification",
+    "Pepin du deploy-fix et tout travail provisioning/deploiement Watch suspendus (mandat IW-UI-01)",
+    "Donnees de capture : semis deterministe dans l'app en mode verification (--demo-sessions seed, DemoSessionSeeding.swift) ; jamais en production ; 5 seances (4 completes multi-mois + 1 partielle interrompue)",
+    "Apparence des captures : --demo-appearance dark|light (preferredColorScheme) car le simulateur headless ne suit pas AppleInterfaceStyle ; pilote par fichier /tmp/iw-ui01-appearance lu par la suite UI",
+    "Suite XCUITest iWorkoutUITests (project.yml + Tests/iWorkoutUITests/ScreensUITests.swift) : 7 tests d'ecrans, captures PNG dans <conteneur-app>/tmp/iw-ui01-shots ; API Xcode 27 : pngRepresentation, matching(predicate:), element(boundBy:), swipeUp() sans args",
+    "Captures AVANT faites depuis un worktree detache a 42ac7f3 (+ infra verification seulement, UI intacte) : before/light (9) + before/dark (9) ; worktree retire en fin de mission",
+    "Captures APRES : after/light (11) + after/dark (11) ; les 2 captures supplementaires (live_screen, stats_all) correspondent a des etats nouveaux de la refonte",
+    "Miniatures de parcours : trace dessine sur contexte UIKit (deterministe, hors ligne, mis en cache, fond suivant l'apparence) - pas de Map interactive par cellule",
+    "Identifiants d'accessibilite (live-banner, activity-card) poses sur les liens de navigation eux-memes : SwiftUI concatene les identifiants des enfants sinon",
+    "Carte du detail non interactive en mode verification uniquement (swipe de test defile la page) ; interactive en production",
+    "Selecteurs de periode (Statistiques, Activites) en tete du contenu scrolle : safeAreaInset(top) masquait le titre large sous NavigationStack",
+    "Refonte Apple Watch : non commencee, reservee a une mission ulterieure apres validation"
+  ],
+  "EVIDENCE_LEVELS": {
+    "commit_reference_42ac7f3": "DIRECT_IMPLEMENTATION (git log)",
+    "captures_avant": "DIRECT_IMPLEMENTATION (suite UI executee sur worktree 42ac7f3, 7/7 tests verts x2 modes)",
+    "captures_apres": "DIRECT_IMPLEMENTATION (suite UI executee sur la branche courante, 7/7 tests verts x2 modes, 11 captures/passe, inspection visuelle des 22 images)",
+    "tests_hote": "DIRECT_IMPLEMENTATION (259/259 passes apres les dernieres modifications)",
+    "build_simulateur": "DIRECT_IMPLEMENTATION (BUILD SUCCEEDED, Swift 6 strict, iPhone 17)",
+    "comportement_production_sans_args": "INFERRED (chemin conditionne aux arguments de lancement ; non teste sur appareil physique)"
+  },
+  "VALIDATION_GATES": {
+    "build": "PASS",
+    "tests_hote_259": "PASS",
+    "tests_ui_7x2_modes": "PASS",
+    "captures_completes": "PASS (before 9+9, after 11+11)",
+    "rapports": "PASS (CHARTE-GRAPHIQUE, COMPOSANTS, MODIFICATIONS, TESTS, RAPPORT)",
+    "confidentialite_archive": "PASS (liste blanche stricte, aucun code source, aucune donnee reelle)"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "MISSION_ID": "IW-STABILITY-01",
+  "MISSION_STATUS": "COMPLETED",
+  "STOP_CONDITION_MET": true,
+  "PHASE": "Terminée : livrables produits, validation physique complète, archive générée (CONFIDENTIALITY_REVIEW=PASS)",
+  "CURRENT_BLOCKER": "NONE",
+  "NEXT_EXACT_ACTION": "Aucune (en attente des réponses utilisateur AUDIT-SIGNATURE.md §7 pour clore la piste INFERRED P1 ; hors périmètre de la mission)",
+  "DO_NOT_FINALIZE": false,
+  "BASE_REVISION": "d277d00 (HEAD fix/iw-01-deploy-fix ; mission précédente IW-UI-01-C02 déjà COMPLETED et commitée — suspension propre)",
+  "CRASH_DIAGNOSIS": {
+    "installed_build": ".deploy-derived-device/Build/Products/Debug-iphoneos (bâti 2026-12-20 19:12 depuis d277d00 ; UUID iWorkout.debug.dylib DE12207D-2895-3209-97c5-32bb4611afa1 = UUID du crash)",
+    "crash_reports": "5 × .ips récupérés via devicectl (3 tentatives utilisateur 19:16, 1 à 19:24, 1 reproduction automatisée 19:27)",
+    "mechanism": "SIGSEGV KERN_PROTECTION_FAILURE dans la Stack Guard sous les 1008 Ko de pile du thread principal : débordement de pile pendant l'évaluation synchrone de SessionDetailIOSView.body au push NavigationStack",
+    "root_cause": "l'arbre variadique du body (TupleView 14 éléments avec types opaques header/section_nav/route_preview_card + _ConditionalContent) force une instantiation différée du métatype depuis son nom manglé (~4 Ko) : __swift_instantiateConcreteTypeFromMangledNameV2 + démanillage récursif en tête de pile déjà saturée par la chaîne AttributeGraph du push",
+    "evidence": "project-management/stability/IW-STABILITY-01/crashes/*.ips + ANALYSE-CRASH.md"
+  },
+  "P0_FIX": {
+    "files": ["iOS/SessionDetailIOSView.swift (+178/-58)", "Tests/iWorkoutUITests/ScreensUITests.swift (+59 puis ajustements harness)", "project.yml (+6 DEVELOPMENT_TEAM cibles tests)", "iWorkout.xcodeproj/project.pbxproj (+10 régénéré xcodegen)"],
+    "pre_fix": "test_15_detail_open_stability sur iPhone : ECHEC 'fr.belmokhtar.iworkout crashed' (22 s), .ips 192735 mécanisme identique",
+    "post_fix": "test_15 sur iPhone : PASS ×3 (isolé + suite complète ×2) ; symbole closure body ~4,5 Ko → ~1,1 Ko",
+    "regression": "tests hôte 294/294 verts ; compile-check Swift 6 strict OK ; builds iOS + watchOS BUILD SUCCEEDED ; suite UI complète appareil 16/16 (exécution finale)"
+  },
+  "P1_AUDIT": {
+    "verdict": "identité de signature STRICTEMENT IDENTIQUE entre build trusté 15:13 et build 19:12 (certificat B, team, bundle, profil) ; CDHash seul change (sans effet). Aucune anomalie de procédure identifiée.",
+    "hypothese_active": "app absente de l'iPhone entre 15:13 et 19:12 (suppression utilisateur ou éviction) → installation fraîche → re-confiance inhérente iOS. INFERRED : question diagnostic formulée à l'utilisateur (AUDIT-SIGNATURE.md §7).",
+    "fait_conteneurs": "chaque installation (xcodebuild ET devicectl, 7 installs + 1 reboot testés) remplace le bundle avec un nouvel UUID et migre les données : fichiers du cache horodatés 19:15/19:16 encore présents après 7 mises à jour + redémarrage (vérification directe de l'arborescence) ; aucune re-demande de confiance sur les 7 mises à jour. AUDIT-SIGNATURE.md §4 corrigé en conséquence.",
+    "evidence": "AUDIT-SIGNATURE.md"
+  },
+  "VALIDATION_PHYSIQUE": {
+    "suite_ui_appareil": "16/16 TEST SUCCEEDED (exécution finale, code de test définitif) ; exécution intermédiaire 15/16 (échec harness test_16 diagnostiqué, aucun crash)",
+    "mises_a_jour_sur_place": "3 × ./scripts/deploy-devices.sh install : 'Mise à jour sur place' + lancement confirmé, zéro prompt ; 4 installations supplémentaires sans prompt",
+    "redemarrage": "devicectl reboot → app lancée sans re-confiance → historique réel intact (test_16 10/10 post-reboot)",
+    "donnees": "cache de séances + réglages conservés après 7 mises à jour + redémarrage (arborescence du conteneur vérifiée directement)"
+  },
+  "DECISIONS": [
+    "Correction P0 = découpage des 15 cartes en 3 sous-vues (CardioRouteCards, MetricsCards, EnvironmentRecoveryCards) : cause racine traitée sans suppression de fonctionnalité (ordre, identifiants, ancres conservés)",
+    "DEVELOPMENT_TEAM ajouté aux cibles de tests (project.yml) : requis pour signer la suite UI sur iPhone physique ; aucune autre cible modifiée",
+    "Aucun script de déploiement/signature modifié : l'audit P1 n'a révélé aucune anomalie de procédure",
+    "Purge du cache .deploy-derived (état incrémental corrompu : .tbd EagerLinking obsolète vs framework neuf → lien watchOS échoué) ; rebuild canonique propre OK, stabilité signature = cdhash seul",
+    "test_16 corrigé côté HARNESS (pas produit), trois causes successives identifiées par diagnostics : (1) centre de tap sous la tab bar → bascule d'onglet (dump de hiérarchie = écran Accueil, app vivante) ; (2) 5e entrée réelle = renforcement musculaire Santé ouvrant HealthWorkoutDetailIOSView (sans identifiants card-*) — signal d'ouverture retenu : bouton retour de navigation, commun aux deux vues ; (3) lenteur transitoire post-redémarrage en mode Debug (séance n°6 > 16 s sans crash ; < 5 s une fois réchauffé) — fenêtre portée à 30 s",
+    "Aucun commit créé (non exigé par le mandat) ; diff documenté dans MODIFICATIONS.md",
+    "Archive sans captures d'écran : extraction des pièces jointes du format xcresult Xcode 27 non praticable via CLI ; toutes les preuves sont consignées en texte (whitelist : .md/.json/.png autorisés, pas obligatoires)"
+  ]
+}
