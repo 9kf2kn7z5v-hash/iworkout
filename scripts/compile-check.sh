@@ -18,7 +18,7 @@ IOS_SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 WATCH_SDK="$(xcrun --sdk watchsimulator --show-sdk-path)"
 
 if [ ! -x "$SC" ]; then
-    echo "ERREUR : swiftc introuvable dans $TC" >&2
+    echo "ERREUR : swiftc introuvable : $SC" >&2
     exit 1
 fi
 
