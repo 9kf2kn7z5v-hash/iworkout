@@ -10,10 +10,11 @@ import Foundation
 ///   « montée » (+2 %) et « descente » (−2 %) sont documentés ci-dessous.
 public enum ElevationAnalyzer {
 
+    /// v4 : filtre commun aux splits et rupture après 60 s sans mesure.
     /// v3 : précision verticale et découpage des portions valides. v2 (IW-UI-01-C02) : priorité aux métadonnées HealthKit de l'activité
     /// (HKMetadataKeyElevationAscended / Descended) pour le dénivelé ; le calcul
     /// GPS n'est plus qu'un repli documenté. Jamais l'inverse.
-    public static let formulaVersion = 3
+    public static let formulaVersion = 4
 
     /// Deadband anti-bruit en mètres (même valeur que les splits, cohérence).
     public static let deadbandMeters = 2.0
@@ -21,6 +22,78 @@ public enum ElevationAnalyzer {
     public static let uphillSlopeThreshold = 0.02
     /// Seuil de pente (fraction) en dessous duquel un tronçon est « en descente ».
     public static let downhillSlopeThreshold = -0.02
+
+    /// Ne pas estimer une variation d'altitude à travers un long trou GPS.
+    public static let maxGapSeconds: TimeInterval = 60
+
+    /// Une variation retenue par le filtre global, répartissable dans le temps.
+    /// Les intervalles sont contigus dans chaque portion de GPS valide.
+    struct ElevationSegment {
+        let start: Date
+        let end: Date
+        let delta: Double
+    }
+
+    /// Filtre unique partagé par le rapport et les splits. Seuil appliqué une fois
+    /// au tracé entier, jamais réinitialisé aux frontières artificielles des splits.
+    /// Une variation retenue est répartie linéairement entre ses deux références.
+    static func gps_segments(_ points: [GPSSample]) -> [ElevationSegment] {
+        var segments: [ElevationSegment] = []
+        var anchor: GPSSample?
+        var previous: GPSSample?
+
+        func finish_portion() {
+            if let anchor, let previous, previous.timestamp > anchor.timestamp {
+                segments.append(ElevationSegment(start: anchor.timestamp, end: previous.timestamp, delta: 0))
+            }
+            anchor = nil
+            previous = nil
+        }
+
+        for point in points {
+            guard point.hasValidAltitude else {
+                finish_portion()
+                continue
+            }
+            if let previous, point.timestamp.timeIntervalSince(previous.timestamp) > maxGapSeconds {
+                finish_portion()
+            }
+            if let reference = anchor {
+                let delta = point.altitude - reference.altitude
+                if delta.isFinite, abs(delta) > deadbandMeters {
+                    segments.append(ElevationSegment(start: reference.timestamp, end: point.timestamp, delta: delta))
+                    anchor = point
+                }
+            } else {
+                anchor = point
+            }
+            previous = point
+        }
+        finish_portion()
+        return segments
+    }
+
+    /// Intégration de l'estimation GPS sur une fenêtre temporelle. La somme
+    /// de fenêtres adjacentes est égale à la même estimation sur leur union.
+    /// nil signifie aucune portion mesurée, 0 signifie une portion sans variation retenue.
+    static func totals(_ segments: [ElevationSegment], from: Date, to: Date) -> (gain: Double, loss: Double)? {
+        var gain = 0.0
+        var loss = 0.0
+        var covered = false
+        for segment in segments {
+            if segment.end <= from { continue }
+            if segment.start >= to { break }
+            let overlap = min(to, segment.end).timeIntervalSince(max(from, segment.start))
+            let duration = segment.end.timeIntervalSince(segment.start)
+            if overlap > 0, duration > 0 {
+                covered = true
+                let delta = segment.delta * (overlap / duration)
+                gain += max(0, delta)
+                loss += max(0, -delta)
+            }
+        }
+        return covered ? (gain, loss) : nil
+    }
 
     /// Point du profil altimétrique (distance cumulée sur le tracé, altitude).
     public struct ProfilePoint: Codable, Hashable, Sendable {
@@ -115,7 +188,8 @@ public enum ElevationAnalyzer {
     ) -> Report {
         let points = TrackSeries.normalized_points(rawPoints)
         let validAltitudes = points.filter(\.hasValidAltitude).map(\.altitude)
-        let hasValidPair = zip(points, points.dropFirst()).contains { $0.0.hasValidAltitude && $0.1.hasValidAltitude }
+        let segments = gps_segments(points)
+        let hasValidPair = !segments.isEmpty
         var minElevation: Double?
         var maxElevation: Double?
         var startElevation: Double?
@@ -150,26 +224,16 @@ public enum ElevationAnalyzer {
                 cumulative.append(cumulative.last! + segment)
             }
             let totalHorizontal = cumulative.last!
-            // Dénivelé avec deadband à référence glissante.
-            var reference: Double?
-            for point in points {
-                guard point.hasValidAltitude else { reference = nil; continue }
-                if let previous = reference {
-                    if point.altitude > previous + Self.deadbandMeters {
-                        positive += point.altitude - previous
-                        reference = point.altitude
-                    } else if point.altitude < previous - Self.deadbandMeters {
-                        negative += previous - point.altitude
-                        reference = point.altitude
-                    }
-                } else {
-                    reference = point.altitude
-                }
+            // Le même filtre global alimente les cumuls de séance et les splits.
+            for segment in segments {
+                positive += max(0, segment.delta)
+                negative += max(0, -segment.delta)
             }
             // Pentes par tronçon + distances catégorisées.
             for index in 1..<points.count {
                 let horizontalDelta = cumulative[index] - cumulative[index - 1]
-                if horizontalDelta > 1, points[index].hasValidAltitude, points[index - 1].hasValidAltitude {
+                if horizontalDelta > 1, points[index].hasValidAltitude, points[index - 1].hasValidAltitude,
+                   points[index].timestamp.timeIntervalSince(points[index - 1].timestamp) <= maxGapSeconds {
                     let slope = (points[index].altitude - points[index - 1].altitude) / horizontalDelta
                     if slope > Self.uphillSlopeThreshold {
                         uphillDistance += horizontalDelta
@@ -186,7 +250,8 @@ public enum ElevationAnalyzer {
                     }
                 }
             }
-            if totalHorizontal > 0, validAltitudes.count == points.count, let net {
+            if totalHorizontal > 0, validAltitudes.count == points.count,
+               !zip(points, points.dropFirst()).contains(where: { $0.1.timestamp.timeIntervalSince($0.0.timestamp) > maxGapSeconds }), let net {
                 meanSlope = net / totalHorizontal
             }
             let validProfile = points.indices.compactMap { index -> ProfilePoint? in
@@ -200,7 +265,7 @@ public enum ElevationAnalyzer {
         let ascended = hkAscendedMeters.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         let descended = hkDescendedMeters.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         var elevationSource: MetricSource = hasValidPair ? .coreLocation : .unavailable
-        var limitations = "Altitude GPS : estimation, deadband \(Int(Self.deadbandMeters)) m. Les tronçons sans altitude valide ne sont pas classés."
+        var limitations = "Altitude GPS : estimation, deadband \(Int(Self.deadbandMeters)) m. Les tronçons sans altitude valide ou avec un trou GPS de plus de 60 s ne sont pas classés."
         if let ascended { positive = ascended }
         if let descended { negative = descended }
         if ascended != nil || descended != nil {

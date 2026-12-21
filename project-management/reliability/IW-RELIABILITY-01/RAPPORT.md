@@ -71,3 +71,10 @@ Date : 21 décembre 2026.
 - Analyse v7, formule des records v2, dénivelé v3 et invalidation des anciens caches.
 - Vérification indépendante du modèle mathématique des records : 1 000 séries monotones générées (incluant des plateaux), comparaison des candidats optimaux à un balayage exhaustif sur la grille entière en Python ; résultat concordant. Ce contrôle n'exécute pas le code Swift.
 - La CI initiale n'a pas démarré les jobs (annulés avant compilation) ; migration vers le runner macos-26 et correction du script de compilation. La compilation Swift 6, les tests Swift et les recettes iOS/watchOS réelles restent à confirmer avant fusion.
+
+## Troisième lot — cohérence des splits et du dénivelé
+
+- Un seul filtre altimétrique global calcule les variations GPS retenues (seuil historique de 2 m). Pour chaque split, la variation est répartie proportionnellement au recouvrement temporel de l'intervalle entre références. Les fenêtres adjacentes n'entraînent ni perte ni double comptage du dénivelé GPS estimé. Le total HealthKit déclaré conserve sa priorité, et peut naturellement différer de l'estimation GPS par split.
+- Un trou GPS supérieur à 60 secondes rompt la référence altimétrique (seuil empirique, choisi pour éviter de créer une pente fictive). Aucun dénivelé n'est reconstitué à travers ces trous. Cette règle ne garantit pas la précision verticale de l'appareil.
+- Les moyennes/min/max des splits ne retiennent plus les échantillons non finis, négatifs ou pendant les pauses ; couverture estimée avec la durée effectivement observée. Le compteur de pas est trié et borné aux instants mesurés (aucune extrapolation des pas hors série).
+- Versions de formule : dénivelé v4, splits v3, analyse v8. Trois tests supplémentaires (frontière, trou GPS, valeurs invalides/pauses), assertion de version existante mise à jour. Tests Swift et compilation non exécutés localement.

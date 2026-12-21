@@ -205,6 +205,19 @@ struct ElevationAnalyzerTests {
         #expect(report.uphillDistanceM == 0)
     }
 
+    @Test("Dénivelé : un trou GPS ne crée pas une montée fictive")
+    func altitude_gap_is_not_interpolated() {
+        let track = [
+            GPSSample(timestamp: Date(timeIntervalSince1970: 0), latitude: 48.85, longitude: 2, altitude: 0, horizontalAccuracy: 5, speedMs: 3),
+            GPSSample(timestamp: Date(timeIntervalSince1970: 120), latitude: 48.851, longitude: 2, altitude: 100, horizontalAccuracy: 5, speedMs: 3),
+            GPSSample(timestamp: Date(timeIntervalSince1970: 130), latitude: 48.852, longitude: 2, altitude: 110, horizontalAccuracy: 5, speedMs: 3)
+        ]
+        let report = ElevationAnalyzer.compute(points: track)
+        #expect(report.positiveElevationM == 10)
+        #expect(report.meanSlope == nil)
+        #expect(report.positiveElevationAvailable == true)
+    }
+
     @Test("Dénivelé HealthKit seul : disponibilité distincte par sens")
     func only_healthkit_elevation() {
         let report = ElevationAnalyzer.compute(points: [], hkDescendedMeters: 25)
