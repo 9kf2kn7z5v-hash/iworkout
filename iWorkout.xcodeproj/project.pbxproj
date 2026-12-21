@@ -937,6 +937,7 @@
 				0512B8D7581915FB00DBD3F3 /* Frameworks */,
 				6B4729298514D38381E27024 /* Embed Frameworks */,
 				4E54FC3C656B3ECDE07A721C /* Embed Dependencies */,
+				AABBCCDD1122334455667788 /* Stamp build revision */,
 			);
 			buildRules = (
 			);
@@ -1064,6 +1065,21 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		AABBCCDD1122334455667788 /* Stamp build revision */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",);
+			name = "Stamp build revision";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SRCROOT/scripts/stamp-build-revision.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		0D7D885CFF6332B38FE5D5C6 /* Sources */ = {
@@ -1371,6 +1387,7 @@
 		06851712F12569076208EDE1 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = iOS/iWorkout.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -1438,6 +1455,7 @@
 		1C5DF31E0619DD8D13AAF4FC /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = iOS/iWorkout.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";

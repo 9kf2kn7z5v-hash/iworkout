@@ -16,6 +16,7 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
+                    build_identity
                     if let snapshot = model.liveSnapshot, snapshot.state != "ended" {
                         live_banner(snapshot)
                     }
@@ -35,6 +36,18 @@ struct HomeView: View {
                 entry_detail(entry)
             }
         }
+    }
+
+    private var build_identity: some View {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        let revision = info["IWorkoutGitRevision"] as? String
+        let suffix = revision.flatMap { $0 == "unknown" ? nil : $0 }.map { " · \($0)" } ?? ""
+        return Text("iWorkout \(version) (build \(build))\(suffix)")
+            .font(.caption.monospaced())
+            .foregroundStyle(IWTheme.textSecondary)
+            .accessibilityIdentifier("home-build-identity")
     }
 
     /// Détail selon le type d'entrée (séance iWorkout ou activité Santé).

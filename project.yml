@@ -65,6 +65,12 @@ targets:
   # Embarque l'app watch (iWorkoutWatchApp) dans PlugIns/ pour qu'elle apparaisse
   # dans la liste des apps installables de l'app Watch sur l'iPhone.
   iWorkout:
+    postBuildScripts:
+      - name: Stamp build revision
+        script: /bin/sh "$SRCROOT/scripts/stamp-build-revision.sh"
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        basedOnDependencyAnalysis: false
     type: application
     platform: iOS
     sources:
@@ -75,6 +81,8 @@ targets:
       # Sans NSHealthUpdateUsageDescription, la demande d'autorisation d'écriture
       # (HKWorkoutType) provoque un crash au lancement (NSInvalidArgumentException).
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSHealthShareUsageDescription: "iWorkout lit votre VO2max et vos mesures de santé pour personnaliser vos séances."
         NSHealthUpdateUsageDescription: "iWorkout enregistre vos séances de course dans l'app Santé."
         # Justification localisation (la montre demande via l'iPhone compagnon ;
@@ -100,6 +108,7 @@ targets:
           subpath: ""
     settings:
       base:
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout
         PRODUCT_NAME: iWorkout
         TARGETED_DEVICE_FAMILY: "1,2"
