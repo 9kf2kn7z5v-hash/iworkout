@@ -824,7 +824,7 @@ struct BiomechanicsCard: View {
                     DetailRow(title: "Longueur moyenne de foulée (2 pas)", value: "\(Formatters.number_string(strideLength, decimals: 2)) m")
                 }
                 if let steps = strides.totalSteps, data.stepCountPoints.count < 2 {
-                    DetailRow(title: "Pas (estimation)", value: "\(Int(steps.rounded()))")
+                    DetailRow(title: session.stepCountSource == .healthKit ? "Pas (HealthKit)" : "Pas (estimation)", value: "\(Int(steps.rounded()))")
                 }
             }
         }

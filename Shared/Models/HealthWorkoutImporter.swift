@@ -73,6 +73,7 @@ public enum HealthWorkoutImporter {
             // 60 s (IW-UI-01-C04 §8 : pas/minute réels, aucun pic sur intervalle
             // court), jamais présentée comme une mesure directe.
             session.stepCountSamples = workout.stepCountSamples
+            if !workout.stepCountSamples.isEmpty { session.stepCountSource = .healthKit }
             if let lastStep = workout.stepCountSamples.last {
                 session.totalSteps = lastStep.value
             }
@@ -190,8 +191,9 @@ public enum HealthWorkoutImporter {
         if session.verticalOscillationCmSamples.isEmpty, !workout.verticalOscillationCmSamples.isEmpty {
             session.verticalOscillationCmSamples = workout.verticalOscillationCmSamples
         }
-        if session.stepCountSamples.isEmpty, !workout.stepCountSamples.isEmpty {
+        if (session.stepCountSamples.isEmpty || session.stepCountSource != .healthKit), !workout.stepCountSamples.isEmpty {
             session.stepCountSamples = workout.stepCountSamples
+            if !workout.stepCountSamples.isEmpty { session.stepCountSource = .healthKit }
         }
         if let lastStep = session.stepCountSamples.last {
             session.totalSteps = lastStep.value

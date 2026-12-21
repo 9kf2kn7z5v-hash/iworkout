@@ -94,7 +94,9 @@ public enum SessionAnalysisCalculator {
             activeDuration: session.activeDuration,
             cadenceSamples: session.cadenceSamples,
             stepLengthSamples: session.strideLengthSamples,
-            kilometerSplits: analysis.kilometerSplits
+            kilometerSplits: analysis.kilometerSplits,
+            measuredSteps: session.stepCountSource == .healthKit ? session.totalSteps : nil,
+            pauses: session.pauses
         )
         analysis.strides = StrideAnalyzer.compute(strideInput)
 
@@ -152,7 +154,8 @@ public enum DataQualityCalculator {
         }
         metrics.append(distanceMetric)
         metrics.append(metric_coverage("Longueur de pas", samples: session.strideLengthSamples, source: .healthKit, session: session))
-        metrics.append(metric_coverage("Pas (cumulés)", samples: session.stepCountSamples, source: .healthKit, session: session))
+        let stepSource = session.stepCountSource ?? (session.sourceDevice == HealthWorkoutImporter.sourceDevice ? .healthKit : .estimated)
+        metrics.append(metric_coverage("Pas (cumulés)", samples: session.stepCountSamples, source: stepSource, session: session))
         // Météo : observations horodatées, provenance affichée (jamais locales exactes).
         var weatherReliability: MetricReliability = .medium
         var weatherNote = "Observations horodatées, avec ancienneté et provenance affichées."

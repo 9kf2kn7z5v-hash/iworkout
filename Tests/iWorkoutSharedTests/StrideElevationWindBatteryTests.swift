@@ -117,6 +117,28 @@ struct StrideAnalyzerTests {
         #expect(report.avgCadenceSpm == nil)
         #expect(report.trace.reliability == .none)
     }
+    @Test("Le nombre de pas mesuré prime sur la longueur moyenne du pas")
+    func measured_steps_take_priority() {
+        let input = StrideAnalyzer.Input(distanceMeters: 1000, activeDuration: 300,
+            cadenceSamples: [], stepLengthSamples: [], kilometerSplits: [], measuredSteps: 1200)
+        let report = StrideAnalyzer.compute(input)
+        #expect(report.totalSteps == 1200)
+        #expect(report.totalStrides == 600)
+        #expect(abs((report.avgStepLengthM ?? 0) - 1000.0 / 1200) < 0.0001)
+    }
+    @Test("Une poignée de mesures de cadence ne permet pas de déduire le total des pas")
+    func incomplete_cadence_coverage() {
+        let start = Date(timeIntervalSince1970: 1000)
+        let samples = [
+            MetricSample(timestamp: start, value: 160),
+            MetricSample(timestamp: start.addingTimeInterval(10), value: 160),
+            MetricSample(timestamp: start.addingTimeInterval(600), value: 160)
+        ]
+        let report = StrideAnalyzer.compute(.init(distanceMeters: 2000, activeDuration: 600,
+            cadenceSamples: samples, stepLengthSamples: [], kilometerSplits: []))
+        #expect(report.totalSteps == nil)
+        #expect(report.trace.coveredSeconds == 10)
+    }
 }
 
 @Suite("ElevationAnalyzer")

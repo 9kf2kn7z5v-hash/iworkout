@@ -76,4 +76,32 @@ struct StatsAggregatorTests {
         #expect(abs((session.zoneSeconds[2] ?? 0) - 30) < 0.001)
         #expect(abs((session.zoneSeconds[3] ?? 0) - 30) < 0.001)
     }
+    @Test("Les agrégats ignorent les mesures non finies, hors séance et pendant les pauses")
+    func invalid_and_paused_samples() {
+        var session = make_session()
+        let start = session.startDate
+        session.pauses = [PauseInterval(start: start.addingTimeInterval(80), end: start.addingTimeInterval(110))]
+        session.heartRateSamples += [
+            MetricSample(timestamp: start.addingTimeInterval(20), value: .nan),
+            MetricSample(timestamp: start.addingTimeInterval(50), value: -1),
+            MetricSample(timestamp: session.endDate.addingTimeInterval(1), value: 250)
+        ]
+        StatsAggregator.apply_statistics(to: &session)
+        #expect(session.avgHeartRate == 160)
+        #expect(session.minHeartRate == 150)
+        #expect(session.maxHeartRate == 170)
+        #expect(session.startHeartRate == 150)
+        #expect(session.endHeartRate == 170)
+    }
+
+    @Test("Un résumé déjà sauvegardé ne perd pas ses agrégats en récupération")
+    func preserve_existing_summary() {
+        var session = make_session()
+        session.heartRateSamples = []
+        session.avgHeartRate = 150
+        session.maxHeartRate = .infinity
+        StatsAggregator.apply_statistics(to: &session)
+        #expect(session.avgHeartRate == 150)
+        #expect(session.maxHeartRate == nil)
+    }
 }

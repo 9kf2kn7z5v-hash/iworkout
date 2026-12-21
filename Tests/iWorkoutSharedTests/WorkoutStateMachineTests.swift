@@ -50,4 +50,10 @@ struct WorkoutStateMachineTests {
         #expect(WorkoutStateMachine.can_transition(from: .paused, to: .interrupted))
         #expect(WorkoutStateMachine.can_transition(from: .interrupted, to: .idle))
     }
+    @Test("Arrêt ou interruption pendant l'attente de confirmation de reprise")
+    func resuming_can_stop() {
+        #expect(WorkoutStateMachine.can_transition(from: .resuming, to: .ending))
+        #expect(WorkoutStateMachine.can_transition(from: .resuming, to: .interrupted))
+        #expect(WorkoutStateMachine.can_transition(from: .resuming, to: .paused))
+    }
 }

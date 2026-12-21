@@ -6,17 +6,41 @@ public enum StatsAggregator {
 
     /// Recalcule l'ensemble des agrégats d'une séance depuis ses séries temporelles.
     public static func apply_statistics(to session: inout RunningSession) {
-        let heartRates = session.heartRateSamples.map(\.value)
-        session.avgHeartRate = RunningMath.mean(heartRates)
-        session.maxHeartRate = heartRates.max()
+        let start = session.startDate
+        let end = session.endDate
+        let pauses = session.pauses
+        func valid(_ samples: [MetricSample], positive: Bool = false) -> [MetricSample] {
+            samples.filter { sample in
+                sample.value.isFinite && sample.value >= 0 && (!positive || sample.value > 0)
+                    && sample.timestamp >= start && sample.timestamp <= end
+                    && !pauses.contains { $0.start <= sample.timestamp && sample.timestamp < $0.end }
+            }.sorted { $0.timestamp < $1.timestamp }
+        }
+        let heartRates = valid(session.heartRateSamples, positive: true)
+        let powers = valid(session.powerSamples).map(\.value)
+        let cadences = valid(session.cadenceSamples).map(\.value)
 
-        let powers = session.powerSamples.map(\.value)
-        session.avgPower = RunningMath.mean(powers)
-        session.maxPower = powers.max()
-
-        let cadences = session.cadenceSamples.map(\.value)
-        session.avgCadence = RunningMath.mean(cadences)
-        session.maxCadence = cadences.max()
+        // Conserver les agrégats valides déjà présents si une séance rétablie
+        // ne possède plus la série brute (sans inventer un zéro).
+        if !heartRates.isEmpty {
+            let values = heartRates.map(\.value)
+            session.avgHeartRate = finite_mean(values)
+            session.maxHeartRate = values.max()
+            session.minHeartRate = values.min()
+            session.startHeartRate = heartRates.first?.value
+            session.endHeartRate = heartRates.last?.value
+        } else {
+            session.avgHeartRate = valid_summary(session.avgHeartRate, positive: true)
+            session.maxHeartRate = valid_summary(session.maxHeartRate, positive: true)
+            session.minHeartRate = valid_summary(session.minHeartRate, positive: true)
+            session.startHeartRate = valid_summary(session.startHeartRate, positive: true)
+            session.endHeartRate = valid_summary(session.endHeartRate, positive: true)
+        }
+        session.avgPower = powers.isEmpty ? valid_summary(session.avgPower) : finite_mean(powers)
+        session.maxPower = powers.isEmpty ? valid_summary(session.maxPower) : powers.max()
+        session.avgCadence = cadences.isEmpty ? valid_summary(session.avgCadence) : finite_mean(cadences)
+        session.maxCadence = cadences.isEmpty ? valid_summary(session.maxCadence) : cadences.max()
+        session.minCadence = cadences.isEmpty ? valid_summary(session.minCadence) : cadences.filter { $0 > 0 }.min()
 
         session.zoneSeconds = ZoneCalculator.accumulate_zone_seconds(
             heart_rate_samples: session.heartRateSamples,
@@ -25,5 +49,12 @@ public enum StatsAggregator {
             start: session.startDate,
             pauses: session.pauses
         )
+    }
+    private static func finite_mean(_ values: [Double]) -> Double? {
+        RunningMath.mean(values).flatMap { $0.isFinite ? $0 : nil }
+    }
+
+    private static func valid_summary(_ value: Double?, positive: Bool = false) -> Double? {
+        value.flatMap { $0.isFinite && $0 >= 0 && (!positive || $0 > 0) ? $0 : nil }
     }
 }

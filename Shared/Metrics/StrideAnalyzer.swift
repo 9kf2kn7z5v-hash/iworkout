@@ -13,7 +13,7 @@ public enum StrideAnalyzer {
 
     /// v2 : repli « pas par intégration de la cadence » quand aucune longueur de pas
     /// n'est enregistrée (séances antérieures au schéma v2).
-    public static let formulaVersion = 2
+    public static let formulaVersion = 3
 
     /// Rapport de foulée.
     public struct Report: Codable, Hashable, Sendable {
@@ -80,19 +80,25 @@ public enum StrideAnalyzer {
         public let stepLengthSamples: [MetricSample]
         /// Splits kilométriques déjà calculés (pour la relation allure/cadence par km).
         public let kilometerSplits: [SessionSplit]
+        public let measuredSteps: Double?
+        public let pauses: [PauseInterval]
 
         public init(
             distanceMeters: Double,
             activeDuration: TimeInterval,
             cadenceSamples: [MetricSample],
             stepLengthSamples: [MetricSample],
-            kilometerSplits: [SessionSplit]
+            kilometerSplits: [SessionSplit],
+            measuredSteps: Double? = nil,
+            pauses: [PauseInterval] = []
         ) {
             self.distanceMeters = distanceMeters
             self.activeDuration = activeDuration
             self.cadenceSamples = cadenceSamples
             self.stepLengthSamples = stepLengthSamples
             self.kilometerSplits = kilometerSplits
+            self.measuredSteps = measuredSteps
+            self.pauses = pauses
         }
     }
 
@@ -101,19 +107,32 @@ public enum StrideAnalyzer {
         var totalSteps: Double?
         var avgStepLength: Double?
         var stepsFromCadence = false
-        if input.distanceMeters > 0 {
+        var coveredSeconds: TimeInterval?
+        if input.distanceMeters.isFinite, input.distanceMeters > 0 {
             // Longueur de pas moyenne = moyenne des longueurs observées (source capteur).
-            let lengths = input.stepLengthSamples.map { $0.value }.filter { $0 > 0 }
+            let lengths = input.stepLengthSamples.map { $0.value }.filter { $0.isFinite && $0 > 0 }
             if let meanLength = RunningMath.mean(lengths), meanLength > 0 {
                 avgStepLength = meanLength
                 totalSteps = input.distanceMeters / meanLength
             } else if input.cadenceSamples.count >= 2 {
                 // Aucune longueur de pas enregistrée (séance antérieure au schéma v2) :
                 // estimation par intégration temporelle de la cadence (pas/min × Δt / 60).
-                if let estimated = steps_from_cadence(input.cadenceSamples) {
+                let estimate = steps_from_cadence(input.cadenceSamples, pauses: input.pauses)
+                coveredSeconds = estimate.covered
+                if input.activeDuration.isFinite, input.activeDuration > 0,
+                   estimate.covered >= input.activeDuration * 0.8, let estimated = estimate.steps {
                     totalSteps = estimated
                     stepsFromCadence = true
                 }
+            }
+        }
+        let measured = input.measuredSteps.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        if let measured {
+            totalSteps = measured
+            stepsFromCadence = false
+            coveredSeconds = nil
+            if measured > 0, input.distanceMeters.isFinite, input.distanceMeters > 0, avgStepLength == nil {
+                avgStepLength = input.distanceMeters / measured
             }
         }
         var totalStrides: Double?
@@ -124,7 +143,7 @@ public enum StrideAnalyzer {
         if let avgStepLength {
             avgStrideLength = avgStepLength * 2.0
         }
-        let cadences = input.cadenceSamples.map { $0.value }.filter { $0 > 0 }
+        let cadences = input.cadenceSamples.map { $0.value }.filter { $0.isFinite && $0 > 0 }
         let avgCadence = RunningMath.mean(cadences)
         let maxCadence = cadences.max()
         let positiveCadences = cadences.filter { $0 >= 60 }
@@ -133,7 +152,7 @@ public enum StrideAnalyzer {
         let hasData = totalSteps != nil || cadences.count > 0
         let reliability: MetricReliability
         if hasData {
-            if let avgStepLength, avgStepLength >= 0.4 && avgStepLength <= 1.5 {
+            if measured != nil, let avgStepLength, avgStepLength >= 0.4 && avgStepLength <= 1.5 {
                 reliability = .high
             } else {
                 reliability = .medium
@@ -142,14 +161,18 @@ public enum StrideAnalyzer {
             reliability = .none
         }
         var limitations = "Pas calculés depuis runningStrideLength + distance ; cadence en PAS/min."
-        if stepsFromCadence {
+        if measured == nil, !stepsFromCadence, let coveredSeconds {
+            limitations = "Pas non estimés : couverture cadence insuffisante (\(Formatters.number_string(coveredSeconds, decimals: 0)) s observées)."
+        } else if measured != nil {
+            limitations = "Nombre de pas fourni par HealthKit ; cadence et foulée dérivées des données disponibles."
+        } else if stepsFromCadence {
             limitations = "Pas estimés par intégration temporelle de la cadence (aucune longueur de pas enregistrée) ; cadence en PAS/min."
         }
         let trace = MetricTrace(
             source: .calculated,
             reliability: reliability,
             sampleCount: input.cadenceSamples.count,
-            coveredSeconds: input.activeDuration,
+            coveredSeconds: coveredSeconds,
             formulaVersion: Self.formulaVersion,
             limitations: limitations
         )
@@ -168,26 +191,22 @@ public enum StrideAnalyzer {
 
     /// Nombre de pas estimé par intégration temporelle de la cadence :
     /// entre deux échantillons consécutifs, pas ≈ cadence moyenne × Δt / 60.
-    private static func steps_from_cadence(_ cadences: [MetricSample]) -> Double? {
-        var result: Double?
-        if cadences.count >= 2 {
-            var total = 0.0
-            var hasIntervals = false
-            for index in 1..<cadences.count {
-                let previous = cadences[index - 1]
-                let current = cadences[index]
-                let interval = current.timestamp.timeIntervalSince(previous.timestamp)
-                if interval > 0 {
-                    let meanCadence = (previous.value + current.value) / 2.0
-                    total += meanCadence * interval / 60.0
-                    hasIntervals = true
-                }
-            }
-            if hasIntervals {
-                result = total
+    private static func steps_from_cadence(_ cadences: [MetricSample], pauses: [PauseInterval]) -> (steps: Double?, covered: TimeInterval) {
+        let ordered = cadences.filter { $0.timestamp.timeIntervalSinceReferenceDate.isFinite }.sorted { $0.timestamp < $1.timestamp }
+        var total = 0.0
+        var covered = 0.0
+        for (previous, current) in zip(ordered, ordered.dropFirst()) {
+            let interval = current.timestamp.timeIntervalSince(previous.timestamp)
+            // Fenêtre de 60 s pour les cadences importées ; aucun pont au-delà.
+            guard interval > 0, interval <= 60, previous.value.isFinite, current.value.isFinite,
+                  previous.value >= 0, current.value >= 0 else { continue }
+            let active = RunningMath.active_duration(start: previous.timestamp, end: current.timestamp, pauses: pauses)
+            if active > 0 {
+                total += (previous.value + current.value) / 2 * active / 60
+                covered += active
             }
         }
-        return result
+        return (covered > 0 && total.isFinite ? total : nil, covered)
     }
 
     /// Relation allure/cadence par kilomètre (allure du km, cadence moyenne du km).
