@@ -9,6 +9,13 @@ import iWorkoutShared
 public final class PhoneAppModel: Observable {
 
     private(set) var sessions: [RunningSession] = []
+    private(set) var statistics_sessions: [RunningSession] = []
+    private(set) var statistics_revision = 0
+    private(set) var statistics_catalog_loaded = false
+    private(set) var statistics_catalog_failed = false
+    private var runningSummaries: [HealthWorkout] = []
+    private var lastStatisticsRefresh: Date?
+    private var statistics_loading = false
     private(set) var settings: AppSettings
     /// Dernière mesure réelle de VO2max en mL/(kg·min) (nil = non disponible).
     private(set) var vo2maxMlPerKgMin: Double?
@@ -27,6 +34,7 @@ public final class PhoneAppModel: Observable {
 
     /// Taille d'une page d'activités Santé (30 par requête HealthKit).
     private static let activityPageLimit = 30
+    private var activities_visible_limit = 30
     /// Première page appliquée (ou fixture démo injectée).
     private var activities_initialized = false
     /// Borne de la page suivante : activité la plus ancienne déjà chargée.
@@ -40,8 +48,24 @@ public final class PhoneAppModel: Observable {
 
     /// Entrées unifiées de l'historique (séances iWorkout + activités Santé),
     /// plus récentes d'abord.
+    private var eligible_history_entries: [HistoryEntry] {
+        ActivityPagination.eligible_entries(
+            HistoryEntry.merge_and_sort(sessions: sessions, workouts: healthWorkouts),
+            cursor: activities_cursor, hasRemoteMore: activities_has_more
+        )
+    }
+
     public var history_entries: [HistoryEntry] {
-        HistoryEntry.merge_and_sort(sessions: sessions, workouts: healthWorkouts)
+        Array(eligible_history_entries.prefix(activities_visible_limit))
+    }
+
+    public func has_more_activity_entries(since: Date?) -> Bool {
+        let eligible = eligible_history_entries
+        let matchingCount = eligible.filter { entry in since.map { entry.startDate >= $0 } ?? true }.count
+        if matchingCount > activities_visible_limit { return true }
+        if !activities_has_more || activities_load_failed { return false }
+        if let since, let cursor = activities_cursor, cursor < since { return false }
+        return true
     }
 
     private let store: SessionStore
@@ -90,6 +114,7 @@ public final class PhoneAppModel: Observable {
         Task {
             await refresh_vo2max()
             await refresh_health_workouts()
+            await refresh_statistics_catalog()
             if settings.heartRateZones == .defaults {
                 await recalculate_zones_from_health()
             }
@@ -209,12 +234,18 @@ public final class PhoneAppModel: Observable {
     /// chargées). Appels concurrents ignorés ; si la première page n'est pas
     /// encore chargée, c'est elle qui est chargée d'abord.
     public func load_next_activity_page() async {
-        if activities_initialized {
-            if activities_has_more && !activities_is_loading {
-                await load_activity_page()
-            }
-        } else {
+        guard !activities_is_loading else { return }
+        if activities_load_failed {
+            if eligible_history_entries.count > activities_visible_limit { activities_visible_limit += Self.activityPageLimit }
+            return
+        }
+        if !activities_initialized {
             await ensure_activities_first_page()
+            return
+        }
+        activities_visible_limit += Self.activityPageLimit
+        if activities_has_more && eligible_history_entries.count < activities_visible_limit {
+            await load_activity_page()
         }
     }
 
@@ -230,6 +261,7 @@ public final class PhoneAppModel: Observable {
         } catch {
             // Refus ou indisponible : les pages déjà chargées sont conservées.
         }
+        activities_visible_limit = Self.activityPageLimit
         if accessGranted {
             activities_generation += 1
             activities_initialized = false
@@ -265,9 +297,8 @@ public final class PhoneAppModel: Observable {
             while generation == activities_generation {
                 let page = try await activityReader.fetch_activity_page(before: activities_cursor, limit: Self.activityPageLimit)
                 guard generation == activities_generation else { return }
-                let previousCount = healthWorkouts.count
                 apply_activity_page(page)
-                if !activities_has_more || healthWorkouts.count > previousCount { break }
+                if !activities_has_more || eligible_history_entries.count >= activities_visible_limit { break }
             }
         } catch {
             // Le curseur et les pages déjà reçues sont conservés pour une
@@ -358,6 +389,35 @@ public final class PhoneAppModel: Observable {
     /// Recharge toutes les séances persistées, plus récentes d'abord.
     public func refresh_sessions() {
         sessions = store.load_all()
+        rebuild_statistics_sessions()
+    }
+
+    private func rebuild_statistics_sessions() {
+        statistics_sessions = HealthWorkoutImporter.statistics_sessions(local: sessions, summaries: runningSummaries)
+        statistics_revision += 1
+    }
+
+    /// La liste des activités reste paginée. Seuls les résumés des courses
+    /// sont chargés en dehors de cette liste pour les statistiques globales.
+    public func refresh_statistics_catalog() async {
+        #if DEBUG
+        if LaunchArguments.is_demo_mode { return }
+        #endif
+        guard !statistics_loading else { return }
+        if let lastStatisticsRefresh, Date().timeIntervalSince(lastStatisticsRefresh) < 60 { return }
+        statistics_loading = true
+        statistics_catalog_failed = false
+        defer { statistics_loading = false }
+        do {
+            try await HealthKitAuthorization.request_access()
+            runningSummaries = try await activityReader.fetch_running_summaries()
+            statistics_catalog_loaded = true
+            lastStatisticsRefresh = Date()
+            rebuild_statistics_sessions()
+        } catch {
+            // Une lecture échouée ne fait pas disparaître le dernier catalogue valable.
+            statistics_catalog_failed = true
+        }
     }
 
     /// Charge la dernière mesure réelle de VO2max (nil si refus ou absence).
@@ -489,6 +549,9 @@ public final class PhoneAppModel: Observable {
     public func inject_demo_health_workout() {
         let workout = DemoSessionSeeder.make_health_workout()
         healthWorkouts = [workout]
+        runningSummaries = [workout]
+        statistics_catalog_loaded = true
+        rebuild_statistics_sessions()
         // Fixture démo : la pagination est considérée complète (aucune
         // requête HealthKit en mode démonstration).
         activities_initialized = true

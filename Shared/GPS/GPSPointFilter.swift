@@ -57,8 +57,7 @@ public struct GPSPointFilter: Sendable {
     /// Évalue un point et met à jour l'état interne (référence, compteurs, coupures).
     public mutating func ingest(_ point: GPSSample) -> GPSFilterOutcome {
         var outcome: GPSFilterOutcome
-        guard point.latitude.isFinite, point.longitude.isFinite,
-              (-90...90).contains(point.latitude), (-180...180).contains(point.longitude) else {
+        guard point.hasValidCoordinate, point.timestamp.timeIntervalSinceReferenceDate.isFinite else {
             reject(.invalidCoordinate)
             return .rejected(.invalidCoordinate)
         }
@@ -90,7 +89,7 @@ public struct GPSPointFilter: Sendable {
     private mutating func evaluate_against(_ last: GPSSample, _ point: GPSSample) -> GPSFilterOutcome {
         var outcome: GPSFilterOutcome
         let interval = point.timestamp.timeIntervalSince(last.timestamp)
-        if interval < minIntervalSeconds {
+        if !interval.isFinite || interval <= 0 || interval < minIntervalSeconds {
             reject(.tooSoon)
             outcome = .rejected(.tooSoon)
         } else {

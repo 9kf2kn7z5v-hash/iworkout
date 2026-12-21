@@ -44,6 +44,24 @@ struct HealthWorkoutImporterTests {
         )
     }
 
+    @Test("Catalogue : courses anciennes incluses sans doublon ni faux détail, vélo exclu")
+    func independent_statistics_catalog() {
+        let one = make_workout()
+        let older = make_workout(id: "22222222-2222-3333-4444-555555555555")
+        let nativeID = UUID()
+        var native = RunningSession(id: nativeID, startDate: one.startDate, endDate: one.endDate, sourceDevice: "watch")
+        native.healthKitUUID = one.id
+        native.distanceMeters = 3100
+        var cycle = RunningSession(id: UUID(), startDate: one.startDate, endDate: one.endDate, sourceDevice: "watch")
+        cycle.activityTypeName = "Cyclisme"
+        cycle.distanceMeters = 50000
+        let stats = HealthWorkoutImporter.statistics_sessions(local: [native, cycle], summaries: [one, older, older])
+        #expect(stats.count == 2)
+        #expect(stats.contains { $0.id == nativeID && $0.distanceMeters == 3100 })
+        #expect(stats.first(where: { $0.id == UUID(uuidString: older.id) })?.dataSource == "healthkit-summary")
+        #expect(stats.first(where: { $0.id == UUID(uuidString: older.id) })?.distanceSamples.isEmpty == true)
+    }
+
     @Test("Import complet : identifiant HealthKit, tracé, FC, zones et VO2max")
     func full_import() {
         let workout = make_workout()

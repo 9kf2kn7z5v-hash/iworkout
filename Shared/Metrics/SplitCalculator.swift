@@ -14,7 +14,7 @@ import Foundation
 public enum SplitCalculator {
 
     /// Version de la formule (conservée dans chaque rapport pour traçabilité).
-    public static let formulaVersion = 1
+    public static let formulaVersion = 2
 
     /// Densité minimale d'échantillons de distance pour autoriser les splits de 100 m
     /// (un échantillon tous les ~50 m ou moins).
@@ -124,20 +124,16 @@ public enum SplitCalculator {
     private static func compute_fixed_splits(_ input: Input, stepMeters: Double) -> [SessionSplit] {
         var result: [SessionSplit] = []
         let series = sanitized_distance_series(input.distanceSamples)
-        if series.count < 2 || input.totalDistanceMeters < stepMeters / 2 {
-            return result
-        }
+        guard series.count >= 2, series.first?.value == 0,
+              let total = series.last?.value, total.isFinite,
+              total >= stepMeters / 2, total / stepMeters <= 100_000 else { return result }
         let kind = kind_for_step(stepMeters)
-        // Défense en profondeur : si la série effective dépasse la distance déclarée
-        /// (condensés, tracé plus long), les seuils suivent la série — jamais l'inverse.
-        var total = input.totalDistanceMeters
-        if let seriesEnd = series.last?.value, seriesEnd > total {
-            total = seriesEnd
-        }
+        // Seule la distance effectivement couverte par la série est découpée.
+        // Une statistique totale plus élevée ne justifie pas une fraction inventée.
         // Instants de franchissement des seuils complets (stepMeters, 2×stepMeters, …).
         var crossings: [(distance: Double, date: Date, gapSeconds: TimeInterval)] = []
         var threshold = stepMeters
-        while threshold < total {
+        while threshold <= total {
             if let crossing = crossing_info(series, threshold: threshold) {
                 crossings.append(crossing)
             }
@@ -202,42 +198,28 @@ public enum SplitCalculator {
     /// Série de distance non décroissante : les recules sont ignorées, les plateaux
     /// (ex. pause) conservent leurs bornes temporelles pour une interpolation fidèle.
     private static func sanitized_distance_series(_ samples: [MetricSample]) -> [MetricSample] {
-        var result: [MetricSample] = []
-        for sample in samples {
-            if let last = result.last {
-                if sample.value > last.value {
-                    result.append(sample)
-                } else if sample.value == last.value && sample.timestamp > last.timestamp {
-                    // Plateau : la borne temporelle suivante est conservée (distance constante).
-                    result.append(sample)
-                }
-            } else {
-                result.append(sample)
-            }
-        }
-        return result
+        SessionRecords.normalized_distance_series(samples)
     }
 
     /// Instant interpolé auquel la distance cumulée franchit `threshold`,
     /// avec l'écart temporel entre les deux échantillons encadrants (qualité de l'interpolation).
     private static func crossing_info(_ series: [MetricSample], threshold: Double) -> (distance: Double, date: Date, gapSeconds: TimeInterval)? {
-        var result: (distance: Double, date: Date, gapSeconds: TimeInterval)?
-        let count = series.count
-        if count >= 2 {
-            var i = 0
-            while i + 1 < count {
-                let lower = series[i]
-                let upper = series[i + 1]
-                if lower.value < threshold && upper.value >= threshold {
-                    let date = interpolate_date(lower: lower, upper: upper, at: threshold)
-                    let gap = upper.timestamp.timeIntervalSince(lower.timestamp)
-                    result = (threshold, date, gap)
-                    break
-                }
-                i += 1
+        guard series.count >= 2, let first = series.first, let last = series.last,
+              threshold > first.value, threshold <= last.value else { return nil }
+        var lower = 1
+        var upper = series.count - 1
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if series[middle].value < threshold {
+                lower = middle + 1
+            } else {
+                upper = middle
             }
         }
-        return result
+        let left = series[lower - 1]
+        let right = series[lower]
+        let date = interpolate_date(lower: left, upper: right, at: threshold)
+        return (threshold, date, right.timestamp.timeIntervalSince(left.timestamp))
     }
 
     /// Interpolation linéaire de l'instant où la valeur cumulée atteint `at`.
@@ -518,22 +500,28 @@ public enum SplitCalculator {
     /// Dénivelé positif/négatif des points GPS dans [from, to[, avec deadband anti-bruit.
     private static func elevation_in_range(from: Date, to: Date, points: [GPSSample]) -> (gain: Double, loss: Double)? {
         var result: (gain: Double, loss: Double)?
-        let relevant = points.filter { $0.timestamp >= from && $0.timestamp < to }
-        if relevant.count >= 2 {
+        let relevant = TrackSeries.normalized_points(points.filter { $0.timestamp >= from && $0.timestamp < to })
+        if relevant.filter(\.hasValidAltitude).count >= 2 {
             var gain = 0.0
             var loss = 0.0
-            var reference = relevant.first!.altitude
-            for index in 1..<relevant.count {
-                let altitude = relevant[index].altitude
-                if altitude > reference + Self.elevationDeadbandMeters {
-                    gain += altitude - reference
-                    reference = altitude
-                } else if altitude < reference - Self.elevationDeadbandMeters {
-                    loss += reference - altitude
-                    reference = altitude
+            var reference: Double?
+            var validPair = false
+            for point in relevant {
+                guard point.hasValidAltitude else { reference = nil; continue }
+                if let previous = reference {
+                    validPair = true
+                    if point.altitude > previous + Self.elevationDeadbandMeters {
+                        gain += point.altitude - previous
+                        reference = point.altitude
+                    } else if point.altitude < previous - Self.elevationDeadbandMeters {
+                        loss += previous - point.altitude
+                        reference = point.altitude
+                    }
+                } else {
+                    reference = point.altitude
                 }
             }
-            result = (gain, loss)
+            if validPair { result = (gain, loss) }
         }
         return result
     }

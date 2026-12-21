@@ -90,6 +90,27 @@ enum SplitTestFactory {
 @Suite("SplitCalculator")
 struct SplitCalculatorTests {
 
+    @Test("Distance entière : le dernier kilomètre est complet")
+    func exact_kilometer() {
+        let input = SplitTestFactory.input(durationSeconds: 200)
+        let splits = SplitCalculator.compute_kilometer_splits(input)
+        #expect(splits.count == 1)
+        #expect(splits.first?.kind == .kilometer)
+        #expect(splits.first?.distanceM == 1000)
+    }
+
+    @Test("Distance déclarée supérieure aux mesures : aucune fraction inventée")
+    func incomplete_distance_series() {
+        let input = SplitTestFactory.input(durationSeconds: 200)
+        let partial = SplitCalculator.Input(startDate: input.startDate, endDate: input.endDate, pauses: [],
+            distanceSamples: Array(input.distanceSamples.reversed()), stepCountSamples: [], heartRateSamples: [],
+            cadenceSamples: [], powerSamples: [], gpsPoints: [], totalDistanceMeters: 2000, activeDuration: 200)
+        let splits = SplitCalculator.compute_kilometer_splits(partial)
+        #expect(splits.count == 1)
+        #expect(splits.first?.kind == .kilometer)
+        #expect(splits.map(\.distanceM).reduce(0, +) == 1000)
+    }
+
     @Test("Splits km : course constante 5 m/s → allure exacte 200 s/km")
     func kilometer_splits_constant_speed() {
         // 440 s à 5 m/s = 2200 m → 2 km complets + fraction finale de 200 m.

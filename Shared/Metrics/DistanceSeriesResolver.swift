@@ -17,13 +17,13 @@ public enum DistanceSeriesSource: String, Codable, Hashable, Sendable {
 public enum DistanceSeriesResolver {
 
     public static func resolve(_ session: RunningSession) -> (samples: [MetricSample], source: DistanceSeriesSource) {
-        var samples = session.distanceSamples
+        var samples = SessionRecords.normalized_distance_series(session.distanceSamples)
         var source: DistanceSeriesSource = .none
         if samples.count >= 2 {
             source = .recorded
         } else if session.gpsPoints.count >= 2 {
             samples = TrackSeries.cumulative_distance_samples(from: session.gpsPoints)
-            source = .derivedFromGps
+            if samples.count >= 2 { source = .derivedFromGps }
         }
         return (samples: samples, source: source)
     }
@@ -35,7 +35,7 @@ public enum DistanceSeriesResolver {
     /// derniers kilomètres complets ne franchissent aucun seuil et les splits manquent.
     public static func effective_total_meters(_ session: RunningSession) -> Double {
         let resolved = resolve(session)
-        var result = session.distanceMeters
+        var result = session.distanceMeters.isFinite ? max(0, session.distanceMeters) : 0
         if let last = resolved.samples.last {
             result = max(result, last.value)
         }

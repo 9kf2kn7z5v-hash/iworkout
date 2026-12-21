@@ -13,7 +13,7 @@ import CryptoKit
 /// une empreinte de la séance source : toute modification de la séance (re-seed démo,
 /// enrichissement d'une séance importée) invalide le sidecar au premier accès.
 public struct SessionAnalysis: Codable, Hashable, Sendable {
-    public static let currentVersion = 6
+    public static let currentVersion = 7
 
     public let sessionId: UUID
     public var version: Int

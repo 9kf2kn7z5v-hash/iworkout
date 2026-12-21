@@ -103,6 +103,45 @@ public enum HealthWorkoutImporter {
         return result
     }
 
+    /// Les statistiques de course ne doivent dépendre ni du scroll ni des
+    /// autres sports. La séance locale détaillée prime sur un résumé Santé.
+    /// Les résumés temporaires ne sont JAMAIS écrits dans SessionStore.
+    public static func statistics_sessions(local: [RunningSession], summaries: [HealthWorkout]) -> [RunningSession] {
+        func isRun(_ name: String) -> Bool {
+            name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("course")
+        }
+        var result: [RunningSession] = []
+        var ids: Set<UUID> = []
+        for session in local.sorted(by: {
+            // Si une séance iWorkout et sa copie importée coexistent, iWorkout prime.
+            let leftImported = $0.sourceDevice == sourceDevice
+            let rightImported = $1.sourceDevice == sourceDevice
+            if leftImported != rightImported { return !leftImported }
+            return $0.revision > $1.revision
+        }) where isRun(session.activityTypeName) {
+            let healthID = session.healthKitUUID.flatMap { UUID(uuidString: $0) }
+            guard !ids.contains(session.id), healthID.map({ !ids.contains($0) }) ?? true else { continue }
+            ids.insert(session.id)
+            if let healthID { ids.insert(healthID) }
+            result.append(session)
+        }
+        for workout in summaries where isRun(workout.activityTypeName) {
+            guard let id = UUID(uuidString: workout.id), ids.insert(id).inserted,
+                  workout.duration.isFinite, workout.duration > 0 else { continue }
+            var summary = RunningSession(id: id, startDate: workout.startDate, endDate: workout.endDate, sourceDevice: sourceDevice)
+            summary.activityTypeName = workout.activityTypeName
+            summary.activeDuration = workout.duration
+            summary.distanceMeters = workout.distanceMeters.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
+            summary.avgHeartRate = workout.avgHeartRate
+            summary.maxHeartRate = workout.maxHeartRate
+            summary.minHeartRate = workout.minHeartRate
+            summary.activeEnergyKcal = workout.activeEnergyKcal
+            summary.dataSource = "healthkit-summary"
+            result.append(summary)
+        }
+        return result.sorted { $0.startDate > $1.startDate }
+    }
+
     /// Enrichissement d'une séance importée EXISTANTE depuis l'activité HealthKit
     /// relue (backfill historique, IW-UI-01-C04 §7/§8/§10/§12). Règles :
     /// - les champs déjà renseignés ne sont JAMAIS écrasés ;

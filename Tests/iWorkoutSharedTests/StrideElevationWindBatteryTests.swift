@@ -184,13 +184,34 @@ struct ElevationAnalyzerTests {
         let elevations = (0..<500).map { 40.0 + Double($0) * 0.1 }
         let report = ElevationAnalyzer.compute(points: points(elevations: elevations))
         #expect(!report.profile.isEmpty)
-        #expect(report.profile.count <= 201, "profil obtenu : \(report.profile.count) points")
+        #expect(report.profile.count <= 200, "profil obtenu : \(report.profile.count) points")
         #expect(abs(report.profile.first!.distanceAlongTrackM) < 0.01)
         let lastProfile = report.profile.last!
         let lastPoint = 499 * 100.0
         // Tolérance relative 0,2 % : la fabrique convertit degrés→mètres avec une
         // constante moyenne, le Haversine réel varie légèrement avec la latitude.
         #expect(abs(lastProfile.distanceAlongTrackM - lastPoint) < lastPoint * 0.002, "fin du profil : \(lastProfile.distanceAlongTrackM)")
+    }
+
+    @Test("Dénivelé : ne pas interpoler une altitude non mesurée")
+    func invalid_vertical_accuracy() {
+        let track = points(elevations: [0, 500, 10])
+        let bad = GPSSample(timestamp: track[1].timestamp, latitude: track[1].latitude, longitude: track[1].longitude, altitude: 500, horizontalAccuracy: 5, speedMs: 3, verticalAccuracy: -1)
+        let report = ElevationAnalyzer.compute(points: [track[0], bad, track[2]], hkAscendedMeters: 12)
+        #expect(report.positiveElevationM == 12)
+        #expect(report.positiveElevationAvailable == true)
+        #expect(report.negativeElevationAvailable == false)
+        #expect(report.maxElevationM == 10)
+        #expect(report.uphillDistanceM == 0)
+    }
+
+    @Test("Dénivelé HealthKit seul : disponibilité distincte par sens")
+    func only_healthkit_elevation() {
+        let report = ElevationAnalyzer.compute(points: [], hkDescendedMeters: 25)
+        #expect(report.negativeElevationM == 25)
+        #expect(report.negativeElevationAvailable == true)
+        #expect(report.positiveElevationAvailable == false)
+        #expect(report.trace.reliability == .low)
     }
 
     @Test("Tracé vide → rapport à zéro, fiabilité nulle")

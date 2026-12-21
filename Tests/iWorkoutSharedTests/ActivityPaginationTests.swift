@@ -122,4 +122,16 @@ struct ActivityPaginationTests {
         #expect(result.added.count == 1)
         #expect(!result.hasMore)
     }
+    @Test func liste_fusionnee_ne_devance_pas_les_pages_sante_non_lues() {
+        let dates = dates(count: 4)
+        let entries = [
+            HistoryEntry.healthWorkout(workout(id: "old", start: dates[3])),
+            HistoryEntry.healthWorkout(workout(id: "new", start: dates[0])),
+            HistoryEntry.healthWorkout(workout(id: "boundary", start: dates[1]))
+        ]
+        let partial = ActivityPagination.eligible_entries(entries, cursor: dates[1], hasRemoteMore: true)
+        #expect(partial.map(\.id) == ["workout-new", "workout-boundary"])
+        let complete = ActivityPagination.eligible_entries(entries, cursor: dates[1], hasRemoteMore: false)
+        #expect(complete.map(\.id) == ["workout-new", "workout-boundary", "workout-old"])
+    }
 }

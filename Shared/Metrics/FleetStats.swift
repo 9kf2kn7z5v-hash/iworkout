@@ -5,7 +5,7 @@ public struct FleetStats: Sendable {
     public let sessionCount: Int
     public let totalDistanceMeters: Double
     public let totalActiveSeconds: TimeInterval
-    /// Allure globale = distance totale / temps actif total (nil si distance nulle).
+    /// Allure globale = temps actif / distance, sur les séances où les deux sont connus.
     public let overallAvgPaceSecPerKm: Double?
     public let longestDistanceMeters: Double
     /// Date de début de la séance la plus longue (nil si aucune séance).
@@ -49,23 +49,32 @@ public enum FleetStatsCalculator {
         var hrCount = 0
         var kcalSum = 0.0
         var kcalCount = 0
-        for session in sessions {
-            totalDistance += session.distanceMeters
-            totalActive += session.activeDuration
-            if session.distanceMeters > longest {
-                longest = session.distanceMeters
+        var seen: Set<UUID> = []
+        var paceDistance = 0.0
+        var paceActive = 0.0
+        for session in sessions where seen.insert(session.id).inserted {
+            let distance = session.distanceMeters.isFinite ? max(0, session.distanceMeters) : 0
+            let active = session.activeDuration.isFinite ? max(0, session.activeDuration) : 0
+            totalDistance += distance
+            totalActive += active
+            if distance > 0 && active > 0 {
+                paceDistance += distance
+                paceActive += active
+            }
+            if distance > longest {
+                longest = distance
                 longestDate = session.startDate
             }
-            if let heartRate = session.avgHeartRate {
+            if let heartRate = session.avgHeartRate, heartRate.isFinite, heartRate > 0 {
                 hrSum += heartRate
                 hrCount += 1
             }
-            if let calories = session.activeEnergyKcal {
+            if let calories = session.activeEnergyKcal, calories.isFinite, calories >= 0 {
                 kcalSum += calories
                 kcalCount += 1
             }
         }
-        let pace = RunningMath.pace_sec_per_km(active_seconds: totalActive, distance_meters: totalDistance)
+        let pace = RunningMath.pace_sec_per_km(active_seconds: paceActive, distance_meters: paceDistance)
         var avgHr: Double?
         if hrCount > 0 {
             avgHr = hrSum / Double(hrCount)
@@ -75,7 +84,7 @@ public enum FleetStatsCalculator {
             kcal = kcalSum
         }
         return FleetStats(
-            sessionCount: sessions.count,
+            sessionCount: seen.count,
             totalDistanceMeters: totalDistance,
             totalActiveSeconds: totalActive,
             overallAvgPaceSecPerKm: pace,

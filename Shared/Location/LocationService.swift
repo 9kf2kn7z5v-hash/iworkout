@@ -71,7 +71,8 @@ public final class LocationService: NSObject, CLLocationManagerDelegate {
                     longitude: location.coordinate.longitude,
                     altitude: location.altitude,
                     horizontalAccuracy: location.horizontalAccuracy,
-                    speedMs: location.speed
+                    speedMs: location.speed,
+                    verticalAccuracy: location.verticalAccuracy
                 )
                 self?.on_position?(sample)
             }

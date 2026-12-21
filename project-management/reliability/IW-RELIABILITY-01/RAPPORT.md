@@ -60,3 +60,14 @@ Date : 21 décembre 2026.
 - La nuit précédente est calculable indépendamment de la suivante ; sélection de la dernière nuit significative terminée avant la séance. La baseline ne comprend pas une nuit encore en cours.
 - Correction du décodage de l’écart HRV (qui lisait auparavant l’écart FC). L’hypnogramme distingue les stades génériques de l’éveil. Formule sommeil v2 et analyse v6.
 - Quatre cas de régression supplémentaires, non exécutés dans cet environnement. Vérifier la priorité des sources sur un jeu de données HealthKit réel ; la règle de résolution n'est pas celle de l'application Santé.
+
+## Deuxième lot — records, GPS, statistiques et pagination
+
+- Records standards : recherche de la meilleure fenêtre contiguë de distance sur la série cumulative interpolée, et non uniquement depuis le départ. Temps écoulé, pauses intérieures comprises ; temps des splits distinct (actif). Pas d'extrapolation au-delà de la série disponible. Les records restent des estimations, non homologuées ; les longs trous de mesure nécessitent une validation supplémentaire.
+- Splits : kilomètre terminal exact classé complet ; bornes et valeurs non finies contrôlées ; fraction non mesurée non inventée.
+- GPS : tri chronologique, doublons temporels et coordonnées invalides écartés, gestion du franchissement de l'antiméridien ; agrégation des routes Santé multiples. Altitude sous le niveau marin admise ; précision verticale négative traitée comme indisponible. Dénivelé calculé sur segments valides, métadonnées Santé valides prioritaires. Répartition exacte des variations d'altitude aux frontières des splits encore à vérifier.
+- Statistiques : catalogue de résumés des courses Santé indépendant de la pagination, fusion avec les séances locales, information de lecture partielle, agrégats de distance et durée et fenêtres temporelles cohérentes. Les records détaillés ne couvrent que les séances disposant de séries ; la charge TRIMP n'est pas inventée quand les données cardiaques manquent. Les résumés ne sont pas persistés comme des analyses détaillées. Aucun indicateur de charge ne constitue un diagnostic.
+- Activités : plafond d'affichage initial de 30, extension par 30 au défilement, fusion ordonnée dans la plage Santé déjà lue.
+- Analyse v7, formule des records v2, dénivelé v3 et invalidation des anciens caches.
+- Vérification indépendante du modèle mathématique des records : 1 000 séries monotones générées (incluant des plateaux), comparaison des candidats optimaux à un balayage exhaustif sur la grille entière en Python ; résultat concordant. Ce contrôle n'exécute pas le code Swift.
+- La CI initiale n'a pas démarré les jobs (annulés avant compilation) ; migration vers le runner macos-26 et correction du script de compilation. La compilation Swift 6, les tests Swift et les recettes iOS/watchOS réelles restent à confirmer avant fusion.

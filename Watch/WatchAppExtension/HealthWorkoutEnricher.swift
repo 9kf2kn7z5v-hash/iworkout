@@ -101,10 +101,10 @@ public struct HealthWorkoutEnricher: Sendable {
             let routeDescriptor = HKSampleQueryDescriptor<HKWorkoutRoute>(
                 predicates: [routePredicate],
                 sortDescriptors: [],
-                limit: 1
+                limit: nil
             )
             let routes = try await routeDescriptor.result(for: healthStore)
-            if let route = routes.first {
+            for route in routes {
                 let locations = HKWorkoutRouteQueryDescriptor(route).results(for: healthStore)
                 for try await location in locations {
                     points.append(GPSSample(
@@ -113,14 +113,15 @@ public struct HealthWorkoutEnricher: Sendable {
                         longitude: location.coordinate.longitude,
                         altitude: location.altitude,
                         horizontalAccuracy: location.horizontalAccuracy,
-                        speedMs: location.speed
+                        speedMs: location.speed,
+                        verticalAccuracy: location.verticalAccuracy
                     ))
                 }
             }
         } catch {
             // Aucune route lisible : le tracé reste vide.
         }
-        return points
+        return TrackSeries.normalized_points(points)
     }
 
     /// Échantillons de VO2max enregistrés dans Santé autour de la fin de l'effort.

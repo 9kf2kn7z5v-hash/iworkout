@@ -32,11 +32,30 @@ public struct HalfPaceSplit: Codable, Hashable, Sendable {
 /// (mêmes grandeurs que l'app Fitness : allure, altitude, distance, précision).
 public enum TrackSeries {
 
+    /// Points valides dans l'ordre temporel, sans horodatage dupliqué.
+    /// En cas de doublon on conserve la meilleure précision horizontale.
+    public static func normalized_points(_ points: [GPSSample]) -> [GPSSample] {
+        let valid = points.filter { $0.hasValidCoordinate && $0.timestamp.timeIntervalSinceReferenceDate.isFinite }
+        let sorted = valid.sorted {
+            if $0.timestamp == $1.timestamp {
+                let left = $0.horizontalAccuracy > 0 ? $0.horizontalAccuracy : Double.infinity
+                let right = $1.horizontalAccuracy > 0 ? $1.horizontalAccuracy : Double.infinity
+                return left < right
+            }
+            return $0.timestamp < $1.timestamp
+        }
+        var result: [GPSSample] = []
+        for point in sorted where result.last?.timestamp != point.timestamp {
+            result.append(point)
+        }
+        return result
+    }
+
     /// Allure en s/km à chaque point ayant une vitesse positive.
     public static func pace_samples(from points: [GPSSample]) -> [MetricSample] {
         var samples: [MetricSample] = []
-        for point in points {
-            if point.speedMs > 0 {
+        for point in normalized_points(points) {
+            if point.speedMs.isFinite, point.speedMs > 0, (1000.0 / point.speedMs).isFinite {
                 let pace = 1000.0 / point.speedMs
                 samples.append(MetricSample(timestamp: point.timestamp, value: pace))
             }
@@ -69,7 +88,8 @@ public enum TrackSeries {
     /// Modèle linéaire documenté : pour chaque segment, facteur d'effort = 1 − 4 × pente
     /// (pente bornée à ±20 %), cohérent avec la perte de vitesse observée en côte.
     /// Renvoie nil si le tracé ne couvre aucun segment exploitable.
-    public static func grade_adjusted_pace_sec_per_km(from points: [GPSSample]) -> Double? {
+    public static func grade_adjusted_pace_sec_per_km(from rawPoints: [GPSSample]) -> Double? {
+        let points = normalized_points(rawPoints)
         var result: Double?
         if points.count >= 2 {
             var totalDistance = 0.0
@@ -85,7 +105,7 @@ public enum TrackSeries {
                     to_lat: current.latitude,
                     to_lon: current.longitude
                 )
-                if seconds > 0, distance > 0 {
+                if seconds > 0, distance > 0, previous.hasValidAltitude, current.hasValidAltitude {
                     hasSegments = true
                     totalDistance += distance
                     let grade = (current.altitude - previous.altitude) / distance
@@ -101,11 +121,11 @@ public enum TrackSeries {
         return result
     }
 
-    /// Altitude à chaque point dont la valeur est plausible (>= 0).
+    /// Altitude mesurée (y compris sous le niveau marin) si validée par la précision verticale.
     public static func altitude_samples(from points: [GPSSample]) -> [MetricSample] {
         var samples: [MetricSample] = []
-        for point in points {
-            if point.altitude >= 0 {
+        for point in normalized_points(points) {
+            if point.hasValidAltitude {
                 samples.append(MetricSample(timestamp: point.timestamp, value: point.altitude))
             }
         }
@@ -115,8 +135,8 @@ public enum TrackSeries {
     /// Précision horizontale à chaque point dont la valeur est valide (> 0).
     public static func accuracy_samples(from points: [GPSSample]) -> [MetricSample] {
         var samples: [MetricSample] = []
-        for point in points {
-            if point.horizontalAccuracy > 0 {
+        for point in normalized_points(points) {
+            if point.horizontalAccuracy.isFinite, point.horizontalAccuracy > 0 {
                 samples.append(MetricSample(timestamp: point.timestamp, value: point.horizontalAccuracy))
             }
         }
@@ -124,7 +144,8 @@ public enum TrackSeries {
     }
 
     /// Distance cumulée (mètres) à chaque point, par haversine successifs.
-    public static func cumulative_distance_samples(from points: [GPSSample]) -> [MetricSample] {
+    public static func cumulative_distance_samples(from rawPoints: [GPSSample]) -> [MetricSample] {
+        let points = normalized_points(rawPoints)
         var samples: [MetricSample] = []
         var total = 0.0
         for (index, point) in points.enumerated() {
@@ -145,7 +166,8 @@ public enum TrackSeries {
 
     /// Allures des deux moitiés de l'activité, scindées à la mi-distance du tracé.
     /// Renvoie nil si le tracé est trop court ou ne couvre aucune distance.
-    public static func half_pace_split(from points: [GPSSample]) -> HalfPaceSplit? {
+    public static func half_pace_split(from rawPoints: [GPSSample]) -> HalfPaceSplit? {
+        let points = normalized_points(rawPoints)
         var result: HalfPaceSplit?
         if points.count >= 2, let firstPoint = points.first, let lastPoint = points.last {
             var cumulative: [Double] = []
@@ -199,56 +221,9 @@ public enum TrackSeries {
         return result
     }
 
-    /// Meilleure allure sur un kilomètre complet (« meilleur km »), en s/km.
-    /// Les bornes de chaque kilomètre sont interpolées sur le tracé ; c'est une allure
-    /// lissée sur 1 km, comparable à celle de l'app Fitness (pas un pic instantané).
-    /// Renvoie nil si le tracé couvre moins d'un kilomètre.
+    /// Meilleur kilomètre CONTIGU du tracé, temps écoulé ; pas seulement
+    /// les kilomètres numérotés depuis le départ.
     public static func best_kilometer_pace_sec_per_km(from points: [GPSSample]) -> Double? {
-        var result: Double?
-        if points.count >= 2, let firstPoint = points.first {
-            var cumulative: [Double] = []
-            var total = 0.0
-            for (index, point) in points.enumerated() {
-                if index > 0 {
-                    let previous = points[index - 1]
-                    total += RunningMath.haversine_meters(
-                        from_lat: previous.latitude,
-                        from_lon: previous.longitude,
-                        to_lat: point.latitude,
-                        to_lon: point.longitude
-                    )
-                }
-                cumulative.append(total)
-            }
-            if total >= 1000.0 {
-                let kilometerCount = Int(total / 1000.0)
-                var boundaryTimestamps: [Date] = [firstPoint.timestamp]
-                for kilometer in 1...kilometerCount {
-                    if let boundary = midpoint_timestamp(points: points, cumulative: cumulative, target: Double(kilometer) * 1000.0) {
-                        boundaryTimestamps.append(boundary)
-                    }
-                }
-                if boundaryTimestamps.count == kilometerCount + 1 {
-                    var bestPace: Double?
-                    for index in 1..<boundaryTimestamps.count {
-                        // Chaque intervalle borde exactement 1 km : la durée (s) est l'allure (s/km).
-                        let seconds = boundaryTimestamps[index].timeIntervalSince(boundaryTimestamps[index - 1])
-                        if seconds > 0 {
-                            var isBetter = false
-                            if bestPace == nil {
-                                isBetter = true
-                            } else if let currentBest = bestPace {
-                                isBetter = seconds < currentBest
-                            }
-                            if isBetter {
-                                bestPace = seconds
-                            }
-                        }
-                    }
-                    result = bestPace
-                }
-            }
-        }
-        return result
+        SessionRecords.fastest_time(distanceSamples: cumulative_distance_samples(from: points), distanceMeters: 1000)
     }
 }

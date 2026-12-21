@@ -31,17 +31,27 @@ struct TrackSeriesTests {
         }
     }
 
-    @Test("Altitude : valeurs négatives exclues")
+    @Test("Altitude sous le niveau marin valide ; altitude non mesurée exclue")
     func altitude_samples() {
         let points = [
             make_point(index: 0, speedMs: 3, altitude: -1),
-            make_point(index: 1, speedMs: 3, altitude: 12)
+            make_point(index: 1, speedMs: 3, altitude: 12),
+            GPSSample(timestamp: Date(timeIntervalSince1970: 120), latitude: 46, longitude: 2, altitude: 300, horizontalAccuracy: 5, speedMs: 3, verticalAccuracy: -1)
         ]
         let samples = TrackSeries.altitude_samples(from: points)
-        #expect(samples.count == 1)
-        if samples.count == 1 {
-            #expect(abs(samples[0].value - 12.0) < 0.001)
-        }
+        #expect(samples.map(\.value) == [-1, 12])
+    }
+
+    @Test("Distance GPS ordonnée, coordonnées invalides et doublons exclus")
+    func normalized_track() {
+        let first = make_point(index: 0, speedMs: 3)
+        let next = make_point(index: 1, speedMs: 3)
+        let invalid = GPSSample(timestamp: Date(timeIntervalSince1970: 30), latitude: 999, longitude: 2, altitude: 0, horizontalAccuracy: 5, speedMs: 4)
+        let samples = TrackSeries.cumulative_distance_samples(from: [next, invalid, first, next])
+        #expect(samples.count == 2)
+        #expect(samples.first?.timestamp == first.timestamp)
+        #expect(samples.last?.timestamp == next.timestamp)
+        #expect(abs((samples.last?.value ?? 0) - 111.2) < 1)
     }
 
     @Test("Précision : valeur nulle exclue")

@@ -21,6 +21,21 @@ public struct ActivityPageResult: Sendable {
 /// Les requêtes HealthKit (bornes temporelles) restent côté lecteur iOS.
 public enum ActivityPagination {
 
+    /// Tant que Santé a des pages non lues, seuls les éléments situés dans
+    /// l'intervalle déjà couvert sont ordonnés avec certitude.
+    public static func eligible_entries(_ entries: [HistoryEntry], cursor: Date?, hasRemoteMore: Bool) -> [HistoryEntry] {
+        let eligible: [HistoryEntry]
+        if hasRemoteMore, let cursor {
+            eligible = entries.filter { $0.startDate >= cursor }
+        } else {
+            eligible = entries
+        }
+        return eligible.sorted {
+            if $0.startDate == $1.startDate { return $0.id < $1.id }
+            return $0.startDate > $1.startDate
+        }
+    }
+
     /// Applique une page (résumés, plus récents d'abord) à l'ensemble déjà chargé.
     /// - Parameters:
     ///   - loadedIDs: identifiants déjà présents dans la liste (dédoublonnage).

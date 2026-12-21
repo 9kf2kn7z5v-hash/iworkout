@@ -389,6 +389,10 @@ public final class WorkoutEngine: NSObject {
     /// Dénivelé positif incrémental : référence glissante avec deadband 2 m
     /// (même algorithme qu'ElevationAnalyzer), alimente la page Performance.
     private func accumulate_elevation_gain(_ sample: GPSSample) {
+        guard sample.hasValidAltitude else {
+            elevationReferenceMeters = nil
+            return
+        }
         let altitude = sample.altitude
         if let reference = elevationReferenceMeters {
             if altitude > reference + ElevationAnalyzer.deadbandMeters {

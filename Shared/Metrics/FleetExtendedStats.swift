@@ -9,7 +9,7 @@ import Foundation
 public struct FleetExtendedStats: Sendable {
     /// Meilleur temps par distance standard (minimum inter-séances, interpolé).
     public let bestStandardTimes: [SessionRecords.StandardTime]
-    /// Allure du meilleur kilomètre (min des splits km complets de toutes les séances).
+    /// Temps écoulé du meilleur kilomètre contigu de toutes les séances.
     public let bestKilometerPaceSecPerKm: Double?
     public let longestDistanceMeters: Double
     public let longestDistanceDate: Date?
@@ -85,7 +85,7 @@ public struct FleetExtendedStats: Sendable {
 public enum FleetExtendedStatsCalculator {
 
     /// v2 : séries de distance effectives (dérivation GPS pour les séances pré-v2).
-    public static let formulaVersion = 2
+    public static let formulaVersion = 3
 
     /// Agrège toutes les séances ; les valeurs absentes restent nil.
     /// Les distances standards sont des temps interpolés (distance système ou tracé GPS, non homologués).
@@ -105,15 +105,24 @@ public enum FleetExtendedStatsCalculator {
         var count28 = 0
         var trimp7Sum = 0.0
         var trimp7HasData = false
+        var trimp7Missing = false
         var trimp28Sum = 0.0
         var trimp28HasData = false
-        var weekKeys = Set<String>()
+        var trimp28Missing = false
+        var weekKeys = Set<Int>()
+        var paceDistance7 = 0.0
+        var paceActive7: TimeInterval = 0
+        var paceDistance28 = 0.0
+        var paceActive28: TimeInterval = 0
 
         let window7Start = now.addingTimeInterval(-7 * 86400)
         let window28Start = now.addingTimeInterval(-28 * 86400)
         let window8WeeksStart = now.addingTimeInterval(-8 * 7 * 86400)
 
-        for session in sessions {
+        var seen: Set<UUID> = []
+        for session in sessions where session.startDate <= now && seen.insert(session.id).inserted {
+            let distanceMeters = session.distanceMeters.isFinite ? max(0, session.distanceMeters) : 0
+            let activeSeconds = session.activeDuration.isFinite ? max(0, session.activeDuration) : 0
             // Série de distance effective : enregistrée, ou dérivée du tracé GPS
             // pour les séances antérieures au schéma v2.
             let distance = DistanceSeriesResolver.resolve(session)
@@ -131,34 +140,16 @@ public enum FleetExtendedStatsCalculator {
                     bestTimesByDistance[time.distanceMeters] = time
                 }
             }
-            // Meilleur kilomètre complet.
-            let kilometerSplits = SplitCalculator.compute_kilometer_splits(split_input(session, distanceSamples: distance.samples))
-            for split in kilometerSplits {
-                if split.kind == .kilometer {
-                    if let pace = split.paceSecPerKm {
-                        if pace > 0 {
-                            var improves_best = false
-                            if let current = bestKmPace {
-                                if pace < current {
-                                    improves_best = true
-                                }
-                            } else {
-                                improves_best = true
-                            }
-                            if improves_best {
-                                bestKmPace = pace
-                            }
-                        }
-                    }
-                }
+            if let time = standardTimes.first(where: { $0.distanceMeters == 1000 }) {
+                bestKmPace = min(bestKmPace ?? .infinity, time.seconds)
             }
             // Records de distance / durée / vitesse moyenne.
-            if session.distanceMeters > longestDistance {
-                longestDistance = session.distanceMeters
+            if distanceMeters > longestDistance {
+                longestDistance = distanceMeters
                 longestDistanceDate = session.startDate
             }
-            if session.activeDuration > longestDuration {
-                longestDuration = session.activeDuration
+            if activeSeconds > longestDuration {
+                longestDuration = activeSeconds
                 longestDurationDate = session.startDate
             }
             if let speed = session.avgSpeedKmh {
@@ -175,27 +166,36 @@ public enum FleetExtendedStatsCalculator {
                 }
             }
             // Fenêtres glissantes.
+            let trimp = session.startDate >= window28Start ? session_trimp(session, settings: settings) : nil
             if session.startDate >= window7Start {
-                distance7 += session.distanceMeters
-                active7 += session.activeDuration
+                distance7 += distanceMeters
+                active7 += activeSeconds
+                if distanceMeters > 0 && activeSeconds > 0 {
+                    paceDistance7 += distanceMeters
+                    paceActive7 += activeSeconds
+                }
                 count7 += 1
-                if let trimp = session_trimp(session, settings: settings) {
+                if let trimp {
                     trimp7Sum += trimp
                     trimp7HasData = true
-                }
+                } else { trimp7Missing = true }
             }
             if session.startDate >= window28Start {
-                distance28 += session.distanceMeters
-                active28 += session.activeDuration
+                distance28 += distanceMeters
+                active28 += activeSeconds
+                if distanceMeters > 0 && activeSeconds > 0 {
+                    paceDistance28 += distanceMeters
+                    paceActive28 += activeSeconds
+                }
                 count28 += 1
-                if let trimp = session_trimp(session, settings: settings) {
+                if let trimp {
                     trimp28Sum += trimp
                     trimp28HasData = true
-                }
+                } else { trimp28Missing = true }
             }
             // Régularité : semaines distinctes sur 8 semaines glissantes.
-            if session.startDate >= window8WeeksStart {
-                weekKeys.insert(week_key(session.startDate))
+            if session.startDate > window8WeeksStart {
+                weekKeys.insert(Int(now.timeIntervalSince(session.startDate) / (7 * 86400)))
             }
         }
 
@@ -207,22 +207,23 @@ public enum FleetExtendedStatsCalculator {
         }
         var pace7: Double?
         if active7 > 0 {
-            pace7 = RunningMath.pace_sec_per_km(active_seconds: active7, distance_meters: distance7)
+            pace7 = RunningMath.pace_sec_per_km(active_seconds: paceActive7, distance_meters: paceDistance7)
         }
         var pace28: Double?
         if active28 > 0 {
-            pace28 = RunningMath.pace_sec_per_km(active_seconds: active28, distance_meters: distance28)
+            pace28 = RunningMath.pace_sec_per_km(active_seconds: paceActive28, distance_meters: paceDistance28)
         }
         var trimp7: Double?
-        if trimp7HasData {
+        if trimp7HasData && !trimp7Missing {
             trimp7 = trimp7Sum
         }
         var trimp28: Double?
-        if trimp28HasData {
+        if trimp28HasData && !trimp28Missing {
             trimp28 = trimp28Sum
         }
         var ratio: Double?
-        if let trimp7, let trimp28 {
+        if let trimp28, !trimp7Missing {
+            let trimp7 = trimp7 ?? 0
             let chronicPerDay = trimp28 / 28.0
             if chronicPerDay > 0 {
                 ratio = (trimp7 / 7.0) / chronicPerDay
@@ -242,7 +243,7 @@ public enum FleetExtendedStatsCalculator {
             sampleCount: sessions.count,
             coveredSeconds: nil,
             formulaVersion: Self.formulaVersion,
-            limitations: "Temps standards interpolés sur la distance système ou le tracé GPS pour les séances antérieures au schéma v2 (non homologués). TRIMP = estimation Banister. Ratio aigu/chronique : indicateur, non diagnostique."
+            limitations: "Temps standards interpolés sur la distance système ou le tracé GPS pour les séances antérieures au schéma v2 (non homologués). TRIMP = estimation Banister. Ratio aigu/chronique : indicateur, non diagnostique ; absent si charge incomplète."
         )
         return FleetExtendedStats(
             bestStandardTimes: bestStandardTimes,
@@ -268,23 +269,6 @@ public enum FleetExtendedStatsCalculator {
         )
     }
 
-    /// Entrée du calculateur de splits pour une séance (série de distance effective).
-    private static func split_input(_ session: RunningSession, distanceSamples: [MetricSample]) -> SplitCalculator.Input {
-        SplitCalculator.Input(
-            startDate: session.startDate,
-            endDate: session.endDate,
-            pauses: session.pauses,
-            distanceSamples: distanceSamples,
-            stepCountSamples: session.stepCountSamples,
-            heartRateSamples: session.heartRateSamples,
-            cadenceSamples: session.cadenceSamples,
-            powerSamples: session.powerSamples,
-            gpsPoints: session.gpsPoints,
-            totalDistanceMeters: session.distanceMeters,
-            activeDuration: session.activeDuration
-        )
-    }
-
     /// TRIMP de la séance (nil si FC insuffisante ou paramètres invalides).
     private static func session_trimp(_ session: RunningSession, settings: AppSettings) -> Double? {
         let input = TrimpCalculator.Input(
@@ -294,19 +278,17 @@ public enum FleetExtendedStatsCalculator {
             maxHeartRateBpm: Double(settings.maxHeartRateBpm),
             gender: settings.trimpGender,
             activeDuration: session.activeDuration,
-            distanceMeters: session.distanceMeters
+            distanceMeters: session.distanceMeters,
+            pauses: session.pauses,
+            startDate: session.startDate,
+            endDate: session.endDate
         )
         let report = TrimpCalculator.compute(input)
         var result: Double?
-        if let report {
+        if let report, let covered = report.trace.coveredSeconds, session.activeDuration > 0, covered / session.activeDuration >= 0.8 {
             result = report.totalTrimp
         }
         return result
     }
 
-    /// Clé de semaine ISO (année-semaine) pour compter les semaines actives.
-    private static func week_key(_ date: Date) -> String {
-        let components = Calendar.current.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
-        return "\(components.yearForWeekOfYear ?? 0)-\(components.weekOfYear ?? 0)"
-    }
 }

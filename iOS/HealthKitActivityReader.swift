@@ -68,6 +68,19 @@ public final class HealthKitActivityReader {
         return ActivityPage(workouts: result, rawCount: raw.count, nextCursor: raw.last?.startDate)
     }
 
+    /// Catalogue léger de toutes les courses, indépendamment de la pagination.
+    /// Aucune requête de route/FC détaillée ni écriture de séance.
+    public func fetch_running_summaries() async throws -> [HealthWorkout] {
+        let predicate = HKQuery.predicateForWorkouts(with: .running)
+        let descriptor = HKSampleQueryDescriptor<HKWorkout>(
+            predicates: [HKSamplePredicate.workout(predicate)],
+            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
+            limit: nil
+        )
+        let workouts = try await descriptor.result(for: store)
+        return workouts.filter { Self.is_foreign_source($0) }.map { make_summary($0) }
+    }
+
     /// Ré-import d'une activité PRÉCISE par identifiant HealthKit (backfill des
     /// séances importées, IW-UI-01-C04 §10) : fenêtre étroite autour de la date
     /// de la séance, correspondance sur l'identifiant exact (nil si absente).
@@ -487,10 +500,10 @@ public final class HealthKitActivityReader {
             let routeDescriptor = HKSampleQueryDescriptor<HKWorkoutRoute>(
                 predicates: [routePredicate],
                 sortDescriptors: [],
-                limit: 1
+                limit: nil
             )
             let routes = try await routeDescriptor.result(for: store)
-            if let route = routes.first {
+            for route in routes {
                 let locations = HKWorkoutRouteQueryDescriptor(route).results(for: store)
                 for try await location in locations {
                     points.append(GPSSample(
@@ -499,14 +512,15 @@ public final class HealthKitActivityReader {
                         longitude: location.coordinate.longitude,
                         altitude: location.altitude,
                         horizontalAccuracy: location.horizontalAccuracy,
-                        speedMs: location.speed
+                        speedMs: location.speed,
+                        verticalAccuracy: location.verticalAccuracy
                     ))
                 }
             }
         } catch {
             // Aucune route lisible : le tracé reste vide.
         }
-        return points
+        return TrackSeries.normalized_points(points)
     }
 
     // MARK: - Noms d'activité
