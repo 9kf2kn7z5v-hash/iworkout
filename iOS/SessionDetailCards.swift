@@ -1302,9 +1302,9 @@ struct SleepNightCard: View {
     private func summary_rows(_ report: SleepRecoveryMath.NightReport) -> some View {
         VStack(spacing: 4) {
             DetailRow(title: "Nuit du", value: Self.dateFormatter.string(from: report.episodeStart))
-            DetailRow(title: "Endormissement", value: Self.timeFormatter.string(from: report.episodeStart))
-            DetailRow(title: "Réveil", value: Self.timeFormatter.string(from: report.episodeEnd))
-            DetailRow(title: "Durée totale", value: Formatters.duration_string(seconds: report.totalSleepSeconds))
+            DetailRow(title: "Début de l’épisode", value: Self.timeFormatter.string(from: report.episodeStart))
+            DetailRow(title: "Fin de l’épisode", value: Self.timeFormatter.string(from: report.episodeEnd))
+            DetailRow(title: "Sommeil mesuré", value: Formatters.duration_string(seconds: report.totalSleepSeconds))
         }
     }
 
@@ -1485,7 +1485,7 @@ struct HypnogramChart: View {
     @State private var selectedMinute: Double?
 
     /// Ordre des rangées (haut → bas).
-    private static let rowOrder = ["Éveillé", "Paradoxal", "Lent", "Profond"]
+    private static let rowOrder = ["Éveillé", "Paradoxal", "Lent", "Profond", "Autre"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1530,10 +1530,12 @@ struct HypnogramChart: View {
         .frame(height: 110)
     }
 
-    /// Rangée d'un stade canonique ; les autres vont en « Éveillé » en gris.
+    /// Rangée d'un stade canonique ; les stades génériques restent distincts de l'éveil.
     private func row_for(_ stageName: String) -> String {
-        var result = "Éveillé"
-        if stageName == "paradoxal" {
+        var result = "Autre"
+        if stageName == "éveillé" {
+            result = "Éveillé"
+        } else if stageName == "paradoxal" {
             result = "Paradoxal"
         } else if stageName == "essentiel" {
             result = "Lent"

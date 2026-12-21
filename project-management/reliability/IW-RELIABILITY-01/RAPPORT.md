@@ -23,7 +23,7 @@ Date : 21 décembre 2026.
 | Graphiques / affichage | Crash possible lors de conversion Double non finie → Int ; décimation dépassant sa limite | Gardes de conversion et décimation bornée conservant les extrémités |
 | Activités | Page sans nouvelle entrée arrêtait toute pagination ; doublons/horodatages identiques ; erreur assimilée à fin | Curseur strict, traitement des ex æquo, poursuite des pages filtrées, nouvelle tentative explicite |
 | Watch historique | Recherche plafonnée (autres sports peuvent masquer des courses) ; erreur écrasant le cache | Profondeur adaptative, conservation du cache et des séances locales |
-| Analyses | Cache de formule ancienne accepté, notamment sur Watch | Version 5 et empreinte de la source ; cache Watch invalidé si obsolète |
+| Analyses | Cache de formule ancienne accepté, notamment sur Watch | Version 6 et empreinte de la source ; cache Watch invalidé si obsolète |
 | GPS | Coordonnées non valides acceptées dans certains cas | Validation du domaine latitude/longitude |
 
 ## Vérifications réellement effectuées
@@ -46,9 +46,17 @@ Date : 21 décembre 2026.
 
 ## Limites / suite de l'audit
 
-- Les algorithmes non repris directement dans ce lot (en particulier filtrage et interpolation GPS détaillés, meilleur temps sur distance standard, hypnogramme et regroupement multi-sources du sommeil, charge aiguë/chronique et répartition d'altitude) nécessitent encore un audit par jeux de référence. L'objectif « tous les algorithmes / tous les bugs » n'est **pas** déclaré atteint.
+- Les algorithmes non repris directement dans ce lot (en particulier filtrage et interpolation GPS détaillés, meilleur temps sur distance standard, validation du sommeil sur données réelles, charge aiguë/chronique et répartition d'altitude) nécessitent encore un audit par jeux de référence. L'objectif « tous les algorithmes / tous les bugs » n'est **pas** déclaré atteint.
 - Les séries HealthKit condensées restent interprétées à partir des intervalles ; l'accès aux quantités individuelles est une étape possible après validation sur appareil. Les anciennes séries persistées ne sont pas écrasées automatiquement sans preuve de provenance.
 - La lecture de 30 activités côté liste et la consolidation des activités déjà enregistrées localement restent distinctes ; vérifier le comportement global des statistiques sur plusieurs années (les statistiques ne doivent pas dépendre du scroll).
 - Le modèle v3 est rétrocompatible pour les champs optionnels. Les séances importées historiques seront enrichies par le backfill ; la date VO2max ancienne ne peut être réparée que si Santé fournit une mesure réelle.
 - Ne pas attribuer une formule ou zone cardiaque personnalisée à Apple sans validation documentaire et décision explicite ; les réglages existants sont conservés.
 - Le dépôt était public lors de l'audit. Le .gitignore limite l'ajout futur de fichiers locaux ; il n'efface aucun fichier déjà versionné ni l'historique. Faire une revue de confidentialité des journaux, archives, captures et données personnelles avant de conserver ce dépôt public.
+
+
+## Complément — sommeil et récupération
+
+- Normalisation des intervalles HealthKit : aucune double comptabilisation, stade détaillé prioritaire sur le sommeil générique ; conflit entre stades de sommeil ramené au sommeil non spécifié, conflit veille/sommeil indéterminé (pas inventé). Le temps au lit et les trous ne comptent pas dans le sommeil mesuré. [Documentation Apple](https://developer.apple.com/documentation/healthkit/hkcategoryvaluesleepanalysis).
+- La nuit précédente est calculable indépendamment de la suivante ; sélection de la dernière nuit significative terminée avant la séance. La baseline ne comprend pas une nuit encore en cours.
+- Correction du décodage de l’écart HRV (qui lisait auparavant l’écart FC). L’hypnogramme distingue les stades génériques de l’éveil. Formule sommeil v2 et analyse v6.
+- Quatre cas de régression supplémentaires, non exécutés dans cet environnement. Vérifier la priorité des sources sur un jeu de données HealthKit réel ; la règle de résolution n'est pas celle de l'application Santé.

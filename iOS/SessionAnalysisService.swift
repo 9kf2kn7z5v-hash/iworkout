@@ -34,7 +34,8 @@ public final class SessionAnalysisService {
         // Empreinte de la séance source : détecte au chargement toute séance
         // modifiée après le calcul (re-seed démo, enrichissement d'import).
         analysis.sourceFingerprint = SessionAnalysis.fingerprint(of: session)
-        if let previous = analysisStore.load(sessionID: session.id), let recovery = previous.recovery {
+        if let previous = analysisStore.load(sessionID: session.id), let recovery = previous.recovery,
+           [recovery.night, recovery.previousNightDetail?.report].compactMap({ $0 }).allSatisfy({ $0.trace.formulaVersion == SleepRecoveryMath.formulaVersion }) {
             analysis.recovery = recovery
         }
         try? analysisStore.save(analysis)

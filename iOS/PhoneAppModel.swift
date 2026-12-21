@@ -138,15 +138,17 @@ public final class PhoneAppModel: Observable {
         return enriched
     }
 
-    /// Remplit la récupération des 5 séances les plus récentes dont la fenêtre de nuit
-    /// est fermée et qui n'ont pas encore de rapport (plafonné pour limiter les requêtes Santé).
+    /// Les cinq séances récentes : nuit précédente immédiatement, nuit
+    /// suivante à compléter après fermeture de sa fenêtre de recherche.
     private func backfill_recovery() async {
         let candidates = Array(sessions.prefix(5))
         for session in candidates {
-            if RecoveryService.is_window_closed(sessionEnd: session.endDate) {
-                if analysisService.load_analysis(for: session.id)?.recovery == nil {
-                    await recoveryService.refresh_recovery(for: session)
-                }
+            let current = analysisService.load_analysis(for: session.id)?.recovery
+            let windowEnd = session.endDate.addingTimeInterval(SleepRecoveryMath.searchWindowEndOffset)
+            let needsPrevious = current?.previousNightDetail == nil
+            let needsNext = Date() >= windowEnd && (current?.computedAt ?? .distantPast) < windowEnd
+            if needsPrevious || needsNext {
+                await recoveryService.refresh_recovery(for: session)
             }
         }
     }
