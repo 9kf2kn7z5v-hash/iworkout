@@ -206,7 +206,8 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
             if case .analysisResponse(let id, let accepted, let base64) = envelope.payload {
                 if accepted, let base64,
                    let data = Data(base64Encoded: base64),
-                   let analysis = try? JSONDecoder().decode(SessionAnalysis.self, from: data) {
+                   let analysis = try? JSONDecoder().decode(SessionAnalysis.self, from: data),
+                   analysis.sessionId == id {
                     on_analysis_received?(id, analysis)
                 }
             }
@@ -268,9 +269,15 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
         if let local = store.load(id: incoming.id) {
             resolved = SessionConflictResolver.resolve(local: local, incoming: incoming)
         }
-        try? store.save(resolved)
-        send_message(SyncEnvelope(kind: .sessionAck, payload: .sessionAck(id: incoming.id, accepted: true)))
-        on_session_received?(resolved)
+        do {
+            try store.save(resolved)
+            send_message(SyncEnvelope(kind: .sessionAck, payload: .sessionAck(id: incoming.id, accepted: true)))
+            on_session_received?(resolved)
+        } catch {
+            // Le Watch ne doit pas rendre supprimable une séance que l'iPhone
+            // n'a pas réussi à persister.
+            send_message(SyncEnvelope(kind: .sessionAck, payload: .sessionAck(id: incoming.id, accepted: false)))
+        }
     }
 
     private func handle_session_ack(_ envelope: SyncEnvelope) {

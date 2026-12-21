@@ -23,24 +23,18 @@ public struct SessionStore: Sendable {
     public func save(_ session: RunningSession) throws {
         let fileURL = url(for: session.id)
         let data = try JSONEncoder().encode(session)
-        // Écriture atomique : fichier temporaire puis remplacement.
-        let temporaryURL = fileURL.deletingLastPathComponent()
-            .appendingPathComponent(UUID().uuidString + ".tmp")
-        try data.write(to: temporaryURL, options: .atomic)
-        do {
-            try FileManager.default.replaceItemAt(fileURL, withItemAt: temporaryURL)
-        } catch {
-            try? FileManager.default.removeItem(at: temporaryURL)
-            throw error
-        }
+        // Data.write(.atomic) gère à la fois la création et le remplacement.
+        try data.write(to: fileURL, options: .atomic)
     }
 
     /// Charge une séance par identifiant (nil si absente ou illisible).
     public func load(id: UUID) -> RunningSession? {
         let fileURL = url(for: id)
         var result: RunningSession?
-        if let data = try? Data(contentsOf: fileURL) {
-            result = try? JSONDecoder().decode(RunningSession.self, from: data)
+        if let data = try? Data(contentsOf: fileURL),
+           let session = try? JSONDecoder().decode(RunningSession.self, from: data),
+           session.id == id {
+            result = session
         }
         return result
     }
@@ -51,11 +45,14 @@ public struct SessionStore: Sendable {
         let fileManager = FileManager.default
         let contents = (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         for fileURL in contents {
-            if fileURL.pathExtension == "json" {
-                if let data = try? Data(contentsOf: fileURL),
-                   let session = try? JSONDecoder().decode(RunningSession.self, from: data) {
-                    sessions.append(session)
-                }
+            // Le snapshot .in-progress.json et les sidecars ne sont pas des
+            // séances finalisées et ne doivent jamais être synchronisés/rognés.
+            if fileURL.pathExtension == "json",
+               let id = UUID(uuidString: fileURL.deletingPathExtension().lastPathComponent),
+               let data = try? Data(contentsOf: fileURL),
+               let session = try? JSONDecoder().decode(RunningSession.self, from: data),
+               session.id == id {
+                sessions.append(session)
             }
         }
         return sessions.sorted { $0.startDate > $1.startDate }
@@ -80,8 +77,9 @@ public struct SessionStore: Sendable {
             }
         }
         var deletedCount = 0
-        if candidates.count > limit {
-            let toDelete = Array(candidates.suffix(from: limit))
+        let safeLimit = max(0, limit)
+        if candidates.count > safeLimit {
+            let toDelete = Array(candidates.suffix(from: safeLimit))
             for session in toDelete {
                 delete(id: session.id)
                 deletedCount += 1

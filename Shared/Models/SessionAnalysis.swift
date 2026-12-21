@@ -13,7 +13,7 @@ import CryptoKit
 /// une empreinte de la séance source : toute modification de la séance (re-seed démo,
 /// enrichissement d'une séance importée) invalide le sidecar au premier accès.
 public struct SessionAnalysis: Codable, Hashable, Sendable {
-    public static let currentVersion = 4
+    public static let currentVersion = 5
 
     public let sessionId: UUID
     public var version: Int
@@ -86,7 +86,7 @@ public struct SessionAnalysis: Codable, Hashable, Sendable {
     public func is_current(for session: RunningSession) -> Bool {
         var result = false
         if let fingerprint = sourceFingerprint {
-            result = fingerprint == Self.fingerprint(of: session)
+            result = version == Self.currentVersion && fingerprint == Self.fingerprint(of: session)
         }
         return result
     }

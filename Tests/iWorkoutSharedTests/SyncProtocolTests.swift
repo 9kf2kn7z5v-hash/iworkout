@@ -246,3 +246,24 @@ private extension RunningSession {
         return copy
     }
 }
+
+@Suite("IW fiabilité — réassemblage")
+struct SyncIntegrityTests {
+    @Test func malformed_fragment_never_poison_bucket() {
+        let id = UUID()
+        var reassembler = SyncReassembler()
+        let bad = SyncPayload.sessionChunk(id: id, index: 4, total: 1, base64: "aGVsbG8=")
+        #expect(reassembler.add(bad) == nil)
+        #expect(reassembler.pendingCount == 0)
+    }
+
+    @Test func external_id_mismatch_rejected() throws {
+        let start = Date(timeIntervalSince1970: 1000)
+        let session = RunningSession(id: UUID(), startDate: start, endDate: start.addingTimeInterval(10), sourceDevice: "test")
+        let data = try JSONEncoder().encode(session)
+        var reassembler = SyncReassembler()
+        let payload = SyncPayload.sessionChunk(id: UUID(), index: 0, total: 1, base64: data.base64EncodedString())
+        #expect(reassembler.add(payload) == nil)
+        #expect(reassembler.pendingCount == 0)
+    }
+}

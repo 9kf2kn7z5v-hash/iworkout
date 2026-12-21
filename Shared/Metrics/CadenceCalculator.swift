@@ -14,10 +14,11 @@ public enum CadenceCalculator {
         interval_seconds: TimeInterval
     ) -> Double? {
         var result: Double?
-        if step_length_meters > 0 && interval_seconds > 0 && distance_delta_meters >= 0 {
+        if step_length_meters.isFinite && interval_seconds.isFinite && distance_delta_meters.isFinite && step_length_meters > 0 && interval_seconds > 0 && distance_delta_meters >= 0 {
             let steps = distance_delta_meters / step_length_meters
             let minutes = interval_seconds / 60.0
-            result = steps / minutes
+            let cadence = steps / minutes
+            if cadence.isFinite { result = cadence }
         }
         return result
     }

@@ -14,7 +14,7 @@ public enum HealthWorkoutImporter {
     /// - 1 (IW-UI-01-C02) : séries complètes + métadonnées ;
     /// - 2 (IW-UI-01-C04) : statistiques de puissance réelles, cadence fenêtrée
     ///   et clés météo officielles HealthKit (base du backfill historique).
-    public static let importerVersion = 2
+    public static let importerVersion = 3
 
     /// Renvoie nil si l'activité ne contient rien d'exploitable
     /// (ni distance, ni tracé GPS, ni identifiant valide).
@@ -22,10 +22,11 @@ public enum HealthWorkoutImporter {
         var result: RunningSession?
         let hasContent = (workout.distanceMeters ?? 0) > 0 || workout.routePoints.count >= 2
         if hasContent, let id = UUID(uuidString: workout.id) {
-            let endDate = workout.startDate.addingTimeInterval(workout.duration)
+            let endDate = workout.endDate
             var session = RunningSession(id: id, startDate: workout.startDate, endDate: endDate, sourceDevice: Self.sourceDevice)
-            session.totalDuration = workout.duration
+            session.totalDuration = workout.elapsedDuration
             session.activeDuration = workout.duration
+            session.pauses = workout.pauseIntervals ?? []
             session.distanceMeters = workout.distanceMeters ?? 0
             session.gpsPoints = workout.routePoints
             session.heartRateSamples = workout.heartRateSamples
@@ -38,7 +39,9 @@ public enum HealthWorkoutImporter {
             session.zoneSeconds = ZoneCalculator.accumulate_zone_seconds(
                 heart_rate_samples: workout.heartRateSamples,
                 zones: zones,
-                end: endDate
+                end: endDate,
+                start: workout.startDate,
+                pauses: session.pauses
             )
             session.dataSource = "healthkit-import"
             session.name = "Importée depuis \(workout.sourceName)"
@@ -47,8 +50,8 @@ public enum HealthWorkoutImporter {
                 session.paceSamples = TrackSeries.filtered_pace_samples(from: workout.routePoints)
             }
             // VO2max calculé par la source pour cette activité (mesure réelle, horodatée à la fin de l'effort).
-            if let vo2max = workout.vo2maxMlPerKgMin {
-                session.vo2maxAtDate = VO2maxInfo(valueMlPerKgMin: vo2max, sampleDate: endDate, source: "healthkit")
+            if let vo2max = workout.vo2maxMlPerKgMin, let date = workout.vo2maxSampleDate {
+                session.vo2maxAtDate = VO2maxInfo(valueMlPerKgMin: vo2max, sampleDate: date, source: "healthkit")
             }
             // IW-UI-01-C02 : séries HealthKit réellement lues (vides si non fournies).
             session.runningSpeedSamples = workout.runningSpeedSamples
@@ -105,8 +108,26 @@ public enum HealthWorkoutImporter {
     /// - les champs déjà renseignés ne sont JAMAIS écrasés ;
     /// - la cadence est re-dérivée par fenêtres de 60 s quand les pas cumulés existent ;
     /// - les statistiques de puissance sont recalculées sur la série réelle ;
-    /// - `importerVersion` passe à 2 (les séances déjà enrichies ne sont plus relues).
+    /// - v3 : dates/pauses réelles et métadonnées typées ; les données existantes
+    ///   ne sont remplacées que lorsque la source fournit une valeur autoritaire.
     public static func apply_enrichment(workout: HealthWorkout, to session: inout RunningSession) {
+        if workout.recordedEndDate != nil {
+            session.endDate = workout.endDate
+            session.totalDuration = workout.elapsedDuration
+            session.activeDuration = workout.duration
+        }
+        if let pauses = workout.pauseIntervals {
+            session.pauses = pauses
+        }
+        if let value = workout.vo2maxMlPerKgMin, let date = workout.vo2maxSampleDate {
+            session.vo2maxAtDate = VO2maxInfo(valueMlPerKgMin: value, sampleDate: date, source: "healthkit")
+        }
+        if !session.heartRateSamples.isEmpty {
+            session.zoneSeconds = ZoneCalculator.accumulate_zone_seconds(
+                heart_rate_samples: session.heartRateSamples, zones: session.heartRateZones,
+                end: session.endDate, start: session.startDate, pauses: session.pauses
+            )
+        }
         // Dénivelé déclaré par la source (priorité absolue dans l'analyse).
         if session.hkElevationAscendedMeters == nil {
             session.hkElevationAscendedMeters = workout.elevationGainMeters
@@ -153,6 +174,9 @@ public enum HealthWorkoutImporter {
             }
         }
         // Humidité : complétion champ par champ depuis les métadonnées officielles.
+        if session.weather.isEmpty, let weather = workout.weatherMetadata {
+            session.weather = [weather]
+        }
         if session.weather.count > 0, let firstWeather = session.weather.first {
             if firstWeather.humidity == nil, let humidity = workout.weatherMetadata?.humidity {
                 session.weather[0] = firstWeather.with_humidity(humidity)

@@ -21,6 +21,7 @@ public final class WorkoutEngine: NSObject {
     public private(set) var currentSession: RunningSession?
     /// true si un snapshot de séance non finalisée est présent sur le disque.
     public private(set) var hasPendingSnapshot = false
+    private var unsavedFinalSession: RunningSession?
     /// Dernière séance finalisée (affichée à l'écran de fin, vidée par reset).
     public private(set) var lastCompletedSession: RunningSession?
     /// Appelé après chaque persistance locale (finalisation ou récupération) :
@@ -128,6 +129,10 @@ public final class WorkoutEngine: NSObject {
         if state == .idle {
             set_state(.preparing)
             do {
+                if hasPendingSnapshot && recover_pending_snapshot() == nil {
+                    set_state(.error(message: "Impossible de sauvegarder la séance précédente. Réessaie la récupération."))
+                    return
+                }
                 try await HealthKitAuthorization.request_access()
                 let service = HealthKitWorkoutService(healthStore: healthStore)
                 service.on_sample_batch = { [weak self] batch in
@@ -147,12 +152,6 @@ public final class WorkoutEngine: NSObject {
                 }
                 try await service.start()
                 workoutService = service
-                // Snapshot orphelin d'une séance antérieure (crash, interruption) :
-                // il est d'abord persisté comme interrompu, sinon les snapshots de la
-                // nouvelle séance l'écraseraient et la donnée serait perdue.
-                if hasPendingSnapshot {
-                    recover_pending_snapshot()
-                }
                 configure_new_session(at: Date())
             } catch {
                 // Le service a déjà arrêté toute session partiellement démarrée.
@@ -223,6 +222,13 @@ public final class WorkoutEngine: NSObject {
                 currentSession?.pauses.append(PauseInterval(start: pausedSince, end: now))
             }
             pausedSince = nil
+            // Ne jamais mesurer l'allure/la cadence à travers une pause.
+            paceTracker.reset()
+            lastStrideSample = nil
+            lastStrideDistance = nil
+            lastDistancePoint = nil
+            liveMetrics.currentPaceSecPerKm = nil
+            liveMetrics.cadenceSpm = nil
             lastResumeDate = now
             inActiveSegment = true
             workoutService?.resume()
@@ -308,12 +314,13 @@ public final class WorkoutEngine: NSObject {
 
     /// Snapshot de la dernière séance non finalisée (nil si aucune).
     public var pending_snapshot: RunningSession? {
-        SessionSnapshotStore.load()
+        unsavedFinalSession ?? SessionSnapshotStore.load()
     }
 
     /// Abandonne le snapshot en attente.
     public func discard_pending_snapshot() {
         SessionSnapshotStore.remove()
+        unsavedFinalSession = nil
         hasPendingSnapshot = false
     }
 
@@ -321,9 +328,9 @@ public final class WorkoutEngine: NSObject {
     @discardableResult
     public func recover_pending_snapshot() -> RunningSession? {
         var result: RunningSession?
-        if let loaded = SessionSnapshotStore.load() {
+        if let loaded = pending_snapshot {
             var session = loaded
-            session.isInterrupted = true
+            if session.completedAt == nil { session.isInterrupted = true }
             session.totalDuration = max(0, session.endDate.timeIntervalSince(session.startDate))
             session.gpsQuality = GPSQualityAssessor.assess(
                 points: session.gpsPoints,
@@ -331,12 +338,18 @@ public final class WorkoutEngine: NSObject {
                 gaps: session.gpsGaps
             )
             StatsAggregator.apply_statistics(to: &session)
-            try? store.save(session)
-            store.trim_to(limit: 20, protectedIDs: protected_session_ids())
-            SessionSnapshotStore.remove()
-            hasPendingSnapshot = false
-            on_session_persisted?()
-            result = session
+            do {
+                try store.save(session)
+                store.trim_to(limit: 20, protectedIDs: protected_session_ids())
+                SessionSnapshotStore.remove()
+                unsavedFinalSession = nil
+                hasPendingSnapshot = false
+                on_session_persisted?()
+                result = session
+            } catch {
+                // Aucun effacement : l'utilisateur peut retenter la récupération.
+                hasPendingSnapshot = true
+            }
         }
         return result
     }
@@ -836,10 +849,14 @@ public final class WorkoutEngine: NSObject {
             active_seconds: liveMetrics.elapsedActiveSeconds,
             distance_meters: liveMetrics.distanceMeters
         )
+        if state == .running {
+            paceTracker.expire_if_stale(at: now.timeIntervalSince(startDate ?? now))
+            liveMetrics.currentPaceSecPerKm = paceTracker.currentPaceSecPerKm
+        }
         if var session = currentSession {
             session.activeDuration = liveMetrics.elapsedActiveSeconds
             session.endDate = now
-            if let pace = paceTracker.currentPaceSecPerKm {
+            if state == .running, let pace = paceTracker.currentPaceSecPerKm {
                 session.paceSamples.append(MetricSample(timestamp: now, value: pace))
             }
             currentSession = session
@@ -848,8 +865,12 @@ public final class WorkoutEngine: NSObject {
 
     private func save_snapshot_now() {
         if let session = currentSession {
-            try? SessionSnapshotStore.save(session)
-            hasPendingSnapshot = true
+            do {
+                try SessionSnapshotStore.save(session)
+                hasPendingSnapshot = true
+            } catch {
+                // Ne pas déclarer un snapshot persistant qui n'a pas été écrit.
+            }
         }
     }
 
@@ -984,7 +1005,17 @@ public final class WorkoutEngine: NSObject {
             } else {
                 session.completedAt = end
             }
-            try? store.save(session)
+            do {
+                try store.save(session)
+            } catch {
+                unsavedFinalSession = session
+                try? SessionSnapshotStore.save(session)
+                hasPendingSnapshot = true
+                currentSession = nil
+                workoutService = nil
+                set_state(.error(message: "Séance non sauvegardée. Récupération disponible."))
+                return
+            }
             // Règle de la montre : 20 séances consultables, sans jamais supprimer
             // une séance non synchronisée (IW-01-C01).
             store.trim_to(limit: 20, protectedIDs: protected_session_ids())

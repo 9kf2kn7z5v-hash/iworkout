@@ -270,11 +270,7 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
 
     /// Temps passé en pause, en secondes.
     public var pausedDuration: TimeInterval {
-        var total: TimeInterval = 0
-        for pause in pauses {
-            total += pause.duration
-        }
-        return total
+        RunningMath.paused_duration(start: startDate, end: endDate, pauses: pauses)
     }
 
     /// Allure moyenne en s/km sur le temps actif (nil si distance nulle).

@@ -21,7 +21,9 @@ public enum StatsAggregator {
         session.zoneSeconds = ZoneCalculator.accumulate_zone_seconds(
             heart_rate_samples: session.heartRateSamples,
             zones: session.heartRateZones,
-            end: session.endDate
+            end: session.endDate,
+            start: session.startDate,
+            pauses: session.pauses
         )
     }
 }

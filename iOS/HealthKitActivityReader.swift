@@ -30,80 +30,62 @@ public final class HealthKitActivityReader {
         }
     }
 
-    /// Pagination VRAIE des requêtes HealthKit : les `limit` activités les plus
-    /// récentes (`before` = nil) ou celles datées au plus tard à la borne de la
-    /// page précédente (borne inclusive — les éventuels doublons sont écartés
-    /// en aval par identifiant UUID). Résumés uniquement : aucune requête
-    /// complémentaire, le détail est chargé à l'ouverture de la fiche.
-    public func fetch_activity_page(before: Date?, limit: Int) async -> ActivityPage {
-        var result: [HealthWorkout] = []
-        var rawCount = 0
-        var nextCursor: Date?
-        if HealthKitAuthorization.is_available() {
-            let predicate: HKSamplePredicate<HKWorkout>
-            if let before {
-                // Format argumentArray : les Date ne sont pas CVarArg (précédent fetch_heart_rate_samples).
-                let timePredicate = NSPredicate(
-                    format: "startDate <= %@",
-                    argumentArray: [before]
-                )
-                predicate = HKSamplePredicate.workout(timePredicate)
-            } else {
-                predicate = HKSamplePredicate.workout(nil)
-            }
-            let descriptor = HKSampleQueryDescriptor<HKWorkout>(
-                predicates: [predicate],
-                sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
-                limit: limit
+    /// Requête paginée de résumés. La borne suivante est strictement antérieure ;
+    /// toutes les activités partageant la date limite sont incluses une seule
+    /// fois, même si cela agrandit exceptionnellement la page.
+    public func fetch_activity_page(before: Date?, limit: Int) async throws -> ActivityPage {
+        guard limit > 0 else {
+            return ActivityPage(workouts: [], rawCount: 0, nextCursor: nil)
+        }
+        let predicate: HKSamplePredicate<HKWorkout>
+        if let before {
+            let timePredicate = NSPredicate(format: "startDate < %@", argumentArray: [before])
+            predicate = HKSamplePredicate.workout(timePredicate)
+        } else {
+            predicate = HKSamplePredicate.workout(nil)
+        }
+        let descriptor = HKSampleQueryDescriptor<HKWorkout>(
+            predicates: [predicate],
+            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
+            limit: limit
+        )
+        let raw = try await descriptor.result(for: store)
+        var page = raw
+        if raw.count == limit, let boundary = raw.last?.startDate {
+            let sameDate = NSPredicate(format: "startDate == %@", argumentArray: [boundary])
+            let ties = HKSampleQueryDescriptor<HKWorkout>(
+                predicates: [HKSamplePredicate.workout(sameDate)],
+                sortDescriptors: [],
+                limit: nil
             )
-            do {
-                let workouts = try await descriptor.result(for: store)
-                rawCount = workouts.count
-                for workout in workouts {
-                    if Self.is_foreign_source(workout) {
-                        result.append(make_summary(workout))
-                    }
-                }
-                if let oldest = workouts.last {
-                    nextCursor = oldest.startDate
-                }
-            } catch {
-                // Lecture impossible : page vide.
+            let matching = try await ties.result(for: store)
+            var seen = Set(raw.map(\.uuid))
+            for workout in matching where seen.insert(workout.uuid).inserted {
+                page.append(workout)
             }
         }
-        return ActivityPage(workouts: result, rawCount: rawCount, nextCursor: nextCursor)
+        let result = page.filter { Self.is_foreign_source($0) }.map { make_summary($0) }
+        return ActivityPage(workouts: result, rawCount: raw.count, nextCursor: raw.last?.startDate)
     }
 
     /// Ré-import d'une activité PRÉCISE par identifiant HealthKit (backfill des
     /// séances importées, IW-UI-01-C04 §10) : fenêtre étroite autour de la date
     /// de la séance, correspondance sur l'identifiant exact (nil si absente).
     public func fetch_workout(uuid: String, near date: Date) async -> HealthWorkout? {
-        var result: HealthWorkout?
-        if HealthKitAuthorization.is_available() {
-            let start = date.addingTimeInterval(-86_400)
-            let end = date.addingTimeInterval(86_400)
-            let timePredicate = NSPredicate(
-                format: "startDate >= %@ AND startDate <= %@",
-                argumentArray: [start, end]
-            )
-            let descriptor = HKSampleQueryDescriptor<HKWorkout>(
-                predicates: [HKSamplePredicate.workout(timePredicate)],
-                sortDescriptors: [],
-                limit: nil
-            )
-            do {
-                let workouts = try await descriptor.result(for: store)
-                for workout in workouts {
-                    if workout.uuid.uuidString == uuid {
-                        result = await make_health_workout(workout)
-                        break
-                    }
-                }
-            } catch {
-                // Lecture impossible : activité non retrouvée.
+        guard HealthKitAuthorization.is_available(), let id = UUID(uuidString: uuid) else { return nil }
+        let descriptor = HKSampleQueryDescriptor<HKWorkout>(
+            predicates: [HKSamplePredicate.workout(HKQuery.predicateForObject(with: id))],
+            sortDescriptors: [],
+            limit: 1
+        )
+        do {
+            if let workout = try await descriptor.result(for: store).first {
+                return await make_health_workout(workout)
             }
+        } catch {
+            // Activité non lisible : ne pas importer le résumé comme détail complet.
         }
-        return result
+        return nil
     }
 
     /// Résumé d'une activité pour la liste paginée : statistiques embarquées
@@ -112,7 +94,7 @@ public final class HealthKitActivityReader {
     /// l'ouverture de la fiche (fetch_workout).
     private func make_summary(_ workout: HKWorkout) -> HealthWorkout {
         let statistics = workout.allStatistics
-        let distance = sum_meters(in: statistics)
+        let distance = sum_meters(in: statistics, activity: workout.workoutActivityType)
         let energy = sum_kcal(in: statistics)
         let hrStats = heart_rate_statistics(in: statistics)
         var avgPace: Double?
@@ -135,7 +117,8 @@ public final class HealthKitActivityReader {
             heartRateSamples: [],
             vo2maxMlPerKgMin: nil,
             gpsMeanAccuracyMeters: nil,
-            gpsWorstAccuracyMeters: nil
+            gpsWorstAccuracyMeters: nil,
+            recordedEndDate: workout.endDate
         )
     }
 
@@ -162,32 +145,31 @@ public final class HealthKitActivityReader {
     /// et métadonnées dénivelé/météo (IW-UI-01-C02). Chaque série absente reste vide.
     private func make_health_workout(_ workout: HKWorkout) async -> HealthWorkout {
         let statistics = workout.allStatistics
-        let distance = sum_meters(in: statistics)
+        let distance = sum_meters(in: statistics, activity: workout.workoutActivityType)
         let energy = sum_kcal(in: statistics)
-        let stepTotal = sum_quantity(in: statistics, identifier: .stepCount, unit: HKUnit.count())
         let hrStats = heart_rate_statistics(in: statistics)
-        let hrSamples = await fetch_heart_rate_samples(start: workout.startDate, end: workout.endDate)
+        let hrSamples = await fetch_heart_rate_samples(for: workout)
         let routePoints = await fetch_route_points(for: workout)
         let vo2max = await fetch_vo2max(for: workout)
         let quality = gps_quality(routePoints)
         // Métadonnées déclarées par la source (dénivelé, nom, commentaire, météo) ; nil si absentes.
         let metadata = workout.metadata ?? [:]
-        let elevationAscended = Self.metadata_number(metadata, key: HKMetadataKeyElevationAscended)
-        let elevationDescended = Self.metadata_number(metadata, key: HKMetadataKeyElevationDescended)
+        let elevationAscended = Self.metadata_number(metadata, key: HKMetadataKeyElevationAscended, unit: .meter())
+        let elevationDescended = Self.metadata_number(metadata, key: HKMetadataKeyElevationDescended, unit: .meter())
         // Clés non exposées comme constantes par le SDK : littéraux officiels
         // (absents → nil, jamais inventés).
         let activityName = Self.metadata_string(metadata, key: "activityName")
         let comment = Self.metadata_string(metadata, key: "comments")
         let weatherMetadata = Self.weather_from_metadata(metadata, start: workout.startDate, routePoints: routePoints)
         // Séries de course réellement présentes dans HealthKit (vides sinon).
-        let runningSpeed = await flatten_series(.runningSpeed, unit: HKUnit.meter().unitDivided(by: .second()), start: workout.startDate, end: workout.endDate)
-        let power = await flatten_series(.runningPower, unit: HKUnit.watt(), start: workout.startDate, end: workout.endDate)
-        let strideLength = await flatten_series(.runningStrideLength, unit: HKUnit.meter(), start: workout.startDate, end: workout.endDate)
+        let runningSpeed = await flatten_series(.runningSpeed, unit: HKUnit.meter().unitDivided(by: .second()), workout: workout)
+        let power = await flatten_series(.runningPower, unit: HKUnit.watt(), workout: workout)
+        let strideLength = await flatten_series(.runningStrideLength, unit: HKUnit.meter(), workout: workout)
         // Unités canoniques sans fabrique dédiée : chaînes « ms » et « mm » (précédent hrv_sdnn_ms).
-        let groundContactMs = await flatten_series(.runningGroundContactTime, unit: HKUnit(from: "ms"), start: workout.startDate, end: workout.endDate)
-        let verticalOscillationMm = await flatten_series(.runningVerticalOscillation, unit: HKUnit(from: "mm"), start: workout.startDate, end: workout.endDate)
-        let steps = await cumulative_series(.stepCount, unit: HKUnit.count(), declaredTotal: stepTotal, start: workout.startDate, end: workout.endDate)
-        let distanceSeries = await cumulative_series(.distanceWalkingRunning, unit: HKUnit.meter(), declaredTotal: distance, start: workout.startDate, end: workout.endDate)
+        let groundContactMs = await flatten_series(.runningGroundContactTime, unit: HKUnit(from: "ms"), workout: workout)
+        let verticalOscillationMm = await flatten_series(.runningVerticalOscillation, unit: HKUnit(from: "mm"), workout: workout)
+        let steps = await cumulative_series(.stepCount, unit: HKUnit.count(), workout: workout)
+        let distanceSeries = await cumulative_series(.distanceWalkingRunning, unit: HKUnit.meter(), workout: workout)
         // L'oscillation verticale est stockée en mm ; affichée en cm.
         var verticalOscillationCm: [MetricSample] = []
         for sample in verticalOscillationMm {
@@ -213,7 +195,7 @@ public final class HealthKitActivityReader {
             activeEnergyKcal: energy,
             routePoints: routePoints,
             heartRateSamples: hrSamples,
-            vo2maxMlPerKgMin: vo2max,
+            vo2maxMlPerKgMin: vo2max?.valueMlPerKgMin,
             gpsMeanAccuracyMeters: quality?.meanAccuracy,
             gpsWorstAccuracyMeters: quality?.worstAccuracy,
             elevationGainMeters: elevationAscended,
@@ -227,19 +209,47 @@ public final class HealthKitActivityReader {
             distanceSamples: distanceSeries,
             weatherMetadata: weatherMetadata,
             name: activityName,
-            comment: comment
+            comment: comment,
+            recordedEndDate: workout.endDate,
+            pauseIntervals: Self.pause_intervals(for: workout),
+            vo2maxSampleDate: vo2max?.date
         )
     }
 
     // MARK: - Métadonnées et séries étendues (IW-UI-01-C02)
 
     /// Valeur numérique d'une métadonnée d'activité (nil si absente ou non numérique).
-    static func metadata_number(_ metadata: [String: Any], key: String) -> Double? {
-        var result: Double?
-        if let raw = metadata[key] {
-            if let number = raw as? NSNumber {
-                result = number.doubleValue
+    static func metadata_number(_ metadata: [String: Any], key: String, unit: HKUnit) -> Double? {
+        if let quantity = metadata[key] as? HKQuantity {
+            return HealthKitSafeUnits.double_value(quantity, in: unit)
+        }
+        if let number = metadata[key] as? NSNumber, number.doubleValue.isFinite {
+            return number.doubleValue
+        }
+        return nil
+    }
+
+    /// Les événements système portent les dates réelles des pauses.
+    static func pause_intervals(for workout: HKWorkout) -> [PauseInterval] {
+        var result: [PauseInterval] = []
+        var pausedSince: Date?
+        let events = (workout.workoutEvents ?? []).sorted { $0.dateInterval.start < $1.dateInterval.start }
+        for event in events {
+            let time = max(workout.startDate, min(workout.endDate, event.dateInterval.start))
+            switch event.type {
+            case .pause, .motionPaused:
+                if pausedSince == nil { pausedSince = time }
+            case .resume, .motionResumed:
+                if let start = pausedSince, time > start {
+                    result.append(PauseInterval(start: start, end: time))
+                }
+                pausedSince = nil
+            default:
+                break
             }
+        }
+        if let start = pausedSince, workout.endDate > start {
+            result.append(PauseInterval(start: start, end: workout.endDate))
         }
         return result
     }
@@ -263,15 +273,16 @@ public final class HealthKitActivityReader {
         let location = routePoints.first
         let temperatureKeys = [HKMetadataKeyWeatherTemperature, "temperature", "Temperature", "temperatureCelsius", "temp_c"]
         let humidityKeys = [HKMetadataKeyWeatherHumidity, "humidity", "Humidity", "relativeHumidity", "humidityPercent"]
-        if let location, let temperature = first_number(metadata, keys: temperatureKeys) {
+        if let location, let temperature = first_number(metadata, keys: temperatureKeys, unit: .degreeCelsius()) {
             var humidity: Double?
-            if let rawHumidity = first_number(metadata, keys: humidityKeys) {
-                // Fraction (≤ 1) ou pourcentage (> 1) selon la source.
-                if rawHumidity <= 1 {
-                    humidity = rawHumidity
-                } else {
-                    humidity = rawHumidity / 100.0
+            if let quantity = metadata[HKMetadataKeyWeatherHumidity] as? HKQuantity {
+                if let fraction = HealthKitSafeUnits.double_value(quantity, in: .percent()), (0...1).contains(fraction) {
+                    humidity = fraction
                 }
+            } else if let rawHumidity = first_number(metadata, keys: humidityKeys, unit: .percent()) {
+                // Certaines sources tierces déclarent un nombre 0...100.
+                let fraction = rawHumidity <= 1 ? rawHumidity : rawHumidity / 100.0
+                if (0...1).contains(fraction) { humidity = fraction }
             }
             let conditionName = first_string(metadata, keys: ["condition", "conditions", "weatherCondition", "conditionCode"])
             result = WeatherSnapshot(
@@ -290,15 +301,13 @@ public final class HealthKitActivityReader {
         return result
     }
 
-    private static func first_number(_ metadata: [String: Any], keys: [String]) -> Double? {
-        var result: Double?
+    private static func first_number(_ metadata: [String: Any], keys: [String], unit: HKUnit) -> Double? {
         for key in keys {
-            if let raw = metadata[key] as? NSNumber {
-                result = raw.doubleValue
-                break
+            if let value = metadata_number(metadata, key: key, unit: unit) {
+                return value
             }
         }
-        return result
+        return nil
     }
 
     private static func first_string(_ metadata: [String: Any], keys: [String]) -> String? {
@@ -336,53 +345,39 @@ public final class HealthKitActivityReader {
 
     /// Échantillons bruts (début, fin, valeur) d'un type quantité sur une fenêtre.
     /// Les échantillons condensés (endDate > startDate) sont conservés comme intervalles.
-    private func fetch_quantity_intervals(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, start: Date, end: Date) async -> [SampleSeriesMath.RawIntervalSample] {
+    private func fetch_quantity_intervals(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout) async -> [SampleSeriesMath.RawIntervalSample] {
         var result: [SampleSeriesMath.RawIntervalSample] = []
         if let quantityType = HKQuantityType.quantityType(forIdentifier: identifier) {
-            // Format argumentArray : les Date ne sont pas CVarArg (précédent fetch_heart_rate_samples).
-            let timePredicate = NSPredicate(
-                format: "startDate >= %@ AND startDate <= %@",
-                argumentArray: [start, end]
-            )
+            let predicate = HKQuery.predicateForObjects(from: workout)
             let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
-                predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: timePredicate)],
+                predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: predicate)],
                 sortDescriptors: [SortDescriptor(\.startDate)],
                 limit: nil
             )
             do {
                 let samples = try await descriptor.result(for: store)
                 for sample in samples {
-                    let value = sample.quantity.doubleValue(for: unit)
-                    result.append(SampleSeriesMath.RawIntervalSample(start: sample.startDate, end: sample.endDate, value: value))
+                    if let value = HealthKitSafeUnits.double_value(sample.quantity, in: unit) {
+                        result.append(SampleSeriesMath.RawIntervalSample(start: sample.startDate, end: sample.endDate, value: value))
+                    }
                 }
             } catch {
-                // Type non fourni par la source : la série reste vide.
+                // Donnée inaccessible ou absente : ne jamais emprunter à une autre séance.
             }
         }
         return result
     }
 
-    /// Série instantanée (vitesse, puissance, biomécanique) : condensés aplatis.
-    private func flatten_series(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, start: Date, end: Date) async -> [MetricSample] {
-        let intervals = await fetch_quantity_intervals(identifier, unit: unit, start: start, end: end)
+    private func flatten_series(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout) async -> [MetricSample] {
+        let intervals = await fetch_quantity_intervals(identifier, unit: unit, workout: workout)
         return SampleSeriesMath.flatten_intervals(intervals)
     }
 
-    /// Compteur d'intervalle (pas, distance) : série cumulée réconciliée avec le total déclaré.
-    private func cumulative_series(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, declaredTotal: Double?, start: Date, end: Date) async -> [MetricSample] {
-        let intervals = await fetch_quantity_intervals(identifier, unit: unit, start: start, end: end)
-        return SampleSeriesMath.cumulative_series_reconciled(intervals, declaredTotal: declaredTotal)
-    }
-
-    /// Somme d'une quantité enregistrée sur l'activité (statistiques embarquées).
-    private func sum_quantity(in statistics: [HKQuantityType : HKStatistics], identifier: HKQuantityTypeIdentifier, unit: HKUnit) -> Double? {
-        var result: Double?
-        if let quantityType = HKQuantityType.quantityType(forIdentifier: identifier),
-           let stats = statistics[quantityType],
-           let value = stats.sumQuantity() {
-            result = value.doubleValue(for: unit)
-        }
-        return result
+    /// HealthKit fournit la somme des quantités cumulatives de chaque intervalle,
+    /// pas un compteur absolu. Intégrer ces incréments à leur date de fin.
+    private func cumulative_series(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout) async -> [MetricSample] {
+        let intervals = await fetch_quantity_intervals(identifier, unit: unit, workout: workout)
+        return SampleSeriesMath.cumulative_count_series(intervals)
     }
 
     /// Précision GPS du tracé (moyenne et pire valeur), via l'évaluateur partagé.
@@ -395,49 +390,51 @@ public final class HealthKitActivityReader {
     }
 
     /// VO2max calculé par la source pour cette activité, en mL/(kg·min) (nil si absent).
-    private func fetch_vo2max(for workout: HKWorkout) async -> Double? {
-        var result: Double?
-        if let vo2maxType = HKQuantityType.quantityType(forIdentifier: .vo2Max) {
-            // Fenêtre élargie de part et d'autre : l'estimation est horodatée à la fin de l'effort.
-            let start = workout.startDate.addingTimeInterval(-120)
-            let end = workout.endDate.addingTimeInterval(120)
-            let timePredicate = NSPredicate(
-                format: "startDate >= %@ AND startDate <= %@",
-                argumentArray: [start, end]
-            )
-            let predicate = HKSamplePredicate.quantitySample(type: vo2maxType, predicate: timePredicate)
-            let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
-                predicates: [predicate],
-                sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
-                limit: 1
-            )
-            do {
-                let samples = try await descriptor.result(for: store)
-                if let sample = samples.first {
-                    result = sample.quantity.doubleValue(for: Self.vo2max_unit)
-                }
-            } catch {
-                // Aucune estimation de VO2max pour cette activité.
+    private func fetch_vo2max(for workout: HKWorkout) async -> VO2maxSelector.Sample? {
+        guard let type = HKQuantityType.quantityType(forIdentifier: .vo2Max) else { return nil }
+        let reference = workout.endDate
+        let window = VO2maxSelector.defaultWindowSeconds
+        let predicate = NSPredicate(format: "startDate >= %@ AND startDate <= %@",
+                                    argumentArray: [reference.addingTimeInterval(-window), reference.addingTimeInterval(window)])
+        let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
+            predicates: [HKSamplePredicate.quantitySample(type: type, predicate: predicate)],
+            sortDescriptors: [SortDescriptor(\.startDate)],
+            limit: nil
+        )
+        do {
+            let samples = try await descriptor.result(for: store)
+            let values = samples.compactMap { sample -> VO2maxSelector.Sample? in
+                guard let value = HealthKitSafeUnits.double_value(sample.quantity, in: Self.vo2max_unit) else { return nil }
+                return VO2maxSelector.Sample(date: sample.startDate, valueMlPerKgMin: value)
             }
+            return VO2maxSelector.select(samples: values, reference: reference)
+        } catch {
+            return nil
         }
-        return result
     }
 
     // MARK: - Statistiques embarquées sur le HKWorkout
 
     /// Somme des distances enregistrées sur l'activité (mètres).
     /// Les identifiants HealthKit sont préfixés (« HKQuantityTypeIdentifierDistance… »).
-    private func sum_meters(in statistics: [HKQuantityType : HKStatistics]) -> Double? {
-        var result: Double?
-        for (type, stats) in statistics {
-            if type.identifier.lowercased().contains("distance") {
-                if let value = stats.sumQuantity() {
-                    result = value.doubleValue(for: .meter())
-                }
-                break
-            }
+    private func sum_meters(in statistics: [HKQuantityType : HKStatistics], activity: HKWorkoutActivityType) -> Double? {
+        let preferred: HKQuantityTypeIdentifier?
+        switch activity {
+        case .running, .walking, .hiking: preferred = .distanceWalkingRunning
+        case .cycling: preferred = .distanceCycling
+        case .swimming: preferred = .distanceSwimming
+        default: preferred = nil
         }
-        return result
+        if let preferred, let type = HKQuantityType.quantityType(forIdentifier: preferred),
+           let quantity = statistics[type]?.sumQuantity() {
+            return HealthKitSafeUnits.double_value(quantity, in: .meter())
+        }
+        // Ne pas choisir arbitrairement l'une de plusieurs distances différentes.
+        let values = statistics.compactMap { type, stats -> Double? in
+            guard type.identifier.lowercased().contains("distance") else { return nil }
+            return HealthKitSafeUnits.double_value(stats.sumQuantity(), in: .meter())
+        }
+        return values.count == 1 ? values.first : nil
     }
 
     /// Énergie active enregistrée sur l'activité (kcal).
@@ -446,7 +443,7 @@ public final class HealthKitActivityReader {
         if let energyType = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned),
            let stats = statistics[energyType],
            let value = stats.sumQuantity() {
-            result = value.doubleValue(for: .kilocalorie())
+            result = HealthKitSafeUnits.double_value(value, in: .kilocalorie())
         }
         return result
     }
@@ -460,13 +457,13 @@ public final class HealthKitActivityReader {
            let stats = statistics[hrType] {
             let unit = HKUnit.count().unitDivided(by: .minute())
             if let value = stats.minimumQuantity() {
-                minBpm = value.doubleValue(for: unit)
+                minBpm = HealthKitSafeUnits.double_value(value, in: unit)
             }
             if let value = stats.averageQuantity() {
-                avgBpm = value.doubleValue(for: unit)
+                avgBpm = HealthKitSafeUnits.double_value(value, in: unit)
             }
             if let value = stats.maximumQuantity() {
-                maxBpm = value.doubleValue(for: unit)
+                maxBpm = HealthKitSafeUnits.double_value(value, in: unit)
             }
         }
         return (minBpm, avgBpm, maxBpm)
@@ -475,29 +472,9 @@ public final class HealthKitActivityReader {
     // MARK: - Requêtes complémentaires
 
     /// Courbe de fréquence cardiaque pendant l'activité (bpm, chronologique).
-    private func fetch_heart_rate_samples(start: Date, end: Date) async -> [MetricSample] {
-        var result: [MetricSample] = []
-        if let hrType = HKQuantityType.quantityType(forIdentifier: .heartRate) {
-            let timePredicate = NSPredicate(
-                format: "startDate >= %@ AND startDate <= %@",
-                argumentArray: [start, end]
-            )
-            let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
-                predicates: [HKSamplePredicate.quantitySample(type: hrType, predicate: timePredicate)],
-                sortDescriptors: [SortDescriptor(\.startDate)],
-                limit: nil
-            )
-            do {
-                let samples = try await descriptor.result(for: store)
-                let unit = HKUnit.count().unitDivided(by: .minute())
-                for sample in samples {
-                    result.append(MetricSample(timestamp: sample.startDate, value: sample.quantity.doubleValue(for: unit)))
-                }
-            } catch {
-                // Pas de courbe cardio : la liste reste vide.
-            }
-        }
-        return result
+    private func fetch_heart_rate_samples(for workout: HKWorkout) async -> [MetricSample] {
+        let values = await fetch_quantity_intervals(.heartRate, unit: HKUnit.count().unitDivided(by: .minute()), workout: workout)
+        return SampleSeriesMath.flatten_intervals(values)
     }
 
     /// Tracé GPS enregistré sur la route de l'activité (vide si aucune route).

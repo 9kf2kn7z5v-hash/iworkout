@@ -68,3 +68,34 @@ struct PaceTrackerTests {
         }
     }
 }
+
+@Suite("IW fiabilité — allure instantanée")
+struct PaceReliabilityTests {
+    @Test func stationary_pace_expires() {
+        var tracker = PaceTracker(windowSeconds: 30, minDistanceMeters: 20)
+        for t in 0...30 { tracker.add_point(time: Double(t), distance: Double(t) * 3) }
+        #expect(tracker.currentPaceSecPerKm != nil)
+        for t in 31...61 { tracker.add_point(time: Double(t), distance: 90) }
+        #expect(tracker.currentPaceSecPerKm == nil)
+    }
+
+    @Test func missing_sensor_expires_pace() {
+        var tracker = PaceTracker()
+        tracker.add_point(time: 0, distance: 0)
+        tracker.add_point(time: 10, distance: 30)
+        #expect(tracker.currentPaceSecPerKm != nil)
+        tracker.expire_if_stale(at: 41)
+        #expect(tracker.currentPaceSecPerKm == nil)
+    }
+
+    @Test func rejected_sample_does_not_change_ema() {
+        var tracker = PaceTracker()
+        tracker.add_point(time: 0, distance: 0)
+        tracker.add_point(time: 10, distance: 30)
+        let prior = tracker.currentPaceSecPerKm
+        tracker.add_point(time: 5, distance: 90)
+        tracker.add_point(time: 20, distance: .infinity)
+        #expect(tracker.currentPaceSecPerKm == prior)
+        #expect(tracker.totalDistanceMeters == 30)
+    }
+}

@@ -63,7 +63,7 @@ public final class WatchHistoryProvider {
         var fetchSucceeded = false
         do {
             try await HealthKitAuthorization.request_workout_read_access()
-            workouts = await fetch_recent_running_workouts(limit: queryLimit)
+            workouts = try await fetch_recent_running_workouts(limit: queryLimit)
             fetchSucceeded = true
         } catch {
             // Refus ou indisponible : l'historique reste consultable via le cache.
@@ -103,6 +103,10 @@ public final class WatchHistoryProvider {
             ))
         } else {
             load_cache_into_state()
+            // Les nouvelles séances locales non transférées doivent apparaître
+            // même si la lecture Santé a échoué.
+            let cachedWorkouts = cacheStore.load()?.healthWorkouts ?? []
+            entries = HistoryEntry.merge_watch_history(sessions: localSessions, workouts: cachedWorkouts, limit: 20)
         }
     }
 
@@ -142,27 +146,25 @@ public final class WatchHistoryProvider {
         }
     }
 
-    /// Les `limit` courses à pied les plus récentes, toutes applications confondues.
-    /// Marge de lecture (limit × 3) comme côté iPhone : le filtrage « course » se fait
-    /// en Swift car le prédicat activityType n'est pas exposé sur watchOS.
-    private func fetch_recent_running_workouts(limit: Int) async -> [HealthWorkout] {
-        var result: [HealthWorkout] = []
-        let descriptor = HKSampleQueryDescriptor<HKWorkout>(
-            predicates: [HKSamplePredicate.workout(nil)],
-            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
-            limit: limit * 3
-        )
-        do {
+    /// Recherche des courses toutes sources : on augmente la profondeur tant
+    /// que les autres sports masquent les 40 dernières courses. Une erreur
+    /// remonte à fetch_and_publish pour préserver le cache.
+    private func fetch_recent_running_workouts(limit: Int) async throws -> [HealthWorkout] {
+        guard limit > 0 else { return [] }
+        var queryDepth = limit * 3
+        while true {
+            let descriptor = HKSampleQueryDescriptor<HKWorkout>(
+                predicates: [HKSamplePredicate.workout(nil)],
+                sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
+                limit: queryDepth
+            )
             let workouts = try await descriptor.result(for: healthStore)
-            for workout in workouts {
-                if workout.workoutActivityType == .running && result.count < limit {
-                    result.append(make_health_workout(workout))
-                }
+            let runs = workouts.filter { $0.workoutActivityType == .running }
+            if runs.count >= limit || workouts.count < queryDepth {
+                return runs.prefix(limit).map { make_health_workout($0) }
             }
-        } catch {
-            // Lecture impossible : aucune activité à retourner (repli cache en amont).
+            queryDepth *= 2
         }
-        return result
     }
 
     /// Modèle d'activité : statistiques embarquées sur le HKWorkout (distance,
@@ -208,7 +210,8 @@ public final class WatchHistoryProvider {
             heartRateSamples: [],
             vo2maxMlPerKgMin: nil,
             gpsMeanAccuracyMeters: nil,
-            gpsWorstAccuracyMeters: nil
+            gpsWorstAccuracyMeters: nil,
+            recordedEndDate: workout.endDate
         )
     }
 

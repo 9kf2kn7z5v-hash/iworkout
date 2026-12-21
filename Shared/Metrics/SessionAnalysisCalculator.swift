@@ -21,6 +21,7 @@ public enum SessionAnalysisCalculator {
     /// Calcule l'analyse complète d'une séance (hors récupération, gérée côté iPhone).
     public static func compute(session: RunningSession, parameters: Parameters) -> SessionAnalysis {
         var analysis = SessionAnalysis(sessionId: session.id)
+        analysis.sourceFingerprint = SessionAnalysis.fingerprint(of: session)
         // Série de distance effective : enregistrée, ou dérivée du tracé GPS pour les
         // séances antérieures au schéma v2 (provenance portée par l'analyse).
         let distance = DistanceSeriesResolver.resolve(session)
@@ -80,7 +81,10 @@ public enum SessionAnalysisCalculator {
             maxHeartRateBpm: parameters.maxHeartRateBpm,
             gender: parameters.trimpGender,
             activeDuration: session.activeDuration,
-            distanceMeters: session.distanceMeters
+            distanceMeters: session.distanceMeters,
+            pauses: session.pauses,
+            startDate: session.startDate,
+            endDate: session.endDate
         )
         analysis.trimp = TrimpCalculator.compute(trimpInput)
 
@@ -121,11 +125,10 @@ public enum DataQualityCalculator {
 
     public static func compute(session: RunningSession, analysis: SessionAnalysis) -> DataQualityReport {
         var metrics: [MetricQuality] = []
-        let active = session.activeDuration
-        metrics.append(metric_coverage("Fréquence cardiaque", samples: session.heartRateSamples, source: .healthKit, active: active))
-        metrics.append(metric_coverage("Puissance", samples: session.powerSamples, source: .healthKit, active: active))
-        metrics.append(metric_coverage("Cadence", samples: session.cadenceSamples, source: .calculated, active: active))
-        metrics.append(metric_coverage("Allure lissée", samples: session.paceSamples, source: .calculated, active: active))
+        metrics.append(metric_coverage("Fréquence cardiaque", samples: session.heartRateSamples, source: .healthKit, session: session))
+        metrics.append(metric_coverage("Puissance", samples: session.powerSamples, source: .healthKit, session: session))
+        metrics.append(metric_coverage("Cadence", samples: session.cadenceSamples, source: .calculated, session: session))
+        metrics.append(metric_coverage("Allure lissée", samples: session.paceSamples, source: .calculated, session: session))
         // Distance cumulée : série enregistrée ou dérivée du tracé GPS (provenance explicite).
         var distanceSource: MetricSource = .healthKit
         if analysis.distanceSeriesSource == .derivedFromGps {
@@ -135,7 +138,7 @@ public enum DataQualityCalculator {
             "Distance cumulée",
             samples: analysis.distanceSamples,
             source: distanceSource,
-            active: active
+            session: session
         )
         if analysis.distanceSeriesSource == .derivedFromGps {
             distanceMetric = MetricQuality(
@@ -148,8 +151,8 @@ public enum DataQualityCalculator {
             )
         }
         metrics.append(distanceMetric)
-        metrics.append(metric_coverage("Longueur de pas", samples: session.strideLengthSamples, source: .healthKit, active: active))
-        metrics.append(metric_coverage("Pas (cumulés)", samples: session.stepCountSamples, source: .healthKit, active: active))
+        metrics.append(metric_coverage("Longueur de pas", samples: session.strideLengthSamples, source: .healthKit, session: session))
+        metrics.append(metric_coverage("Pas (cumulés)", samples: session.stepCountSamples, source: .healthKit, session: session))
         // Météo : observations horodatées, provenance affichée (jamais locales exactes).
         var weatherReliability: MetricReliability = .medium
         var weatherNote = "Observations horodatées, avec ancienneté et provenance affichées."
@@ -173,12 +176,12 @@ public enum DataQualityCalculator {
         if session.groundContactTimeMsSamples.isEmpty {
             metrics.append(metric_unavailable("Temps de contact au sol"))
         } else {
-            metrics.append(metric_coverage("Temps de contact au sol", samples: session.groundContactTimeMsSamples, source: .healthKit, active: active))
+            metrics.append(metric_coverage("Temps de contact au sol", samples: session.groundContactTimeMsSamples, source: .healthKit, session: session))
         }
         if session.verticalOscillationCmSamples.isEmpty {
             metrics.append(metric_unavailable("Oscillation verticale"))
         } else {
-            metrics.append(metric_coverage("Oscillation verticale", samples: session.verticalOscillationCmSamples, source: .healthKit, active: active))
+            metrics.append(metric_coverage("Oscillation verticale", samples: session.verticalOscillationCmSamples, source: .healthKit, session: session))
         }
         metrics.append(metric_unavailable("Balance gauche/droite"))
         // Écart distance système vs longueur du tracé GPS accepté (contrôle de cohérence).
@@ -212,14 +215,19 @@ public enum DataQualityCalculator {
         _ name: String,
         samples: [MetricSample],
         source: MetricSource,
-        active: TimeInterval
+        session: RunningSession
     ) -> MetricQuality {
         var reliability: MetricReliability = .none
         var coverage: Double?
+        let active = session.activeDuration
         if samples.count > 0 && active > 0 {
-            // Les séries sont ~1 Hz : nombre d'échantillons ≈ secondes couvertes.
-            let fraction = min(1, Double(samples.count) / active)
-            coverage = fraction * active
+            // La cadence fenêtrée peut normalement être espacée de 60 s ; les
+            // autres séries instantanées ne couvrent que les intervalles ≤ 30 s.
+            let maxGap: TimeInterval = name == "Cadence" ? 90 : 30
+            let observed = RunningMath.covered_statistics(samples: samples, start: session.startDate,
+                end: session.endDate, pauses: session.pauses, maxGapSeconds: maxGap).coveredSeconds
+            let fraction = min(1, observed / active)
+            coverage = min(active, observed)
             if fraction >= highCoverageFraction {
                 reliability = .high
             } else if fraction >= mediumCoverageFraction {

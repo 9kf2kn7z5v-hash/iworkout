@@ -335,3 +335,39 @@ struct SampleSeriesMathTests {
         #expect(!report.profile.isEmpty)
     }
 }
+
+@Suite("IW fiabilité — séries de compteurs")
+struct CounterReliabilityTests {
+    @Test func uneven_increment_near_total_is_not_absolute_counter() {
+        let t = Date(timeIntervalSince1970: 1000)
+        let samples = [
+            SampleSeriesMath.RawIntervalSample(start: t, end: t.addingTimeInterval(10), value: 10),
+            SampleSeriesMath.RawIntervalSample(start: t.addingTimeInterval(10), end: t.addingTimeInterval(20), value: 90)
+        ]
+        let result = SampleSeriesMath.cumulative_series_reconciled(samples, declaredTotal: 100)
+        #expect(result.last?.value == 100)
+        #expect(result.last?.timestamp == t.addingTimeInterval(20))
+    }
+
+    @Test func absolute_counter_keeps_interval_end() {
+        let t = Date(timeIntervalSince1970: 1000)
+        let samples = [
+            SampleSeriesMath.RawIntervalSample(start: t, end: t.addingTimeInterval(10), value: 100),
+            SampleSeriesMath.RawIntervalSample(start: t.addingTimeInterval(10), end: t.addingTimeInterval(20), value: 200)
+        ]
+        let result = SampleSeriesMath.cumulative_series_reconciled(samples, declaredTotal: 200)
+        #expect(result.last?.value == 200)
+        #expect(result.last?.timestamp == t.addingTimeInterval(20))
+    }
+
+    @Test func downsampling_respects_exact_bound_and_preserves_end() {
+        let t = Date(timeIntervalSince1970: 1000)
+        let samples = (0..<100).map { MetricSample(timestamp: t.addingTimeInterval(Double($0)), value: Double($0)) }
+        let result = SampleSeriesMath.downsample(samples, targetCount: 10)
+        #expect(result.count == 10)
+        #expect(result.first?.value == 0)
+        #expect(result.last?.value == 99)
+        #expect(SampleSeriesMath.downsample(samples, targetCount: 0).isEmpty)
+        #expect(SampleSeriesMath.downsample(samples, targetCount: 1).first?.value == 99)
+    }
+}

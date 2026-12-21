@@ -69,7 +69,8 @@ struct ActivityPaginationTests {
             page: page2,
             rawCount: 30,
             pageLimit: 30,
-            cursor: page2.last?.startDate
+            cursor: page2.last?.startDate,
+            previousCursor: firstResult.cursor
         )
         // Le doublon de borne est écarté ; les 29 nouveautés sont conservées.
         #expect(secondResult.added.count == 29)
@@ -85,7 +86,7 @@ struct ActivityPaginationTests {
         // la borne ne progresserait plus — la pagination doit s'arrêter.
         let page = (0..<30).map { workout(id: "w\($0)", start: dates(count: 30)[$0]) }
         let loaded = Set(page.map(\.id))
-        let result = ActivityPagination.apply_page(loadedIDs: loaded, page: page, rawCount: 30, pageLimit: 30, cursor: page.last?.startDate)
+        let result = ActivityPagination.apply_page(loadedIDs: loaded, page: page, rawCount: 30, pageLimit: 30, cursor: page.last?.startDate, previousCursor: page.last?.startDate)
         #expect(result.added.isEmpty)
         #expect(result.hasMore == false)
     }
@@ -104,5 +105,21 @@ struct ActivityPaginationTests {
         let result = ActivityPagination.apply_page(loadedIDs: [], page: foreign, rawCount: 30, pageLimit: 30, cursor: dates(count: 25).last)
         #expect(result.added.count == 25)
         #expect(result.hasMore == true)
+    }
+    @Test func page_entierement_filtree_mais_curseur_avance() {
+        let newer = Date(timeIntervalSince1970: 1000)
+        let older = newer.addingTimeInterval(-30)
+        let result = ActivityPagination.apply_page(loadedIDs: [], page: [], rawCount: 30, pageLimit: 30,
+                                                   cursor: older, previousCursor: newer)
+        #expect(result.added.isEmpty)
+        #expect(result.hasMore)
+    }
+
+    @Test func curseur_non_progressif_stoppe_meme_avec_nouveau_resultat() {
+        let date = Date(timeIntervalSince1970: 1000)
+        let result = ActivityPagination.apply_page(loadedIDs: [], page: [workout(id: "new", start: date)],
+                                                   rawCount: 30, pageLimit: 30, cursor: date, previousCursor: date)
+        #expect(result.added.count == 1)
+        #expect(!result.hasMore)
     }
 }

@@ -39,7 +39,8 @@ struct HealthWorkoutImporterTests {
             heartRateSamples: heartRate,
             vo2maxMlPerKgMin: 45,
             gpsMeanAccuracyMeters: 7,
-            gpsWorstAccuracyMeters: 15
+            gpsWorstAccuracyMeters: 15,
+            vo2maxSampleDate: start.addingTimeInterval(605)
         )
     }
 
@@ -176,5 +177,23 @@ struct HealthWorkoutImporterTests {
         } else {
             Issue.record("séance attendue")
         }
+    }
+    @Test func actual_end_and_pause_are_preserved() {
+        var workout = make_workout()
+        workout.recordedEndDate = workout.startDate.addingTimeInterval(720)
+        workout.pauseIntervals = [PauseInterval(start: workout.startDate.addingTimeInterval(200), end: workout.startDate.addingTimeInterval(320))]
+        let session = HealthWorkoutImporter.session(from: workout, zones: .defaults)
+        #expect(session?.endDate == workout.recordedEndDate)
+        #expect(session?.activeDuration == 600)
+        #expect(session?.totalDuration == 720)
+        #expect(session?.pausedDuration == 120)
+        #expect(session?.vo2maxAtDate?.sampleDate == workout.vo2maxSampleDate)
+    }
+
+    @Test func undated_vo2max_does_not_invent_measurement_date() {
+        var workout = make_workout()
+        workout.vo2maxSampleDate = nil
+        let session = HealthWorkoutImporter.session(from: workout, zones: .defaults)
+        #expect(session?.vo2maxAtDate == nil)
     }
 }

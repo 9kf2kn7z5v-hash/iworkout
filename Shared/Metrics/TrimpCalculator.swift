@@ -12,7 +12,7 @@ import Foundation
 /// C'est une ESTIMATION de charge, pas une valeur médicale.
 public enum TrimpCalculator {
 
-    public static let formulaVersion = 1
+    public static let formulaVersion = 2
 
     /// Sexe utilisé pour la constante de la formule de Banister.
     public enum Gender: String, Codable, CaseIterable, Sendable {
@@ -74,6 +74,9 @@ public enum TrimpCalculator {
         public let gender: Gender
         public let activeDuration: TimeInterval
         public let distanceMeters: Double
+        public let pauses: [PauseInterval]
+        public let startDate: Date?
+        public let endDate: Date?
 
         public init(
             heartRateSamples: [MetricSample],
@@ -82,7 +85,10 @@ public enum TrimpCalculator {
             maxHeartRateBpm: Double,
             gender: Gender,
             activeDuration: TimeInterval,
-            distanceMeters: Double
+            distanceMeters: Double,
+            pauses: [PauseInterval] = [],
+            startDate: Date? = nil,
+            endDate: Date? = nil
         ) {
             self.heartRateSamples = heartRateSamples
             self.zones = zones
@@ -91,6 +97,9 @@ public enum TrimpCalculator {
             self.gender = gender
             self.activeDuration = activeDuration
             self.distanceMeters = distanceMeters
+            self.pauses = pauses
+            self.startDate = startDate
+            self.endDate = endDate
         }
     }
 
@@ -98,11 +107,12 @@ public enum TrimpCalculator {
     public static func compute(_ input: Input) -> Report? {
         var result: Report?
         let hrRange = input.maxHeartRateBpm - input.restingHeartRateBpm
-        if hrRange >= minHrRangeBpm {
+        if hrRange.isFinite && hrRange >= minHrRangeBpm {
             let sorted = input.heartRateSamples.sorted { $0.timestamp < $1.timestamp }
             var total = 0.0
             var byZone: [Int: Double] = [:]
             var validCount = 0
+            var coveredSeconds: TimeInterval = 0
             var rejectedCount = 0
             // Au moins deux échantillons pour former un intervalle (série vide → nil).
             if sorted.count >= 2 {
@@ -118,7 +128,12 @@ public enum TrimpCalculator {
                     && current.value > input.restingHeartRateBpm
                 if isCoherentInterval && isPhysiological {
                     let hrr = (current.value - input.restingHeartRateBpm) / hrRange
-                    let minutes = interval / 60.0
+                    let start = max(current.timestamp, input.startDate ?? current.timestamp)
+                    let end = min(next.timestamp, input.endDate ?? next.timestamp)
+                    let seconds = RunningMath.active_duration(start: start, end: end, pauses: input.pauses)
+                    if seconds <= 0 { continue }
+                    coveredSeconds += seconds
+                    let minutes = seconds / 60.0
                     let contribution = banister_contribution(minutes: minutes, hrr: hrr, gender: input.gender)
                     total += contribution
                     validCount += 1
@@ -138,12 +153,13 @@ public enum TrimpCalculator {
                 if input.activeDuration > 0 {
                     perMinute = total / (input.activeDuration / 60.0)
                 }
-                let reliability = reliability(validCount: validCount, rejectedCount: rejectedCount)
+                let observedFraction = input.activeDuration > 0 ? coveredSeconds / input.activeDuration : 0
+                let reliability: MetricReliability = observedFraction < 0.8 ? .low : Self.reliability(validCount: validCount, rejectedCount: rejectedCount)
                 let trace = MetricTrace(
                     source: .calculated,
                     reliability: reliability,
                     sampleCount: validCount,
-                    coveredSeconds: input.activeDuration,
+                    coveredSeconds: coveredSeconds,
                     formulaVersion: Self.formulaVersion,
                     limitations: "Estimation de charge (Banister), pas une valeur médicale."
                 )

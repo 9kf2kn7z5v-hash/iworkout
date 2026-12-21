@@ -21,6 +21,7 @@ public final class PhoneAppModel: Observable {
     private(set) var activities_has_more: Bool = false
     /// Vrai pendant la lecture d'une page (les requêtes concurrentes sont ignorées).
     private(set) var activities_is_loading: Bool = false
+    private(set) var activities_load_failed: Bool = false
     /// Instantané live de la séance en cours sur la montre (~5 s ; nil si aucune séance).
     private(set) var liveSnapshot: LiveSessionSnapshot?
 
@@ -232,6 +233,7 @@ public final class PhoneAppModel: Observable {
             activities_initialized = false
             activities_has_more = false
             activities_is_loading = false
+            activities_load_failed = false
             activities_cursor = nil
             activities_loaded_ids = []
             healthWorkouts = []
@@ -247,19 +249,36 @@ public final class PhoneAppModel: Observable {
     private func load_activity_page() async {
         let generation = activities_generation
         activities_is_loading = true
-        var page: HealthKitActivityReader.ActivityPage?
+        activities_load_failed = false
+        defer {
+            if generation == activities_generation {
+                activities_is_loading = false
+            }
+        }
         do {
             try await HealthKitAuthorization.request_access()
-            page = await activityReader.fetch_activity_page(before: activities_cursor, limit: Self.activityPageLimit)
-        } catch {
-            // Refus ou indisponible : aucune page de plus ne peut être lue.
-            activities_has_more = false
-        }
-        if generation == activities_generation {
-            if let page {
+            guard generation == activities_generation else { return }
+            // Une page composée uniquement de séances iWorkout peut ne rien
+            // ajouter à la liste ; poursuivre tant que la borne recule.
+            while generation == activities_generation {
+                let page = try await activityReader.fetch_activity_page(before: activities_cursor, limit: Self.activityPageLimit)
+                guard generation == activities_generation else { return }
+                let previousCount = healthWorkouts.count
                 apply_activity_page(page)
+                if !activities_has_more || healthWorkouts.count > previousCount { break }
             }
-            activities_is_loading = false
+        } catch {
+            // Le curseur et les pages déjà reçues sont conservés pour une
+            // nouvelle tentative ; une erreur n'est pas une fin d'historique.
+            if generation == activities_generation {
+                activities_load_failed = true
+            }
+        }
+    }
+
+    public func retry_activity_page() async {
+        if !activities_is_loading {
+            await load_activity_page()
         }
     }
 
@@ -271,7 +290,8 @@ public final class PhoneAppModel: Observable {
             page: page.workouts,
             rawCount: page.rawCount,
             pageLimit: Self.activityPageLimit,
-            cursor: page.nextCursor
+            cursor: page.nextCursor,
+            previousCursor: activities_cursor
         )
         for workout in result.added {
             activities_loaded_ids.insert(workout.id)
@@ -309,8 +329,14 @@ public final class PhoneAppModel: Observable {
         for workout in healthWorkouts {
             if let id = UUID(uuidString: workout.id) {
                 if store.load(id: id) == nil {
-                    let full = await load_full_workout(workout)
-                    if let session = HealthWorkoutImporter.session(from: full, zones: settings.heartRateZones) {
+                    let full: HealthWorkout?
+                    if let cached = enrichedWorkouts[workout.id] {
+                        full = cached
+                    } else {
+                        full = await activityReader.fetch_workout(uuid: workout.id, near: workout.startDate)
+                        if let full { enrichedWorkouts[workout.id] = full }
+                    }
+                    if let full, let session = HealthWorkoutImporter.session(from: full, zones: settings.heartRateZones) {
                         do {
                             try store.save(session)
                             imported += 1

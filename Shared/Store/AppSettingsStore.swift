@@ -35,14 +35,7 @@ public struct AppSettingsStore: Sendable {
     /// Persiste les réglages courants (écriture atomique).
     public func save(_ settings: AppSettings) {
         if let data = try? JSONEncoder().encode(settings) {
-            let temporaryURL = fileURL.deletingLastPathComponent()
-                .appendingPathComponent(UUID().uuidString + ".tmp")
-            do {
-                try data.write(to: temporaryURL, options: .atomic)
-                try FileManager.default.replaceItemAt(fileURL, withItemAt: temporaryURL)
-            } catch {
-                try? FileManager.default.removeItem(at: temporaryURL)
-            }
+            try? data.write(to: fileURL, options: .atomic)
         }
     }
 }

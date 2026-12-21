@@ -30,14 +30,15 @@ public enum ActivityPagination {
     ///     en exister d'autres.
     ///   - pageLimit: taille de la page demandée.
     ///   - cursor: borne temporelle fournie par le lecteur pour la page suivante.
-    /// Une page qui n'apporte aucune nouveauté arrête la pagination
-    /// (la borne ne progresserait plus : boucle impossible).
+    /// Une page filtrée (même vide) n'est pas une fin d'historique si le curseur
+    /// avance réellement ; un curseur inchangé ou croissant arrête la pagination.
     public static func apply_page(
         loadedIDs: Set<String>,
         page: [HealthWorkout],
         rawCount: Int,
         pageLimit: Int,
-        cursor: Date?
+        cursor: Date?,
+        previousCursor: Date? = nil
     ) -> ActivityPageResult {
         var ids = loadedIDs
         var added: [HealthWorkout] = []
@@ -48,8 +49,12 @@ public enum ActivityPagination {
             }
         }
         var hasMore = false
-        if added.count > 0 {
-            hasMore = rawCount >= pageLimit
+        if let cursor, pageLimit > 0, rawCount >= pageLimit {
+            if let previousCursor {
+                hasMore = cursor < previousCursor
+            } else {
+                hasMore = true
+            }
         }
         return ActivityPageResult(added: added, hasMore: hasMore, cursor: cursor)
     }

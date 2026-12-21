@@ -6,7 +6,18 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
     /// Identifiant stable de l'échantillon HKWorkout dans HealthKit.
     public let id: String
     public let startDate: Date
+    /// Durée active déclarée par HealthKit (ne pas en déduire la date de fin).
     public let duration: TimeInterval
+    /// Ces champs optionnels gardent les anciens caches décodables.
+    public var recordedEndDate: Date?
+    public var pauseIntervals: [PauseInterval]?
+    public var vo2maxSampleDate: Date?
+    public var endDate: Date {
+        recordedEndDate ?? startDate.addingTimeInterval(duration)
+    }
+    public var elapsedDuration: TimeInterval {
+        max(0, endDate.timeIntervalSince(startDate))
+    }
     /// Nom localisé du type d'activité (ex. « Course en extérieur »).
     public let activityTypeName: String
     /// Source qui a enregistré l'activité (ex. « Apple Watch »).
@@ -83,11 +94,17 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
         distanceSamples: [MetricSample] = [],
         weatherMetadata: WeatherSnapshot? = nil,
         name: String? = nil,
-        comment: String? = nil
+        comment: String? = nil,
+        recordedEndDate: Date? = nil,
+        pauseIntervals: [PauseInterval]? = nil,
+        vo2maxSampleDate: Date? = nil
     ) {
         self.id = id
         self.startDate = startDate
         self.duration = duration
+        self.recordedEndDate = recordedEndDate
+        self.pauseIntervals = pauseIntervals
+        self.vo2maxSampleDate = vo2maxSampleDate
         self.activityTypeName = activityTypeName
         self.sourceName = sourceName
         self.distanceMeters = distanceMeters

@@ -106,3 +106,20 @@ struct SessionStoreTests {
         #expect(store.count == 0)
     }
 }
+
+@Suite("IW fiabilité — intégrité du stockage")
+struct StoreIntegrityTests {
+    @Test func pending_snapshot_and_wrong_filename_are_not_history() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = SessionStore(directory: directory)
+        let start = Date(timeIntervalSince1970: 1000)
+        let session = RunningSession(id: UUID(), startDate: start, endDate: start.addingTimeInterval(60), sourceDevice: "test")
+        let data = try JSONEncoder().encode(session)
+        try data.write(to: directory.appendingPathComponent(".in-progress.json"))
+        try data.write(to: directory.appendingPathComponent(UUID().uuidString + ".json"))
+        #expect(store.load_all().isEmpty)
+        try store.save(session)
+        #expect(store.load_all().count == 1)
+    }
+}

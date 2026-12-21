@@ -55,14 +55,7 @@ public struct SyncedSessionTracker: Sendable {
     private func persist(_ ids: Set<UUID>) {
         let rawIDs = ids.map { $0.uuidString }.sorted()
         if let data = try? JSONEncoder().encode(rawIDs) {
-            let temporaryURL = fileURL.deletingLastPathComponent()
-                .appendingPathComponent(UUID().uuidString + ".tmp")
-            do {
-                try data.write(to: temporaryURL, options: .atomic)
-                try FileManager.default.replaceItemAt(fileURL, withItemAt: temporaryURL)
-            } catch {
-                try? FileManager.default.removeItem(at: temporaryURL)
-            }
+            try? data.write(to: fileURL, options: .atomic)
         }
     }
 }

@@ -5,7 +5,7 @@ import Foundation
 /// (le cap GPS instantané est trop bruité pour cette analyse).
 public enum WindReportCalculator {
 
-    public static let formulaVersion = 1
+    public static let formulaVersion = 2
 
     /// Fenêtre de tracé utilisée pour estimer le cap autour d'une observation (± secondes).
     public static let headingWindowSeconds: TimeInterval = 5 * 60
@@ -28,7 +28,8 @@ public enum WindReportCalculator {
                 guard let windSpeedMs = snapshot.windSpeedMs, let windFromDegrees = snapshot.windFromDegrees else {
                     continue
                 }
-                let heading = heading_around(snapshot.fetchedAt, points: sortedPoints)
+                guard windSpeedMs.isFinite, windSpeedMs >= 0, windFromDegrees.isFinite else { continue }
+                let heading = heading_around(snapshot.observedAt, points: sortedPoints)
                 var along: Double?
                 var cross: Double?
                 var label = "cap indisponible"
@@ -43,7 +44,7 @@ public enum WindReportCalculator {
                     label = relative.label
                 }
                 let sample = WindSample(
-                    timestamp: snapshot.fetchedAt,
+                    timestamp: snapshot.observedAt,
                     windSpeedMs: windSpeedMs,
                     windFromDegrees: windFromDegrees,
                     runnerHeadingDegrees: heading,
@@ -53,6 +54,7 @@ public enum WindReportCalculator {
                 )
                 samples.append(sample)
             }
+            guard !samples.isEmpty else { return nil }
             let withHeading = samples.filter { $0.runnerHeadingDegrees != nil }.count
             let reliability: MetricReliability
             if withHeading == samples.count && withHeading > 0 {
@@ -63,12 +65,12 @@ public enum WindReportCalculator {
                 reliability = .none
             }
             let trace = MetricTrace(
-                source: .weatherKit,
+                source: .calculated,
                 reliability: reliability,
                 sampleCount: samples.count,
                 coveredSeconds: nil,
                 formulaVersion: Self.formulaVersion,
-                limitations: "Observations WeatherKit (fournisseur), pas des mesures au point du coureur ; cap moyen par segment."
+                limitations: "Vent fourni par la météo enregistrée, les métadonnées Santé ou une archive ; cap moyen par segment, pas de mesure locale."
             )
             result = WindReport(samples: samples, trace: trace)
         }

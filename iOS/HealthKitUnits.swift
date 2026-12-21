@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import iWorkoutShared
 
 /// Conversions d'unités HealthKit pour la récupération post-séance.
 /// Les unités cibles sont celles de la source principale (Apple Watch) et de la
@@ -11,27 +12,27 @@ import HealthKit
 public enum HealthKitUnits {
 
     /// Fréquence cardiaque en bpm (taux par minute, même lecture que le lecteur d'activités).
-    public static func heart_rate_bpm(_ quantity: HKQuantity) -> Double {
-        quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+    public static func heart_rate_bpm(_ quantity: HKQuantity) -> Double? {
+        HealthKitSafeUnits.double_value(quantity, in: HKUnit.count().unitDivided(by: .minute()))
     }
 
     /// Taux par minute (ex. fréquence respiratoire) depuis l'unité réelle de l'échantillon.
-    public static func per_minute_value(_ quantity: HKQuantity) -> Double {
-        quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+    public static func per_minute_value(_ quantity: HKQuantity) -> Double? {
+        HealthKitSafeUnits.double_value(quantity, in: HKUnit.count().unitDivided(by: .minute()))
     }
 
     /// HRV SDNN en millisecondes (unité canonique « ms »).
-    public static func hrv_sdnn_ms(_ quantity: HKQuantity) -> Double {
-        quantity.doubleValue(for: HKUnit(from: "ms"))
+    public static func hrv_sdnn_ms(_ quantity: HKQuantity) -> Double? {
+        HealthKitSafeUnits.double_value(quantity, in: HKUnit(from: "ms"))
     }
 
     /// Saturation en % (unité canonique « % »).
-    public static func percent_value(_ quantity: HKQuantity) -> Double {
-        quantity.doubleValue(for: .percent())
+    public static func percent_value(_ quantity: HKQuantity) -> Double? {
+        HealthKitSafeUnits.double_value(quantity, in: .percent())
     }
 
     /// Température du poignet (sommeil) en °C (IW-UI-01-C02).
-    public static func celsius_value(_ quantity: HKQuantity) -> Double {
-        quantity.doubleValue(for: HKUnit.degreeCelsius())
+    public static func celsius_value(_ quantity: HKQuantity) -> Double? {
+        HealthKitSafeUnits.double_value(quantity, in: HKUnit.degreeCelsius())
     }
 }

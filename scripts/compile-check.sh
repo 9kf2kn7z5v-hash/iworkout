@@ -12,11 +12,10 @@ OUT="$ROOT/.host-tests/compile"
 rm -rf "$OUT"
 mkdir -p "$OUT/ios" "$OUT/watch"
 
-DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
-TC="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain"
-SC="$TC/usr/bin/swiftc"
-IOS_SDK="$DEVELOPER_DIR/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk"
-WATCH_SDK="$DEVELOPER_DIR/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator.sdk"
+# Utiliser le Xcode actif (compatible poste local et runner macOS).
+SC="$(xcrun --find swiftc)"
+IOS_SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+WATCH_SDK="$(xcrun --sdk watchsimulator --show-sdk-path)"
 
 if [ ! -x "$SC" ]; then
     echo "ERREUR : swiftc introuvable dans $TC" >&2

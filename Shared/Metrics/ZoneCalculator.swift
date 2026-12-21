@@ -10,22 +10,30 @@ public enum ZoneCalculator {
     public static func accumulate_zone_seconds(
         heart_rate_samples samples: [MetricSample],
         zones: HeartRateZones,
-        end: Date
+        end: Date,
+        start: Date? = nil,
+        pauses: [PauseInterval] = []
     ) -> [Int: TimeInterval] {
         var result: [Int: TimeInterval] = [:]
         let maxSampleGap: TimeInterval = 30
-        let count = samples.count
+        let ordered = samples.sorted { $0.timestamp < $1.timestamp }
+        let count = ordered.count
         for index in 0..<count {
-            let sample = samples[index]
+            let sample = ordered[index]
+            guard sample.value.isFinite, sample.value > 0, sample.timestamp < end else { continue }
             var nextDate = end
             if index + 1 < count {
-                nextDate = samples[index + 1].timestamp
+                nextDate = min(end, ordered[index + 1].timestamp)
             }
             let gap = nextDate.timeIntervalSince(sample.timestamp)
             // On ne compte que les intervalles cohérents (positifs et ≤ 30 s).
             if gap > 0 && gap <= maxSampleGap {
-                let zoneIndex = zones.zone_index(for_bpm: sample.value)
-                result[zoneIndex, default: 0] += gap
+                let lower = max(start ?? sample.timestamp, sample.timestamp)
+                let active = RunningMath.active_duration(start: lower, end: nextDate, pauses: pauses)
+                if active > 0 {
+                    let zoneIndex = zones.zone_index(for_bpm: sample.value)
+                    result[zoneIndex, default: 0] += active
+                }
             }
         }
         return result

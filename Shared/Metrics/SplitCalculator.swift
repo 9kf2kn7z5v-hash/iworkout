@@ -542,19 +542,20 @@ public enum SplitCalculator {
 
     /// Intervalles actifs (séance sans les pauses), triés et bornés à [start, end].
     public static func active_intervals(start: Date, end: Date, pauses: [PauseInterval]) -> [(Date, Date)] {
+        guard end > start else { return [] }
         var result: [(Date, Date)] = []
         let sorted = pauses.sorted { $0.start < $1.start }
         var cursor = start
         for pause in sorted {
             // Seules les pauses qui prolongent le curseur (début ou fin après lui) agissent ;
             // les pauses entièrement dans le passé laissent le curseur inchangé.
-            if pause.end > cursor {
-                let pauseStart = max(pause.start, cursor)
-                let pauseEnd = min(pause.end, end)
+            let pauseStart = max(pause.start, cursor)
+            let pauseEnd = min(pause.end, end)
+            if pauseEnd > pauseStart {
                 if pauseStart > cursor {
                     result.append((cursor, pauseStart))
                 }
-                cursor = max(cursor, pauseEnd)
+                cursor = pauseEnd
             }
         }
         if cursor < end {

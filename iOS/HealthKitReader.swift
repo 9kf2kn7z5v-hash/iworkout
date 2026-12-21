@@ -24,7 +24,7 @@ public final class HealthKitReader {
         if HealthKitAuthorization.is_available() {
             let quantity = await fetch_latest_vo2max_quantity(before: date)
             if let quantity {
-                result = quantity.doubleValue(for: Self.vo2max_unit)
+                result = HealthKitSafeUnits.double_value(quantity, in: Self.vo2max_unit)
             }
         }
         return result
@@ -36,8 +36,8 @@ public final class HealthKitReader {
         var result: (valueMlPerKgMin: Double, sampleDate: Date)?
         if HealthKitAuthorization.is_available() {
             let sample = await fetch_latest_vo2max_sample(before: date)
-            if let sample {
-                result = (sample.quantity.doubleValue(for: Self.vo2max_unit), sample.startDate)
+            if let sample, let value = HealthKitSafeUnits.double_value(sample.quantity, in: Self.vo2max_unit) {
+                result = (value, sample.startDate)
             }
         }
         return result

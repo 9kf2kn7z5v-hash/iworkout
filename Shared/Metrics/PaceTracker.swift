@@ -34,16 +34,22 @@ public struct PaceTracker: Sendable {
 
     /// Ajoute un point de distance cumulée (temps relatif à la séance, croissants).
     public mutating func add_point(time: TimeInterval, distance: Double) {
+        guard time.isFinite, distance.isFinite, time >= 0, distance >= 0 else { return }
         if let last = points.last {
-            // Un point n'est exploitable que s'il prolonge la distance déjà connue.
-            if distance > last.distance && time > last.time {
-                points.append(Point(time: time, distance: distance))
-            }
-        } else {
-            points.append(Point(time: time, distance: distance))
+            // Un plateau est une information valide (arrêt du coureur). Un
+            // recul ou un échantillon ancien ne doit pas modifier le lissage.
+            guard distance >= last.distance, time > last.time else { return }
         }
+        points.append(Point(time: time, distance: distance))
         drop_points_outside_window()
         update_smoothed_pace()
+    }
+
+    /// Fait expirer une mesure lorsque le capteur n'a plus fourni de point.
+    public mutating func expire_if_stale(at time: TimeInterval) {
+        if let last = points.last, time - last.time > windowSeconds {
+            reset()
+        }
     }
 
     public mutating func reset() {
@@ -67,7 +73,9 @@ public struct PaceTracker: Sendable {
     }
 
     private mutating func update_smoothed_pace() {
-        if points.count >= 2 {
+        if points.count < 2 {
+            smoothedSecPerKm = nil
+        } else {
             let reference = points[0]
             let latest = points[points.count - 1]
             let windowDistance = latest.distance - reference.distance
@@ -80,6 +88,8 @@ public struct PaceTracker: Sendable {
                 } else {
                     smoothedSecPerKm = rawPace
                 }
+            } else {
+                smoothedSecPerKm = nil
             }
         }
     }

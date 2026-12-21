@@ -46,6 +46,12 @@ struct ActivitiesView: View {
                     }
                     if model.activities_is_loading {
                         loading_footer
+                    } else if model.activities_load_failed {
+                        Button("Réessayer le chargement") {
+                            Task { await model.retry_activity_page() }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, IWTheme.cardPadding)
                     }
                 }
                 .padding(.horizontal, IWTheme.marginH)
@@ -81,7 +87,7 @@ struct ActivitiesView: View {
     private func reveal_activity_card(globalIndex: Int) {
         let total = filtered_entries.count
         if globalIndex >= total - Self.prefetchThreshold {
-            if model.activities_has_more {
+            if model.activities_has_more && !model.activities_load_failed {
                 Task {
                     await model.load_next_activity_page()
                 }

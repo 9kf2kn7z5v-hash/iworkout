@@ -58,3 +58,15 @@ struct SessionAnalysisFingerprintTests {
         #expect(analysis.is_current(for: session))
     }
 }
+
+@Suite("IW fiabilité — version des analyses")
+struct AnalysisVersionTests {
+    @Test func stale_formula_version_invalidates_matching_fingerprint() {
+        let start = Date(timeIntervalSince1970: 100)
+        let session = RunningSession(id: UUID(), startDate: start, endDate: start.addingTimeInterval(60), sourceDevice: "test")
+        var analysis = SessionAnalysis(sessionId: session.id)
+        analysis.sourceFingerprint = SessionAnalysis.fingerprint(of: session)
+        analysis.version = SessionAnalysis.currentVersion - 1
+        #expect(!analysis.is_current(for: session))
+    }
+}

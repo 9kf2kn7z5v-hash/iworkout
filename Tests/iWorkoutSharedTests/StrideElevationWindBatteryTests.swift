@@ -343,3 +343,21 @@ struct BatteryMathTests {
         #expect(report.startPercent == nil)
     }
 }
+
+@Suite("IW fiabilité — météo historique")
+struct HistoricalWindTests {
+    @Test func archive_download_date_is_not_observation_date() {
+        let start = Date(timeIntervalSince1970: 1000)
+        let snapshot = WeatherSnapshot(observedAt: start, fetchedAt: start.addingTimeInterval(86400),
+            latitude: 48, longitude: 2, temperatureCelsius: 12, apparentTemperatureCelsius: 12,
+            windSpeedMs: 5, windFromDegrees: 0, conditionCode: "clear", symbolName: "sun.max", source: .openMeteoArchive)
+        let points = (0...3).map { index in
+            GPSSample(timestamp: start.addingTimeInterval(Double(index * 10)), latitude: 48 + Double(index) * 0.0001,
+                      longitude: 2, altitude: 0, horizontalAccuracy: 5, speedMs: 1)
+        }
+        let report = WindReportCalculator.compute(weather: [snapshot], gpsPoints: points)
+        #expect(report?.samples.first?.timestamp == start)
+        #expect(report?.samples.first?.runnerHeadingDegrees != nil)
+        #expect(abs((report?.samples.first?.alongMs ?? 0) + 5) < 0.01)
+    }
+}
