@@ -4,14 +4,14 @@ import Foundation
 /// variabilité et régularité de l'allure.
 public enum SessionRecords {
 
-    public static let formulaVersion = 1
+    public static let formulaVersion = 2
 
     /// Distances standards pour lesquelles un temps est calculé par interpolation
     /// (IW-UI-01-C04 §11 : ajout du mile et du 3 km ; jamais au-delà de la
     /// distance totale réelle de la séance — plafonné par l'appelant).
     public static let standardDistancesMeters: [Double] = [400, 800, 1000, 1609.344, 3000, 5000, 10000, 21097.5]
 
-    /// Temps atteint une distance standard, interpolé sur la série de distance cumulée.
+    /// Meilleur temps écoulé sur une distance standard, interpolé sur la série cumulée.
     /// Approximation : la distance GPS/système n'est pas une mesure de piste homologuée.
     public struct StandardTime: Codable, Hashable, Sendable {
         public let distanceMeters: Double
@@ -66,7 +66,7 @@ public enum SessionRecords {
         let fullKilometers = kilometerSplits.filter { $0.kind == .kilometer }
         var paces: [Double] = []
         for split in fullKilometers {
-            if let pace = split.paceSecPerKm, pace > 0 {
+            if let pace = split.paceSecPerKm, pace.isFinite, pace > 0 {
                 paces.append(pace)
             }
         }
@@ -111,16 +111,16 @@ public enum SessionRecords {
         )
     }
 
-    /// Temps atteints aux distances standards (uniquement celles couvertes par la séance).
+    /// Meilleurs temps écoulés sur une fenêtre contiguë de distance standard.
     /// `totalDistanceMeters` doit être plafonné à la distance totale HealthKit :
     /// une distance standard n'est jamais rapportée au-delà de la distance réelle.
     public static func standard_times(distanceSamples: [MetricSample], totalDistanceMeters: Double) -> [StandardTime] {
         var result: [StandardTime] = []
-        let series = sanitize(distanceSamples)
+        let series = normalized_distance_series(distanceSamples)
         if series.count >= 2 {
             for distance in standardDistancesMeters {
                 if distance <= totalDistanceMeters {
-                    if let seconds = seconds_to_reach(series, targetMeters: distance) {
+                    if let seconds = fastest_time_in_sorted_series(series, distanceMeters: distance) {
                         let time = StandardTime(distanceMeters: distance, seconds: seconds, isInterpolated: true)
                         result.append(time)
                     }
@@ -132,44 +132,91 @@ public enum SessionRecords {
 
     // MARK: - Helpers
 
-    private static func sanitize(_ samples: [MetricSample]) -> [MetricSample] {
+    /// Nettoie les horodatages et les valeurs, mais conserve les plateaux :
+    /// une immobilisation au milieu d'un effort doit compter dans son temps.
+    static func normalized_distance_series(_ samples: [MetricSample]) -> [MetricSample] {
+        let sorted = samples.filter {
+            $0.value.isFinite && $0.value >= 0 && $0.timestamp.timeIntervalSinceReferenceDate.isFinite
+        }.sorted {
+            if $0.timestamp == $1.timestamp { return $0.value > $1.value }
+            return $0.timestamp < $1.timestamp
+        }
         var result: [MetricSample] = []
-        for sample in samples {
+        for sample in sorted {
             if let last = result.last {
-                if sample.value > last.value {
-                    result.append(sample)
-                } else if sample.value == last.value && sample.timestamp > last.timestamp {
-                    result[result.count - 1] = MetricSample(timestamp: sample.timestamp, value: sample.value)
-                }
-            } else {
-                result.append(sample)
+                if sample.timestamp <= last.timestamp || sample.value < last.value { continue }
             }
+            result.append(sample)
         }
         return result
     }
 
-    /// Secondes écoulées depuis le départ pour atteindre `targetMeters` (interpolation linéaire).
-    public static func seconds_to_reach(_ series: [MetricSample], targetMeters: Double) -> TimeInterval? {
-        var result: TimeInterval?
-        let count = series.count
-        if count >= 2 {
-            var i = 0
-            while i + 1 < count {
-                let lower = series[i]
-                let upper = series[i + 1]
-                if lower.value < targetMeters && upper.value >= targetMeters {
-                    let span = upper.value - lower.value
-                    if span > 0 {
-                        let fraction = (targetMeters - lower.value) / span
-                        let interval = upper.timestamp.timeIntervalSince(lower.timestamp)
-                        result = lower.timestamp.timeIntervalSince(series.first!.timestamp) + interval * fraction
-                    }
-                    break
-                }
-                i += 1
+    /// Interpolation de l'instant de franchissement d'une distance cumulée.
+    /// En cas de plateau, le premier passage termine une performance, le
+    /// dernier passage peut en commencer une. Recherche dichotomique O(log n).
+    private static func crossing(_ series: [MetricSample], at target: Double, latest: Bool) -> Date? {
+        guard let first = series.first, let last = series.last,
+              target.isFinite, target >= first.value, target <= last.value else { return nil }
+        var lower = 0
+        var upper = series.count
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if series[middle].value < target || (latest && series[middle].value == target) {
+                lower = middle + 1
+            } else {
+                upper = middle
             }
         }
-        return result
+        if latest, lower > 0, series[lower - 1].value == target {
+            return series[lower - 1].timestamp
+        }
+        if lower < series.count, series[lower].value == target {
+            return series[lower].timestamp
+        }
+        guard lower > 0, lower < series.count else { return nil }
+        let left = series[lower - 1]
+        let right = series[lower]
+        let fraction = (target - left.value) / (right.value - left.value)
+        return left.timestamp.addingTimeInterval(right.timestamp.timeIntervalSince(left.timestamp) * fraction)
+    }
+
+    /// Temps depuis le premier échantillon jusqu'au premier franchissement.
+    public static func seconds_to_reach(_ samples: [MetricSample], targetMeters: Double) -> TimeInterval? {
+        let series = normalized_distance_series(samples)
+        guard let first = series.first,
+              targetMeters > first.value,
+              let finish = crossing(series, at: targetMeters, latest: false) else { return nil }
+        let seconds = finish.timeIntervalSince(first.timestamp)
+        return seconds.isFinite && seconds > 0 ? seconds : nil
+    }
+
+    /// Record sur tout tronçon continu de distance donnée, temps horloge
+    /// (pauses incluses à l'intérieur du tronçon), non homologué.
+    public static func fastest_time(distanceSamples: [MetricSample], distanceMeters: Double) -> TimeInterval? {
+        fastest_time_in_sorted_series(normalized_distance_series(distanceSamples), distanceMeters: distanceMeters)
+    }
+
+    private static func fastest_time_in_sorted_series(_ series: [MetricSample], distanceMeters: Double) -> TimeInterval? {
+        guard let first = series.first, let last = series.last, distanceMeters.isFinite,
+              distanceMeters > 0, last.value - first.value >= distanceMeters else { return nil }
+        var best: TimeInterval?
+        func evaluate(_ startDistance: Double) {
+            guard startDistance >= first.value, startDistance <= last.value - distanceMeters,
+                  let start = crossing(series, at: startDistance, latest: true),
+                  let end = crossing(series, at: min(last.value, startDistance + distanceMeters), latest: false) else { return }
+            let seconds = end.timeIntervalSince(start)
+            if seconds.isFinite, seconds > 0, seconds < (best ?? .infinity) {
+                best = seconds
+            }
+        }
+        // La différence de deux fonctions affines par morceaux atteint son
+        // minimum à une rupture de l'une des deux : départ ou arrivée sur
+        // un échantillon, y compris les bornes. Exact pour le modèle interpolé.
+        for sample in series {
+            evaluate(sample.value)
+            evaluate(sample.value - distanceMeters)
+        }
+        return best
     }
 
     /// Écart-type population d'une liste (0 si liste vide).
@@ -190,7 +237,7 @@ public enum SessionRecords {
 /// Records et charges glissantes sur l'ensemble des séances.
 public enum FleetRecords {
 
-    public static let formulaVersion = 1
+    public static let formulaVersion = 2
 
     /// Record sur une distance standard (interpolée), avec la séance qui l'a établi.
     public struct DistanceRecord: Codable, Hashable, Sendable {
@@ -284,38 +331,19 @@ public enum FleetRecords {
         performanceBySessionID: [UUID: SessionRecords.Report],
         endDate: Date
     ) -> Report {
-        // Records par distance standard (temps interpolés sur la série de distance).
-        var records: [DistanceRecord] = []
-        for distance in SessionRecords.standardDistancesMeters {
-            var best: (seconds: TimeInterval, id: UUID, date: Date)?
-            for session in sessions {
-                if session.distanceMeters >= distance {
-                    let times = SessionRecords.standard_times(
-                        distanceSamples: session.distanceSamples,
-                        totalDistanceMeters: session.distanceMeters
-                    )
-                    for standardTime in times where standardTime.distanceMeters == distance {
-                        if let currentBest = best {
-                            if standardTime.seconds < currentBest.seconds {
-                                best = (standardTime.seconds, session.id, session.startDate)
-                            }
-                        } else {
-                            best = (standardTime.seconds, session.id, session.startDate)
-                        }
-                    }
-                }
-            }
-            if let best {
-                let record = DistanceRecord(
-                    distanceMeters: distance,
-                    bestSeconds: best.seconds,
-                    sessionID: best.id,
-                    sessionDate: best.date,
-                    isApproximate: true
+        // Chaque séance est analysée une seule fois (et non une fois par distance).
+        var bestByDistance: [Double: DistanceRecord] = [:]
+        for session in sessions where session.startDate <= endDate {
+            let series = DistanceSeriesResolver.resolve(session).samples
+            for time in SessionRecords.standard_times(distanceSamples: series, totalDistanceMeters: session.distanceMeters) {
+                if let current = bestByDistance[time.distanceMeters], current.bestSeconds <= time.seconds { continue }
+                bestByDistance[time.distanceMeters] = DistanceRecord(
+                    distanceMeters: time.distanceMeters, bestSeconds: time.seconds,
+                    sessionID: session.id, sessionDate: session.startDate, isApproximate: true
                 )
-                records.append(record)
             }
         }
+        let records = SessionRecords.standardDistancesMeters.compactMap { bestByDistance[$0] }
         // Meilleur kilomètre.
         var bestKmPace: Double?
         var bestKmID: UUID?

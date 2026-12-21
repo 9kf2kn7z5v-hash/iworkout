@@ -18,42 +18,86 @@ public enum RunningMath {
         let latTo = degrees_to_radians(toLatitude)
         let a = sin(latDelta / 2) * sin(latDelta / 2)
             + cos(latFrom) * cos(latTo) * sin(lonDelta / 2) * sin(lonDelta / 2)
-        let c = 2 * atan2(sqrt(a), sqrt(1 - a))
+        // Les arrondis près des antipodes peuvent pousser a légèrement hors de [0, 1].
+        let clamped = min(1.0, max(0.0, a))
+        let c = 2 * atan2(sqrt(clamped), sqrt(1 - clamped))
         return earthRadiusMeters * c
     }
 
     /// Allure en s/km = temps actif (s) / distance (km).
     /// Renvoie nil si la distance est nulle ou négative (division par zéro interdite).
     public static func pace_sec_per_km(active_seconds seconds: Double, distance_meters meters: Double) -> Double? {
-        if meters <= 0 || seconds < 0 {
+        if !meters.isFinite || !seconds.isFinite || meters <= 0 || seconds <= 0 {
             return nil
         }
         let kilometers = meters / 1000.0
         if kilometers <= 0 {
             return nil
         }
-        return seconds / kilometers
+        let pace = seconds / kilometers
+        return pace.isFinite ? pace : nil
     }
 
     /// Vitesse en km/h = distance (km) / temps (h).
     /// Renvoie nil si le temps est nul ou négatif.
     public static func speed_kmh(distance_meters meters: Double, seconds: Double) -> Double? {
-        if seconds <= 0 || meters < 0 {
+        if !seconds.isFinite || !meters.isFinite || seconds <= 0 || meters < 0 {
             return nil
         }
         let kilometers = meters / 1000.0
         let hours = seconds / 3600.0
-        return kilometers / hours
+        let speed = kilometers / hours
+        return speed.isFinite ? speed : nil
     }
 
     /// Temps actif = durée totale − somme des pauses, borné à zéro.
     public static func active_duration(start: Date, end: Date, pauses: [PauseInterval]) -> TimeInterval {
         let total = max(0, end.timeIntervalSince(start))
+        return max(0, total - paused_duration(start: start, end: end, pauses: pauses))
+    }
+
+    /// Union des pauses, rognées aux bornes de la séance (sans double comptage).
+    public static func paused_duration(start: Date, end: Date, pauses: [PauseInterval]) -> TimeInterval {
+        guard start < end else { return 0 }
+        let sorted = pauses.sorted { $0.start < $1.start }
+        var coveredUntil = start
         var paused: TimeInterval = 0
-        for pause in pauses {
-            paused += pause.duration
+        for pause in sorted {
+            let lower = max(start, pause.start, coveredUntil)
+            let upper = min(end, pause.end)
+            if upper > lower {
+                paused += upper.timeIntervalSince(lower)
+                coveredUntil = upper
+            }
         }
-        return max(0, total - paused)
+        return paused
+    }
+
+    /// Moyenne pondérée par les secondes effectivement couvertes. Chaque valeur
+    /// est tenue jusqu'au prochain point seulement si l'intervalle est fiable.
+    /// Les pauses et les bornes de la fenêtre sont retranchées ; aucun
+    /// échantillon isolé ni trou prolongé n'est extrapolé.
+    public static func covered_statistics(samples: [MetricSample], start: Date, end: Date,
+                                          pauses: [PauseInterval] = [], maxGapSeconds: TimeInterval = 30) -> (mean: Double?, coveredSeconds: TimeInterval) {
+        let sorted = samples.sorted { $0.timestamp < $1.timestamp }
+        guard sorted.count >= 2, end > start else { return (nil, 0) }
+        var integral = 0.0
+        var covered: TimeInterval = 0
+        for index in 0..<(sorted.count - 1) {
+            let current = sorted[index]
+            let next = sorted[index + 1]
+            let gap = next.timestamp.timeIntervalSince(current.timestamp)
+            guard current.value.isFinite, current.value >= 0, gap > 0, gap <= maxGapSeconds else { continue }
+            let lower = max(start, current.timestamp)
+            let upper = min(end, next.timestamp)
+            let seconds = active_duration(start: lower, end: upper, pauses: pauses)
+            if seconds > 0 {
+                integral += current.value * seconds
+                covered += seconds
+            }
+        }
+        let mean = covered > 0 ? integral / covered : 0
+        return (covered > 0 && mean.isFinite ? mean : nil, covered)
     }
 
     /// Moyenne simple d'une liste de valeurs (nil si liste vide).
@@ -114,6 +158,7 @@ public enum WindMath {
     /// Point de la rose des vents (16 points) pour un angle horaire en degrés.
     public static func cardinal_name(_ degrees: Double) -> String {
         let names = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
+        guard degrees.isFinite else { return "--" }
         let index = Int((normalized_degrees(degrees) / 22.5).rounded()) % 16
         return names[index]
     }

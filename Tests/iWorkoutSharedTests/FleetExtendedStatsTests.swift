@@ -120,6 +120,20 @@ struct FleetExtendedStatsTests {
         #expect(stats.acuteChronicRatio == nil)
     }
 
+    @Test("Charge glissante : future et doublon exclus, donnée manquante non assimilée à zéro")
+    func incomplete_and_future_load() {
+        var known = make_session(start: base, distanceMeters: 3000, activeSeconds: 600)
+        known.heartRateSamples = (0..<600).map { MetricSample(timestamp: base.addingTimeInterval(Double($0)), value: 150) }
+        let missing = make_session(start: base.addingTimeInterval(-3600), distanceMeters: 3000, activeSeconds: 600)
+        let future = make_session(start: base.addingTimeInterval(86400), distanceMeters: 100000, activeSeconds: 600)
+        let stats = FleetExtendedStatsCalculator.compute(sessions: [known, missing, known, future], settings: defaultSettings, now: base.addingTimeInterval(3600))
+        #expect(stats.sessionCount7Days == 2)
+        #expect(stats.distance7DaysMeters == 6000)
+        #expect(stats.longestDistanceMeters == 3000)
+        #expect(stats.trimp7Days == nil)
+        #expect(stats.acuteChronicRatio == nil)
+    }
+
     @Test("Régularité : semaines distinctes sur 8 semaines glissantes")
     func regularity() {
         let recent = make_session(start: base, distanceMeters: 3000, activeSeconds: 1500)

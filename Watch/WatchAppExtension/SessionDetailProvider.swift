@@ -76,12 +76,13 @@ public final class SessionDetailProvider {
         case .healthWorkout(let workout):
             await load_workout_details(workout)
         }
-        isLoading = false
+        if currentEntryID == entry.id { isLoading = false }
     }
 
     /// Analyse reçue de l'iPhone (lien actif) : mise en cache + application si
     /// c'est bien la séance dont le détail est affiché.
     public func apply_received_analysis(sessionID: UUID, analysis received: SessionAnalysis) {
+        guard received.sessionId == sessionID, received.version == SessionAnalysis.currentVersion else { return }
         history.save_analysis(sessionID: sessionID, received)
         let entryID = "session-" + sessionID.uuidString
         if currentEntryID == entryID {
@@ -99,7 +100,9 @@ public final class SessionDetailProvider {
     }
 
     private func load_cached_session_state(_ session: RunningSession) {
-        analysis = history.cached_analysis(for: session.id)
+        if let cached = history.cached_analysis(for: session.id), cached.is_current(for: session) {
+            analysis = cached
+        }
         if let snapshot = SessionDetailPresenter.closest_recorded_observation(session.weather, reference: session.startDate) {
             weather = snapshot
             weatherOrigin = .recorded
@@ -128,10 +131,11 @@ public final class SessionDetailProvider {
 
     private func load_workout_details(_ workout: HealthWorkout) async {
         if enrichment == nil {
-            let endDate = workout.startDate.addingTimeInterval(workout.duration)
+            let endDate = workout.endDate
             let fetched = await enricher.fetch_enrichment(workoutID: workout.id, startDate: workout.startDate, endDate: endDate)
-            enrichment = fetched
             history.save_enrichment(fetched)
+            guard currentEntryID == "workout-" + workout.id else { return }
+            enrichment = fetched
         }
         if weather == nil {
             var routePoints: [GPSSample] = workout.routePoints

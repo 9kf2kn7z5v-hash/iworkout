@@ -60,7 +60,8 @@ public enum SampleSeriesMath {
             if let coveredUntil, sample.start < coveredUntil {
                 continue
             }
-            let end = max(sample.start, sample.end)
+            guard sample.value.isFinite, sample.value >= 0, sample.end >= sample.start else { continue }
+            let end = sample.end
             cumulative += sample.value
             result.append(MetricSample(timestamp: end, value: cumulative))
             coveredUntil = end
@@ -78,16 +79,27 @@ public enum SampleSeriesMath {
     ///   progressive placée à la fin de chaque intervalle ;
     /// - sans total déclaré : somme progressive (comportement par défaut).
     public static func cumulative_series_reconciled(_ samples: [RawIntervalSample], declaredTotal: Double?) -> [MetricSample] {
-        var alreadyCumulative = false
-        if let declaredTotal, declaredTotal > 0 {
-            let lastValue = samples.map(\.value).max() ?? 0
+        let increments = cumulative_count_series(samples)
+        let valid = samples.filter { $0.value.isFinite && $0.value >= 0 && $0.end >= $0.start }
+            .sorted { $0.start < $1.start }
+        var cumulative: [MetricSample] = []
+        var coveredUntil: Date?
+        for sample in valid {
+            if let coveredUntil, sample.start < coveredUntil { continue }
+            cumulative.append(MetricSample(timestamp: sample.end, value: sample.value))
+            coveredUntil = sample.end
+        }
+        if let declaredTotal, declaredTotal.isFinite, declaredTotal > 0,
+           let last = cumulative.last, let sum = increments.last,
+           zip(cumulative, cumulative.dropFirst()).allSatisfy({ $0.0.value <= $0.1.value }) {
             let tolerance = max(50, declaredTotal * 0.25)
-            alreadyCumulative = abs(lastValue - declaredTotal) <= tolerance
+            let cumulativeError = abs(last.value - declaredTotal)
+            let incrementError = abs(sum.value - declaredTotal)
+            if cumulativeError <= tolerance && cumulativeError < incrementError {
+                return cumulative
+            }
         }
-        if alreadyCumulative {
-            return flatten_intervals(samples)
-        }
-        return cumulative_count_series(samples)
+        return increments
     }
 
     /// Cadence (pas/min) dérivée d'une série de pas CUMULÉS : sur chaque intervalle,
@@ -128,7 +140,7 @@ public enum SampleSeriesMath {
     /// - doublons d'horodatage et recules du compteur normalisés avant calcul.
     public static func cadence_series_windowed(_ steps: [MetricSample], sessionStart: Date, windowSeconds: Double = 60) -> [MetricSample] {
         var result: [MetricSample] = []
-        if windowSeconds > 0 {
+        if windowSeconds.isFinite && windowSeconds >= 1 {
             let anchors = cumulative_anchors(steps: steps, sessionStart: sessionStart)
             if anchors.count >= 2 {
                 let lastAnchor = anchors[anchors.count - 1].timestamp
@@ -181,6 +193,9 @@ public enum SampleSeriesMath {
     /// par morceaux entre ancrages (valeur initiale avant, valeur finale après).
     private static func interpolated_cumulative(at date: Date, anchors: [(timestamp: Date, value: Double)]) -> Double {
         var result = anchors.first!.value
+        if date <= anchors.first!.timestamp {
+            return result
+        }
         if date >= anchors.last!.timestamp {
             result = anchors.last!.value
         } else {
@@ -207,7 +222,7 @@ public enum SampleSeriesMath {
     /// non décroissant (recule = source concurrente ou re-déclaration).
     public static func normalize_cumulative_steps(_ steps: [MetricSample]) -> [MetricSample] {
         var result: [MetricSample] = []
-        let sorted = steps.sorted { $0.timestamp < $1.timestamp }
+        let sorted = steps.filter { $0.value.isFinite && $0.value >= 0 }.sorted { $0.timestamp < $1.timestamp }
         var highestValue = 0.0
         for sample in sorted {
             let clamped = max(sample.value, highestValue)
@@ -228,23 +243,13 @@ public enum SampleSeriesMath {
     /// Décime une série à au plus `targetCount` points (pas constant) ;
     /// le dernier point est toujours conservé. La donnée brute n'est pas altérée.
     public static func downsample(_ samples: [MetricSample], targetCount: Int) -> [MetricSample] {
-        var result: [MetricSample] = []
-        let count = samples.count
-        if count <= targetCount {
-            result = samples
-        } else {
-            let step = Double(count) / Double(targetCount)
-            var i = 0
-            while i < targetCount {
-                let index = Int(Double(i) * step)
-                result.append(samples[index])
-                i += 1
-            }
-            let last = samples[count - 1]
-            if result.last?.timestamp != last.timestamp {
-                result.append(last)
-            }
+        guard targetCount > 0 else { return [] }
+        guard samples.count > targetCount else { return samples }
+        guard targetCount > 1 else { return samples.last.map { [$0] } ?? [] }
+        let lastIndex = samples.count - 1
+        return (0..<targetCount).map { offset in
+            let index = Int((Double(offset) * Double(lastIndex) / Double(targetCount - 1)).rounded())
+            return samples[index]
         }
-        return result
     }
 }

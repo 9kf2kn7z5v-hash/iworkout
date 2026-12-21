@@ -645,7 +645,7 @@ struct HealthWorkoutDetailIOSView: View {
     // -- Détails sans graphique (durée, calories, VO2max)
 
     private var duration_detail: some View {
-        let endDate = workout.startDate.addingTimeInterval(workout.duration)
+        let endDate = workout.endDate
         return VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
             detail_header(title: "Durée", value: Formatters.duration_string(seconds: workout.duration))
             info_row("Début", Self.timeFormatter.string(from: workout.startDate))

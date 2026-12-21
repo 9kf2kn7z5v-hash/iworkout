@@ -18,7 +18,8 @@ public enum HealthKitSafeUnits {
         var result: Double?
         if let quantity {
             if quantity.is(compatibleWith: unit) {
-                result = quantity.doubleValue(for: unit)
+                let value = quantity.doubleValue(for: unit)
+                if value.isFinite { result = value }
             } else {
                 logger.warning("Unité HealthKit incompatible : la valeur ne peut pas être convertie en \(unit)")
             }

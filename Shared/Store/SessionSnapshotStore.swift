@@ -18,10 +18,7 @@ public enum SessionSnapshotStore {
     public static func save(_ session: RunningSession) throws {
         let fileURL = file_url()
         let data = try JSONEncoder().encode(session)
-        let temporaryURL = fileURL.deletingLastPathComponent()
-            .appendingPathComponent(UUID().uuidString + ".tmp")
-        try data.write(to: temporaryURL, options: .atomic)
-        try FileManager.default.replaceItemAt(fileURL, withItemAt: temporaryURL)
+        try data.write(to: fileURL, options: .atomic)
     }
 
     /// Charge le snapshot s'il existe (nil sinon).

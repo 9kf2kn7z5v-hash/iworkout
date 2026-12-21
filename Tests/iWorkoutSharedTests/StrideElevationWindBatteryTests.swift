@@ -117,6 +117,28 @@ struct StrideAnalyzerTests {
         #expect(report.avgCadenceSpm == nil)
         #expect(report.trace.reliability == .none)
     }
+    @Test("Le nombre de pas mesuré prime sur la longueur moyenne du pas")
+    func measured_steps_take_priority() {
+        let input = StrideAnalyzer.Input(distanceMeters: 1000, activeDuration: 300,
+            cadenceSamples: [], stepLengthSamples: [], kilometerSplits: [], measuredSteps: 1200)
+        let report = StrideAnalyzer.compute(input)
+        #expect(report.totalSteps == 1200)
+        #expect(report.totalStrides == 600)
+        #expect(abs((report.avgStepLengthM ?? 0) - 1000.0 / 1200) < 0.0001)
+    }
+    @Test("Une poignée de mesures de cadence ne permet pas de déduire le total des pas")
+    func incomplete_cadence_coverage() {
+        let start = Date(timeIntervalSince1970: 1000)
+        let samples = [
+            MetricSample(timestamp: start, value: 160),
+            MetricSample(timestamp: start.addingTimeInterval(10), value: 160),
+            MetricSample(timestamp: start.addingTimeInterval(600), value: 160)
+        ]
+        let report = StrideAnalyzer.compute(.init(distanceMeters: 2000, activeDuration: 600,
+            cadenceSamples: samples, stepLengthSamples: [], kilometerSplits: []))
+        #expect(report.totalSteps == nil)
+        #expect(report.trace.coveredSeconds == 10)
+    }
 }
 
 @Suite("ElevationAnalyzer")
@@ -184,13 +206,47 @@ struct ElevationAnalyzerTests {
         let elevations = (0..<500).map { 40.0 + Double($0) * 0.1 }
         let report = ElevationAnalyzer.compute(points: points(elevations: elevations))
         #expect(!report.profile.isEmpty)
-        #expect(report.profile.count <= 201, "profil obtenu : \(report.profile.count) points")
+        #expect(report.profile.count <= 200, "profil obtenu : \(report.profile.count) points")
         #expect(abs(report.profile.first!.distanceAlongTrackM) < 0.01)
         let lastProfile = report.profile.last!
         let lastPoint = 499 * 100.0
         // Tolérance relative 0,2 % : la fabrique convertit degrés→mètres avec une
         // constante moyenne, le Haversine réel varie légèrement avec la latitude.
         #expect(abs(lastProfile.distanceAlongTrackM - lastPoint) < lastPoint * 0.002, "fin du profil : \(lastProfile.distanceAlongTrackM)")
+    }
+
+    @Test("Dénivelé : ne pas interpoler une altitude non mesurée")
+    func invalid_vertical_accuracy() {
+        let track = points(elevations: [0, 500, 10])
+        let bad = GPSSample(timestamp: track[1].timestamp, latitude: track[1].latitude, longitude: track[1].longitude, altitude: 500, horizontalAccuracy: 5, speedMs: 3, verticalAccuracy: -1)
+        let report = ElevationAnalyzer.compute(points: [track[0], bad, track[2]], hkAscendedMeters: 12)
+        #expect(report.positiveElevationM == 12)
+        #expect(report.positiveElevationAvailable == true)
+        #expect(report.negativeElevationAvailable == false)
+        #expect(report.maxElevationM == 10)
+        #expect(report.uphillDistanceM == 0)
+    }
+
+    @Test("Dénivelé : un trou GPS ne crée pas une montée fictive")
+    func altitude_gap_is_not_interpolated() {
+        let track = [
+            GPSSample(timestamp: Date(timeIntervalSince1970: 0), latitude: 48.85, longitude: 2, altitude: 0, horizontalAccuracy: 5, speedMs: 3),
+            GPSSample(timestamp: Date(timeIntervalSince1970: 120), latitude: 48.851, longitude: 2, altitude: 100, horizontalAccuracy: 5, speedMs: 3),
+            GPSSample(timestamp: Date(timeIntervalSince1970: 130), latitude: 48.852, longitude: 2, altitude: 110, horizontalAccuracy: 5, speedMs: 3)
+        ]
+        let report = ElevationAnalyzer.compute(points: track)
+        #expect(report.positiveElevationM == 10)
+        #expect(report.meanSlope == nil)
+        #expect(report.positiveElevationAvailable == true)
+    }
+
+    @Test("Dénivelé HealthKit seul : disponibilité distincte par sens")
+    func only_healthkit_elevation() {
+        let report = ElevationAnalyzer.compute(points: [], hkDescendedMeters: 25)
+        #expect(report.negativeElevationM == 25)
+        #expect(report.negativeElevationAvailable == true)
+        #expect(report.positiveElevationAvailable == false)
+        #expect(report.trace.reliability == .low)
     }
 
     @Test("Tracé vide → rapport à zéro, fiabilité nulle")
@@ -341,5 +397,23 @@ struct BatteryMathTests {
         #expect(report.deltaPercent == nil)
         #expect(report.consumptionPerHour == nil)
         #expect(report.startPercent == nil)
+    }
+}
+
+@Suite("IW fiabilité — météo historique")
+struct HistoricalWindTests {
+    @Test func archive_download_date_is_not_observation_date() {
+        let start = Date(timeIntervalSince1970: 1000)
+        let snapshot = WeatherSnapshot(observedAt: start, fetchedAt: start.addingTimeInterval(86400),
+            latitude: 48, longitude: 2, temperatureCelsius: 12, apparentTemperatureCelsius: 12,
+            windSpeedMs: 5, windFromDegrees: 0, conditionCode: "clear", symbolName: "sun.max", source: .openMeteoArchive)
+        let points = (0...3).map { index in
+            GPSSample(timestamp: start.addingTimeInterval(Double(index * 10)), latitude: 48 + Double(index) * 0.0001,
+                      longitude: 2, altitude: 0, horizontalAccuracy: 5, speedMs: 1)
+        }
+        let report = WindReportCalculator.compute(weather: [snapshot], gpsPoints: points)
+        #expect(report?.samples.first?.timestamp == start)
+        #expect(report?.samples.first?.runnerHeadingDegrees != nil)
+        #expect(abs((report?.samples.first?.alongMs ?? 0) + 5) < 0.01)
     }
 }

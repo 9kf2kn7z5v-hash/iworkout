@@ -250,7 +250,7 @@ struct LiveSessionView: View {
     private func heart_rate_string(_ value: Double?) -> String {
         var result = "--"
         if let value {
-            result = "\(Int(value.rounded()))"
+            result = "\(Formatters.number_string(value, decimals: 0))"
         }
         return result
     }
@@ -269,7 +269,7 @@ struct LiveSessionView: View {
     private func cadence_string(_ value: Double?) -> String {
         var result = "--"
         if let value {
-            result = "\(Int(value.rounded())) spm"
+            result = "\(Formatters.number_string(value, decimals: 0)) spm"
         }
         return result
     }
@@ -277,7 +277,7 @@ struct LiveSessionView: View {
     private func steps_string(_ value: Double?) -> String {
         var result = "--"
         if let value {
-            result = "\(Int(value.rounded()))"
+            result = "\(Formatters.number_string(value, decimals: 0))"
         }
         return result
     }
@@ -285,7 +285,7 @@ struct LiveSessionView: View {
     private func watts_string(_ value: Double?) -> String {
         var result = "--"
         if let value {
-            result = "\(Int(value.rounded())) W"
+            result = "\(Formatters.number_string(value, decimals: 0)) W"
         }
         return result
     }
@@ -293,7 +293,7 @@ struct LiveSessionView: View {
     private func temperature_string(_ value: Double?) -> String {
         var result = "--"
         if let value {
-            result = "\(Int(value.rounded()))°C"
+            result = "\(Formatters.number_string(value, decimals: 0))°C"
         }
         return result
     }
@@ -301,7 +301,7 @@ struct LiveSessionView: View {
     private func battery_string(_ value: Double?) -> String {
         var result = "--"
         if let value {
-            result = "\(Int(value.rounded())) %"
+            result = "\(Formatters.number_string(value, decimals: 0)) %"
         }
         return result
     }

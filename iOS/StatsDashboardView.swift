@@ -23,6 +23,11 @@ struct StatsDashboardView: View {
     /// Calculées hors du rendu initial (splits + TRIMP de toutes les séances).
     @State private var extendedStats: FleetExtendedStats?
 
+    private struct CalculationKey: Hashable {
+        let revision: Int
+        let settings: AppSettings
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -30,6 +35,11 @@ struct StatsDashboardView: View {
                 // progression, records, charge, puis indicateurs physiologiques.
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
                     period_picker
+                    if !model.statistics_catalog_loaded || model.statistics_catalog_failed {
+                        Text(model.statistics_catalog_failed ? "Santé indisponible : résultats partiels ou dernière lecture." : "Chargement de l’historique Santé…")
+                            .font(IWTheme.label())
+                            .foregroundStyle(IWTheme.textSecondary)
+                    }
                     summary_card
                     distance_duration_cards
                     trend_card
@@ -42,8 +52,9 @@ struct StatsDashboardView: View {
             }
             .screen_background()
             .navigationTitle("Statistiques")
-            .task(id: model.sessions.count) {
-                compute_extended_stats()
+            .task { await model.refresh_statistics_catalog() }
+            .task(id: CalculationKey(revision: model.statistics_revision, settings: model.settings)) {
+                await compute_extended_stats()
             }
         }
     }
@@ -60,13 +71,15 @@ struct StatsDashboardView: View {
         .pickerStyle(.segmented)
     }
 
-    private func compute_extended_stats() {
-        let computed = FleetExtendedStatsCalculator.compute(
-            sessions: model.sessions,
-            settings: model.settings,
-            now: Date()
-        )
-        extendedStats = computed
+    private func compute_extended_stats() async {
+        let sessions = model.statistics_sessions
+        let settings = model.settings
+        let now = Date()
+        let task = Task.detached(priority: .userInitiated) {
+            FleetExtendedStatsCalculator.compute(sessions: sessions, settings: settings, now: now)
+        }
+        let computed = await task.value
+        if !Task.isCancelled { extendedStats = computed }
     }
 
     // MARK: - Filtre de période
@@ -87,11 +100,11 @@ struct StatsDashboardView: View {
 
     private var period_sessions: [RunningSession] {
         guard let start = period_start else {
-            return model.sessions
+            return model.statistics_sessions.filter { $0.startDate <= Date() }
         }
         var result: [RunningSession] = []
-        for session in model.sessions {
-            if session.startDate >= start {
+        for session in model.statistics_sessions {
+            if session.startDate >= start && session.startDate <= Date() {
                 result.append(session)
             }
         }
@@ -447,7 +460,7 @@ struct StatsDashboardView: View {
                     }
                 }
                 if !stats.bestStandardTimes.isEmpty {
-                    Text("Temps standards interpolés sur la distance système : non homologués.")
+                    Text("Temps standards interpolés (courses détaillées) sur la distance système : non homologués.")
                         .font(IWTheme.label())
                         .foregroundStyle(IWTheme.textSecondary)
                 }

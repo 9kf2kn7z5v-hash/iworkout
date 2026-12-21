@@ -25,6 +25,30 @@ struct SessionRecordsTests {
         }
     }
 
+    @Test("Record glissant : une portion rapide après le départ doit gagner")
+    func fastest_contiguous_interval() {
+        let start = Date(timeIntervalSince1970: 0)
+        let samples = [(0.0, 0.0), (200, 400), (300, 900), (400, 1400), (600, 1800)].map {
+            MetricSample(timestamp: start.addingTimeInterval($0.0), value: $0.1)
+        }
+        let time = SessionRecords.fastest_time(distanceSamples: samples, distanceMeters: 1000)
+        #expect(time == 200)
+        #expect(SessionRecords.standard_times(distanceSamples: samples, totalDistanceMeters: 1800).first(where: { $0.distanceMeters == 1000 })?.seconds == 200)
+    }
+
+    @Test("Un arrêt intérieur compte, le premier passage d'une borne termine l'effort")
+    func elapsed_records_with_plateaus() {
+        let start = Date(timeIntervalSince1970: 0)
+        let samples = [(0.0, 0.0), (100, 500), (160, 500), (260, 1000), (300, 1000)].map {
+            MetricSample(timestamp: start.addingTimeInterval($0.0), value: $0.1)
+        }
+        #expect(SessionRecords.fastest_time(distanceSamples: samples, distanceMeters: 1000) == 260)
+        #expect(SessionRecords.fastest_time(distanceSamples: samples, distanceMeters: 500) == 100)
+        #expect(SessionRecords.seconds_to_reach(samples, targetMeters: 1000) == 260)
+        #expect(SessionRecords.fastest_time(distanceSamples: Array(samples.reversed()), distanceMeters: 1000) == 260)
+        #expect(SessionRecords.fastest_time(distanceSamples: samples, distanceMeters: 1001) == nil)
+    }
+
     @Test("Meilleur / pire kilomètre et écart")
     func best_worst_kilometer() {
         // Km 1 : 200 s/km ; km 2 : 220 s/km ; km 3 : 200 s/km.

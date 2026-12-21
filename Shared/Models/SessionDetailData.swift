@@ -273,7 +273,7 @@ public enum SessionDetailPresenter {
         weather: WeatherSnapshot?,
         weatherOrigin: SessionWeatherOrigin?
     ) -> SessionDetailFacts {
-        let endDate = workout.startDate.addingTimeInterval(workout.duration)
+        let endDate = workout.endDate
         var routePoints: [GPSSample] = workout.routePoints
         if let enrichmentRoute = enrichment?.routePoints, enrichmentRoute.count >= 2 {
             routePoints = enrichmentRoute
@@ -304,7 +304,9 @@ public enum SessionDetailPresenter {
             zoneSeconds = ZoneCalculator.accumulate_zone_seconds(
                 heart_rate_samples: heartRateSamples,
                 zones: zones,
-                end: endDate
+                end: endDate,
+                start: workout.startDate,
+                pauses: workout.pauseIntervals ?? []
             )
         }
         // VO2max : mesure Santé datée (enrichissement) en priorité ; sinon valeur
@@ -314,7 +316,11 @@ public enum SessionDetailPresenter {
         if let enrichmentVO2 = enrichment?.vo2max {
             vo2max = enrichmentVO2
         } else if let baseVO2 = workout.vo2maxMlPerKgMin {
-            vo2maxUndated = baseVO2
+            if let date = workout.vo2maxSampleDate {
+                vo2max = VO2maxInfo(valueMlPerKgMin: baseVO2, sampleDate: date, source: "healthkit")
+            } else {
+                vo2maxUndated = baseVO2
+            }
         }
         // Vitesses dérivées distance/temps (calcul documenté, jamais une mesure).
         var avgSpeed: Double?
@@ -340,8 +346,8 @@ public enum SessionDetailPresenter {
             activityTypeName: workout.activityTypeName,
             startDate: workout.startDate,
             isInterrupted: false,
-            totalDuration: workout.duration,
-            activeDuration: nil,
+            totalDuration: workout.elapsedDuration,
+            activeDuration: workout.recordedEndDate != nil ? workout.duration : nil,
             distanceMeters: workout.distanceMeters,
             avgPaceSecPerKm: workout.avgPaceSecPerKm,
             activeEnergyKcal: workout.activeEnergyKcal,
@@ -402,8 +408,8 @@ public enum SessionDetailPresenter {
         }
         let input = SplitCalculator.Input(
             startDate: workout.startDate,
-            endDate: workout.startDate.addingTimeInterval(workout.duration),
-            pauses: [],
+            endDate: workout.endDate,
+            pauses: workout.pauseIntervals ?? [],
             distanceSamples: TrackSeries.cumulative_distance_samples(from: routePoints),
             stepCountSamples: [],
             heartRateSamples: heartRateSamples,

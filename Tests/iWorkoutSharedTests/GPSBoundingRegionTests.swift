@@ -58,4 +58,12 @@ struct GPSBoundingRegionTests {
             #expect(region.span.longitudeDelta >= 0.005)
         }
     }
+    @Test("Passage du méridien ±180° : cadrage local et non mondial")
+    func antimeridian() {
+        let a = GPSSample(timestamp: Date(timeIntervalSince1970: 0), latitude: 0, longitude: 179.99, altitude: 0, horizontalAccuracy: 5, speedMs: 3)
+        let b = GPSSample(timestamp: Date(timeIntervalSince1970: 60), latitude: 0.01, longitude: -179.99, altitude: 0, horizontalAccuracy: 5, speedMs: 3)
+        let region = GPSMath.bounding_region(points: [a, b])
+        #expect(abs(abs(region?.center.longitude ?? 0) - 180) < 0.001)
+        #expect(abs((region?.span.longitudeDelta ?? 0) - 0.025) < 0.001)
+    }
 }

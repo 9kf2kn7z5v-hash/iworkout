@@ -137,7 +137,7 @@ struct HomeView: View {
             let day = calendar.date(byAdding: .day, value: offset - 6, to: today) ?? today
             let nextDay = calendar.date(byAdding: .day, value: 1, to: day) ?? day
             var meters = 0.0
-            for session in model.sessions {
+            for session in model.statistics_sessions {
                 if session.startDate >= day && session.startDate < nextDay {
                     meters += session.distanceMeters
                 }
@@ -168,8 +168,8 @@ struct HomeView: View {
 
     private var week_session_count: Int {
         var count = 0
-        for session in model.sessions {
-            if session.startDate >= week_start {
+        for session in model.statistics_sessions {
+            if session.startDate >= week_start && session.startDate <= Date() {
                 count += 1
             }
         }
@@ -178,8 +178,8 @@ struct HomeView: View {
 
     private var week_active_seconds: TimeInterval {
         var total: TimeInterval = 0
-        for session in model.sessions {
-            if session.startDate >= week_start {
+        for session in model.statistics_sessions {
+            if session.startDate >= week_start && session.startDate <= Date() {
                 total += session.activeDuration
             }
         }
@@ -383,8 +383,8 @@ struct HomeView: View {
 
     private func total_meters(since: Date) -> Double {
         var total = 0.0
-        for session in model.sessions {
-            if session.startDate >= since {
+        for session in model.statistics_sessions {
+            if session.startDate >= since && session.startDate <= Date() {
                 total += session.distanceMeters
             }
         }
@@ -393,8 +393,8 @@ struct HomeView: View {
 
     private func session_count(since: Date) -> Int {
         var count = 0
-        for session in model.sessions {
-            if session.startDate >= since {
+        for session in model.statistics_sessions {
+            if session.startDate >= since && session.startDate <= Date() {
                 count += 1
             }
         }

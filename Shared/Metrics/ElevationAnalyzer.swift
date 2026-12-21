@@ -10,10 +10,11 @@ import Foundation
 ///   « montée » (+2 %) et « descente » (−2 %) sont documentés ci-dessous.
 public enum ElevationAnalyzer {
 
-    /// v2 (IW-UI-01-C02) : priorité aux métadonnées HealthKit de l'activité
+    /// v4 : filtre commun aux splits et rupture après 60 s sans mesure.
+    /// v3 : précision verticale et découpage des portions valides. v2 (IW-UI-01-C02) : priorité aux métadonnées HealthKit de l'activité
     /// (HKMetadataKeyElevationAscended / Descended) pour le dénivelé ; le calcul
     /// GPS n'est plus qu'un repli documenté. Jamais l'inverse.
-    public static let formulaVersion = 2
+    public static let formulaVersion = 4
 
     /// Deadband anti-bruit en mètres (même valeur que les splits, cohérence).
     public static let deadbandMeters = 2.0
@@ -21,6 +22,78 @@ public enum ElevationAnalyzer {
     public static let uphillSlopeThreshold = 0.02
     /// Seuil de pente (fraction) en dessous duquel un tronçon est « en descente ».
     public static let downhillSlopeThreshold = -0.02
+
+    /// Ne pas estimer une variation d'altitude à travers un long trou GPS.
+    public static let maxGapSeconds: TimeInterval = 60
+
+    /// Une variation retenue par le filtre global, répartissable dans le temps.
+    /// Les intervalles sont contigus dans chaque portion de GPS valide.
+    struct ElevationSegment {
+        let start: Date
+        let end: Date
+        let delta: Double
+    }
+
+    /// Filtre unique partagé par le rapport et les splits. Seuil appliqué une fois
+    /// au tracé entier, jamais réinitialisé aux frontières artificielles des splits.
+    /// Une variation retenue est répartie linéairement entre ses deux références.
+    static func gps_segments(_ points: [GPSSample]) -> [ElevationSegment] {
+        var segments: [ElevationSegment] = []
+        var anchor: GPSSample?
+        var previous: GPSSample?
+
+        func finish_portion() {
+            if let anchor, let previous, previous.timestamp > anchor.timestamp {
+                segments.append(ElevationSegment(start: anchor.timestamp, end: previous.timestamp, delta: 0))
+            }
+            anchor = nil
+            previous = nil
+        }
+
+        for point in points {
+            guard point.hasValidAltitude else {
+                finish_portion()
+                continue
+            }
+            if let previous, point.timestamp.timeIntervalSince(previous.timestamp) > maxGapSeconds {
+                finish_portion()
+            }
+            if let reference = anchor {
+                let delta = point.altitude - reference.altitude
+                if delta.isFinite, abs(delta) > deadbandMeters {
+                    segments.append(ElevationSegment(start: reference.timestamp, end: point.timestamp, delta: delta))
+                    anchor = point
+                }
+            } else {
+                anchor = point
+            }
+            previous = point
+        }
+        finish_portion()
+        return segments
+    }
+
+    /// Intégration de l'estimation GPS sur une fenêtre temporelle. La somme
+    /// de fenêtres adjacentes est égale à la même estimation sur leur union.
+    /// nil signifie aucune portion mesurée, 0 signifie une portion sans variation retenue.
+    static func totals(_ segments: [ElevationSegment], from: Date, to: Date) -> (gain: Double, loss: Double)? {
+        var gain = 0.0
+        var loss = 0.0
+        var covered = false
+        for segment in segments {
+            if segment.end <= from { continue }
+            if segment.start >= to { break }
+            let overlap = min(to, segment.end).timeIntervalSince(max(from, segment.start))
+            let duration = segment.end.timeIntervalSince(segment.start)
+            if overlap > 0, duration > 0 {
+                covered = true
+                let delta = segment.delta * (overlap / duration)
+                gain += max(0, delta)
+                loss += max(0, -delta)
+            }
+        }
+        return covered ? (gain, loss) : nil
+    }
 
     /// Point du profil altimétrique (distance cumulée sur le tracé, altitude).
     public struct ProfilePoint: Codable, Hashable, Sendable {
@@ -41,6 +114,8 @@ public enum ElevationAnalyzer {
         public let endElevationM: Double?
         public let positiveElevationM: Double
         public let negativeElevationM: Double
+        public let positiveElevationAvailable: Bool?
+        public let negativeElevationAvailable: Bool?
         /// Provenance du dénivelé positif/négatif : HealthKit (métadonnées de
         /// l'activité) ou CoreLocation (calcul GPS, repli documenté).
         public let elevationSource: MetricSource
@@ -76,7 +151,9 @@ public enum ElevationAnalyzer {
             downhillDistanceM: Double,
             flatDistanceM: Double,
             profile: [ProfilePoint],
-            trace: MetricTrace
+            trace: MetricTrace,
+            positiveElevationAvailable: Bool? = nil,
+            negativeElevationAvailable: Bool? = nil
         ) {
             self.minElevationM = minElevationM
             self.maxElevationM = maxElevationM
@@ -84,6 +161,8 @@ public enum ElevationAnalyzer {
             self.endElevationM = endElevationM
             self.positiveElevationM = positiveElevationM
             self.negativeElevationM = negativeElevationM
+            self.positiveElevationAvailable = positiveElevationAvailable
+            self.negativeElevationAvailable = negativeElevationAvailable
             self.elevationSource = elevationSource
             self.netElevationM = netElevationM
             self.meanSlope = meanSlope
@@ -103,10 +182,14 @@ public enum ElevationAnalyzer {
     /// tel quel (source plus fiable) ; le calcul GPS n'est alors plus qu'un repli.
     /// Le profil, les altitudes min/max et les pentes restent toujours issues du tracé.
     public static func compute(
-        points: [GPSSample],
+        points rawPoints: [GPSSample],
         hkAscendedMeters: Double? = nil,
         hkDescendedMeters: Double? = nil
     ) -> Report {
+        let points = TrackSeries.normalized_points(rawPoints)
+        let validAltitudes = points.filter(\.hasValidAltitude).map(\.altitude)
+        let segments = gps_segments(points)
+        let hasValidPair = !segments.isEmpty
         var minElevation: Double?
         var maxElevation: Double?
         var startElevation: Double?
@@ -122,12 +205,11 @@ public enum ElevationAnalyzer {
         var flatDistance = 0.0
         var profile: [ProfilePoint] = []
         if points.count >= 2 {
-            let altitudes = points.map(\.altitude)
-            minElevation = altitudes.min()
-            maxElevation = altitudes.max()
-            startElevation = points.first!.altitude
-            endElevation = points.last!.altitude
-            net = endElevation! - startElevation!
+            minElevation = validAltitudes.min()
+            maxElevation = validAltitudes.max()
+            if let first = points.first, first.hasValidAltitude { startElevation = first.altitude }
+            if let last = points.last, last.hasValidAltitude { endElevation = last.altitude }
+            if let startElevation, let endElevation { net = endElevation - startElevation }
             // Distance horizontale cumulée (Haversine entre points consécutifs).
             var cumulative: [Double] = [0]
             for index in 1..<points.count {
@@ -142,22 +224,16 @@ public enum ElevationAnalyzer {
                 cumulative.append(cumulative.last! + segment)
             }
             let totalHorizontal = cumulative.last!
-            // Dénivelé avec deadband à référence glissante.
-            var reference = points.first!.altitude
-            for index in 1..<points.count {
-                let altitude = points[index].altitude
-                if altitude > reference + Self.deadbandMeters {
-                    positive += altitude - reference
-                    reference = altitude
-                } else if altitude < reference - Self.deadbandMeters {
-                    negative += reference - altitude
-                    reference = altitude
-                }
+            // Le même filtre global alimente les cumuls de séance et les splits.
+            for segment in segments {
+                positive += max(0, segment.delta)
+                negative += max(0, -segment.delta)
             }
             // Pentes par tronçon + distances catégorisées.
             for index in 1..<points.count {
                 let horizontalDelta = cumulative[index] - cumulative[index - 1]
-                if horizontalDelta > 1 {
+                if horizontalDelta > 1, points[index].hasValidAltitude, points[index - 1].hasValidAltitude,
+                   points[index].timestamp.timeIntervalSince(points[index - 1].timestamp) <= maxGapSeconds {
                     let slope = (points[index].altitude - points[index - 1].altitude) / horizontalDelta
                     if slope > Self.uphillSlopeThreshold {
                         uphillDistance += horizontalDelta
@@ -174,35 +250,47 @@ public enum ElevationAnalyzer {
                     }
                 }
             }
-            if totalHorizontal > 0, let net {
+            if totalHorizontal > 0, validAltitudes.count == points.count,
+               !zip(points, points.dropFirst()).contains(where: { $0.1.timestamp.timeIntervalSince($0.0.timestamp) > maxGapSeconds }), let net {
                 meanSlope = net / totalHorizontal
             }
-            profile = downsampled_profile(points: points, cumulative: cumulative, targetCount: 200)
+            let validProfile = points.indices.compactMap { index -> ProfilePoint? in
+                guard points[index].hasValidAltitude else { return nil }
+                return ProfilePoint(distanceAlongTrackM: cumulative[index], elevationM: points[index].altitude)
+            }
+            profile = downsampled_profile(validProfile, targetCount: 200)
         }
         // Priorité aux métadonnées HealthKit : un dénivelé déclaré par la source
         /// n'est JAMAIS remplacé par l'estimation GPS (moins fiable).
-        var elevationSource: MetricSource = .coreLocation
-        var limitations = "Altitude GPS : précision verticale typique 5-15 m, deadband \(Int(Self.deadbandMeters)) m appliqué."
-        if hkAscendedMeters != nil || hkDescendedMeters != nil {
-            if let hkAscendedMeters {
-                positive = hkAscendedMeters
+        let ascended = hkAscendedMeters.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        let descended = hkDescendedMeters.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        var elevationSource: MetricSource = hasValidPair ? .coreLocation : .unavailable
+        var limitations = "Altitude GPS : estimation, deadband \(Int(Self.deadbandMeters)) m. Les tronçons sans altitude valide ou avec un trou GPS de plus de 60 s ne sont pas classés."
+        if let ascended { positive = ascended }
+        if let descended { negative = descended }
+        if ascended != nil || descended != nil {
+            if ascended != nil && descended != nil {
+                elevationSource = .healthKit
+                limitations = "Dénivelé HealthKit ; profil, altitudes et pentes depuis les mesures GPS valides."
+            } else {
+                elevationSource = .calculated
+                limitations = "Dénivelé mixte : métadonnée HealthKit disponible, autre sens estimé uniquement si le GPS est valide."
             }
-            if let hkDescendedMeters {
-                negative = hkDescendedMeters
-            }
-            elevationSource = .healthKit
-            limitations = "Dénivelé HealthKit (métadonnées de l'activité) ; profil, altitudes et pentes depuis le tracé GPS."
         }
         let reliability: MetricReliability
-        if points.count >= 2 {
+        if ascended != nil && descended != nil {
+            reliability = .high
+        } else if hasValidPair {
             reliability = .medium
+        } else if ascended != nil || descended != nil {
+            reliability = .low
         } else {
             reliability = .none
         }
         let trace = MetricTrace(
             source: elevationSource,
             reliability: reliability,
-            sampleCount: points.count,
+            sampleCount: validAltitudes.count,
             coveredSeconds: nil,
             formulaVersion: Self.formulaVersion,
             limitations: limitations
@@ -223,33 +311,18 @@ public enum ElevationAnalyzer {
             downhillDistanceM: downhillDistance,
             flatDistanceM: flatDistance,
             profile: profile,
-            trace: trace
+            trace: trace,
+            positiveElevationAvailable: ascended != nil || hasValidPair,
+            negativeElevationAvailable: descended != nil || hasValidPair
         )
     }
 
     /// Décimation du profil pour l'affichage (au plus `targetCount` points),
     /// sans altérer les données brutes conservées dans la séance.
-    private static func downsampled_profile(points: [GPSSample], cumulative: [Double], targetCount: Int) -> [ProfilePoint] {
-        var result: [ProfilePoint] = []
-        let count = points.count
-        if count <= targetCount {
-            for index in 0..<count {
-                let point = ProfilePoint(distanceAlongTrackM: cumulative[index], elevationM: points[index].altitude)
-                result.append(point)
-            }
-        } else {
-            let step = Double(count) / Double(targetCount)
-            var i = 0
-            while i < targetCount {
-                let index = Int(Double(i) * step)
-                let point = ProfilePoint(distanceAlongTrackM: cumulative[index], elevationM: points[index].altitude)
-                result.append(point)
-                i += 1
-            }
-            // Garantit que le dernier point du tracé est présent.
-            let last = ProfilePoint(distanceAlongTrackM: cumulative[count - 1], elevationM: points[count - 1].altitude)
-            result.append(last)
+    private static func downsampled_profile(_ points: [ProfilePoint], targetCount: Int) -> [ProfilePoint] {
+        guard targetCount > 1, points.count > targetCount else { return points }
+        return (0..<targetCount).map { index in
+            points[Int(Double(index) * Double(points.count - 1) / Double(targetCount - 1))]
         }
-        return result
     }
 }

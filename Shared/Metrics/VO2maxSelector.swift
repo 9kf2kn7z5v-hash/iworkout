@@ -30,7 +30,7 @@ public enum VO2maxSelector {
         var bestDelta: TimeInterval?
         for sample in samples {
             let delta = abs(sample.date.timeIntervalSince(reference))
-            if delta <= windowSeconds {
+            if sample.valueMlPerKgMin.isFinite, sample.valueMlPerKgMin > 0, delta <= windowSeconds {
                 var shouldReplace = true
                 if let currentBest = bestDelta {
                     shouldReplace = delta < currentBest

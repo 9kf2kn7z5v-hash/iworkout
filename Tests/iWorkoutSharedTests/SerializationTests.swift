@@ -88,4 +88,14 @@ struct SerializationTests {
         let decoded = try JSONDecoder().decode(WeatherSnapshot.self, from: data)
         #expect(decoded.travelDirectionDegrees == 70)
     }
+    @Test("La provenance du compteur de pas est sauvegardée et décodée")
+    func step_count_provenance_roundtrip() throws {
+        var session = make_session()
+        session.stepCountSource = .healthKit
+        session.totalSteps = 1200
+        let encoded = try JSONEncoder().encode(session)
+        let decoded = try JSONDecoder().decode(RunningSession.self, from: encoded)
+        #expect(decoded.stepCountSource == .healthKit)
+        #expect(decoded.totalSteps == 1200)
+    }
 }

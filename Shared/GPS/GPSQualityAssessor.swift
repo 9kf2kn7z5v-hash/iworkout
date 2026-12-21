@@ -14,15 +14,15 @@ public enum GPSQualityAssessor {
         let mean = RunningMath.mean(accuracies)
         let median = RunningMath.median(accuracies)
         let worst = accuracies.max()
-        let longestGap = gaps.max()
+        let longestGap = validGaps.max()
 
         let report = GPSQualityReport(
-            validPointCount: points.count,
+            validPointCount: valid.count,
             rejectedPointCount: rejectedCount,
             meanAccuracy: mean,
             medianAccuracy: median,
             worstAccuracy: worst,
-            interruptionCount: gaps.count,
+            interruptionCount: validGaps.count,
             longestGapSeconds: longestGap,
             level: level(medianAccuracy: median, longestGap: longestGap)
         )

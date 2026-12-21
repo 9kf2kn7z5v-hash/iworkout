@@ -9,19 +9,20 @@ import Foundation
 ///   active exclut l'overlap avec les pauses.
 /// - L'allure utilise le temps actif ; la vitesse aussi. Le temps écoulé est conservé à part.
 /// - Les métriques instantanées (FC, cadence, puissance) sont moyennées sur les échantillons
-///   dont l'horodatage tombe dans l'intervalle du segment.
-/// - Le dénivelé par segment applique un deadband de 2 m au bruit altimétrique GPS.
+///   valides dont l'horodatage tombe dans l'intervalle actif du segment.
+/// - Le dénivelé GPS utilise le filtre global (deadband de 2 m), puis est
+///   réparti par recouvrement temporel des variations retenues.
 public enum SplitCalculator {
 
     /// Version de la formule (conservée dans chaque rapport pour traçabilité).
-    public static let formulaVersion = 1
+    public static let formulaVersion = 3
 
     /// Densité minimale d'échantillons de distance pour autoriser les splits de 100 m
     /// (un échantillon tous les ~50 m ou moins).
     public static let minSamplesPerKmForHundredMeters = 20.0
 
     /// Deadband altimétrique en mètres : les variations inférieures sont considérées comme du bruit.
-    public static let elevationDeadbandMeters = 2.0
+    public static let elevationDeadbandMeters = ElevationAnalyzer.deadbandMeters
 
     /// Durée maximale entre deux échantillons pour qu'un point de franchissement soit « fiable ».
     public static let maxBoundaryGapSeconds: TimeInterval = 30
@@ -99,6 +100,7 @@ public enum SplitCalculator {
     public static func compute_active_block_splits(_ input: Input) -> [SessionSplit] {
         var result: [SessionSplit] = []
         let blocks = active_intervals(start: input.startDate, end: input.endDate, pauses: input.pauses)
+        let elevationSegments = ElevationAnalyzer.gps_segments(TrackSeries.normalized_points(input.gpsPoints))
         for (index, block) in blocks.enumerated() {
             if block.1.timeIntervalSince(block.0) <= 0 {
                 continue
@@ -110,7 +112,8 @@ public enum SplitCalculator {
                 endWall: block.1,
                 distanceStartM: nil,
                 distanceEndM: nil,
-                input: input
+                input: input,
+                elevationSegments: elevationSegments
             )
             if let split {
                 result.append(split)
@@ -124,20 +127,17 @@ public enum SplitCalculator {
     private static func compute_fixed_splits(_ input: Input, stepMeters: Double) -> [SessionSplit] {
         var result: [SessionSplit] = []
         let series = sanitized_distance_series(input.distanceSamples)
-        if series.count < 2 || input.totalDistanceMeters < stepMeters / 2 {
-            return result
-        }
+        guard series.count >= 2, series.first?.value == 0,
+              let total = series.last?.value, total.isFinite,
+              total >= stepMeters / 2, total / stepMeters <= 100_000 else { return result }
+        let elevationSegments = ElevationAnalyzer.gps_segments(TrackSeries.normalized_points(input.gpsPoints))
         let kind = kind_for_step(stepMeters)
-        // Défense en profondeur : si la série effective dépasse la distance déclarée
-        /// (condensés, tracé plus long), les seuils suivent la série — jamais l'inverse.
-        var total = input.totalDistanceMeters
-        if let seriesEnd = series.last?.value, seriesEnd > total {
-            total = seriesEnd
-        }
+        // Seule la distance effectivement couverte par la série est découpée.
+        // Une statistique totale plus élevée ne justifie pas une fraction inventée.
         // Instants de franchissement des seuils complets (stepMeters, 2×stepMeters, …).
         var crossings: [(distance: Double, date: Date, gapSeconds: TimeInterval)] = []
         var threshold = stepMeters
-        while threshold < total {
+        while threshold <= total {
             if let crossing = crossing_info(series, threshold: threshold) {
                 crossings.append(crossing)
             }
@@ -157,7 +157,8 @@ public enum SplitCalculator {
                 boundaryGapSeconds: crossing.gapSeconds,
                 distanceStartM: previousDistance,
                 distanceEndM: crossing.distance,
-                input: input
+                input: input,
+                elevationSegments: elevationSegments
             )
             if let split {
                 result.append(split)
@@ -178,7 +179,8 @@ public enum SplitCalculator {
                 boundaryGapSeconds: finalGap,
                 distanceStartM: previousDistance,
                 distanceEndM: total,
-                input: input
+                input: input,
+                elevationSegments: elevationSegments
             )
             if let split {
                 result.append(split)
@@ -202,42 +204,28 @@ public enum SplitCalculator {
     /// Série de distance non décroissante : les recules sont ignorées, les plateaux
     /// (ex. pause) conservent leurs bornes temporelles pour une interpolation fidèle.
     private static func sanitized_distance_series(_ samples: [MetricSample]) -> [MetricSample] {
-        var result: [MetricSample] = []
-        for sample in samples {
-            if let last = result.last {
-                if sample.value > last.value {
-                    result.append(sample)
-                } else if sample.value == last.value && sample.timestamp > last.timestamp {
-                    // Plateau : la borne temporelle suivante est conservée (distance constante).
-                    result.append(sample)
-                }
-            } else {
-                result.append(sample)
-            }
-        }
-        return result
+        SessionRecords.normalized_distance_series(samples)
     }
 
     /// Instant interpolé auquel la distance cumulée franchit `threshold`,
     /// avec l'écart temporel entre les deux échantillons encadrants (qualité de l'interpolation).
     private static func crossing_info(_ series: [MetricSample], threshold: Double) -> (distance: Double, date: Date, gapSeconds: TimeInterval)? {
-        var result: (distance: Double, date: Date, gapSeconds: TimeInterval)?
-        let count = series.count
-        if count >= 2 {
-            var i = 0
-            while i + 1 < count {
-                let lower = series[i]
-                let upper = series[i + 1]
-                if lower.value < threshold && upper.value >= threshold {
-                    let date = interpolate_date(lower: lower, upper: upper, at: threshold)
-                    let gap = upper.timestamp.timeIntervalSince(lower.timestamp)
-                    result = (threshold, date, gap)
-                    break
-                }
-                i += 1
+        guard series.count >= 2, let first = series.first, let last = series.last,
+              threshold > first.value, threshold <= last.value else { return nil }
+        var lower = 1
+        var upper = series.count - 1
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if series[middle].value < threshold {
+                lower = middle + 1
+            } else {
+                upper = middle
             }
         }
-        return result
+        let left = series[lower - 1]
+        let right = series[lower]
+        let date = interpolate_date(lower: left, upper: right, at: threshold)
+        return (threshold, date, right.timestamp.timeIntervalSince(left.timestamp))
     }
 
     /// Interpolation linéaire de l'instant où la valeur cumulée atteint `at`.
@@ -282,7 +270,8 @@ public enum SplitCalculator {
         boundaryGapSeconds: TimeInterval,
         distanceStartM: Double,
         distanceEndM: Double,
-        input: Input
+        input: Input,
+        elevationSegments: [ElevationAnalyzer.ElevationSegment]
     ) -> SessionSplit? {
         var result: SessionSplit?
         let elapsed = max(0, endWall.timeIntervalSince(startWall))
@@ -291,15 +280,15 @@ public enum SplitCalculator {
         if distance > 0 && elapsed > 0 {
             let pace = RunningMath.pace_sec_per_km(active_seconds: active, distance_meters: distance)
             let speed = RunningMath.speed_kmh(distance_meters: distance, seconds: active)
-            let hr = average_in_range(input.heartRateSamples, from: startWall, to: endWall)
-            let cadence = average_in_range(input.cadenceSamples, from: startWall, to: endWall)
-            let power = average_in_range(input.powerSamples, from: startWall, to: endWall)
+            let hr = average_in_range(input.heartRateSamples, from: startWall, to: endWall, pauses: input.pauses)
+            let cadence = average_in_range(input.cadenceSamples, from: startWall, to: endWall, pauses: input.pauses)
+            let power = average_in_range(input.powerSamples, from: startWall, to: endWall, pauses: input.pauses)
             let steps = interpolated_steps(from: startWall, to: endWall, input: input)
             var stepLength: Double?
             if let steps, steps > 0 {
                 stepLength = distance / steps
             }
-            let elevation = elevation_in_range(from: startWall, to: endWall, points: input.gpsPoints)
+            let elevation = ElevationAnalyzer.totals(elevationSegments, from: startWall, to: endWall)
             let reliability = reliability(boundaryGapSeconds: boundaryGapSeconds, heartRateCoverage: hr.coverage)
             let trace = MetricTrace(
                 source: .calculated,
@@ -345,7 +334,8 @@ public enum SplitCalculator {
         endWall: Date,
         distanceStartM: Double?,
         distanceEndM: Double?,
-        input: Input
+        input: Input,
+        elevationSegments: [ElevationAnalyzer.ElevationSegment]
     ) -> SessionSplit? {
         var result: SessionSplit?
         let series = sanitized_distance_series(input.distanceSamples)
@@ -362,15 +352,15 @@ public enum SplitCalculator {
         if elapsed > 0 && distance > 0 {
             let pace = RunningMath.pace_sec_per_km(active_seconds: active, distance_meters: distance)
             let speed = RunningMath.speed_kmh(distance_meters: distance, seconds: active)
-            let hr = average_in_range(input.heartRateSamples, from: startWall, to: endWall)
-            let cadence = average_in_range(input.cadenceSamples, from: startWall, to: endWall)
-            let power = average_in_range(input.powerSamples, from: startWall, to: endWall)
+            let hr = average_in_range(input.heartRateSamples, from: startWall, to: endWall, pauses: input.pauses)
+            let cadence = average_in_range(input.cadenceSamples, from: startWall, to: endWall, pauses: input.pauses)
+            let power = average_in_range(input.powerSamples, from: startWall, to: endWall, pauses: input.pauses)
             let steps = interpolated_steps(from: startWall, to: endWall, input: input)
             var stepLength: Double?
             if let steps, steps > 0 {
                 stepLength = distance / steps
             }
-            let elevation = elevation_in_range(from: startWall, to: endWall, points: input.gpsPoints)
+            let elevation = ElevationAnalyzer.totals(elevationSegments, from: startWall, to: endWall)
             let trace = MetricTrace(
                 source: .calculated,
                 reliability: .medium,
@@ -408,7 +398,7 @@ public enum SplitCalculator {
 
     // MARK: - Agrégats sur intervalle temporel
 
-    /// Moyenne / min / max / couverture d'une série sur [from, to[.
+    /// Moyenne / min / max / couverture d'une série sur [from, to[, hors pauses.
     private struct RangeStats {
         let value: Double?
         let minValue: Double?
@@ -418,55 +408,26 @@ public enum SplitCalculator {
         let coverage: Double
     }
 
-    private static func average_in_range(_ samples: [MetricSample], from: Date, to: Date) -> RangeStats {
-        var sum = 0.0
-        var count = 0
-        var minValue: Double?
-        var maxValue: Double?
-        var firstTimestamp: Date?
-        var lastTimestamp: Date?
-        for sample in samples {
-            if sample.timestamp >= from && sample.timestamp < to {
-                sum += sample.value
-                count += 1
-                if let currentMin = minValue {
-                    if sample.value < currentMin {
-                        minValue = sample.value
-                    }
-                } else {
-                    minValue = sample.value
-                }
-                if let currentMax = maxValue {
-                    if sample.value > currentMax {
-                        maxValue = sample.value
-                    }
-                } else {
-                    maxValue = sample.value
-                }
-                if firstTimestamp == nil {
-                    firstTimestamp = sample.timestamp
-                }
-                lastTimestamp = sample.timestamp
-            }
+    private static func average_in_range(_ samples: [MetricSample], from: Date, to: Date, pauses: [PauseInterval]) -> RangeStats {
+        let window = samples.filter { $0.timestamp >= from && $0.timestamp < to }
+        let relevant = window.filter { sample in
+            sample.value.isFinite && sample.value >= 0
+                && !pauses.contains { $0.start <= sample.timestamp && sample.timestamp < $0.end }
         }
-        var coverage = 0.0
-        let interval = max(0, to.timeIntervalSince(from))
-        if interval > 0, count >= 2, let firstTimestamp, let lastTimestamp {
-            let covered = lastTimestamp.timeIntervalSince(firstTimestamp)
-            coverage = min(1, covered / interval)
-        }
-        var mean: Double?
-        if count > 0 {
-            mean = sum / Double(count)
-        }
-        return RangeStats(value: mean, minValue: minValue, maxValue: maxValue, sampleCount: count, coverage: coverage)
+        let values = relevant.map(\.value)
+        let active = RunningMath.active_duration(start: from, end: to, pauses: pauses)
+        let observed = RunningMath.covered_statistics(samples: window, start: from, end: to, pauses: pauses)
+        let coverage = active > 0 ? min(1, observed.coveredSeconds / active) : 0
+        let mean = RunningMath.mean(values).flatMap { $0.isFinite ? $0 : nil }
+        return RangeStats(value: mean, minValue: values.min(), maxValue: values.max(), sampleCount: relevant.count, coverage: coverage)
     }
 
     /// Nombre de pas interpolé entre deux instants (série de pas cumulés).
     private static func interpolated_steps(from: Date, to: Date, input: Input) -> Double? {
         var result: Double?
-        let series = input.stepCountSamples
-        if series.count >= 2 {
+        let series = SessionRecords.normalized_distance_series(input.stepCountSamples)
+        if series.count >= 2, let first = series.first, let last = series.last,
+           from >= first.timestamp, to <= last.timestamp {
             let startValue = value_at_time(from, series: series)
             let endValue = value_at_time(to, series: series)
             if let startValue, let endValue {
@@ -515,46 +476,24 @@ public enum SplitCalculator {
         value_at_time(time, series: series) ?? 0
     }
 
-    /// Dénivelé positif/négatif des points GPS dans [from, to[, avec deadband anti-bruit.
-    private static func elevation_in_range(from: Date, to: Date, points: [GPSSample]) -> (gain: Double, loss: Double)? {
-        var result: (gain: Double, loss: Double)?
-        let relevant = points.filter { $0.timestamp >= from && $0.timestamp < to }
-        if relevant.count >= 2 {
-            var gain = 0.0
-            var loss = 0.0
-            var reference = relevant.first!.altitude
-            for index in 1..<relevant.count {
-                let altitude = relevant[index].altitude
-                if altitude > reference + Self.elevationDeadbandMeters {
-                    gain += altitude - reference
-                    reference = altitude
-                } else if altitude < reference - Self.elevationDeadbandMeters {
-                    loss += reference - altitude
-                    reference = altitude
-                }
-            }
-            result = (gain, loss)
-        }
-        return result
-    }
-
     // MARK: - Temps actif et fiabilité
 
     /// Intervalles actifs (séance sans les pauses), triés et bornés à [start, end].
     public static func active_intervals(start: Date, end: Date, pauses: [PauseInterval]) -> [(Date, Date)] {
+        guard end > start else { return [] }
         var result: [(Date, Date)] = []
         let sorted = pauses.sorted { $0.start < $1.start }
         var cursor = start
         for pause in sorted {
             // Seules les pauses qui prolongent le curseur (début ou fin après lui) agissent ;
             // les pauses entièrement dans le passé laissent le curseur inchangé.
-            if pause.end > cursor {
-                let pauseStart = max(pause.start, cursor)
-                let pauseEnd = min(pause.end, end)
+            let pauseStart = max(pause.start, cursor)
+            let pauseEnd = min(pause.end, end)
+            if pauseEnd > pauseStart {
                 if pauseStart > cursor {
                     result.append((cursor, pauseStart))
                 }
-                cursor = max(cursor, pauseEnd)
+                cursor = pauseEnd
             }
         }
         if cursor < end {

@@ -23,15 +23,7 @@ public struct SessionAnalysisStore: Sendable {
     public func save(_ analysis: SessionAnalysis) throws {
         let fileURL = url(for: analysis.sessionId)
         let data = try JSONEncoder().encode(analysis)
-        let temporaryURL = fileURL.deletingLastPathComponent()
-            .appendingPathComponent(UUID().uuidString + ".tmp")
-        try data.write(to: temporaryURL, options: .atomic)
-        do {
-            try FileManager.default.replaceItemAt(fileURL, withItemAt: temporaryURL)
-        } catch {
-            try? FileManager.default.removeItem(at: temporaryURL)
-            throw error
-        }
+        try data.write(to: fileURL, options: .atomic)
     }
 
     /// Charge l'analyse d'une séance (nil si absente ou illisible).

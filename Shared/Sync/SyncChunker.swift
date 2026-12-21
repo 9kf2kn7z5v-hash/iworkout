@@ -38,7 +38,12 @@ public enum SyncChunker {
 /// Un fragment reçu en double est sans effet (dictionnaire par index) : idempotence.
 public struct SyncReassembler: Sendable {
 
-    private var fragments: [UUID: [Int: String]] = [:]
+    private struct Bucket: Sendable {
+        let total: Int
+        var fragments: [Int: String]
+    }
+
+    private var fragments: [UUID: Bucket] = [:]
 
     public init() {}
 
@@ -51,14 +56,26 @@ public struct SyncReassembler: Sendable {
     public mutating func add(_ payload: SyncPayload) -> RunningSession? {
         var result: RunningSession?
         if case .sessionChunk(let id, let index, let total, let base64) = payload {
-            var bucket = fragments[id] ?? [:]
-            bucket[index] = base64
-            fragments[id] = bucket
-            if bucket.count == total {
-                let joined = join(bucket, total: total)
+            guard total > 0, index >= 0, index < total,
+                  !base64.isEmpty, Data(base64Encoded: base64) != nil else { return nil }
+            var bucket = fragments[id] ?? Bucket(total: total, fragments: [:])
+            // Un mélange de deux transmissions n'est pas réassemblable.
+            if bucket.total != total {
                 fragments[id] = nil
-                if let joined {
-                    result = try? JSONDecoder().decode(RunningSession.self, from: joined)
+                return nil
+            }
+            if let previous = bucket.fragments[index], previous != base64 {
+                fragments[id] = nil
+                return nil
+            }
+            bucket.fragments[index] = base64
+            fragments[id] = bucket
+            if bucket.fragments.count == total {
+                let joined = join(bucket.fragments, total: total)
+                fragments[id] = nil
+                if let joined, let session = try? JSONDecoder().decode(RunningSession.self, from: joined),
+                   session.id == id {
+                    result = session
                 }
             }
         }

@@ -56,7 +56,7 @@ public enum WorkoutStateMachine {
             }
             return false
         case .resuming:
-            if to == .running || to.is_error {
+            if to == .running || to == .paused || to == .ending || to == .interrupted || to.is_error {
                 return true
             }
             return false

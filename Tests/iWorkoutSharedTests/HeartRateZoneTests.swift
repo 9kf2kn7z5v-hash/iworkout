@@ -70,3 +70,21 @@ struct HeartRateZoneTests {
         #expect(result.isEmpty)
     }
 }
+
+@Suite("IW fiabilité — zones")
+struct ZoneReliabilityTests {
+    @Test func unsorted_samples_and_pauses_never_overcount() {
+        let t = Date(timeIntervalSince1970: 100)
+        let samples = [
+            MetricSample(timestamp: t.addingTimeInterval(30), value: 150),
+            MetricSample(timestamp: t, value: 130),
+            MetricSample(timestamp: t.addingTimeInterval(20), value: 130)
+        ]
+        let pause = PauseInterval(start: t.addingTimeInterval(10), end: t.addingTimeInterval(25))
+        let result = ZoneCalculator.accumulate_zone_seconds(heart_rate_samples: samples, zones: .defaults,
+            end: t.addingTimeInterval(40), start: t, pauses: [pause])
+        #expect(result[2] == 15)
+        #expect(result[3] == 10)
+        #expect(result.values.reduce(0, +) == 25)
+    }
+}

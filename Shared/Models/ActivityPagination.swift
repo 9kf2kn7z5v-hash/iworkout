@@ -21,6 +21,21 @@ public struct ActivityPageResult: Sendable {
 /// Les requêtes HealthKit (bornes temporelles) restent côté lecteur iOS.
 public enum ActivityPagination {
 
+    /// Tant que Santé a des pages non lues, seuls les éléments situés dans
+    /// l'intervalle déjà couvert sont ordonnés avec certitude.
+    public static func eligible_entries(_ entries: [HistoryEntry], cursor: Date?, hasRemoteMore: Bool) -> [HistoryEntry] {
+        let eligible: [HistoryEntry]
+        if hasRemoteMore, let cursor {
+            eligible = entries.filter { $0.startDate >= cursor }
+        } else {
+            eligible = entries
+        }
+        return eligible.sorted {
+            if $0.startDate == $1.startDate { return $0.id < $1.id }
+            return $0.startDate > $1.startDate
+        }
+    }
+
     /// Applique une page (résumés, plus récents d'abord) à l'ensemble déjà chargé.
     /// - Parameters:
     ///   - loadedIDs: identifiants déjà présents dans la liste (dédoublonnage).
@@ -30,14 +45,15 @@ public enum ActivityPagination {
     ///     en exister d'autres.
     ///   - pageLimit: taille de la page demandée.
     ///   - cursor: borne temporelle fournie par le lecteur pour la page suivante.
-    /// Une page qui n'apporte aucune nouveauté arrête la pagination
-    /// (la borne ne progresserait plus : boucle impossible).
+    /// Une page filtrée (même vide) n'est pas une fin d'historique si le curseur
+    /// avance réellement ; un curseur inchangé ou croissant arrête la pagination.
     public static func apply_page(
         loadedIDs: Set<String>,
         page: [HealthWorkout],
         rawCount: Int,
         pageLimit: Int,
-        cursor: Date?
+        cursor: Date?,
+        previousCursor: Date? = nil
     ) -> ActivityPageResult {
         var ids = loadedIDs
         var added: [HealthWorkout] = []
@@ -48,8 +64,12 @@ public enum ActivityPagination {
             }
         }
         var hasMore = false
-        if added.count > 0 {
-            hasMore = rawCount >= pageLimit
+        if let cursor, pageLimit > 0, rawCount >= pageLimit {
+            if let previousCursor {
+                hasMore = cursor < previousCursor
+            } else {
+                hasMore = true
+            }
         }
         return ActivityPageResult(added: added, hasMore: hasMore, cursor: cursor)
     }

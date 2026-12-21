@@ -26,9 +26,9 @@ struct ActivitiesView: View {
         self.autoOpenFirstSession = autoOpenFirstSession
     }
 
-    /// Seuil d'anticipation : la page suivante est demandée dès qu'une des
-    /// cinq dernières entrées affichées est révélée.
-    private static let prefetchThreshold = 5
+    /// Seuil d'anticipation : la page suivante est demandée dès qu'la
+    /// dernière entrée affichées est révélée.
+    private static let prefetchThreshold = 1
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -46,6 +46,12 @@ struct ActivitiesView: View {
                     }
                     if model.activities_is_loading {
                         loading_footer
+                    } else if model.activities_load_failed {
+                        Button("Réessayer le chargement") {
+                            Task { await model.retry_activity_page() }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, IWTheme.cardPadding)
                     }
                 }
                 .padding(.horizontal, IWTheme.marginH)
@@ -81,7 +87,7 @@ struct ActivitiesView: View {
     private func reveal_activity_card(globalIndex: Int) {
         let total = filtered_entries.count
         if globalIndex >= total - Self.prefetchThreshold {
-            if model.activities_has_more {
+            if model.has_more_activity_entries(since: filter_start) {
                 Task {
                     await model.load_next_activity_page()
                 }
@@ -185,43 +191,21 @@ struct ActivitiesView: View {
         return groups
     }
 
-    private var filtered_entries: [HistoryEntry] {
-        let entries = model.history_entries
-        switch filter {
-        case .all:
-            return entries
-        case .week:
-            return entries_in_window(days: 7)
-        case .month:
-            return entries_in_window(days: 31)
-        case .year:
-            return entries_in_window(year: true)
-        }
-    }
-
-    private func entries_in_window(days: Int) -> [HistoryEntry] {
-        let calendar = Calendar.current
-        let start = calendar.date(byAdding: .day, value: -(days - 1), to: calendar.startOfDay(for: Date())) ?? Date()
-        var result: [HistoryEntry] = []
-        for entry in model.history_entries {
-            if entry.startDate >= start {
-                result.append(entry)
-            }
-        }
-        return result
-    }
-
-    private func entries_in_window(year: Bool) -> [HistoryEntry] {
+    private var filter_start: Date? {
         let calendar = Calendar.current
         let now = Date()
-        let start = calendar.date(from: calendar.dateComponents([.year], from: now)) ?? now
-        var result: [HistoryEntry] = []
-        for entry in model.history_entries {
-            if entry.startDate >= start {
-                result.append(entry)
-            }
+        switch filter {
+        case .all: return nil
+        case .week: return calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))
+        case .month: return calendar.date(byAdding: .day, value: -30, to: calendar.startOfDay(for: now))
+        case .year: return calendar.date(from: calendar.dateComponents([.year], from: now))
         }
-        return result
+    }
+
+    private var filtered_entries: [HistoryEntry] {
+        let entries = model.history_entries
+        guard let start = filter_start else { return entries }
+        return entries.filter { $0.startDate >= start }
     }
 
     private static let monthHeaderFormatter: DateFormatter = {

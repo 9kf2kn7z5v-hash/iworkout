@@ -43,7 +43,7 @@ public final class RecoveryService {
 
     /// Construit le rapport complet : nuit suivante (+ nuit précédente, IW-UI-01-C02)
     /// avec hypnogramme et séries nocturnes, plus baselines 7 / 28 jours.
-    /// Nil si aucune donnée de sommeil n'existe sur la fenêtre de la nuit suivante.
+    /// Les deux nuits sont indépendantes : la précédente est disponible immédiatement.
     private func compute_report(sessionStart: Date, sessionEnd: Date) async -> RecoveryReport? {
         var result: RecoveryReport?
         // Fenêtre de recherche de la nuit suivante : [fin − 2 h, fin + 36 h].
@@ -51,7 +51,7 @@ public final class RecoveryService {
         let windowEnd = sessionEnd.addingTimeInterval(SleepRecoveryMath.searchWindowEndOffset)
         let nextSegments = await reader.fetch_sleep_segments(start: windowStart, end: windowEnd)
         let episodes = SleepRecoveryMath.episodes_from_segments(nextSegments)
-        if !episodes.isEmpty {
+        do {
             let selection = SleepRecoveryMath.select_night(session_end: sessionEnd, episodes: episodes)
             var night: SleepRecoveryMath.NightReport?
             var nightDetail: NightDetail?
@@ -69,6 +69,7 @@ public final class RecoveryService {
             if let previousEpisode = SleepRecoveryMath.select_previous_night(session_start: sessionStart, episodes: previousEpisodes) {
                 previousNightDetail = await build_night_detail(episode: previousEpisode, segments: previousSegments)
             }
+            guard nightDetail != nil || previousNightDetail != nil else { return nil }
             // Baselines : toutes les nuits des 28 jours précédant la séance (strictement avant).
             let baselineWindowStart = sessionEnd.addingTimeInterval(-28 * 24 * 3600)
             let baselineEpisodes = await reader.fetch_sleep_episodes(start: baselineWindowStart, end: sessionEnd)

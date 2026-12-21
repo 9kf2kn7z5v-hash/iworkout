@@ -39,4 +39,42 @@ struct CadenceCalculatorTests {
         #expect(CadenceCalculator.cadence_spm(step_length_meters: 1, distance_delta_meters: 10, interval_seconds: 0) == nil)
         #expect(CadenceCalculator.cadence_spm(step_length_meters: 1, distance_delta_meters: -10, interval_seconds: 10) == nil)
     }
+    @Test("Cadence live : un lot foulée distinct du lot distance est exploitable")
+    func asynchronous_cadence() {
+        let start = Date(timeIntervalSince1970: 1000)
+        var tracker = LiveCadenceTracker()
+        #expect(tracker.ingest_distance(0, at: start) == nil)
+        tracker.ingest_stride(1, at: start.addingTimeInterval(2))
+        let derived = tracker.ingest_distance(30, at: start.addingTimeInterval(10))
+        #expect(derived?.value == 180)
+        #expect(tracker.current(at: start.addingTimeInterval(12))?.value == 180)
+        #expect(tracker.current(at: start.addingTimeInterval(31)) == nil)
+    }
+
+    @Test("Cadence live : priorité au compteur HealthKit sans double comptage")
+    func native_cadence_priority() {
+        let start = Date(timeIntervalSince1970: 1000)
+        var tracker = LiveCadenceTracker()
+        tracker.ingest_stride(1, at: start)
+        #expect(tracker.ingest_steps(0, at: start) == nil)
+        #expect(tracker.ingest_distance(0, at: start) == nil)
+        #expect(tracker.ingest_steps(20, at: start.addingTimeInterval(10))?.value == 120)
+        #expect(tracker.ingest_distance(30, at: start.addingTimeInterval(10)) == nil)
+        #expect(tracker.current(at: start.addingTimeInterval(10))?.value == 120)
+        #expect(tracker.ingest_steps(10, at: start.addingTimeInterval(11)) == nil)
+    }
+
+    @Test("Cadence live : pas de calcul à travers une pause ou un trou prolongé")
+    func reset_and_gap() {
+        let start = Date(timeIntervalSince1970: 1000)
+        var tracker = LiveCadenceTracker()
+        _ = tracker.ingest_distance(100, at: start)
+        tracker.ingest_stride(1, at: start)
+        #expect(tracker.ingest_distance(300, at: start.addingTimeInterval(60)) == nil)
+        tracker.reset()
+        #expect(tracker.current(at: start.addingTimeInterval(61)) == nil)
+        #expect(tracker.ingest_distance(300, at: start.addingTimeInterval(61)) == nil)
+        tracker.ingest_stride(1, at: start.addingTimeInterval(62))
+        #expect(tracker.ingest_distance(330, at: start.addingTimeInterval(71))?.value == 180)
+    }
 }

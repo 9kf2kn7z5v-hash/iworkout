@@ -15,7 +15,7 @@ import Foundation
 ///   alcool, maladie, chaleur et autres facteurs influencent ces mesures.
 public enum SleepRecoveryMath {
 
-    public static let formulaVersion = 1
+    public static let formulaVersion = 2
 
     /// Fenêtre de recherche de la nuit : de fin de séance − 2 h à fin + 36 h.
     public static let searchWindowStartOffset: TimeInterval = -2 * 3600
@@ -49,48 +49,76 @@ public enum SleepRecoveryMath {
     /// Tolérance de continuité entre deux segments d'une même nuit (secondes).
     public static let segmentMergeToleranceSeconds: TimeInterval = 60
 
-    /// Regroupe les segments bruts en épisodes : les segments consécutifs ou
-    /// chevauchants (tolérance incluse) forment une même nuit, stades sommés.
+    /// Partition des mesures en intervalles disjoints. « Au lit » ne prouve
+    /// pas le sommeil. Les stades détaillés priment sur le sommeil générique ;
+    /// des stades contradictoires restent non spécifiés (ou indéterminés si
+    /// éveil et sommeil se contredisent). Aucune durée comptée deux fois.
+    private static func normalized_segments(_ segments: [SleepSegment]) -> [SleepSegment] {
+        let known = Set(["éveillé", "essentiel", "profond", "paradoxal", "non spécifié", "indéterminé"])
+        let valid = segments.filter {
+            $0.start.timeIntervalSinceReferenceDate.isFinite &&
+            $0.end.timeIntervalSinceReferenceDate.isFinite &&
+            $0.end > $0.start && known.contains($0.stageName)
+        }
+        let starts = Dictionary(grouping: valid.indices, by: { valid[$0].start })
+        let ends = Dictionary(grouping: valid.indices, by: { valid[$0].end })
+        let boundaries = Set(starts.keys).union(ends.keys).sorted()
+        var active: Set<Int> = []
+        var result: [SleepSegment] = []
+        for (start, end) in zip(boundaries, boundaries.dropFirst()) {
+            for index in ends[start] ?? [] { active.remove(index) }
+            for index in starts[start] ?? [] { active.insert(index) }
+            let candidates = active.map { valid[$0] }
+            let detailed = candidates.filter { $0.stageName != "non spécifié" && $0.stageName != "indéterminé" }
+            let preferred = detailed.isEmpty ? candidates : detailed
+            let stages = Set(preferred.map(\.stageName))
+            guard !stages.isEmpty else { continue }
+            let stage: String
+            if stages.count == 1, let single = stages.first {
+                stage = single
+            } else if stages.contains("éveillé") || stages.contains("indéterminé") {
+                stage = "indéterminé"
+            } else {
+                stage = "non spécifié"
+            }
+            let sources = Set(preferred.map(\.sourceName))
+            let source = sources.count == 1 ? (sources.first ?? "") : "Sources multiples"
+            if let last = result.last, last.end == start, last.stageName == stage, last.sourceName == source {
+                result[result.count - 1] = SleepSegment(start: last.start, end: end, stageName: stage, sourceName: source)
+            } else {
+                result.append(SleepSegment(start: start, end: end, stageName: stage, sourceName: source))
+            }
+        }
+        return result
+    }
+
+    /// Une nuit regroupe des intervalles normalisés consécutifs ; les trous,
+    /// même tolérés pour le regroupement, ne comptent pas comme sommeil.
     public static func episodes_from_segments(_ segments: [SleepSegment]) -> [Episode] {
         var result: [Episode] = []
-        let sorted = segments.sorted { $0.start < $1.start }
         var currentStart: Date?
         var currentEnd: Date?
         var currentStages: [String: TimeInterval] = [:]
-        var currentSource = ""
+        var currentSources: Set<String> = []
         func flush() {
             if let currentStart, let currentEnd {
-                result.append(Episode(start: currentStart, end: currentEnd, stageSeconds: currentStages, sourceName: currentSource))
+                let source = currentSources.count == 1 ? (currentSources.first ?? "") : "Sources multiples"
+                let episode = Episode(start: currentStart, end: currentEnd, stageSeconds: currentStages, sourceName: source)
+                if episode.totalSleepSeconds > 0 { result.append(episode) }
             }
             currentStart = nil
             currentEnd = nil
             currentStages = [:]
-            currentSource = ""
+            currentSources = []
         }
-        for segment in sorted {
-            let segmentEnd = max(segment.start, segment.end)
-            let delta = max(0, segmentEnd.timeIntervalSince(segment.start))
-            if let previousEnd = currentEnd {
-                // Le segment continue la nuit en cours s'il la chevauche ou la prolonge sans trou notable.
-                if segment.start <= previousEnd.addingTimeInterval(Self.segmentMergeToleranceSeconds) {
-                    // La partie chevauchant l'épisode existant ne compte qu'une fois.
-                    let effectiveStart = max(segment.start, currentStart ?? segment.start)
-                    let clippedDelta = max(0, segmentEnd.timeIntervalSince(effectiveStart))
-                    currentEnd = max(previousEnd, segmentEnd)
-                    currentStages[segment.stageName, default: 0] += clippedDelta
-                } else {
-                    flush()
-                    currentStart = segment.start
-                    currentEnd = segmentEnd
-                    currentStages = [segment.stageName: delta]
-                    currentSource = segment.sourceName
-                }
-            } else {
-                currentStart = segment.start
-                currentEnd = segmentEnd
-                currentStages = [segment.stageName: delta]
-                currentSource = segment.sourceName
+        for segment in normalized_segments(segments) {
+            if let previousEnd = currentEnd, segment.start > previousEnd.addingTimeInterval(Self.segmentMergeToleranceSeconds) {
+                flush()
             }
+            if currentStart == nil { currentStart = segment.start }
+            currentEnd = segment.end
+            currentStages[segment.stageName, default: 0] += segment.end.timeIntervalSince(segment.start)
+            currentSources.insert(segment.sourceName)
         }
         flush()
         return result
@@ -107,6 +135,14 @@ public enum SleepRecoveryMath {
 
         public var duration: TimeInterval {
             max(0, end.timeIntervalSince(start))
+        }
+
+        /// Durée effectivement classée comme sommeil, distincte du temps au lit.
+        public var totalSleepSeconds: TimeInterval {
+            if stageSeconds.isEmpty { return duration } // anciens épisodes sans détail
+            return min(duration, ["essentiel", "profond", "paradoxal", "non spécifié"].reduce(0) {
+                $0 + max(0, stageSeconds[$1] ?? 0)
+            })
         }
 
         public init(start: Date, end: Date, stageSeconds: [String: TimeInterval], sourceName: String) {
@@ -191,7 +227,7 @@ public enum SleepRecoveryMath {
         var candidates: [Episode] = []
         for episode in episodes {
             // Un candidat chevauche la fenêtre de recherche et a une durée significative.
-            if episode.end >= windowStart && episode.start <= windowEnd && episode.duration >= minEpisodeSeconds {
+            if episode.end >= windowStart && episode.start <= windowEnd && episode.totalSleepSeconds >= minEpisodeSeconds {
                 candidates.append(episode)
             }
         }
@@ -219,24 +255,22 @@ public enum SleepRecoveryMath {
     }
 
     /// Sélectionne la nuit PRÉCÉDENTE à une séance (IW-UI-01-C02) : les candidats
-    /// chevauchent [début − 36 h, début + 2 h] ; priorité à l'épisode le plus long
-    /// FINISSANT avant le début de la séance (sinon le plus long du window).
+    /// chevauchent [début − 36 h, début + 2 h] ; seul l'épisode significatif
+    /// le plus récent FINISSANT avant le début de la séance est retenu.
     public static func select_previous_night(session_start sessionStart: Date, episodes: [Episode]) -> Episode? {
         var result: Episode?
         let windowStart = sessionStart.addingTimeInterval(previousWindowStartOffset)
         let windowEnd = sessionStart.addingTimeInterval(previousWindowEndOffset)
         var candidates: [Episode] = []
         for episode in episodes {
-            if episode.end >= windowStart && episode.start <= windowEnd && episode.duration >= minEpisodeSeconds {
+            if episode.end >= windowStart && episode.start <= windowEnd && episode.totalSleepSeconds >= minEpisodeSeconds {
                 candidates.append(episode)
             }
         }
         if !candidates.isEmpty {
             let beforeSession = candidates.filter { $0.end <= sessionStart }
             if !beforeSession.isEmpty {
-                result = beforeSession.max { $0.duration < $1.duration }
-            } else {
-                result = candidates.max { $0.duration < $1.duration }
+                result = beforeSession.max { $0.end < $1.end }
             }
         }
         return result
@@ -258,7 +292,7 @@ public enum SleepRecoveryMath {
                 ))
             }
         }
-        return result
+        return normalized_segments(result)
     }
 
     /// Réveils d'une nuit : nombre d'intervalles « éveillé » et durée cumulée
@@ -266,14 +300,11 @@ public enum SleepRecoveryMath {
     public static func wake_statistics(segments: [SleepSegment]) -> (count: Int, totalSeconds: Double) {
         var count = 0
         var totalSeconds: Double = 0
-        for segment in segments {
-            if segment.stageName == "éveillé" {
-                let delta = max(0, segment.end.timeIntervalSince(segment.start))
-                if delta > 0 {
-                    count += 1
-                    totalSeconds += delta
-                }
-            }
+        var lastWakeEnd: Date?
+        for segment in normalized_segments(segments) where segment.stageName == "éveillé" {
+            if lastWakeEnd != segment.start { count += 1 }
+            totalSeconds += segment.end.timeIntervalSince(segment.start)
+            lastWakeEnd = segment.end
         }
         return (count, totalSeconds)
     }
@@ -330,7 +361,7 @@ public enum SleepRecoveryMath {
         return NightReport(
             episodeStart: episode.start,
             episodeEnd: episode.end,
-            totalSleepSeconds: episode.duration,
+            totalSleepSeconds: episode.totalSleepSeconds,
             deepSleepSeconds: episode.stageSeconds["profond"],
             remSleepSeconds: episode.stageSeconds["paradoxal"],
             coreSleepSeconds: episode.stageSeconds["essentiel"],
@@ -400,7 +431,7 @@ public enum SleepRecoveryMath {
         var hrvNightValues: [Double] = []
         for episode in episodes {
             // Une nuit compte si elle commence avant la référence et après le début de fenêtre.
-            if episode.start >= windowStart && episode.start < referenceDate && episode.duration >= minEpisodeSeconds {
+            if episode.start >= windowStart && episode.end <= referenceDate && episode.totalSleepSeconds >= minEpisodeSeconds {
                 if let hr = night_heart_rate_average(episode: episode, heartRateSamples: heartRateSamples) {
                     hrNightValues.append(hr)
                 }
@@ -428,7 +459,7 @@ public enum SleepRecoveryMath {
         let sorted = samples.sorted { $0.timestamp < $1.timestamp }
         var previousTimestamp: Date?
         for sample in sorted {
-            if sample.timestamp >= episode.start && sample.timestamp <= episode.end {
+            if sample.value.isFinite && sample.value > 0 && sample.timestamp >= episode.start && sample.timestamp <= episode.end {
                 if let previousTimestamp {
                     // Un même horodatage ne compte qu'une fois (le dernier, le plus récent).
                     if sample.timestamp == previousTimestamp {

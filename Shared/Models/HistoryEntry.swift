@@ -32,6 +32,8 @@ public enum HistoryEntry: Identifiable, Hashable {
         for session in sessions {
             if session.sourceDevice == HealthWorkoutImporter.sourceDevice {
                 importedIDs.insert(session.id.uuidString)
+            } else if let id = session.healthKitUUID {
+                importedIDs.insert(id)
             }
             entries.append(.session(session))
         }
@@ -73,6 +75,6 @@ public enum HistoryEntry: Identifiable, Hashable {
             }
         }
         let sorted = entries.sorted { $0.startDate > $1.startDate }
-        return Array(sorted.prefix(limit))
+        return Array(sorted.prefix(max(0, limit)))
     }
 }

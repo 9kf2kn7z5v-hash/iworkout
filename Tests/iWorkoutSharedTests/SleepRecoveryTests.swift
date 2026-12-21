@@ -240,6 +240,61 @@ struct SleepRecoveryTests {
         }
     }
 
+    @Test("Les chevauchements de sources et le temps au lit ne gonflent pas le sommeil")
+    func overlap_sources_and_in_bed() {
+        let start = sessionEnd
+        let segments: [SleepRecoveryMath.SleepSegment] = [
+            .init(start: start, end: start.addingTimeInterval(8 * 3600), stageName: "au lit", sourceName: "A"),
+            .init(start: start, end: start.addingTimeInterval(7 * 3600), stageName: "non spécifié", sourceName: "B"),
+            .init(start: start, end: start.addingTimeInterval(3600), stageName: "éveillé", sourceName: "C"),
+            .init(start: start.addingTimeInterval(3600), end: start.addingTimeInterval(7 * 3600), stageName: "essentiel", sourceName: "C"),
+            .init(start: start.addingTimeInterval(3600), end: start.addingTimeInterval(7 * 3600), stageName: "essentiel", sourceName: "C")
+        ]
+        let episodes = SleepRecoveryMath.episodes_from_segments(segments)
+        #expect(episodes.count == 1)
+        if let episode = episodes.first {
+            #expect(episode.duration == 7 * 3600)
+            #expect(episode.totalSleepSeconds == 6 * 3600)
+            #expect(episode.stageSeconds.values.reduce(0, +) == episode.duration)
+            let clipped = SleepRecoveryMath.segments_in_episode(segments, episode: episode)
+            #expect(clipped.count == 2)
+            #expect(SleepRecoveryMath.wake_statistics(segments: clipped).count == 1)
+            let report = SleepRecoveryMath.night_report(episode: episode, heartRateSamples: [], hrvSdnnSamples: [], respiratoryRateSamples: [], spo2Samples: [])
+            #expect(report.totalSleepSeconds == 6 * 3600)
+        }
+    }
+
+    @Test("Stades incompatibles : pas de stade détaillé inventé")
+    func conflicting_sleep_stages() {
+        let start = sessionEnd
+        let end = start.addingTimeInterval(4 * 3600)
+        let segments: [SleepRecoveryMath.SleepSegment] = [
+            .init(start: start, end: end, stageName: "profond", sourceName: "A"),
+            .init(start: start, end: end, stageName: "paradoxal", sourceName: "B")
+        ]
+        let episode = SleepRecoveryMath.episodes_from_segments(segments).first
+        #expect(episode?.totalSleepSeconds == 4 * 3600)
+        #expect(episode?.stageSeconds["non spécifié"] == 4 * 3600)
+        #expect(episode?.stageSeconds["profond"] == nil)
+    }
+
+    @Test("Nuit précédente : la plus récente, jamais un épisode futur")
+    func previous_night_most_recent() {
+        let old = SleepRecoveryMath.Episode(start: sessionEnd.addingTimeInterval(-30 * 3600), end: sessionEnd.addingTimeInterval(-20 * 3600), stageSeconds: [:], sourceName: "test")
+        let recent = SleepRecoveryMath.Episode(start: sessionEnd.addingTimeInterval(-8 * 3600), end: sessionEnd.addingTimeInterval(-1 * 3600), stageSeconds: [:], sourceName: "test")
+        let future = SleepRecoveryMath.Episode(start: sessionEnd.addingTimeInterval(3600), end: sessionEnd.addingTimeInterval(8 * 3600), stageSeconds: [:], sourceName: "test")
+        #expect(SleepRecoveryMath.select_previous_night(session_start: sessionEnd, episodes: [old, recent, future]) == recent)
+        #expect(SleepRecoveryMath.select_previous_night(session_start: sessionEnd, episodes: [future]) == nil)
+    }
+
+    @Test("Le décodage de récupération conserve l’écart HRV distinct de la FC")
+    func recovery_hrv_roundtrip() throws {
+        let report = RecoveryReport(night: nil, otherNights: [], baselineHR7DaysBpm: 50, baselineHR28DaysBpm: 51, hrDeviation7DaysPercent: 4, hrDeviation28DaysPercent: 2, baselineHRV7DaysMs: 42, hrvDeviation7DaysPercent: -12, computedAt: sessionEnd)
+        let decoded = try JSONDecoder().decode(RecoveryReport.self, from: JSONEncoder().encode(report))
+        #expect(decoded.hrvDeviation7DaysPercent == -12)
+        #expect(decoded.hrDeviation7DaysPercent == 4)
+    }
+
     @Test("Segments vides : aucun épisode")
     func episodes_from_segments_empty() {
         #expect(SleepRecoveryMath.episodes_from_segments([]).isEmpty)

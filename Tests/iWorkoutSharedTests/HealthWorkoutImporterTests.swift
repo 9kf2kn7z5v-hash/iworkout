@@ -39,8 +39,27 @@ struct HealthWorkoutImporterTests {
             heartRateSamples: heartRate,
             vo2maxMlPerKgMin: 45,
             gpsMeanAccuracyMeters: 7,
-            gpsWorstAccuracyMeters: 15
+            gpsWorstAccuracyMeters: 15,
+            vo2maxSampleDate: start.addingTimeInterval(605)
         )
+    }
+
+    @Test("Catalogue : courses anciennes incluses sans doublon ni faux détail, vélo exclu")
+    func independent_statistics_catalog() {
+        let one = make_workout()
+        let older = make_workout(id: "22222222-2222-3333-4444-555555555555")
+        let nativeID = UUID()
+        var native = RunningSession(id: nativeID, startDate: one.startDate, endDate: one.endDate, sourceDevice: "watch")
+        native.healthKitUUID = one.id
+        native.distanceMeters = 3100
+        var cycle = RunningSession(id: UUID(), startDate: one.startDate, endDate: one.endDate, sourceDevice: "watch")
+        cycle.activityTypeName = "Cyclisme"
+        cycle.distanceMeters = 50000
+        let stats = HealthWorkoutImporter.statistics_sessions(local: [native, cycle], summaries: [one, older, older])
+        #expect(stats.count == 2)
+        #expect(stats.contains { $0.id == nativeID && $0.distanceMeters == 3100 })
+        #expect(stats.first(where: { $0.id == UUID(uuidString: older.id) })?.dataSource == "healthkit-summary")
+        #expect(stats.first(where: { $0.id == UUID(uuidString: older.id) })?.distanceSamples.isEmpty == true)
     }
 
     @Test("Import complet : identifiant HealthKit, tracé, FC, zones et VO2max")
@@ -176,5 +195,23 @@ struct HealthWorkoutImporterTests {
         } else {
             Issue.record("séance attendue")
         }
+    }
+    @Test func actual_end_and_pause_are_preserved() {
+        var workout = make_workout()
+        workout.recordedEndDate = workout.startDate.addingTimeInterval(720)
+        workout.pauseIntervals = [PauseInterval(start: workout.startDate.addingTimeInterval(200), end: workout.startDate.addingTimeInterval(320))]
+        let session = HealthWorkoutImporter.session(from: workout, zones: .defaults)
+        #expect(session?.endDate == workout.recordedEndDate)
+        #expect(session?.activeDuration == 600)
+        #expect(session?.totalDuration == 720)
+        #expect(session?.pausedDuration == 120)
+        #expect(session?.vo2maxAtDate?.sampleDate == workout.vo2maxSampleDate)
+    }
+
+    @Test func undated_vo2max_does_not_invent_measurement_date() {
+        var workout = make_workout()
+        workout.vo2maxSampleDate = nil
+        let session = HealthWorkoutImporter.session(from: workout, zones: .defaults)
+        #expect(session?.vo2maxAtDate == nil)
     }
 }

@@ -824,7 +824,7 @@ struct BiomechanicsCard: View {
                     DetailRow(title: "Longueur moyenne de foulée (2 pas)", value: "\(Formatters.number_string(strideLength, decimals: 2)) m")
                 }
                 if let steps = strides.totalSteps, data.stepCountPoints.count < 2 {
-                    DetailRow(title: "Pas (estimation)", value: "\(Int(steps.rounded()))")
+                    DetailRow(title: session.stepCountSource == .healthKit ? "Pas (HealthKit)" : "Pas (estimation)", value: "\(Int(steps.rounded()))")
                 }
             }
         }
@@ -844,14 +844,14 @@ struct ElevationCard: View {
             if let elevation = analysis.elevation {
                 VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
                     HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
-                        MetricColumn(title: "D+ positif", value: "+\(Int(elevation.positiveElevationM.rounded())) m", systemImage: "arrow.up.right", tint: IWTheme.metricElevation)
-                        MetricColumn(title: "D− négatif", value: "−\(Int(elevation.negativeElevationM.rounded())) m", systemImage: "arrow.down.right", tint: IWTheme.metricElevation)
+                        MetricColumn(title: "D+ positif", value: elevation.positiveElevationAvailable == false ? "—" : "+\(Formatters.number_string(elevation.positiveElevationM, decimals: 0)) m", systemImage: "arrow.up.right", tint: IWTheme.metricElevation)
+                        MetricColumn(title: "D− négatif", value: elevation.negativeElevationAvailable == false ? "—" : "−\(Formatters.number_string(elevation.negativeElevationM, decimals: 0)) m", systemImage: "arrow.down.right", tint: IWTheme.metricElevation)
                         MetricColumn(title: "Alt. min / max", value: altitude_min_max(elevation), systemImage: "mountain.2", tint: IWTheme.metricElevation)
                     }
                     if !elevation.profile.isEmpty {
                         elevation_profile(elevation)
                     } else {
-                        UnavailableNote(message: "Profil indisponible (tracé GPS insuffisant) ; dénivelé déclaré par la source.", systemImage: "mountain.2")
+                        UnavailableNote(message: "Profil indisponible (aucune altitude GPS exploitable).", systemImage: "mountain.2")
                     }
                     elevation_rows(elevation)
                     ProvenanceLine(text: elevation_source_text(elevation))
@@ -916,7 +916,7 @@ struct ElevationCard: View {
     private func altitude_min_max(_ elevation: ElevationAnalyzer.Report) -> String {
         var result = "--"
         if let minM = elevation.minElevationM, let maxM = elevation.maxElevationM {
-            result = "\(Int(minM.rounded())) / \(Int(maxM.rounded())) m"
+            result = "\(Formatters.number_string(minM, decimals: 0)) / \(Formatters.number_string(maxM, decimals: 0)) m"
         }
         return result
     }
@@ -930,14 +930,14 @@ struct ElevationCard: View {
             if net >= 0 {
                 sign = "+"
             }
-            netLabel = "\(sign)\(Int(net.rounded())) m"
+            netLabel = "\(sign)\(Formatters.number_string(net, decimals: 0)) m"
         }
         return VStack(spacing: 4) {
             if hasNet {
                 DetailRow(title: "Dénivelé net", value: netLabel)
             }
             if let start = elevation.startElevationM, let end = elevation.endElevationM {
-                DetailRow(title: "Altitude départ / arrivée", value: "\(Int(start.rounded())) m / \(Int(end.rounded())) m")
+                DetailRow(title: "Altitude départ / arrivée", value: "\(Formatters.number_string(start, decimals: 0)) m / \(Formatters.number_string(end, decimals: 0)) m")
             }
             if let slope = elevation.meanSlope {
                 DetailRow(title: "Pente moyenne", value: "\(Formatters.number_string(slope * 100, decimals: 1)) %")
@@ -945,7 +945,9 @@ struct ElevationCard: View {
             if let uphill = elevation.maxUphillSlope {
                 DetailRow(title: "Plus forte montée", value: "+\(Formatters.number_string(uphill * 100, decimals: 1)) %")
             }
-            DetailRow(title: "Distance montée / descente / plat", value: "\(Int(elevation.uphillDistanceM.rounded())) / \(Int(elevation.downhillDistanceM.rounded())) / \(Int(elevation.flatDistanceM.rounded())) m")
+            if elevation.uphillDistanceM + elevation.downhillDistanceM + elevation.flatDistanceM > 0 {
+                DetailRow(title: "Distance montée / descente / plat", value: "\(Formatters.number_string(elevation.uphillDistanceM, decimals: 0)) / \(Formatters.number_string(elevation.downhillDistanceM, decimals: 0)) / \(Formatters.number_string(elevation.flatDistanceM, decimals: 0)) m")
+            }
         }
     }
 
@@ -955,6 +957,9 @@ struct ElevationCard: View {
         var result = "Dénivelé calculé depuis le tracé GPS (estimation documentée, deadband \(Int(ElevationAnalyzer.deadbandMeters)) m)"
         if elevation.elevationSource == .healthKit {
             result = "Dénivelé déclaré par la source (métadonnées HealthKit de l'activité) ; profil et pentes depuis le tracé GPS"
+        }
+        if elevation.elevationSource == .calculated || elevation.elevationSource == .unavailable {
+            result = elevation.trace.limitations ?? "Dénivelé indisponible"
         }
         return result
     }
@@ -1302,9 +1307,9 @@ struct SleepNightCard: View {
     private func summary_rows(_ report: SleepRecoveryMath.NightReport) -> some View {
         VStack(spacing: 4) {
             DetailRow(title: "Nuit du", value: Self.dateFormatter.string(from: report.episodeStart))
-            DetailRow(title: "Endormissement", value: Self.timeFormatter.string(from: report.episodeStart))
-            DetailRow(title: "Réveil", value: Self.timeFormatter.string(from: report.episodeEnd))
-            DetailRow(title: "Durée totale", value: Formatters.duration_string(seconds: report.totalSleepSeconds))
+            DetailRow(title: "Début de l’épisode", value: Self.timeFormatter.string(from: report.episodeStart))
+            DetailRow(title: "Fin de l’épisode", value: Self.timeFormatter.string(from: report.episodeEnd))
+            DetailRow(title: "Sommeil mesuré", value: Formatters.duration_string(seconds: report.totalSleepSeconds))
         }
     }
 
@@ -1485,7 +1490,7 @@ struct HypnogramChart: View {
     @State private var selectedMinute: Double?
 
     /// Ordre des rangées (haut → bas).
-    private static let rowOrder = ["Éveillé", "Paradoxal", "Lent", "Profond"]
+    private static let rowOrder = ["Éveillé", "Paradoxal", "Lent", "Profond", "Autre"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1530,10 +1535,12 @@ struct HypnogramChart: View {
         .frame(height: 110)
     }
 
-    /// Rangée d'un stade canonique ; les autres vont en « Éveillé » en gris.
+    /// Rangée d'un stade canonique ; les stades génériques restent distincts de l'éveil.
     private func row_for(_ stageName: String) -> String {
-        var result = "Éveillé"
-        if stageName == "paradoxal" {
+        var result = "Autre"
+        if stageName == "éveillé" {
+            result = "Éveillé"
+        } else if stageName == "paradoxal" {
             result = "Paradoxal"
         } else if stageName == "essentiel" {
             result = "Lent"

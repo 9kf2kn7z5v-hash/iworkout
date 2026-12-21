@@ -78,6 +78,17 @@ struct FleetStatsTests {
         }
     }
 
+    @Test("Course sans distance connue : ne fausse pas l'allure globale")
+    func missing_distance() {
+        let valid = make_session(distanceMeters: 5000, activeSeconds: 1500)
+        let missing = make_session(distanceMeters: 0, activeSeconds: 600)
+        let stats = FleetStatsCalculator.compute(sessions: [valid, missing, valid])
+        #expect(stats.sessionCount == 2)
+        #expect(stats.totalActiveSeconds == 2100)
+        #expect(stats.totalDistanceMeters == 5000)
+        #expect(stats.overallAvgPaceSecPerKm == 300)
+    }
+
     @Test("Calories absentes partout : nil, jamais inventées")
     func no_calories() {
         let session = make_session(distanceMeters: 5000, activeSeconds: 2400)

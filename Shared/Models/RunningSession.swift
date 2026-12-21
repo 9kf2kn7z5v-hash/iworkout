@@ -78,8 +78,9 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
     // Séries temporelles complémentaires (schéma v2).
     /// Distance cumulée (m) horodatée : base de l'interpolation des splits.
     public var distanceSamples: [MetricSample]
-    /// Nombre de pas cumulés horodaté (calculé depuis runningStrideLength + distance).
+    /// Nombre de pas cumulés horodaté, réel ou anciennement estimé (voir provenance).
     public var stepCountSamples: [MetricSample]
+    public var stepCountSource: MetricSource?
     /// Longueurs de pas brutes (m) par échantillon système (provenance de la foulée).
     public var strideLengthSamples: [MetricSample]
 
@@ -170,6 +171,7 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
         self.dataSource = "healthkit-live"
         self.distanceSamples = []
         self.stepCountSamples = []
+        self.stepCountSource = nil
         self.strideLengthSamples = []
         self.minHeartRate = nil
         self.startHeartRate = nil
@@ -241,6 +243,7 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
         self.dataSource = try container.decodeIfPresent(String.self, forKey: .dataSource) ?? "healthkit-live"
         self.distanceSamples = try container.decodeIfPresent([MetricSample].self, forKey: .distanceSamples) ?? []
         self.stepCountSamples = try container.decodeIfPresent([MetricSample].self, forKey: .stepCountSamples) ?? []
+        self.stepCountSource = try container.decodeIfPresent(MetricSource.self, forKey: .stepCountSource)
         self.strideLengthSamples = try container.decodeIfPresent([MetricSample].self, forKey: .strideLengthSamples) ?? []
         self.minHeartRate = try container.decodeIfPresent(Double.self, forKey: .minHeartRate)
         self.startHeartRate = try container.decodeIfPresent(Double.self, forKey: .startHeartRate)
@@ -270,11 +273,7 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
 
     /// Temps passé en pause, en secondes.
     public var pausedDuration: TimeInterval {
-        var total: TimeInterval = 0
-        for pause in pauses {
-            total += pause.duration
-        }
-        return total
+        RunningMath.paused_duration(start: startDate, end: endDate, pauses: pauses)
     }
 
     /// Allure moyenne en s/km sur le temps actif (nil si distance nulle).

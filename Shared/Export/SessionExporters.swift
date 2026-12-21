@@ -29,7 +29,7 @@ public enum SessionExporters {
             let latitude = Formatters.decimal_export(point.latitude, decimals: 6)
             let longitude = Formatters.decimal_export(point.longitude, decimals: 6)
             lines.append("      <trkpt lat=\"\(latitude)\" lon=\"\(longitude)\">")
-            lines.append("        <ele>\(Formatters.decimal_export(point.altitude, decimals: 1))</ele>")
+            if point.hasValidAltitude { lines.append("        <ele>\(Formatters.decimal_export(point.altitude, decimals: 1))</ele>") }
             lines.append("        <time>\(isoFormatter.string(from: point.timestamp))</time>")
             let heartRate = nearest_value(session.heartRateSamples, at: point.timestamp)
             let cadence = nearest_value(session.cadenceSamples, at: point.timestamp)
@@ -101,7 +101,7 @@ public enum SessionExporters {
                 optional_double(distanceValue, decimals: 1),
                 Formatters.decimal_export(point.latitude, decimals: 6),
                 Formatters.decimal_export(point.longitude, decimals: 6),
-                Formatters.decimal_export(point.altitude, decimals: 1),
+                point.hasValidAltitude ? Formatters.decimal_export(point.altitude, decimals: 1) : nil,
                 optional_int(nearest_value(session.heartRateSamples, at: point.timestamp)),
                 optional_double(pace, decimals: 0),
                 optional_double(speed, decimals: 1),

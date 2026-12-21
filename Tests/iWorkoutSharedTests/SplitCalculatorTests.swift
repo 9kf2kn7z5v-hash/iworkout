@@ -90,6 +90,27 @@ enum SplitTestFactory {
 @Suite("SplitCalculator")
 struct SplitCalculatorTests {
 
+    @Test("Distance entière : le dernier kilomètre est complet")
+    func exact_kilometer() {
+        let input = SplitTestFactory.input(durationSeconds: 200)
+        let splits = SplitCalculator.compute_kilometer_splits(input)
+        #expect(splits.count == 1)
+        #expect(splits.first?.kind == .kilometer)
+        #expect(splits.first?.distanceM == 1000)
+    }
+
+    @Test("Distance déclarée supérieure aux mesures : aucune fraction inventée")
+    func incomplete_distance_series() {
+        let input = SplitTestFactory.input(durationSeconds: 200)
+        let partial = SplitCalculator.Input(startDate: input.startDate, endDate: input.endDate, pauses: [],
+            distanceSamples: Array(input.distanceSamples.reversed()), stepCountSamples: [], heartRateSamples: [],
+            cadenceSamples: [], powerSamples: [], gpsPoints: [], totalDistanceMeters: 2000, activeDuration: 200)
+        let splits = SplitCalculator.compute_kilometer_splits(partial)
+        #expect(splits.count == 1)
+        #expect(splits.first?.kind == .kilometer)
+        #expect(splits.map(\.distanceM).reduce(0, +) == 1000)
+    }
+
     @Test("Splits km : course constante 5 m/s → allure exacte 200 s/km")
     func kilometer_splits_constant_speed() {
         // 440 s à 5 m/s = 2200 m → 2 km complets + fraction finale de 200 m.
@@ -343,6 +364,42 @@ struct SplitCalculatorTests {
             #expect(abs(first.elevationGainM ?? -1) < 0.01)
             #expect(abs(first.elevationLossM ?? -1) < 0.01)
         }
+    }
+
+    @Test("Une montée traversant une frontière kilométrique est répartie sans perte")
+    func elevation_crossing_split_boundary() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let base = SplitTestFactory.input(start: start, durationSeconds: 400)
+        let track = [(180.0, 40.0), (220.0, 60.0), (240.0, 60.0)].map { item in
+            GPSSample(timestamp: start.addingTimeInterval(item.0), latitude: 48.85 + item.0 / 100_000,
+                      longitude: 2.35, altitude: item.1, horizontalAccuracy: 5, speedMs: 5)
+        }
+        let input = SplitCalculator.Input(startDate: start, endDate: base.endDate, pauses: [],
+            distanceSamples: base.distanceSamples, stepCountSamples: [], heartRateSamples: [],
+            cadenceSamples: [], powerSamples: [], gpsPoints: track, totalDistanceMeters: 2000, activeDuration: 400)
+        let splits = SplitCalculator.compute_kilometer_splits(input)
+        let report = ElevationAnalyzer.compute(points: track)
+        #expect(splits.count == 2)
+        #expect(splits.first?.elevationGainM == 10)
+        #expect(splits.last?.elevationGainM == 10)
+        #expect(splits.compactMap(\.elevationGainM).reduce(0, +) == report.positiveElevationM)
+    }
+
+    @Test("Les métriques instantanées invalides ou pendant une pause ne contaminent pas le split")
+    func invalid_and_paused_samples() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let base = SplitTestFactory.input(start: start, durationSeconds: 200)
+        let hr = [(0.0, 140.0), (10.0, Double.nan), (25.0, 200.0), (40.0, 160.0), (50.0, -1.0)].map {
+            MetricSample(timestamp: start.addingTimeInterval($0.0), value: $0.1)
+        }
+        let input = SplitCalculator.Input(startDate: start, endDate: base.endDate,
+            pauses: [PauseInterval(start: start.addingTimeInterval(20), end: start.addingTimeInterval(30))],
+            distanceSamples: base.distanceSamples, stepCountSamples: [], heartRateSamples: hr,
+            cadenceSamples: [], powerSamples: [], gpsPoints: [], totalDistanceMeters: 1000, activeDuration: 190)
+        let split = SplitCalculator.compute_kilometer_splits(input).first
+        #expect(split?.avgHeartRate == 150)
+        #expect(split?.minHeartRate == 140)
+        #expect(split?.maxHeartRate == 160)
     }
 
     @Test("Pas de splits sans série de distance (anciennes séances)")

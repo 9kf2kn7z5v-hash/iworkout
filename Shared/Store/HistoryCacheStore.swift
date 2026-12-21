@@ -76,14 +76,7 @@ public struct HistoryCacheStore: Sendable {
     /// Sauvegarde le cache (écriture atomique : fichier temporaire puis remplacement).
     public func save(_ cache: HistoryCache) {
         if let data = try? JSONEncoder().encode(cache) {
-            let temporaryURL = fileURL.deletingLastPathComponent()
-                .appendingPathComponent(UUID().uuidString + ".tmp")
-            do {
-                try data.write(to: temporaryURL, options: .atomic)
-                try FileManager.default.replaceItemAt(fileURL, withItemAt: temporaryURL)
-            } catch {
-                try? FileManager.default.removeItem(at: temporaryURL)
-            }
+            try? data.write(to: fileURL, options: .atomic)
         }
     }
 }

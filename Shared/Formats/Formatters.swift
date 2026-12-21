@@ -7,7 +7,8 @@ public enum Formatters {
 
     /// Durée en "H:MM:SS" ou "MM:SS" selon la valeur.
     public static func duration_string(seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds.rounded()))
+        guard seconds.isFinite, seconds.rounded() < Double(Int.max) else { return "--" }
+        let total = Int(max(0, seconds.rounded()))
         let hours = total / 3600
         let minutes = (total % 3600) / 60
         let secs = total % 60
@@ -22,7 +23,7 @@ public enum Formatters {
     /// distincte de la vitesse (distance par durée).
     public static func pace_string(sec_per_km: Double?, unitSystem: UnitSystem = .metric) -> String {
         var result = "--"
-        if let value = sec_per_km, value > 0 {
+        if let value = sec_per_km, value.isFinite, value > 0 {
             let secondsPerUnit: Double
             if unitSystem == .imperial {
                 secondsPerUnit = UnitConversion.sec_per_mile(from_sec_per_km: value)
@@ -30,6 +31,7 @@ public enum Formatters {
                 secondsPerUnit = value
             }
             let unitName = unitSystem == .imperial ? "mi" : "km"
+            guard secondsPerUnit.isFinite, secondsPerUnit.rounded() < Double(Int.max) else { return "--" }
             let total = Int(secondsPerUnit.rounded())
             let minutes = total / 60
             let secs = total % 60
@@ -43,6 +45,7 @@ public enum Formatters {
     /// (s/km en métrique, s/mi en impérial).
     public static func pace_tick_string(secondsPerUnit: Double, unitSystem: UnitSystem) -> String {
         let unitName = unitSystem == .imperial ? "mi" : "km"
+        guard secondsPerUnit.isFinite, secondsPerUnit.rounded() < Double(Int.max) else { return "--" }
         let total = Int(max(0, secondsPerUnit.rounded()))
         let minutes = total / 60
         let secs = total % 60
@@ -51,6 +54,7 @@ public enum Formatters {
 
     /// Distance en "X,X km" (mètres si < 1 km).
     public static func distance_string(meters: Double) -> String {
+        guard meters.isFinite, meters >= 0 else { return "--" }
         if meters < 1000 {
             return "\(Int(meters.rounded())) m"
         }
@@ -62,7 +66,7 @@ public enum Formatters {
     /// La vitesse est une distance par durée, distincte de l'allure (durée par distance).
     public static func speed_string(kmh: Double?, unitSystem: UnitSystem = .metric) -> String {
         var result = "--"
-        if let value = kmh, value >= 0 {
+        if let value = kmh, value.isFinite, value >= 0 {
             let displayed: Double
             if unitSystem == .imperial {
                 displayed = UnitConversion.mph(from_kmh: value)
@@ -77,13 +81,14 @@ public enum Formatters {
 
     /// Distance en miles (préférence impériale), à partir de mètres.
     public static func distance_string_imperial(meters: Double) -> String {
+        guard meters.isFinite, meters >= 0 else { return "--" }
         let miles = UnitConversion.miles(from_kilometers: meters / 1000.0)
         return "\(decimal_string(miles, decimals: 2)) mi"
     }
 
     /// Valeur décimale simple (ex. température, watts). Renvoie "--" si absente.
     public static func number_string(_ value: Double?, decimals: Int = 1) -> String {
-        if let value = value {
+        if let value = value, value.isFinite {
             return decimal_string(value, decimals: decimals)
         }
         return "--"

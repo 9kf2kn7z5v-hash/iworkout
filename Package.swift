@@ -1,0 +1,41 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+// Suite hôte : mêmes sources et tests partagés que le projet Xcode, sans les
+// services iOS/watchOS exigeant un appareil ou un simulateur.
+let package = Package(
+    name: "iWorkoutHostTests",
+    platforms: [.macOS(.v14)],
+    products: [.library(name: "iWorkoutShared", targets: ["iWorkoutShared"])],
+    targets: [
+        .target(
+            name: "iWorkoutShared",
+            path: "Shared",
+            exclude: [
+                "Compass/CompassService.swift",
+                "Engine/ConnectivityMonitor.swift",
+                "Engine/HKSampleBatch.swift",
+                "Engine/HealthKitAuthorization.swift",
+                "Engine/HealthKitDiagnostics.swift",
+                "Engine/HealthKitWorkoutService.swift",
+                "Engine/WorkoutEngine.swift",
+                "Location",
+                "Sync/SyncCoordinator.swift",
+                "Weather/WatchWeatherService.swift"
+            ],
+            sources: [
+                "Models", "Metrics", "Formats", "Store", "GPS", "Export", "Demo",
+                "Engine/WorkoutState.swift", "Engine/HealthKitSafeUnits.swift",
+                "Compass/HeadingTracker.swift", "Weather/WeatherPresentation.swift",
+                "Weather/ArchiveWeatherService.swift",
+                "Sync/SyncMessage.swift", "Sync/SyncChunker.swift", "Sync/SessionConflictResolver.swift"
+            ]
+        ),
+        .testTarget(
+            name: "iWorkoutSharedTests",
+            dependencies: ["iWorkoutShared"],
+            path: "Tests/iWorkoutSharedTests"
+        )
+    ],
+    swiftLanguageModes: [.v6]
+)

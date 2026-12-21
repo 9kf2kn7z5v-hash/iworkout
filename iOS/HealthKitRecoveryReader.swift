@@ -27,7 +27,9 @@ public final class HealthKitRecoveryReader {
         let quantities = await fetch_quantities(.heartRate, start: start, end: end)
         var result: [MetricSample] = []
         for item in quantities {
-            result.append(MetricSample(timestamp: item.timestamp, value: HealthKitUnits.heart_rate_bpm(item.quantity)))
+            if let value = HealthKitUnits.heart_rate_bpm(item.quantity) {
+                result.append(MetricSample(timestamp: item.timestamp, value: value))
+            }
         }
         return result
     }
@@ -37,7 +39,9 @@ public final class HealthKitRecoveryReader {
         let quantities = await fetch_quantities(.heartRateVariabilitySDNN, start: start, end: end)
         var result: [MetricSample] = []
         for item in quantities {
-            result.append(MetricSample(timestamp: item.timestamp, value: HealthKitUnits.hrv_sdnn_ms(item.quantity)))
+            if let value = HealthKitUnits.hrv_sdnn_ms(item.quantity) {
+                result.append(MetricSample(timestamp: item.timestamp, value: value))
+            }
         }
         return result
     }
@@ -47,7 +51,9 @@ public final class HealthKitRecoveryReader {
         let quantities = await fetch_quantities(.respiratoryRate, start: start, end: end)
         var result: [MetricSample] = []
         for item in quantities {
-            result.append(MetricSample(timestamp: item.timestamp, value: HealthKitUnits.per_minute_value(item.quantity)))
+            if let value = HealthKitUnits.per_minute_value(item.quantity) {
+                result.append(MetricSample(timestamp: item.timestamp, value: value))
+            }
         }
         return result
     }
@@ -57,7 +63,9 @@ public final class HealthKitRecoveryReader {
         let quantities = await fetch_quantities(.oxygenSaturation, start: start, end: end)
         var result: [MetricSample] = []
         for item in quantities {
-            result.append(MetricSample(timestamp: item.timestamp, value: HealthKitUnits.percent_value(item.quantity)))
+            if let value = HealthKitUnits.percent_value(item.quantity) {
+                result.append(MetricSample(timestamp: item.timestamp, value: value))
+            }
         }
         return result
     }
@@ -67,7 +75,9 @@ public final class HealthKitRecoveryReader {
         let quantities = await fetch_quantities(.appleSleepingWristTemperature, start: start, end: end)
         var result: [MetricSample] = []
         for item in quantities {
-            result.append(MetricSample(timestamp: item.timestamp, value: HealthKitUnits.celsius_value(item.quantity)))
+            if let value = HealthKitUnits.celsius_value(item.quantity) {
+                result.append(MetricSample(timestamp: item.timestamp, value: value))
+            }
         }
         return result
     }

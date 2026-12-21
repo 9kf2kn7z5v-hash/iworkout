@@ -11,7 +11,9 @@ struct HomeView: View {
 
     var body: some View {
         Group {
-            if engine.state.is_active || shows_terminal_screen {
+            if engine.state == .ending {
+                ProgressView("Sauvegarde…")
+            } else if engine.state.is_active || shows_terminal_screen {
                 live_screen
             } else {
                 home_screen
@@ -43,7 +45,7 @@ struct HomeView: View {
     private var home_screen: some View {
         NavigationStack {
             VStack(spacing: 12) {
-                if engine.hasPendingSnapshot {
+                if engine.hasPendingSnapshot && engine.state == .idle {
                     recovery_banner
                 }
                 Spacer()

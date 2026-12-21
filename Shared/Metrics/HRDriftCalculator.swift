@@ -14,7 +14,7 @@ import Foundation
 /// la fatigue, l'hydratation et les variations de terrain.
 public enum HRDriftCalculator {
 
-    public static let formulaVersion = 1
+    public static let formulaVersion = 2
 
     /// Durée active minimale pour que l'analyse soit présentée (secondes).
     public static let minActiveSeconds: TimeInterval = 20 * 60
@@ -105,18 +105,18 @@ public enum HRDriftCalculator {
             // Instant mural du milieu de la partie active (en tenant compte des pauses).
             let midWall = wall_time_at_active_fraction(0.5, input: input)
             if let midWall {
-                let firstHr = average_hr(from: input.startDate, to: midWall, samples: input.heartRateSamples)
-                let secondHr = average_hr(from: midWall, to: input.endDate, samples: input.heartRateSamples)
-                if let firstHr, let secondHr, firstHr > 0 {
-                    let coverage = heart_rate_coverage(input: input)
-                    let firstHalfOk = half_coverage(from: input.startDate, to: midWall, samples: input.heartRateSamples)
-                    let secondHalfOk = half_coverage(from: midWall, to: input.endDate, samples: input.heartRateSamples)
-                    if coverage >= minHeartRateCoverage && firstHalfOk && secondHalfOk {
+                let first = RunningMath.covered_statistics(samples: input.heartRateSamples, start: input.startDate, end: midWall, pauses: input.pauses)
+                let second = RunningMath.covered_statistics(samples: input.heartRateSamples, start: midWall, end: input.endDate, pauses: input.pauses)
+                let measuredCoverage = first.coveredSeconds + second.coveredSeconds
+                let coverage = min(1, measuredCoverage / active)
+                if let firstHr = first.mean, let secondHr = second.mean, firstHr > 0, secondHr > 0 {
+                    if coverage >= minHeartRateCoverage &&
+                        first.coveredSeconds >= minHalfCoverageSeconds && second.coveredSeconds >= minHalfCoverageSeconds {
                         let drift = (secondHr - firstHr) / firstHr * 100.0
                         let firstSpeed = speed_over(input.startDate, midWall, input: input)
                         let secondSpeed = speed_over(midWall, input.endDate, input: input)
-                        let firstPower = average_power(input.startDate, midWall, samples: input.powerSamples)
-                        let secondPower = average_power(midWall, input.endDate, samples: input.powerSamples)
+                        let firstPower = average_power(input.startDate, midWall, input: input)
+                        let secondPower = average_power(midWall, input.endDate, input: input)
                         var decoupling: Double?
                         var usedPower = false
                         if let firstPower, let secondPower, firstPower > 0 {
@@ -139,7 +139,7 @@ public enum HRDriftCalculator {
                             source: .calculated,
                             reliability: reliability,
                             sampleCount: input.heartRateSamples.count,
-                            coveredSeconds: active,
+                            coveredSeconds: measuredCoverage,
                             formulaVersion: Self.formulaVersion,
                             limitations: usedPower ? nil : "Basé sur vitesse/FC (pas de puissance) ; indicateur orientatif, pas un diagnostic."
                         )
@@ -195,50 +195,6 @@ public enum HRDriftCalculator {
         return result
     }
 
-    /// Moyenne des FC dans [from, to[ (nil si aucun échantillon).
-    private static func average_hr(from: Date, to: Date, samples: [MetricSample]) -> Double? {
-        var sum = 0.0
-        var count = 0
-        for sample in samples {
-            if sample.timestamp >= from && sample.timestamp < to {
-                sum += sample.value
-                count += 1
-            }
-        }
-        var result: Double?
-        if count > 0 {
-            result = sum / Double(count)
-        }
-        return result
-    }
-
-    /// Couverture globale des FC sur la durée active (fraction 0...1).
-    private static func heart_rate_coverage(input: Input) -> Double {
-        var total: TimeInterval = 0
-        for sample in input.heartRateSamples {
-            if sample.timestamp >= input.startDate && sample.timestamp < input.endDate {
-                total += 1
-            }
-        }
-        var result = 0.0
-        if input.activeDuration > 0 {
-            // Les échantillons sont ~1 Hz : le nombre d'échantillons ≈ la couverture en secondes.
-            result = min(1, Double(total) / input.activeDuration)
-        }
-        return result
-    }
-
-    /// true si la moitié contient au moins `minHalfCoverageSeconds` de FC.
-    private static func half_coverage(from: Date, to: Date, samples: [MetricSample]) -> Bool {
-        var count = 0
-        for sample in samples {
-            if sample.timestamp >= from && sample.timestamp < to {
-                count += 1
-            }
-        }
-        return Double(count) >= minHalfCoverageSeconds
-    }
-
     /// Vitesse moyenne (km/h) sur [from, to[ depuis la série de distance cumulée.
     private static func speed_over(_ from: Date, _ to: Date, input: Input) -> Double? {
         var result: Double?
@@ -246,7 +202,7 @@ public enum HRDriftCalculator {
         if series.count >= 2 {
             let startValue = value_at(from, series: series)
             let endValue = value_at(to, series: series)
-            let interval = max(0, to.timeIntervalSince(from))
+            let interval = RunningMath.active_duration(start: from, end: to, pauses: input.pauses)
             if let startValue, let endValue, interval > 0 {
                 let meters = endValue - startValue
                 if meters > 0 {
@@ -257,21 +213,14 @@ public enum HRDriftCalculator {
         return result
     }
 
-    /// Moyenne de la puissance sur [from, to[ (nil si aucun échantillon).
-    private static func average_power(_ from: Date, _ to: Date, samples: [MetricSample]) -> Double? {
-        var sum = 0.0
-        var count = 0
-        for sample in samples {
-            if sample.timestamp >= from && sample.timestamp < to {
-                sum += sample.value
-                count += 1
-            }
+    /// Utilise la puissance uniquement si les deux demi-séances sont suffisamment couvertes.
+    private static func average_power(_ from: Date, _ to: Date, input: Input) -> Double? {
+        let stats = RunningMath.covered_statistics(samples: input.powerSamples, start: from, end: to, pauses: input.pauses)
+        let active = RunningMath.active_duration(start: from, end: to, pauses: input.pauses)
+        if active > 0, stats.coveredSeconds / active >= minHeartRateCoverage {
+            return stats.mean
         }
-        var result: Double?
-        if count > 0 {
-            result = sum / Double(count)
-        }
-        return result
+        return nil
     }
 
     /// Valeur interpolée d'une série cumulative à un instant (bornée aux extrémités).

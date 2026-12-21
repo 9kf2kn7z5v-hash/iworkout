@@ -117,3 +117,48 @@ struct WindMathTests {
         #expect(abs(WindMath.kmh(from_ms: 0) - 0) < 0.0001)
     }
 }
+
+@Suite("IW fiabilité — temps et données invalides")
+struct RunningMathReliabilityTests {
+    @Test func pauses_union_clipped_and_invalid() {
+        let t = Date(timeIntervalSince1970: 1000)
+        let pauses = [
+            PauseInterval(start: t.addingTimeInterval(-10), end: t.addingTimeInterval(10)),
+            PauseInterval(start: t.addingTimeInterval(5), end: t.addingTimeInterval(20)),
+            PauseInterval(start: t.addingTimeInterval(80), end: t.addingTimeInterval(120)),
+            PauseInterval(start: t.addingTimeInterval(150), end: t.addingTimeInterval(160)),
+            PauseInterval(start: t.addingTimeInterval(60), end: t.addingTimeInterval(50))
+        ]
+        let end = t.addingTimeInterval(100)
+        #expect(RunningMath.paused_duration(start: t, end: end, pauses: pauses) == 40)
+        #expect(RunningMath.active_duration(start: t, end: end, pauses: pauses) == 60)
+        let blocks = SplitCalculator.active_intervals(start: t, end: end, pauses: pauses)
+        #expect(blocks.count == 1)
+        #expect(blocks.first?.0 == t.addingTimeInterval(20))
+        #expect(blocks.first?.1 == t.addingTimeInterval(80))
+    }
+
+    @Test func invalid_math_inputs_never_yield_nan_or_infinity() {
+        #expect(RunningMath.pace_sec_per_km(active_seconds: .infinity, distance_meters: 1000) == nil)
+        #expect(RunningMath.pace_sec_per_km(active_seconds: 0, distance_meters: 1000) == nil)
+        #expect(RunningMath.speed_kmh(distance_meters: .nan, seconds: 100) == nil)
+        #expect(Formatters.duration_string(seconds: .infinity) == "--")
+        #expect(Formatters.pace_string(sec_per_km: .infinity) == "--")
+        #expect(Formatters.distance_string(meters: .nan) == "--")
+        #expect(WindMath.cardinal_name(.nan) == "--")
+    }
+
+    @Test func weighted_coverage_excludes_gaps_and_pauses() {
+        let t = Date(timeIntervalSince1970: 1000)
+        let samples = [
+            MetricSample(timestamp: t, value: 100),
+            MetricSample(timestamp: t.addingTimeInterval(10), value: 200),
+            MetricSample(timestamp: t.addingTimeInterval(30), value: 300),
+            MetricSample(timestamp: t.addingTimeInterval(90), value: 400)
+        ]
+        let pause = PauseInterval(start: t.addingTimeInterval(10), end: t.addingTimeInterval(20))
+        let stats = RunningMath.covered_statistics(samples: samples, start: t, end: t.addingTimeInterval(100), pauses: [pause])
+        #expect(stats.coveredSeconds == 20)
+        #expect(stats.mean == 150)
+    }
+}

@@ -266,3 +266,19 @@ struct TrimpCalculatorTests {
         #expect(TrimpCalculator.compute(input) == nil)
     }
 }
+
+@Suite("IW fiabilité — charge cardio")
+struct CardioCoverageTests {
+    @Test func trimp_counts_only_observed_active_seconds() {
+        let start = Date(timeIntervalSince1970: 1000)
+        let samples = (0...120).map { MetricSample(timestamp: start.addingTimeInterval(Double($0)), value: 160) }
+        let input = TrimpCalculator.Input(heartRateSamples: samples, zones: .defaults, restingHeartRateBpm: 60,
+            maxHeartRateBpm: 200, gender: .male, activeDuration: 90, distanceMeters: 300,
+            pauses: [PauseInterval(start: start.addingTimeInterval(30), end: start.addingTimeInterval(60))],
+            startDate: start, endDate: start.addingTimeInterval(120))
+        let report = TrimpCalculator.compute(input)
+        #expect(report?.trace.coveredSeconds == 90)
+        let expected = TrimpCalculator.banister_contribution(minutes: 1.5, hrr: 100.0 / 140.0, gender: .male)
+        #expect(abs((report?.totalTrimp ?? 0) - expected) < 0.0001)
+    }
+}

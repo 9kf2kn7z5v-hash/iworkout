@@ -113,7 +113,7 @@ struct LiveWorkoutView: View {
         }
         var bpmText = "—"
         if let bpm = engine.liveMetrics.heartRateBpm {
-            bpmText = "\(Int(bpm.rounded()))"
+            bpmText = Formatters.number_string(bpm, decimals: 0)
         }
         return VStack(spacing: 2) {
             Label("Cardio", systemImage: "heart.fill")
