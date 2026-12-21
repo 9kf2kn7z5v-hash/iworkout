@@ -331,9 +331,10 @@ public enum FleetRecords {
         performanceBySessionID: [UUID: SessionRecords.Report],
         endDate: Date
     ) -> Report {
+        let eligible = sessions.filter { $0.startDate <= endDate }
         // Chaque séance est analysée une seule fois (et non une fois par distance).
         var bestByDistance: [Double: DistanceRecord] = [:]
-        for session in sessions where session.startDate <= endDate {
+        for session in eligible {
             let series = DistanceSeriesResolver.resolve(session).samples
             for time in SessionRecords.standard_times(distanceSamples: series, totalDistanceMeters: session.distanceMeters) {
                 if let current = bestByDistance[time.distanceMeters], current.bestSeconds <= time.seconds { continue }
@@ -347,7 +348,7 @@ public enum FleetRecords {
         // Meilleur kilomètre.
         var bestKmPace: Double?
         var bestKmID: UUID?
-        for session in sessions {
+        for session in eligible {
             if let report = performanceBySessionID[session.id], let pace = report.bestKilometerPaceSecPerKm {
                 if let currentBest = bestKmPace {
                     if pace < currentBest {
@@ -364,7 +365,7 @@ public enum FleetRecords {
         var longestDistance = 0.0
         var longestDuration: TimeInterval = 0
         var highestSpeed: Double?
-        for session in sessions {
+        for session in eligible {
             if session.distanceMeters > longestDistance {
                 longestDistance = session.distanceMeters
             }
@@ -412,7 +413,7 @@ public enum FleetRecords {
                 count += 1
                 totalDistance += session.distanceMeters
                 totalActive += session.activeDuration
-                if let trimp = trimpBySessionID[session.id] {
+                if let trimp = trimpBySessionID[session.id], trimp.isFinite, trimp >= 0 {
                     totalTrimp += trimp
                 }
             }

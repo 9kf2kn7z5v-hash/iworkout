@@ -63,6 +63,43 @@ public enum TrackSeries {
         return samples
     }
 
+    /// Allure sur la distance cumulée horodatée. La vitesse GPS instantanée
+    /// peut être absente ou bruitée même lorsque le parcours est exploitable.
+    public static func distance_pace_samples(_ samples: [MetricSample], pauses: [PauseInterval] = []) -> [MetricSample] {
+        let sorted = samples.filter {
+            $0.value.isFinite && $0.value >= 0 && $0.timestamp.timeIntervalSinceReferenceDate.isFinite
+        }.sorted { $0.timestamp < $1.timestamp }
+        var result: [MetricSample] = []
+        var anchor: MetricSample?
+        var previous: MetricSample?
+        for sample in sorted {
+            if let previous {
+                let dt = sample.timestamp.timeIntervalSince(previous.timestamp)
+                if dt <= 0 { continue }
+                let paused = RunningMath.paused_duration(start: previous.timestamp, end: sample.timestamp, pauses: pauses) > 0
+                if dt > 90 || sample.value < previous.value || paused {
+                    anchor = sample
+                }
+            }
+            if let start = anchor {
+                let seconds = sample.timestamp.timeIntervalSince(start.timestamp)
+                let meters = sample.value - start.value
+                if seconds > 0, meters >= 20 {
+                    if let pace = RunningMath.pace_sec_per_km(active_seconds: seconds, distance_meters: meters) {
+                        result.append(MetricSample(timestamp: sample.timestamp, value: pace))
+                    }
+                    anchor = sample
+                } else if seconds >= 60 {
+                    anchor = sample
+                }
+            } else {
+                anchor = sample
+            }
+            previous = sample
+        }
+        return result
+    }
+
     /// Allures fiables : écarte les points aberrants (arrêts, micro-coups GPS) dont
     /// l'allure sort de la plage [médiane / 3, médiane × 3].
     public static func filtered_pace_samples(from points: [GPSSample]) -> [MetricSample] {

@@ -150,7 +150,9 @@ public enum SampleSeriesMath {
                     let stepsInWindow = interpolated_cumulative(at: windowEnd, anchors: anchors) - interpolated_cumulative(at: windowStart, anchors: anchors)
                     if stepsInWindow > 0 {
                         let spm = stepsInWindow * 60.0 / windowSeconds
-                        result.append(MetricSample(timestamp: windowEnd, value: spm))
+                        if spm.isFinite, spm <= 300 {
+                            result.append(MetricSample(timestamp: windowEnd, value: spm))
+                        }
                     }
                     windowEnd = windowEnd.addingTimeInterval(windowSeconds)
                 }

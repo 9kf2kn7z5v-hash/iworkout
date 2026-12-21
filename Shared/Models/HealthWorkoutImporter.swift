@@ -46,8 +46,9 @@ public enum HealthWorkoutImporter {
             session.dataSource = "healthkit-import"
             session.name = "Importée depuis \(workout.sourceName)"
             // Allure instantanée dérivée de la vitesse GPS du tracé (points aberrants écartés).
-            if workout.routePoints.count >= 2 {
-                session.paceSamples = TrackSeries.filtered_pace_samples(from: workout.routePoints)
+            if workout.routePoints.count >= 2 || workout.distanceSamples.count >= 2 {
+                let distance = workout.distanceSamples.count >= 2 ? workout.distanceSamples : TrackSeries.cumulative_distance_samples(from: workout.routePoints)
+                session.paceSamples = TrackSeries.distance_pace_samples(distance, pauses: session.pauses)
             }
             // VO2max calculé par la source pour cette activité (mesure réelle, horodatée à la fin de l'effort).
             if let vo2max = workout.vo2maxMlPerKgMin, let date = workout.vo2maxSampleDate {
@@ -66,8 +67,8 @@ public enum HealthWorkoutImporter {
             // Statistiques de puissance RÉELLES depuis la série runningPower
             // (IW-UI-01-C04 §7) ; jamais inventées si la série est vide.
             if !workout.powerSamples.isEmpty {
-                session.avgPower = RunningMath.mean(workout.powerSamples.map(\.value))
-                session.maxPower = workout.powerSamples.map(\.value).max()
+                session.avgPower = RunningMath.mean(workout.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 })
+                session.maxPower = workout.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 }.max()
             }
             // Pas cumulés réels + statistiques ; cadence DÉRIVÉE par fenêtres de
             // 60 s (IW-UI-01-C04 §8 : pas/minute réels, aucun pic sur intervalle
@@ -200,8 +201,8 @@ public enum HealthWorkoutImporter {
         }
         // Statistiques de puissance RÉELLES (jamais inventées si la série est vide).
         if !session.powerSamples.isEmpty {
-            session.avgPower = RunningMath.mean(session.powerSamples.map(\.value))
-            session.maxPower = session.powerSamples.map(\.value).max()
+            session.avgPower = RunningMath.mean(session.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 })
+            session.maxPower = session.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 }.max()
         }
         // Cadence fenêtrée (pas/minute réels) : remplace la dérivation par intervalles.
         if session.stepCountSamples.count >= 2 {

@@ -18,7 +18,7 @@ public enum StatsAggregator {
         }
         let heartRates = valid(session.heartRateSamples, positive: true)
         let powers = valid(session.powerSamples).map(\.value)
-        let cadences = valid(session.cadenceSamples).map(\.value)
+        let cadences = valid(session.cadenceSamples, positive: true).map(\.value).filter { $0 <= 300 }
 
         // Conserver les agrégats valides déjà présents si une séance rétablie
         // ne possède plus la série brute (sans inventer un zéro).

@@ -80,7 +80,14 @@ public struct SessionChartData: Sendable {
             distanceSeries = analysis.distanceSamples
         }
         let kmLookup = KMLookup(series: distanceSeries)
-        let elevations = session.gpsPoints.map { $0.altitude }
+        let elevations = session.gpsPoints.filter(\.hasValidAltitude).map { $0.altitude }
+        let paceSeries: [MetricSample]
+        if session.sourceDevice == HealthWorkoutImporter.sourceDevice {
+            let distance = DistanceSeriesResolver.resolve(session).samples
+            paceSeries = TrackSeries.distance_pace_samples(distance, pauses: session.pauses)
+        } else {
+            paceSeries = session.paceSamples.filter { $0.value.isFinite && $0.value > 0 }
+        }
         // IW-UI-01-C04 §8 : la courbe de cadence est dérivée par fenêtres de
         // 60 s depuis les pas cumulés (pas/minute réels, pauses interrompues,
         // aucun pic par division sur intervalle court). Les échantillons bruts
@@ -95,11 +102,11 @@ public struct SessionChartData: Sendable {
         return SessionChartData(
             heartRatePoints: prepare(session.heartRateSamples, kmLookup: kmLookup),
             heartRateStats: stats(of: session.heartRateSamples.map { $0.value }),
-            pacePoints: prepare(session.paceSamples, kmLookup: kmLookup),
-            paceStats: stats(of: session.paceSamples.map { $0.value }),
+            pacePoints: prepare(paceSeries, kmLookup: kmLookup),
+            paceStats: stats(of: paceSeries.map { $0.value }),
             cadencePoints: prepare(cadenceSeries, kmLookup: kmLookup),
             cadenceStats: stats(of: cadenceSeries.map { $0.value }),
-            powerPoints: prepare(session.powerSamples, kmLookup: kmLookup),
+            powerPoints: prepare(session.powerSamples.filter { $0.value.isFinite && $0.value >= 0 }, kmLookup: kmLookup),
             powerStats: stats(of: session.powerSamples.map { $0.value }),
             speedPoints: prepare(session.runningSpeedSamples, kmLookup: kmLookup),
             speedStats: stats(of: session.runningSpeedSamples.map { $0.value }),
@@ -129,13 +136,14 @@ public struct SessionChartData: Sendable {
         if session.stepCountSamples.count >= 2 {
             result = SampleSeriesMath.cadence_series_windowed(session.stepCountSamples, sessionStart: session.startDate)
         } else if !session.cadenceSamples.isEmpty {
-            result = session.cadenceSamples
+            result = session.cadenceSamples.filter { $0.value.isFinite && $0.value > 0 && $0.value <= 300 }
         }
         return result
     }
 
     /// Statistiques sur la série complète (nil si vide) — jamais sur le sous-ensemble décimé.
     private static func stats(of values: [Double]) -> ChartSeriesStats? {
+        let values = values.filter(\.isFinite)
         var result: ChartSeriesStats?
         if values.count > 0 {
             let total = values.reduce(0, +)
@@ -162,7 +170,7 @@ public struct SessionChartData: Sendable {
 
     /// Altitude des points GPS validés, décimée ; la distance suit le tracé GPS.
     private static func prepare_elevation(_ session: RunningSession) -> [ChartSeriesPoint] {
-        let points = session.gpsPoints
+        let points = TrackSeries.normalized_points(session.gpsPoints)
         let step = max(1, points.count / 600)
         var result: [ChartSeriesPoint] = []
         var cumulativeMeters = 0.0
@@ -176,7 +184,7 @@ public struct SessionChartData: Sendable {
                     to_lon: point.longitude
                 )
             }
-            if index % step == 0 {
+            if index % step == 0, point.hasValidAltitude {
                 result.append(ChartSeriesPoint(
                     id: index,
                     timestamp: point.timestamp,
