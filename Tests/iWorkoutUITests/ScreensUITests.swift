@@ -959,4 +959,27 @@ final class ScreensUITests: XCTestCase {
         XCTAssertTrue(pace.waitForExistence(timeout: 10))
     }
 
+    func test_preview_charts_keep_independent_selections() {
+        launch_demo("detail")
+        let heart = app.buttons["preview-page-heart"]
+        for _ in 0..<8 where !heart.isHittable { app.swipeUp() }
+        XCTAssertTrue(heart.waitForExistence(timeout: 10))
+        heart.tap()
+        let chart = app.descendants(matching: .any)["preview-chart-heart"].firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["preview-selection-heart"].waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Graphique cardio sélectionné"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        app.buttons["preview-page-power"].tap()
+        XCTAssertFalse(app.staticTexts["preview-selection-heart"].exists)
+        app.buttons["preview-page-heart"].tap()
+        let returned = app.descendants(matching: .any)["preview-chart-heart"].firstMatch
+        XCTAssertTrue(returned.waitForExistence(timeout: 5))
+        returned.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["preview-selection-heart"].waitForExistence(timeout: 5))
+    }
+
 }

@@ -236,8 +236,14 @@ public enum WorkoutChartTicks {
         let step = steps.min { abs(log($0 / target)) < abs(log($1 / target)) } ?? max(target, 1)
         let count = min(5, Int(total / step))
         var ticks = (0...count).map { Double($0) * step }
-        if let last = ticks.last, total - last > step * 0.7, ticks.count < 6 {
-            ticks.append(total)
+        // Les deux extrémités restent visibles, même lorsque le dernier pas
+        // régulier est proche de la distance finale.
+        if let last = ticks.last, last < total {
+            if total - last < step * 0.35 && ticks.count > 1 {
+                ticks[ticks.count - 1] = total
+            } else {
+                ticks.append(total)
+            }
         }
         return ticks
     }

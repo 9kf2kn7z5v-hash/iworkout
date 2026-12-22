@@ -494,7 +494,8 @@ struct CardioRouteCards: View {
             headerAccessibilityID: "card-parcours"
         ) {
             if session.gpsPoints.count >= 2 {
-                RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode)
+                RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode,
+                             windFromDegrees: session.weather.sorted { $0.observedAt < $1.observedAt }.compactMap(\.windFromDegrees).first)
             } else {
                 UnavailableNote(message: "Aucun tracé GPS exploitable.", systemImage: "map")
             }
@@ -703,7 +704,8 @@ private struct HealthStyleSessionOverview: View {
         LazyVStack(alignment: .leading, spacing: 14) {
             workout_header
             if session.gpsPoints.count >= 2 {
-                RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode)
+                RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode,
+                             windFromDegrees: session.weather.sorted { $0.observedAt < $1.observedAt }.compactMap(\.windFromDegrees).first)
             }
             WorkoutPreviewCarousel(session: session, analysis: analysis, data: data, series: previewSeries, unitSystem: unitSystem) { filter, anchor in
                 open(filter, anchor)
@@ -1328,25 +1330,29 @@ private struct WorkoutPreviewCarousel: View {
     let open: (DetailFilter, String?) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page: WorkoutPreviewMetric = .heart
+    @State private var forward = true
 
     var body: some View {
         VStack(spacing: 4) {
-            TabView(selection: $page) {
-                ForEach(WorkoutPreviewMetric.allCases, id: \.self) { metric in
-                    WorkoutPreviewChart(session: session, analysis: analysis, data: data, segments: series[metric] ?? [], unitSystem: unitSystem, metric: metric) {
-                        let destination = metric.destination
+            ZStack {
+                WorkoutPreviewChart(session: session, analysis: analysis, data: data, segments: series[page] ?? [], unitSystem: unitSystem, metric: page,
+                    open: {
+                        let destination = page.destination
                         open(destination.0, destination.1)
-                    }
-                    .tag(metric)
-                    .padding(.horizontal, 4)
-                }
+                    }, swipe: change_by_swipe)
+                .id(page)
+                .padding(.horizontal, 4)
+                .transition(.asymmetric(
+                    insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)
+                ))
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: 252)
+            .clipped()
             HStack(spacing: 8) {
                 ForEach(WorkoutPreviewMetric.allCases, id: \.self) { metric in
                     Button {
-                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { page = metric }
+                        change_page(to: metric)
                     } label: {
                         Circle()
                             .fill(page == metric ? IWTheme.accent : IWTheme.textSecondary.opacity(0.35))
@@ -1356,14 +1362,35 @@ private struct WorkoutPreviewCarousel: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(metric.title)
+                    .accessibilityIdentifier("preview-page-\(metric.rawValue)")
                     .accessibilityAddTraits(page == metric ? .isSelected : [])
                 }
             }
             .accessibilityLabel("Graphiques de la séance")
+            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                if abs(value.translation.width) > abs(value.translation.height) {
+                    change_by_swipe(value.translation.width)
+                }
+            })
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
         .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func change_by_swipe(_ width: CGFloat) {
+        let pages = WorkoutPreviewMetric.allCases
+        guard abs(width) > 24, let index = pages.firstIndex(of: page) else { return }
+        let next = index + (width < 0 ? 1 : -1)
+        if pages.indices.contains(next) { change_page(to: pages[next]) }
+    }
+
+    private func change_page(to next: WorkoutPreviewMetric) {
+        let pages = WorkoutPreviewMetric.allCases
+        guard let oldIndex = pages.firstIndex(of: page), let newIndex = pages.firstIndex(of: next),
+              oldIndex != newIndex else { return }
+        forward = newIndex > oldIndex
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { page = next }
     }
 }
 
@@ -1375,6 +1402,7 @@ private struct WorkoutPreviewChart: View {
     let unitSystem: UnitSystem
     let metric: WorkoutPreviewMetric
     let open: () -> Void
+    let swipe: (CGFloat) -> Void
     @State private var selection: Double?
 
     private var axis: MetricChartAxis { data.hasDistanceSamples ? .distance : .time }
@@ -1422,6 +1450,9 @@ private struct WorkoutPreviewChart: View {
                 .foregroundStyle(metric.tint)
             }
             .buttonStyle(.plain)
+            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                if abs(value.translation.width) > abs(value.translation.height) { swipe(value.translation.width) }
+            })
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(summary.1).font(.title2.bold().monospacedDigit()).foregroundStyle(metric.tint)
@@ -1438,7 +1469,15 @@ private struct WorkoutPreviewChart: View {
                 Spacer()
             } else {
                 preview_chart
-                if let selected { Text(format(selected.value)).font(.caption.monospacedDigit()).foregroundStyle(metric.tint) }
+                Group {
+                    if let selected {
+                        Text(format(selected.value)).font(.caption.monospacedDigit()).foregroundStyle(metric.tint)
+                            .accessibilityIdentifier("preview-selection-\(metric.rawValue)")
+                    } else {
+                        Text(" ").font(.caption).accessibilityHidden(true)
+                    }
+                }
+                .frame(height: 15)
             }
         }
         .padding(.top, 8)
@@ -1496,8 +1535,9 @@ private struct WorkoutPreviewChart: View {
         .chartYScale(domain: .automatic(includesZero: false, reversed: metric == .pace))
         .chartXAxis {
             AxisMarks(values: WorkoutChartTicks.values(total: total, distance: axis == .distance)) { value in
-                AxisValueLabel {
-                    if let x = value.as(Double.self) {
+                if let x = value.as(Double.self) {
+                    let anchor: UnitPoint = x == 0 ? .topLeading : (x == total ? .topTrailing : .top)
+                    AxisValueLabel(anchor: anchor) {
                         Text(axis == .distance ? Formatters.number_string(x, decimals: x.rounded() == x ? 0 : 1) + " km" : Formatters.duration_string(seconds: x))
                     }
                 }
@@ -1518,8 +1558,14 @@ private struct WorkoutPreviewChart: View {
             SpatialTapGesture().onEnded { event in
                 selection = proxy.value(atX: event.location.x, as: Double.self)
             }
+            .simultaneously(with: DragGesture(minimumDistance: 24).onEnded { event in
+                if abs(event.translation.width) > abs(event.translation.height) {
+                    swipe(event.translation.width)
+                }
+            })
         }
-        .frame(height: 145)
+        .frame(height: 130)
+        .accessibilityIdentifier("preview-chart-\(metric.rawValue)")
     }
 }
 

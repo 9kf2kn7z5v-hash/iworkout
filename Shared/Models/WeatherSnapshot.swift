@@ -9,6 +9,8 @@ public enum WeatherSnapshotSource: String, Codable, Hashable, Sendable {
     case healthKitMetadata
     /// Archive historique Open-Meteo (date + position de la séance).
     case openMeteoArchive
+    /// Prévision courante Open-Meteo sur une zone approximative.
+    case openMeteoForecast
 
     public var label: String {
         switch self {
@@ -18,6 +20,8 @@ public enum WeatherSnapshotSource: String, Codable, Hashable, Sendable {
             return "Métadonnées Santé de l'activité"
         case .openMeteoArchive:
             return "Archive Open-Meteo"
+        case .openMeteoForecast:
+            return "Prévision Open-Meteo"
         }
     }
 }

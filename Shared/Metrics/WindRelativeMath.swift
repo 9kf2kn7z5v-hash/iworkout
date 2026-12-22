@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 /// Vent relatif au déplacement du coureur.
 ///
@@ -34,6 +35,33 @@ public enum WindRelativeMath {
             self.crossMs = crossMs
             self.label = label
         }
+    }
+
+    /// Direction de provenance dans le repère du coureur, 0° devant, 90° à droite.
+    public static func relative_from_degrees(wind_from: Double, runner_heading: Double) -> Double? {
+        guard wind_from.isFinite, runner_heading.isFinite else { return nil }
+        return WindMath.normalized_degrees(wind_from - runner_heading)
+    }
+
+    /// Cap vrai sur un déplacement récent suffisant. Aucun cap n'est déduit à l'arrêt.
+    public static func recent_runner_heading(points: [GPSSample], now: Date) -> Double? {
+        guard let last = points.last, last.hasValidCoordinate,
+              last.horizontalAccuracy > 0, last.horizontalAccuracy <= 20,
+              now.timeIntervalSince(last.timestamp) >= 0,
+              now.timeIntervalSince(last.timestamp) <= 10 else { return nil }
+        for previous in points.dropLast().reversed().prefix(30) {
+            let age = last.timestamp.timeIntervalSince(previous.timestamp)
+            if age > 20 { break }
+            guard age > 0, previous.hasValidCoordinate, previous.horizontalAccuracy > 0,
+                  previous.horizontalAccuracy <= 20 else { continue }
+            let a = CLLocation(latitude: previous.latitude, longitude: previous.longitude)
+            let b = CLLocation(latitude: last.latitude, longitude: last.longitude)
+            if a.distance(from: b) >= max(10, previous.horizontalAccuracy + last.horizontalAccuracy) {
+                return initial_bearing_degrees(from_lat: previous.latitude, from_lon: previous.longitude,
+                                               to_lat: last.latitude, to_lon: last.longitude)
+            }
+        }
+        return nil
     }
 
     /// Décompose le vent selon le cap du coureur.

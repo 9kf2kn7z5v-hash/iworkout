@@ -6,9 +6,7 @@ import iWorkoutShared
 // - LineMark : courbe, interrompue entre les segments (données absentes / pauses) ;
 // - RuleMark : curseur vertical ; PointMark : valeur au point sélectionné ;
 // - chartXSelection : appui ou glissement ;
-// - axe [ Distance | Temps ] et curseur PARTAGÉS par toutes les cartes de
-//   course du détail (bindings portés par SessionDetailIOSView) : la sélection
-//   d'un graphique est synchronisée sur tous les autres.
+// - axe [ Distance | Temps ] et sélection propre à chaque graphique.
 
 /// Composant réutilisable d'un graphique de métrique de séance.
 struct IWMetricChart: View {
@@ -21,8 +19,6 @@ struct IWMetricChart: View {
     let axis: MetricChartAxis
     /// Domaine d'abscisse réel (0 → distance totale en km, ou 0 → durée en s).
     let xDomain: ClosedRange<Double>
-    /// Curseur partagé (abscisse dans l'unité de l'axe) ; nil = aucune sélection.
-    @Binding var selectionX: Double?
     @State private var interactionX: Double?
     /// Dernière abscisse sélectionnée : la sélection Charts est éphémère
     /// (remise à nil au relâchement du geste) ; on conserve le dernier point

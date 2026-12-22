@@ -394,10 +394,32 @@ enum RouteComposite {
 /// RoutePreview : miniature STATIQUE du parcours réel (pleine largeur, 210 pt,
 /// coins 12 pt, cadrage automatique du parcours complet). Un appui ouvre la
 /// carte interactive en plein écran ; aucun autre geste n'est intercepté.
+/// La pointe indique d'où vient le vent, dans le repère de la carte.
+private struct MapWindIndicator: View {
+    let fromDegrees: Double
+    var cameraHeading: Double = 0
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "arrow.up")
+                .font(.system(size: 16, weight: .semibold))
+                .rotationEffect(.degrees(WindMath.normalized_degrees(fromDegrees - cameraHeading)))
+            Text("Vent de \(WindMath.cardinal_name(fromDegrees))")
+                .font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(.regularMaterial, in: Capsule())
+        .accessibilityLabel("Vent venant de \(WindMath.cardinal_name(fromDegrees))")
+    }
+}
+
 struct RoutePreview: View {
     let points: [GPSSample]
     let splits: [SessionSplit]
     @Binding var colorMode: TrackColorMode
+    var windFromDegrees: Double? = nil
 
     @State private var showFullMap = false
 
@@ -454,8 +476,15 @@ struct RoutePreview: View {
         .overlay {
             Color.clear.contentShape(Rectangle()).onTapGesture { showFullMap = true }
         }
+        .overlay(alignment: .topTrailing) {
+            if let windFromDegrees, windFromDegrees.isFinite, GPSMath.bounding_region(points: points) != nil {
+                MapWindIndicator(fromDegrees: windFromDegrees)
+                    .padding(8)
+                    .allowsHitTesting(false)
+            }
+        }
         .fullScreenCover(isPresented: $showFullMap) {
-            FullscreenRouteMap(points: points, splits: splits, colorMode: $colorMode)
+            FullscreenRouteMap(points: points, splits: splits, colorMode: $colorMode, windFromDegrees: windFromDegrees)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("route-mini")
@@ -500,8 +529,11 @@ struct FullscreenRouteMap: View {
     // Cadrage initial explicite (région englobante) : jamais .automatic, qui
     // ré-adapterait la caméra quand les polylignes changent avec le mode.
     @State private var position: MapCameraPosition
+    @State private var cameraHeading = 0.0
+    var windFromDegrees: Double? = nil
 
-    init(points: [GPSSample], splits: [SessionSplit], colorMode: Binding<TrackColorMode>) {
+    init(points: [GPSSample], splits: [SessionSplit], colorMode: Binding<TrackColorMode>, windFromDegrees: Double? = nil) {
+        self.windFromDegrees = windFromDegrees
         self.points = points
         self.splits = splits
         self._colorMode = colorMode
@@ -533,8 +565,13 @@ struct FullscreenRouteMap: View {
         // il se propagerait au contenu des bandeaux et masquerait les
         // identifiants des boutons (comportement SwiftUI vérifié en test UI).
         .accessibilityIdentifier("route-fullscreen")
+        .onMapCameraChange(frequency: .continuous) { cameraHeading = $0.camera.heading }
         .safeAreaInset(edge: .top, alignment: .trailing) {
             HStack(spacing: 10) {
+                if let windFromDegrees, windFromDegrees.isFinite {
+                    MapWindIndicator(fromDegrees: windFromDegrees, cameraHeading: cameraHeading)
+                }
+                Spacer(minLength: 0)
                 Button {
                     recenter()
                 } label: {

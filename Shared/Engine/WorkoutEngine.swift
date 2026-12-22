@@ -41,6 +41,8 @@ public final class WorkoutEngine: NSObject {
     private let weatherService: WatchWeatherService
     private var headingTracker: HeadingTracker
     private var lastWeatherFetch: Date?
+    private var weatherRequestInFlight = false
+    private var lastWeatherAttempt: Date?
     private var workoutService: HealthKitWorkoutService?
     private var pendingStartBatches: [HKSampleBatch] = []
     private var gpsFilter: GPSPointFilter
@@ -189,6 +191,7 @@ public final class WorkoutEngine: NSObject {
         gpsFilter.reset()
         headingTracker.reset()
         lastWeatherFetch = nil
+        lastWeatherAttempt = nil
 
         // La surveillance batterie est désactivée par défaut sur watchOS : on l'active
         // pour que les lectures de début/fin de séance soient mesurables.
@@ -311,6 +314,26 @@ public final class WorkoutEngine: NSObject {
         }
     }
 
+    /// Abandon explicite de la séance courante, sans sauvegarde du workout.
+    public func discard_session() async {
+        guard state.is_active else { return }
+        set_state(.ending)
+        stop_background_tasks()
+        locationService.stop()
+        compassService.stop()
+        stop_weather_task()
+        await workoutService?.discard(at: Date())
+        workoutService = nil
+        // Seul le snapshot de la séance en cours peut être supprimé.
+        if let id = currentSession?.id, SessionSnapshotStore.load()?.id == id {
+            SessionSnapshotStore.remove()
+        }
+        currentSession = nil
+        liveMetrics = LiveMetrics()
+        hasPendingSnapshot = SessionSnapshotStore.load() != nil
+        set_state(.interrupted)
+    }
+
     /// Réinitialise le moteur après un état terminal (completed / interrupted / error).
     public func reset() {
         if !state.is_active && state != .idle {
@@ -419,6 +442,7 @@ public final class WorkoutEngine: NSObject {
             currentSession = session
         }
         liveMetrics.lastPosition = sample
+        if lastWeatherFetch == nil { refresh_weather_if_due() }
         accumulate_elevation_gain(sample)
         sync_gps_counters()
     }
@@ -505,14 +529,18 @@ public final class WorkoutEngine: NSObject {
     }
 
     private func fetch_weather(latitude: Double, longitude: Double) {
+        guard !weatherRequestInFlight, let sessionID = currentSession?.id else { return }
+        if let attempt = lastWeatherAttempt, Date().timeIntervalSince(attempt) < 60 { return }
+        lastWeatherAttempt = Date()
+        weatherRequestInFlight = true
         Task { [weak self] in
-            if let self {
-                do {
-                    let snapshot = try await self.weatherService.fetch_current(latitude: latitude, longitude: longitude)
-                    self.apply_weather_snapshot(snapshot)
-                } catch {
-                    // Météo indisponible : aucune donnée n'est inventée, on réessaiera au prochain cycle.
-                }
+            guard let self else { return }
+            defer { self.weatherRequestInFlight = false }
+            do {
+                let snapshot = try await self.weatherService.fetch_current(latitude: latitude, longitude: longitude)
+                if self.currentSession?.id == sessionID { self.apply_weather_snapshot(snapshot) }
+            } catch {
+                // Une mesure absente reste absente.
             }
         }
     }

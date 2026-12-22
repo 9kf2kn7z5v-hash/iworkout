@@ -19,7 +19,7 @@ struct HomeView: View {
                 home_screen
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 
     /// États terminaux conservés à l'écran (résumé ou erreur) tant que

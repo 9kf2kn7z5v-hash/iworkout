@@ -281,3 +281,24 @@ struct ArchiveWeatherServiceTests {
         #expect(!ArchiveWeatherService.has_missing_fields(backfilled), "déjà complétée → plus jamais de requête")
     }
 }
+
+@Suite("Prévision courante")
+struct CurrentForecastTests {
+    @Test("Unités et provenance Open-Meteo")
+    func current_forecast() throws {
+        let json = """
+        {"current":{"time":"2026-12-22T13:15","temperature_2m":10,"apparent_temperature":8,"relative_humidity_2m":80,"wind_speed_10m":18,"wind_gusts_10m":36,"wind_direction_10m":270,"weather_code":61,"surface_pressure":1012,"precipitation":0.5}}
+        """
+        let snapshot = try #require(ArchiveWeatherService.parse_current_forecast(data: Data(json.utf8), latitude: 46.2, longitude: -1.2))
+        #expect(snapshot.windSpeedMs == 5)
+        #expect(snapshot.windGustMs == 10)
+        #expect(snapshot.windFromDegrees == 270)
+        #expect(snapshot.humidity == 0.8)
+        #expect(snapshot.source == .openMeteoForecast)
+    }
+
+    @Test("Prévision incomplète refusée")
+    func missing_values() {
+        #expect(ArchiveWeatherService.parse_current_forecast(data: Data("{}".utf8), latitude: 0, longitude: 0) == nil)
+    }
+}

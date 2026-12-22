@@ -110,6 +110,20 @@ public final class HealthKitWorkoutService: NSObject, HKWorkoutSessionDelegate, 
         }
     }
 
+    /// Termine la collecte sans créer de séance. Les échantillons Santé existants sont conservés.
+    public func discard(at date: Date) async {
+        guard let session, let builder else { return }
+        stopSignaled = session.state == .stopped
+        if session.state != .stopped && session.state != .ended {
+            session.stopActivity(with: date)
+            await wait_for_stopped(timeout: 10)
+        }
+        builder.discardWorkout()
+        if session.state != .ended { session.end() }
+        self.session = nil
+        self.builder = nil
+    }
+
     /// Libère la session système après une erreur, sans lancer une deuxième finalisation.
     public func abort() {
         if let session {

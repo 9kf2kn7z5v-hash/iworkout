@@ -317,16 +317,18 @@ extension View {
                 AxisMarks(values: xValues) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
                         .foregroundStyle(IWTheme.separator.opacity(0.8))
-                    if let xTick, let raw = value.as(Double.self) {
-                        AxisValueLabel {
+                    let raw = value.as(Double.self)
+                    let anchor: UnitPoint = raw == xValues.first ? .topLeading : (raw == xValues.last ? .topTrailing : .top)
+                    if let xTick, let raw {
+                        AxisValueLabel(anchor: anchor) {
                             Text(xTick(raw))
                                 .font(.system(size: 11, weight: .medium).monospacedDigit())
                                 .foregroundStyle(IWTheme.textSecondary)
                         }
                     } else {
-                        AxisValueLabel()
+                        AxisValueLabel(anchor: anchor)
                             .font(.system(size: 11, weight: .medium).monospacedDigit())
-                                .foregroundStyle(IWTheme.textSecondary)
+                            .foregroundStyle(IWTheme.textSecondary)
                     }
                 }
             }

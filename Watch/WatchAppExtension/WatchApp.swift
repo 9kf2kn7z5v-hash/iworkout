@@ -75,7 +75,7 @@ struct RootView: View {
                     Label("Historique", systemImage: "list.bullet")
                 }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .onAppear {
             // Diagnostic HealthKit sur montre (argument --healthkit-diag).
             if HealthKitDiagnostics.is_requested {

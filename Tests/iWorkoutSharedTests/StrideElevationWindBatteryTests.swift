@@ -417,3 +417,28 @@ struct HistoricalWindTests {
         #expect(abs((report?.samples.first?.alongMs ?? 0) + 5) < 0.01)
     }
 }
+
+@Suite("Vent relatif et axes")
+struct WindAndAxisTests {
+    @Test("La provenance du vent est exprimée par rapport au cap")
+    func relative_direction() {
+        #expect(WindRelativeMath.relative_from_degrees(wind_from: 10, runner_heading: 350) == 20)
+        #expect(WindRelativeMath.relative_from_degrees(wind_from: 270, runner_heading: 90) == 180)
+        #expect(WindRelativeMath.relative_from_degrees(wind_from: .nan, runner_heading: 0) == nil)
+    }
+
+    @Test("Aucun cap déduit sans position récente")
+    func missing_heading() {
+        #expect(WindRelativeMath.recent_runner_heading(points: [], now: Date()) == nil)
+    }
+
+    @Test("Les graduations incluent la fin de chaque distance")
+    func final_tick() {
+        for total in [0.7, 5.0, 10.0, 10.6, 21.1] {
+            let ticks = WorkoutChartTicks.values(total: total, distance: true)
+            #expect(ticks.first == 0)
+            #expect(ticks.last == total)
+            #expect(ticks == ticks.sorted())
+        }
+    }
+}

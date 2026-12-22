@@ -10,6 +10,63 @@ import Foundation
 /// - pression et précipitations ajoutées ; aucun champ absent n'est rempli par un zéro.
 public enum ArchiveWeatherService {
 
+    /// Prévision courante sur une grille de 0,1° afin de limiter la précision
+    /// de la position envoyée au fournisseur météo.
+    public static func fetch_current_forecast(latitude: Double, longitude: Double) async -> WeatherSnapshot? {
+        guard latitude.isFinite, longitude.isFinite, (-90...90).contains(latitude),
+              (-180...180).contains(longitude) else { return nil }
+        let lat = (latitude * 10).rounded() / 10
+        let lon = (longitude * 10).rounded() / 10
+        var url = URLComponents(string: "https://api.open-meteo.com/v1/forecast")
+        url?.queryItems = [
+            URLQueryItem(name: "latitude", value: String(lat)),
+            URLQueryItem(name: "longitude", value: String(lon)),
+            URLQueryItem(name: "timezone", value: "UTC"),
+            URLQueryItem(name: "current", value: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code,surface_pressure,precipitation")
+        ]
+        guard let endpoint = url?.url else { return nil }
+        do {
+            let (data, response) = try await URLSession.shared.data(from: endpoint)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return parse_current_forecast(data: data, latitude: lat, longitude: lon)
+        } catch { return nil }
+    }
+
+    private struct CurrentResponse: Decodable {
+        struct Current: Decodable {
+            let time: String
+            let temperature_2m: Double?
+            let apparent_temperature: Double?
+            let relative_humidity_2m: Double?
+            let wind_speed_10m: Double?
+            let wind_gusts_10m: Double?
+            let wind_direction_10m: Double?
+            let weather_code: Int?
+            let surface_pressure: Double?
+            let precipitation: Double?
+        }
+        let current: Current
+    }
+
+    public static func parse_current_forecast(data: Data, latitude: Double, longitude: Double) -> WeatherSnapshot? {
+        guard let current = try? JSONDecoder().decode(CurrentResponse.self, from: data).current,
+              let observed = hourFormatter.date(from: current.time),
+              let temperature = current.temperature_2m, temperature.isFinite,
+              let apparent = current.apparent_temperature, apparent.isFinite else { return nil }
+        return WeatherSnapshot(
+            observedAt: observed, fetchedAt: Date(), latitude: latitude, longitude: longitude,
+            temperatureCelsius: temperature,
+            apparentTemperatureCelsius: apparent,
+            humidity: current.relative_humidity_2m.map { $0 / 100 },
+            windSpeedMs: current.wind_speed_10m.map { $0 / 3.6 },
+            windGustMs: current.wind_gusts_10m.map { $0 / 3.6 },
+            windFromDegrees: current.wind_direction_10m.map { WindMath.normalized_degrees($0) },
+            conditionCode: current.weather_code.map { "wmo-\($0)" } ?? "unknown",
+            symbolName: current.weather_code.map(wmo_symbol) ?? "cloud",
+            pressureHpa: current.surface_pressure, precipitationIntensityMmH: current.precipitation,
+            source: .openMeteoForecast)
+    }
+
     /// Variables horaires demandées aux deux endpoints (mêmes noms).
     /// IW-UI-01-C04 §12 : indice UV ajouté pour compléter les observations partielles.
     private static let hourlyVariables = "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code,surface_pressure,precipitation,uv_index"
