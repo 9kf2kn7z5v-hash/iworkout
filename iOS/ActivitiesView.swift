@@ -269,7 +269,7 @@ struct ActivitiesView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IWCardPressStyle())
         // Identifiant sur le lien lui-même : le bouton XCUITest porte alors
         // exactement cet identifiant (les enfants ne le concatènent pas).
         .accessibilityIdentifier("activity-card")

@@ -96,7 +96,7 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IWCardPressStyle())
         // Identifiant sur le lien lui-même : le bouton XCUITest porte alors
         // exactement cet identifiant (les enfants ne le concatènent pas).
         .accessibilityIdentifier("live-banner")
@@ -283,7 +283,7 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IWCardPressStyle())
     }
 
     /// Cellule plate du résumé (distance, durée, allure, FC) : icône teintée,
@@ -434,7 +434,7 @@ struct HomeView: View {
                     NavigationLink(value: HistoryEntry.session(session)) {
                         recent_session_row(session)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IWCardPressStyle())
                     if session.id != recent_sessions.last?.id {
                         Divider()
                     }

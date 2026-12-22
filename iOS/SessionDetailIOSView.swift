@@ -58,6 +58,7 @@ enum DetailFilter: String, CaseIterable, Identifiable {
 /// Cadence, Puissance, Biomécanique, Altimétrie, VO2max, Météo, Sommeil ×2,
 /// Qualité. Les états indisponibles sont signalés compactement, jamais inventés.
 struct SessionDetailIOSView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(PhoneAppModel.self) private var model
     /// La séance est portée en état : la météo archivée (récupérée une fois puis
     /// persistée avec sa provenance) peut l'enrichir sans renaviguer.
@@ -200,7 +201,7 @@ struct SessionDetailIOSView: View {
             next = filter
         }
         if next != activeFilter {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.28)) {
                 activeFilter = next
             }
             proxy.scrollTo("detail-top", anchor: .top)
@@ -636,7 +637,7 @@ private struct HealthStyleSessionOverview: View {
             .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IWCardPressStyle())
         .accessibilityIdentifier("overview-\(anchor ?? filter.rawValue)")
     }
 
@@ -1259,6 +1260,7 @@ private struct WorkoutPreviewCarousel: View {
     let data: SessionChartData
     let unitSystem: UnitSystem
     let open: (DetailFilter, String?) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page: WorkoutPreviewMetric = .heart
 
     var body: some View {
@@ -1278,7 +1280,7 @@ private struct WorkoutPreviewCarousel: View {
             HStack(spacing: 8) {
                 ForEach(WorkoutPreviewMetric.allCases, id: \.self) { metric in
                     Button {
-                        withAnimation(.easeInOut(duration: 0.25)) { page = metric }
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { page = metric }
                     } label: {
                         Circle()
                             .fill(page == metric ? IWTheme.accent : IWTheme.textSecondary.opacity(0.35))
@@ -1398,15 +1400,33 @@ private struct WorkoutPreviewChart: View {
         }.frame(maxWidth: .infinity)
     }
 
+    private var preview_baseline: Double {
+        let values = points.map(\.value).filter(\.isFinite)
+        return metric == .pace ? (values.max() ?? 0) : (values.min() ?? 0)
+    }
+
     private var preview_chart: some View {
-        Chart {
-            ForEach(segments) { segment in
+        let baseline = preview_baseline
+        let chartSegments = segments
+        return Chart {
+            ForEach(chartSegments) { segment in
                 ForEach(segment.points) { point in
                     if let x = MetricChartSeries.x_value(point, axis: axis) {
                         if segment.points.count == 1 {
                             PointMark(x: .value("Position", x), y: .value("Valeur", point.value))
                                 .foregroundStyle(metric.tint)
                         } else {
+                            AreaMark(
+                                x: .value("Position", x),
+                                yStart: .value("Valeur", baseline),
+                                yEnd: .value("Valeur", point.value),
+                                series: .value("Zone", segment.id)
+                            )
+                            .foregroundStyle(LinearGradient(
+                                colors: [metric.tint.opacity(0.22), metric.tint.opacity(0.025)],
+                                startPoint: metric == .pace ? .bottom : .top,
+                                endPoint: metric == .pace ? .top : .bottom
+                            ))
                             LineMark(x: .value("Position", x), y: .value("Valeur", point.value))
                                 .foregroundStyle(by: .value("Segment", segment.id))
                                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))

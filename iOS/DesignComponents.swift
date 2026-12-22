@@ -315,29 +315,35 @@ extension View {
         self
             .chartXAxis {
                 AxisMarks(values: xValues) { value in
-                    AxisGridLine().foregroundStyle(IWTheme.separator)
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
+                        .foregroundStyle(IWTheme.separator.opacity(0.8))
                     if let xTick, let raw = value.as(Double.self) {
                         AxisValueLabel {
                             Text(xTick(raw))
-                                .font(.system(size: 10))
+                                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                .foregroundStyle(IWTheme.textSecondary)
                         }
                     } else {
                         AxisValueLabel()
-                            .font(.system(size: 10))
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                .foregroundStyle(IWTheme.textSecondary)
                     }
                 }
             }
             .chartYAxis {
                 AxisMarks(position: .trailing) { value in
-                    AxisGridLine().foregroundStyle(IWTheme.separator)
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.7))
+                        .foregroundStyle(IWTheme.separator)
                     if let yTick, let raw = value.as(Double.self) {
                         AxisValueLabel {
                             Text(yTick(raw))
-                                .font(.system(size: 10))
+                                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                .foregroundStyle(IWTheme.textSecondary)
                         }
                     } else {
                         AxisValueLabel()
-                            .font(.system(size: 10))
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                .foregroundStyle(IWTheme.textSecondary)
                     }
                 }
             }

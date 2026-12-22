@@ -406,17 +406,14 @@ struct RoutePreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
-            Picker("Coloration", selection: $colorMode) {
+            track_area
+            Picker("Coloration du parcours", selection: $colorMode) {
                 ForEach(TrackColorMode.allCases) { mode in
-                    Text(mode.label).tag(mode)
+                    Label(mode.label, systemImage: mode.symbol).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
-            .frame(width: 240)
-            // Identifiant dédié : sans lui, les tests UI confondraient ce
-            // sélecteur avec celui de la carte allure/vitesse (« Allure »).
             .accessibilityIdentifier("route-mini-picker")
-            track_area
             legend
         }
     }

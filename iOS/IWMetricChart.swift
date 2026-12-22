@@ -146,8 +146,10 @@ struct IWMetricChart: View {
     }
 
     private var chart_content: some View {
-        Chart {
-            ForEach(segments) { segment in
+        let chartSegments = segments
+        let baseline = area_baseline
+        return Chart {
+            ForEach(chartSegments) { segment in
                 ForEach(segment.points) { point in
                     if pointCloud || segment.points.count == 1 {
                         PointMark(
@@ -157,13 +159,24 @@ struct IWMetricChart: View {
                         .foregroundStyle(tint)
                         .symbolSize(22)
                     } else {
+                        AreaMark(
+                            x: .value(axis_label, x_of(point)),
+                            yStart: .value(unitLabel, baseline),
+                            yEnd: .value(unitLabel, point.value),
+                            series: .value("Zone", segment.id)
+                        )
+                        .foregroundStyle(LinearGradient(
+                            colors: [tint.opacity(0.24), tint.opacity(0.025)],
+                            startPoint: reversedYAxis ? .bottom : .top,
+                            endPoint: reversedYAxis ? .top : .bottom
+                        ))
                         LineMark(
                             x: .value(axis_label, x_of(point)),
                             y: .value(unitLabel, point.value)
                         )
                         .foregroundStyle(by: .value("Segment", segment.id))
                         .interpolationMethod(.linear)
-                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
                     }
                 }
             }
@@ -179,6 +192,12 @@ struct IWMetricChart: View {
                 .symbolSize(30)
             }
         }
+    }
+
+    /// La surface reste dans la plage mesurée, y compris pour l'allure inversée.
+    private var area_baseline: Double {
+        let values = points.map(\.value).filter(\.isFinite)
+        return reversedYAxis ? (values.max() ?? 0) : (values.min() ?? 0)
     }
 
     /// Domaine Y explicite quand TOUTES les valeurs tracées sont identiques :
