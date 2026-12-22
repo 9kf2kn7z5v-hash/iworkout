@@ -1554,15 +1554,10 @@ private struct WorkoutPreviewChart: View {
                 }
             }
         }
-        .chartGesture { proxy in
-            SpatialTapGesture().onEnded { event in
-                selection = proxy.value(atX: event.location.x, as: Double.self)
-            }
-            .simultaneously(with: DragGesture(minimumDistance: 24).onEnded { event in
-                if abs(event.translation.width) > abs(event.translation.height) {
-                    swipe(event.translation.width)
-                }
-            })
+        .selectable_metric_chart($selection) { x in
+            guard let point = MetricChartSeries.display_point(x, segments: segments, axis: axis,
+                singletonTolerance: total * 0.02) else { return nil }
+            return MetricChartSeries.x_value(point, axis: axis)
         }
         .frame(height: 130)
         .accessibilityIdentifier("preview-chart-\(metric.rawValue)")
@@ -1657,10 +1652,8 @@ private struct WorkoutSplitsPreview: View {
                         }
                     }
                 }
-                .chartGesture { proxy in
-                    SpatialTapGesture().onEnded { event in
-                        selectedIndex = proxy.value(atX: event.location.x, as: Double.self)
-                    }
+                .selectable_metric_chart($selectedIndex) { x in
+                    full.min { abs(Double($0.index) - x) < abs(Double($1.index) - x) }.map { Double($0.index) }
                 }
                 .frame(height: 165)
                 if powerRange != nil {

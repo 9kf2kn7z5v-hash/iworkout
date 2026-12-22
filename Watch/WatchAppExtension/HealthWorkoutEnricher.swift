@@ -21,9 +21,19 @@ public struct HealthWorkoutEnricher: Sendable {
     public func fetch_enrichment(workoutID: String, startDate: Date, endDate: Date) async -> HealthWorkoutEnrichment {
         var heartRateSamples: [MetricSample] = []
         var routePoints: [GPSSample] = []
+        var metrics: RunningMetricEnrichment?
         if let workout = await fetch_workout(uuidString: workoutID) {
             heartRateSamples = await fetch_heart_rate(for: workout)
             routePoints = await fetch_route(for: workout)
+            var running = RunningMetricEnrichment()
+            running.power = await fetch_metric(.runningPower, unit: .watt(), for: workout)
+            running.strideLength = await fetch_metric(.runningStrideLength, unit: .meter(), for: workout)
+            running.groundContactMs = await fetch_metric(.runningGroundContactTime, unit: HKUnit(from: "ms"), for: workout)
+            running.verticalOscillationCm = await fetch_metric(.runningVerticalOscillation, unit: HKUnit(from: "cm"), for: workout)
+            if let type = HKQuantityType.quantityType(forIdentifier: .stepCount) {
+                running.totalSteps = HealthKitSafeUnits.double_value(workout.statistics(for: type)?.sumQuantity(), in: .count())
+            }
+            metrics = running
         }
         let vo2maxSamples = await fetch_vo2max_samples(reference: endDate)
         let selected = VO2maxSelector.select(samples: vo2maxSamples, reference: endDate)
@@ -38,7 +48,7 @@ public struct HealthWorkoutEnricher: Sendable {
             meanAccuracy = report.meanAccuracy
             worstAccuracy = report.worstAccuracy
         }
-        return HealthWorkoutEnrichment(
+        var enrichment = HealthWorkoutEnrichment(
             workoutID: workoutID,
             heartRateSamples: heartRateSamples,
             routePoints: routePoints,
@@ -47,6 +57,50 @@ public struct HealthWorkoutEnricher: Sendable {
             gpsWorstAccuracyMeters: worstAccuracy,
             enrichedAt: Date()
         )
+        enrichment.runningMetrics = metrics
+        return enrichment
+    }
+
+    /// Déplie les séries condensées HealthKit pour conserver les mesures horodatées.
+    private func fetch_metric(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, for workout: HKWorkout) async -> [MetricSample] {
+        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [] }
+        let predicate = HKQuery.predicateForObjects(from: workout)
+        let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
+            predicates: [HKSamplePredicate.quantitySample(type: type, predicate: predicate)],
+            sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
+        )
+        let samples = (try? await descriptor.result(for: healthStore)) ?? []
+        let condensed = samples.filter { $0.endDate > $0.startDate }
+        var expanded: [UUID: [MetricSample]] = [:]
+        if !condensed.isEmpty {
+            let ids = condensed.map { HKQuery.predicateForObject(with: $0.uuid) }
+            let series = HKQuantitySeriesSampleQueryDescriptor(
+                predicate: .quantitySample(type: type, predicate: NSCompoundPredicate(orPredicateWithSubpredicates: ids)),
+                options: [.includeSample]
+            )
+            do {
+                for try await item in series.results(for: healthStore) {
+                    if let id = item.sample?.uuid, let value = HealthKitSafeUnits.double_value(item.quantity, in: unit) {
+                        expanded[id, default: []].append(MetricSample(timestamp: item.dateInterval.start, value: value))
+                    }
+                }
+            } catch {}
+        }
+        var result: [MetricSample] = []
+        for sample in samples {
+            if let values = expanded[sample.uuid], !values.isEmpty {
+                result.append(contentsOf: values)
+            } else if let value = HealthKitSafeUnits.double_value(sample.quantity, in: unit) {
+                result.append(MetricSample(timestamp: sample.startDate, value: value))
+            }
+        }
+        return result.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    public func fetch_vo2max(reference: Date) async -> VO2maxInfo? {
+        let samples = await fetch_vo2max_samples(reference: reference)
+        guard let selected = VO2maxSelector.select(samples: samples, reference: reference) else { return nil }
+        return VO2maxInfo(valueMlPerKgMin: selected.valueMlPerKgMin, sampleDate: selected.date, source: "healthkit")
     }
 
     /// L'HKWorkout correspondant à l'UUID donné (nil si absent ou illisible).

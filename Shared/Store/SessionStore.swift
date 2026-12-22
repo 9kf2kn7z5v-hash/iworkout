@@ -27,6 +27,23 @@ public struct SessionStore: Sendable {
         try data.write(to: fileURL, options: .atomic)
     }
 
+    /// Archive météo indépendante des séances importées en lecture seule.
+    public func save_weather(_ snapshots: [WeatherSnapshot], for id: UUID) throws {
+        guard !snapshots.isEmpty else { return }
+        let data = try JSONEncoder().encode(snapshots)
+        try data.write(to: weather_url(for: id), options: .atomic)
+    }
+
+    public func load_weather(for id: UUID) -> [WeatherSnapshot] {
+        guard let data = try? Data(contentsOf: weather_url(for: id)),
+              let snapshots = try? JSONDecoder().decode([WeatherSnapshot].self, from: data) else { return [] }
+        return snapshots
+    }
+
+    private func weather_url(for id: UUID) -> URL {
+        directory.appendingPathComponent("weather-" + id.uuidString + ".json")
+    }
+
     /// Charge une séance par identifiant (nil si absente ou illisible).
     public func load(id: UUID) -> RunningSession? {
         let fileURL = url(for: id)

@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import UIKit
 import iWorkoutShared
 
 // IW-UI-01-C04 §3 : système de graphiques commun des métriques de course.
@@ -123,7 +124,11 @@ struct IWMetricChart: View {
             // une valeur déclenche une assertion interne de Charts sur iOS 27).
             .chartForegroundStyleScale(range: [tint])
             .chartLegend(.hidden)
-            .selectable_metric_chart($interactionX)
+            .selectable_metric_chart($interactionX) { x in
+                guard let point = MetricChartSeries.display_point(x, segments: segments, axis: axis,
+                    singletonTolerance: (xDomain.upperBound - xDomain.lowerBound) * 0.02) else { return nil }
+                return MetricChartSeries.x_value(point, axis: axis)
+            }
             .onChange(of: interactionX) { _, newValue in
                 // Conserve la dernière sélection non nulle (le geste la remet
                 // à nil au relâchement).
@@ -153,7 +158,7 @@ struct IWMetricChart: View {
                             y: .value(unitLabel, point.value)
                         )
                         .foregroundStyle(tint)
-                        .symbolSize(22)
+                        .symbolSize(7)
                     } else {
                         AreaMark(
                             x: .value(axis_label, x_of(point)),
@@ -185,7 +190,7 @@ struct IWMetricChart: View {
                     y: .value(unitLabel, selected.value)
                 )
                 .foregroundStyle(tint)
-                .symbolSize(30)
+                .symbolSize(18)
             }
         }
     }
@@ -296,19 +301,87 @@ struct IWMetricChart: View {
     }
 }
 
-// Le geste est propre au graphique. Un tap sélectionne immédiatement un
-// point, un glissement horizontal permet de le déplacer.
-extension View {
-    func selectable_metric_chart(_ selection: Binding<Double?>) -> some View {
-        chartGesture { proxy in
-            SpatialTapGesture().onEnded { event in
-                selection.wrappedValue = proxy.value(atX: event.location.x, as: Double.self)
-            }
-            .simultaneously(with: DragGesture(minimumDistance: 8).onChanged { event in
-                if abs(event.translation.width) > abs(event.translation.height) {
-                    selection.wrappedValue = proxy.value(atX: event.location.x, as: Double.self)
+
+// Les coordonnées du geste sont locales à la zone de tracé, comme celles de value(atX:).
+@MainActor
+final class ChartSelectionFeedback {
+    static let shared = ChartSelectionFeedback()
+    private let generator = UISelectionFeedbackGenerator()
+    func changed() {
+        generator.selectionChanged()
+        generator.prepare()
+    }
+}
+
+/// Lecture des séries horodatées des fiches Santé et de la nuit.
+private struct DateMetricInteraction: ViewModifier {
+    let samples: [MetricSample]
+    let format: (Double) -> String
+    @State private var selected: MetricSample?
+
+    func body(content: Content) -> some View {
+        content.chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let anchor = proxy.plotFrame {
+                    let plot = geometry[anchor]
+                    ZStack(alignment: .topLeading) {
+                        if let selected, let x = proxy.position(forX: selected.timestamp) {
+                            Rectangle().fill(IWTheme.textSecondary.opacity(0.55))
+                                .frame(width: 1, height: plot.height)
+                                .position(x: x, y: plot.height / 2)
+                            Text(format(selected.value))
+                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .padding(4)
+                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+                                .position(x: min(max(x, 38), max(38, plot.width - 38)), y: 12)
+                        }
+                        Color.clear.contentShape(Rectangle())
+                            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
+                                guard let date = proxy.value(atX: min(max(0, event.location.x), plot.width), as: Date.self),
+                                      let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }),
+                                      nearest.timestamp != selected?.timestamp else { return }
+                                selected = nearest
+                                ChartSelectionFeedback.shared.changed()
+                            })
+                    }
+                    .frame(width: plot.width, height: plot.height)
+                    .position(x: plot.midX, y: plot.midY)
                 }
-            })
+            }
+        }
+    }
+}
+
+extension View {
+    func selectable_date_metric_chart(_ samples: [MetricSample], format: @escaping (Double) -> String) -> some View {
+        modifier(DateMetricInteraction(samples: samples, format: format))
+    }
+}
+
+extension View {
+    func selectable_metric_chart(_ selection: Binding<Double?>,
+                                 snap: @escaping (Double) -> Double? = { $0 }) -> some View {
+        chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let anchor = proxy.plotFrame {
+                    let plot = geometry[anchor]
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { event in
+                                    let x = min(max(0, event.location.x), plot.width)
+                                    if let raw = proxy.value(atX: x, as: Double.self),
+                                       let value = snap(raw), value != selection.wrappedValue {
+                                        selection.wrappedValue = value
+                                        ChartSelectionFeedback.shared.changed()
+                                    }
+                                }
+                        )
+                        .frame(width: plot.width, height: plot.height)
+                        .position(x: plot.midX, y: plot.midY)
+                }
+            }
         }
     }
 }

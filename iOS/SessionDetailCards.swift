@@ -922,7 +922,9 @@ struct ElevationCard: View {
             }
         }
         .chartXScale(domain: 0...end)
-        .chartXSelection(value: $selectedKm)
+        .selectable_metric_chart($selectedKm) { x in
+            elevation.profile.min { abs($0.distanceAlongTrackM / 1000 - x) < abs($1.distanceAlongTrackM / 1000 - x) }.map { $0.distanceAlongTrackM / 1000 }
+        }
         .chartXAxis {
             AxisMarks(values: WorkoutChartTicks.values(total: end, distance: true)) { _ in
                 AxisGridLine().foregroundStyle(IWTheme.separator)
@@ -1437,6 +1439,7 @@ struct SleepNightCard: View {
                 .foregroundStyle(IWTheme.accent)
                 .interpolationMethod(.monotone)
         }
+        .selectable_date_metric_chart(series) { Formatters.number_string($0, decimals: 1) + " " + unit }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine().foregroundStyle(IWTheme.separator)
@@ -1556,15 +1559,43 @@ struct HypnogramChart: View {
     /// Ordre des rangées (haut → bas).
     private static let rowOrder = ["Éveillé", "Paradoxal", "Lent", "Profond", "Autre"]
 
+    private var rows: [String] {
+        segments.contains { row_for($0.stageName) == "Autre" } ? Self.rowOrder : Array(Self.rowOrder.prefix(4))
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            chart
-            HStack {
-                Text(Self.timeFormatter.string(from: episodeStart))
-                Spacer()
-                Text(Self.timeFormatter.string(from: episodeEnd))
-            }.font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                GeometryReader { geo in
+                    ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                        Text(row)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(IWTheme.textSecondary)
+                            .frame(width: geo.size.width, height: geo.size.height / CGFloat(rows.count), alignment: .trailing)
+                            .position(x: geo.size.width / 2, y: (CGFloat(index) + 0.5) * geo.size.height / CGFloat(rows.count))
+                    }
+                }
+                .frame(width: 55, height: 148)
+                chart
+            }
+            HStack(spacing: 8) {
+                Color.clear.frame(width: 55, height: 1)
+                GeometryReader { geo in
+                    ForEach(0..<4, id: \.self) { index in
+                        let fraction = Double(index) / 3
+                        let date = episodeStart.addingTimeInterval(episodeEnd.timeIntervalSince(episodeStart) * fraction)
+                        Text(Self.timeFormatter.string(from: date))
+                            .font(.system(size: 10).monospacedDigit())
+                            .foregroundStyle(IWTheme.textSecondary)
+                            .position(x: min(max(20, geo.size.width * fraction), max(20, geo.size.width - 20)), y: 7)
+                    }
+                }
+                .frame(height: 14)
+            }
             selection_readout
+        }
+        .onChange(of: selectedMinute.flatMap { segment_at($0)?.start }) { _, _ in
+            ChartSelectionFeedback.shared.changed()
         }
     }
 
@@ -1573,15 +1604,25 @@ struct HypnogramChart: View {
             let duration = max(1, episodeEnd.timeIntervalSince(episodeStart))
             let width = geometry.size.width
             let height = geometry.size.height
-            let laneHeight = height / 5
+            let laneHeight = height / CGFloat(rows.count)
             let ordered = segments.filter { $0.end > $0.start }.sorted { $0.start < $1.start }
             let x: (Date) -> CGFloat = { date in
                 width * min(1, max(0, date.timeIntervalSince(episodeStart) / duration))
             }
             let y: (String) -> CGFloat = { stage in
-                (CGFloat(Self.rowOrder.firstIndex(of: row_for(stage)) ?? 4) + 0.5) * laneHeight
+                (CGFloat(rows.firstIndex(of: row_for(stage)) ?? 0) + 0.5) * laneHeight
             }
             ZStack(alignment: .topLeading) {
+                ForEach(0..<rows.count, id: \.self) { index in
+                    Rectangle().fill(IWTheme.separator.opacity(0.55))
+                        .frame(width: width, height: 0.5)
+                        .position(x: width / 2, y: CGFloat(index + 1) * laneHeight)
+                }
+                ForEach(0..<5, id: \.self) { index in
+                    Rectangle().fill(IWTheme.separator.opacity(0.5))
+                        .frame(width: 0.5, height: height)
+                        .position(x: width * CGFloat(index) / 4, y: height / 2)
+                }
                 ForEach(Array(ordered.enumerated()), id: \.offset) { index, segment in
                     let left = x(segment.start)
                     let right = x(segment.end)
@@ -1589,36 +1630,32 @@ struct HypnogramChart: View {
                     let tint = color(for: segment.stageName, row: row_for(segment.stageName))
                     if index > 0 {
                         let previous = ordered[index - 1]
-                        if abs(segment.start.timeIntervalSince(previous.end)) < 1 &&
-                            row_for(previous.stageName) != row_for(segment.stageName) {
-                            let oldY = y(previous.stageName)
-                            let oldColor = color(for: previous.stageName, row: row_for(previous.stageName))
-                            Rectangle()
-                                .fill(LinearGradient(colors: [oldY < center ? oldColor : tint,
-                                                              oldY < center ? tint : oldColor],
-                                                     startPoint: .top, endPoint: .bottom))
-                                .frame(width: 4, height: abs(center - oldY))
+                        let oldY = y(previous.stageName)
+                        if abs(segment.start.timeIntervalSince(previous.end)) < 1 && oldY != center {
+                            Capsule().fill(tint.opacity(0.40))
+                                .frame(width: 3, height: abs(center - oldY))
                                 .position(x: left, y: (oldY + center) / 2)
                         }
                     }
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(tint)
-                        .frame(width: max(1, right - left), height: min(17, laneHeight * 0.65))
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(tint.gradient)
+                        .frame(width: max(1, right - left), height: min(16, laneHeight * 0.55))
                         .position(x: (left + right) / 2, y: center)
                 }
                 if let selectedMinute {
-                    Rectangle().fill(IWTheme.textSecondary.opacity(0.6))
+                    Rectangle().fill(IWTheme.textSecondary.opacity(0.7))
                         .frame(width: 1, height: height)
                         .position(x: x(date(at_minute: selectedMinute)), y: height / 2)
                 }
             }
+            .clipped()
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { value in
                 guard width > 0 else { return }
                 selectedMinute = Double(min(width, max(0, value.location.x)) / width) * duration / 60
             })
         }
-        .frame(height: 130)
+        .frame(height: 148)
     }
 
     /// Rangée d'un stade canonique ; les stades génériques restent distincts de l'éveil.

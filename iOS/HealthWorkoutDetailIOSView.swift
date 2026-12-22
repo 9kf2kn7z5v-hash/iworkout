@@ -482,6 +482,7 @@ private struct LegacyHealthWorkoutDetailView: View {
                     .foregroundStyle(IWTheme.metricHeartRate)
                     .interpolationMethod(.monotone)
                 }
+                .selectable_date_metric_chart(workout.heartRateSamples) { Formatters.number_string($0, decimals: 0) + " bpm" }
                 .chartXAxis {
                     AxisMarks(format: .dateTime.hour().minute())
                 }
@@ -513,6 +514,7 @@ private struct LegacyHealthWorkoutDetailView: View {
                     .foregroundStyle(IWTheme.metricPace)
                     .interpolationMethod(.monotone)
                 }
+                .selectable_date_metric_chart(paces) { Formatters.pace_string(sec_per_km: $0) }
                 .chartXAxis {
                     AxisMarks(format: .dateTime.hour().minute())
                 }
@@ -597,6 +599,7 @@ private struct LegacyHealthWorkoutDetailView: View {
                     .foregroundStyle(IWTheme.metricDistance)
                     .interpolationMethod(.monotone)
                 }
+                .selectable_date_metric_chart(distances) { Formatters.distance_string(meters: $0) }
                 .chartXAxis {
                     AxisMarks(format: .dateTime.hour().minute())
                 }
@@ -634,6 +637,7 @@ private struct LegacyHealthWorkoutDetailView: View {
                     .foregroundStyle(IWTheme.metricElevation)
                     .interpolationMethod(.monotone)
                 }
+                .selectable_date_metric_chart(altitudes) { Formatters.number_string($0, decimals: 1) + " m" }
                 .chartXAxis {
                     AxisMarks(format: .dateTime.hour().minute())
                 }
@@ -671,6 +675,7 @@ private struct LegacyHealthWorkoutDetailView: View {
                     .foregroundStyle(IWTheme.accent)
                     .interpolationMethod(.monotone)
                 }
+                .selectable_date_metric_chart(accuracies) { Formatters.number_string($0, decimals: 1) + " m" }
                 .chartXAxis {
                     AxisMarks(format: .dateTime.hour().minute())
                 }
@@ -861,17 +866,15 @@ private struct LegacyHealthWorkoutDetailView: View {
 /// re-demande pas Open-Meteo à chaque ouverture (résultat persisté à l'import).
 private actor ArchivedWeatherCache {
     static let shared = ArchivedWeatherCache()
-    private var snapshots: [String: WeatherSnapshot] = [:]
-
-    private func key(for workout: HealthWorkout) -> String {
-        "\(workout.id)|\(workout.startDate.timeIntervalSince1970)"
-    }
+    private let store = SessionStore()
 
     func cached(_ workout: HealthWorkout) -> WeatherSnapshot? {
-        snapshots[key(for: workout)]
+        guard let id = UUID(uuidString: workout.id) else { return nil }
+        return store.load_weather(for: id).first
     }
 
     func store(_ snapshot: WeatherSnapshot, for workout: HealthWorkout) {
-        snapshots[key(for: workout)] = snapshot
+        guard let id = UUID(uuidString: workout.id) else { return }
+        try? store.save_weather([snapshot], for: id)
     }
 }

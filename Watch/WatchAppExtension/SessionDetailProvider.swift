@@ -21,6 +21,7 @@ public final class SessionDetailProvider {
     /// Météo résolue (observation enregistrée ou archive identifiée).
     public private(set) var weather: WeatherSnapshot?
     public private(set) var weatherOrigin: SessionWeatherOrigin?
+    public private(set) var vo2max: VO2maxInfo?
     /// true pendant le chargement progressif des sections avancées.
     public private(set) var isLoading: Bool = false
 
@@ -97,20 +98,29 @@ public final class SessionDetailProvider {
         enrichment = nil
         weather = nil
         weatherOrigin = nil
+        vo2max = nil
     }
 
     private func load_cached_session_state(_ session: RunningSession) {
         if let cached = history.cached_analysis(for: session.id), cached.is_current(for: session) {
             analysis = cached
         }
-        if let snapshot = SessionDetailPresenter.closest_recorded_observation(session.weather, reference: session.startDate) {
+        let savedWeather = session.weather.isEmpty ? store.load_weather(for: session.id) : session.weather
+        if let snapshot = SessionDetailPresenter.closest_recorded_observation(savedWeather, reference: session.startDate) {
             weather = snapshot
-            weatherOrigin = .recorded
+            weatherOrigin = snapshot.source == .openMeteoArchive ? .archive : .recorded
         }
     }
 
     private func load_cached_workout_state(_ workout: HealthWorkout) {
         enrichment = history.cached_enrichment(for: workout.id)
+        if let snapshot = workout.weatherMetadata {
+            weather = snapshot
+            weatherOrigin = .recorded
+        } else if let id = UUID(uuidString: workout.id), let snapshot = store.load_weather(for: id).first {
+            weather = snapshot
+            weatherOrigin = .archive
+        }
     }
 
     // MARK: - Chargement progressif
@@ -124,13 +134,18 @@ public final class SessionDetailProvider {
         // Enrichissement via l'iPhone quand disponible (réponse asynchrone) ;
         // sans lien actif la demande est ignorée et le calcul local suffit.
         sync.request_analysis(ids: [session.id])
+        if session.vo2maxAtDate == nil {
+            let measured = await enricher.fetch_vo2max(reference: session.endDate)
+            guard currentEntryID == "session-" + session.id.uuidString else { return }
+            vo2max = measured
+        }
         if weather == nil {
-            await load_archive_weather(referenceDate: session.startDate, firstPoint: session.gpsPoints.first)
+            await load_archive_weather(id: session.id, referenceDate: session.startDate, firstPoint: session.gpsPoints.first)
         }
     }
 
     private func load_workout_details(_ workout: HealthWorkout) async {
-        if enrichment == nil {
+        if enrichment == nil || enrichment?.runningMetrics == nil {
             let endDate = workout.endDate
             let fetched = await enricher.fetch_enrichment(workoutID: workout.id, startDate: workout.startDate, endDate: endDate)
             history.save_enrichment(fetched)
@@ -142,13 +157,15 @@ public final class SessionDetailProvider {
             if let enrichmentRoute = enrichment?.routePoints, enrichmentRoute.count >= 2 {
                 routePoints = enrichmentRoute
             }
-            await load_archive_weather(referenceDate: workout.startDate, firstPoint: routePoints.first)
+            if let id = UUID(uuidString: workout.id) {
+                await load_archive_weather(id: id, referenceDate: workout.startDate, firstPoint: routePoints.first)
+            }
         }
     }
 
     /// Météo historique Open-Meteo (identifiée comme archive) : requête réseau
     /// silencieuse, jamais la météo actuelle à la place d'une observation.
-    private func load_archive_weather(referenceDate: Date, firstPoint: GPSSample?) async {
+    private func load_archive_weather(id: UUID, referenceDate: Date, firstPoint: GPSSample?) async {
         if let firstPoint {
             let snapshot = await ArchiveWeatherService.fetch_closest(
                 latitude: firstPoint.latitude,
@@ -156,6 +173,8 @@ public final class SessionDetailProvider {
                 referenceDate: referenceDate
             )
             if let snapshot {
+                try? store.save_weather([snapshot], for: id)
+                guard currentEntryID == "session-" + id.uuidString || currentEntryID == "workout-" + id.uuidString else { return }
                 weather = snapshot
                 weatherOrigin = .archive
             }

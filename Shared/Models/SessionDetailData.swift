@@ -17,6 +17,16 @@ public enum SessionWeatherOrigin: String, Codable, Sendable {
     }
 }
 
+/// Séries de course obtenues directement de la séance Santé.
+public struct RunningMetricEnrichment: Codable, Hashable, Sendable {
+    public var power: [MetricSample] = []
+    public var strideLength: [MetricSample] = []
+    public var groundContactMs: [MetricSample] = []
+    public var verticalOscillationCm: [MetricSample] = []
+    public var totalSteps: Double?
+    public init() {}
+}
+
 /// Enrichissement HealthKit d'une activité importée, persisté dans le cache
 /// de la montre (IW-01-C03) : courbe cardio, tracé GPS, VO2max réellement
 /// enregistré et précision GPS. Toutes les valeurs proviennent de HealthKit ;
@@ -30,6 +40,7 @@ public struct HealthWorkoutEnrichment: Codable, Hashable, Sendable {
     public var gpsMeanAccuracyMeters: Double?
     public var gpsWorstAccuracyMeters: Double?
     /// Date de la dernière enrichissement réussi.
+    public var runningMetrics: RunningMetricEnrichment?
     public var enrichedAt: Date
 
     public init(
@@ -41,6 +52,7 @@ public struct HealthWorkoutEnrichment: Codable, Hashable, Sendable {
         gpsWorstAccuracyMeters: Double?,
         enrichedAt: Date
     ) {
+        self.runningMetrics = nil
         self.workoutID = workoutID
         self.heartRateSamples = heartRateSamples
         self.routePoints = routePoints
@@ -97,6 +109,8 @@ public struct SessionDetailFacts: Hashable, Sendable {
     public let stepLengthMeters: Double?
     public let powerAvgW: Double?
     public let powerMaxW: Double?
+    public let groundContactMs: Double?
+    public let verticalOscillationCm: Double?
 
     // Altimétrie.
     public let elevation: ElevationAnalyzer.Report?
@@ -144,7 +158,9 @@ public struct SessionDetailFacts: Hashable, Sendable {
         weatherOrigin: SessionWeatherOrigin?,
         trackPoints: [GPSSample],
         gpsMeanAccuracyMeters: Double?,
-        gpsWorstAccuracyMeters: Double?
+        gpsWorstAccuracyMeters: Double?,
+        groundContactMs: Double? = nil,
+        verticalOscillationCm: Double? = nil
     ) {
         self.entryID = entryID
         self.isIworkoutSession = isIworkoutSession
@@ -174,6 +190,8 @@ public struct SessionDetailFacts: Hashable, Sendable {
         self.stepLengthMeters = stepLengthMeters
         self.powerAvgW = powerAvgW
         self.powerMaxW = powerMaxW
+        self.groundContactMs = groundContactMs
+        self.verticalOscillationCm = verticalOscillationCm
         self.elevation = elevation
         self.weather = weather
         self.weatherOrigin = weatherOrigin
@@ -195,7 +213,8 @@ public enum SessionDetailPresenter {
         session: RunningSession,
         analysis: SessionAnalysis?,
         weather: WeatherSnapshot?,
-        weatherOrigin: SessionWeatherOrigin?
+        weatherOrigin: SessionWeatherOrigin?,
+        vo2maxFallback: VO2maxInfo? = nil
     ) -> SessionDetailFacts {
         var distance: Double?
         if session.distanceMeters > 0 {
@@ -247,7 +266,7 @@ public enum SessionDetailPresenter {
             zoneSeconds: session.zoneSeconds,
             heartRateZones: session.heartRateZones,
             kilometerSplits: splits,
-            vo2max: session.vo2maxAtDate,
+            vo2max: session.vo2maxAtDate ?? vo2maxFallback,
             vo2maxUndatedValue: nil,
             cadenceAvgSpm: session.avgCadence,
             cadenceMinSpm: session.minCadence,
@@ -259,7 +278,9 @@ public enum SessionDetailPresenter {
             weatherOrigin: weatherOrigin,
             trackPoints: session.gpsPoints,
             gpsMeanAccuracyMeters: session.gpsQuality?.meanAccuracy,
-            gpsWorstAccuracyMeters: session.gpsQuality?.worstAccuracy
+            gpsWorstAccuracyMeters: session.gpsQuality?.worstAccuracy,
+            groundContactMs: positive_mean(session.groundContactTimeMsSamples),
+            verticalOscillationCm: positive_mean(session.verticalOscillationCmSamples)
         )
     }
 
@@ -339,6 +360,12 @@ public enum SessionDetailPresenter {
         if routePoints.count >= 2 {
             elevation = ElevationAnalyzer.compute(points: routePoints)
         }
+        let metrics = enrichment?.runningMetrics
+        let power = (metrics?.power ?? workout.powerSamples).filter { $0.value.isFinite && $0.value > 0 }
+        let steps = metrics?.totalSteps ?? workout.totalSteps
+        let cadence = CadenceCalculator.average_spm(totalSteps: steps, activeSeconds: workout.duration)
+        let powerMean = RunningMath.covered_statistics(samples: power, start: workout.startDate, end: workout.endDate,
+            pauses: workout.pauseIntervals ?? []).mean ?? positive_mean(power)
         return SessionDetailFacts(
             entryID: "workout-" + workout.id,
             isIworkoutSession: false,
@@ -363,18 +390,24 @@ public enum SessionDetailPresenter {
             kilometerSplits: splits,
             vo2max: vo2max,
             vo2maxUndatedValue: vo2maxUndated,
-            cadenceAvgSpm: nil,
+            cadenceAvgSpm: cadence,
             cadenceMinSpm: nil,
-            stepLengthMeters: nil,
-            powerAvgW: nil,
-            powerMaxW: nil,
+            stepLengthMeters: positive_mean(metrics?.strideLength ?? workout.strideLengthSamples),
+            powerAvgW: powerMean,
+            powerMaxW: power.map(\.value).max(),
             elevation: elevation,
             weather: weather,
             weatherOrigin: weatherOrigin,
             trackPoints: routePoints,
             gpsMeanAccuracyMeters: meanAccuracy,
-            gpsWorstAccuracyMeters: worstAccuracy
+            gpsWorstAccuracyMeters: worstAccuracy,
+            groundContactMs: positive_mean(metrics?.groundContactMs ?? workout.groundContactTimeMsSamples),
+            verticalOscillationCm: positive_mean(metrics?.verticalOscillationCm ?? workout.verticalOscillationCmSamples)
         )
+    }
+
+    private static func positive_mean(_ samples: [MetricSample]) -> Double? {
+        RunningMath.mean(samples.map(\.value).filter { $0.isFinite && $0 > 0 })
     }
 
     /// Observation enregistrée la plus proche du référentiel (nil si aucune).

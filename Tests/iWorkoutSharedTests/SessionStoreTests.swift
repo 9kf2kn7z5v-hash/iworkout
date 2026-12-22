@@ -16,6 +16,22 @@ struct SessionStoreTests {
         return session
     }
 
+    @Test("Météo archivée durable et isolée des séances")
+    func weather_archive_persists() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let id = UUID()
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let snapshot = WeatherSnapshot(observedAt: date, fetchedAt: date, latitude: 46, longitude: -1,
+            temperatureCelsius: 12, apparentTemperatureCelsius: 10, conditionCode: "rain",
+            symbolName: "cloud.rain", source: .openMeteoArchive)
+        try SessionStore(directory: directory).save_weather([snapshot], for: id)
+        let reopened = SessionStore(directory: directory)
+        #expect(reopened.load_weather(for: id) == [snapshot])
+        #expect(reopened.load_weather(for: UUID()).isEmpty)
+        #expect(reopened.load_all().isEmpty)
+    }
+
     @Test("Sauvegarde puis chargement : contenu identique")
     func save_and_load() throws {
         let directory = FileManager.default.temporaryDirectory

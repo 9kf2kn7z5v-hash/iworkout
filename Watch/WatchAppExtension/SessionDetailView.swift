@@ -11,6 +11,7 @@ import iWorkoutShared
 struct SessionDetailView: View {
     @Environment(SessionDetailProvider.self) private var detail
     let entry: HistoryEntry
+    @FocusState private var scrollFocused: Bool
 
     /// Colonnes fixes de la grille 2 colonnes (largeurs égales, pas d'écrasement).
     private let gridColumns = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
@@ -35,10 +36,15 @@ struct SessionDetailView: View {
                 biomechanics_section(facts)
                 elevation_section(facts)
                 weather_section(facts)
-                track_section(facts)
+
             }
             .padding(8)
         }
+        .focusable()
+        .focused($scrollFocused)
+        .defaultFocus($scrollFocused, true)
+        .simultaneousGesture(TapGesture().onEnded { scrollFocused = true })
+        .onAppear { scrollFocused = true }
         .navigationTitle("Détail")
         .task(id: entry.id) {
             await detail.load_detail(for: entry)
@@ -53,7 +59,8 @@ struct SessionDetailView: View {
                 session: session,
                 analysis: detail.analysis,
                 weather: detail.weather,
-                weatherOrigin: detail.weatherOrigin
+                weatherOrigin: detail.weatherOrigin,
+                vo2maxFallback: detail.vo2max
             )
         case .healthWorkout(let workout):
             return SessionDetailPresenter.facts(
@@ -138,12 +145,16 @@ struct SessionDetailView: View {
                 }
                 DetailStatTile(label: "Allure moy.", value: dash(Formatters.pace_string(sec_per_km: facts.avgPaceSecPerKm)))
                 DetailStatTile(label: "Calories", value: kcal_string(facts.activeEnergyKcal))
-                let pausedSeconds = facts.totalDuration - (facts.activeDuration ?? 0)
-                if pausedSeconds > 0 {
-                    DetailStatTile(label: "Pauses", value: Formatters.duration_string(seconds: pausedSeconds))
-                } else {
-                    DetailStatTile(label: "Distance", value: dash_distance(facts.distanceMeters))
-                }
+                DetailStatTile(label: "Distance", value: dash_distance(facts.distanceMeters))
+            }
+            if facts.trackPoints.count >= 2 {
+                TrackMapView(points: facts.trackPoints, region: track_region(facts))
+                    .frame(height: 110)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+
+            if facts.gpsMeanAccuracyMeters != nil || facts.gpsWorstAccuracyMeters != nil {
+                DetailValueRow(label: "Précision GPS", value: gps_accuracy_string(facts))
             }
         }
     }
@@ -357,6 +368,8 @@ struct SessionDetailView: View {
                     DetailStatTile(label: "Cadence min", value: spm_string(facts.cadenceMinSpm))
                     DetailStatTile(label: "Longueur de pas", value: step_length_string(facts.stepLengthMeters))
                     DetailStatTile(label: "Puissance moy.", value: watts_string(facts.powerAvgW))
+                    DetailStatTile(label: "Oscillation", value: metric_string(facts.verticalOscillationCm, unit: "cm"))
+                    DetailStatTile(label: "Contact sol", value: metric_string(facts.groundContactMs, unit: "ms"))
                 }
                 if let powerMax = facts.powerMaxW {
                     DetailValueRow(label: "Puissance max", value: watts_string(powerMax))
@@ -368,10 +381,15 @@ struct SessionDetailView: View {
         }
     }
 
+    private func metric_string(_ value: Double?, unit: String) -> String {
+        guard let value else { return "—" }
+        return Formatters.number_string(value, decimals: 1) + " " + unit
+    }
+
     /// true si au moins une métrique biomécanique est réellement présente.
     private func biomechanics_available(_ facts: SessionDetailFacts) -> Bool {
         var available = false
-        if facts.cadenceAvgSpm != nil || facts.stepLengthMeters != nil || facts.powerAvgW != nil {
+        if facts.cadenceAvgSpm != nil || facts.stepLengthMeters != nil || facts.powerAvgW != nil || facts.groundContactMs != nil || facts.verticalOscillationCm != nil {
             available = true
         }
         return available
@@ -381,14 +399,18 @@ struct SessionDetailView: View {
 
     private func elevation_section(_ facts: SessionDetailFacts) -> some View {
         DetailSectionCard(title: "Altimétrie", systemImage: "mountain.2.fill") {
-            if let elevation = facts.elevation, elevation.profile.count >= 2 {
+            if let elevation = facts.elevation {
                 LazyVGrid(columns: gridColumns, spacing: 6) {
                     DetailStatTile(label: "Dénivelé +", value: meters_string(elevation.positiveElevationM))
                     DetailStatTile(label: "Dénivelé −", value: meters_string(elevation.negativeElevationM))
                     DetailStatTile(label: "Altitude min", value: meters_string(elevation.minElevationM))
                     DetailStatTile(label: "Altitude max", value: meters_string(elevation.maxElevationM))
                 }
-                elevation_chart(elevation)
+                if elevation.profile.count >= 2 {
+                    elevation_chart(elevation, distanceMeters: facts.distanceMeters)
+                } else {
+                    DetailUnavailableLabel(text: "Profil d’altitude indisponible.")
+                }
                 DetailProvenanceCaption(text: "Calculé depuis le tracé GPS (précision verticale typique 5–15 m, deadband 2 m).")
             } else if detail.isLoading && elevation_pending(facts) {
                 DetailLoadingLabel(text: "Analyse en cours…")
@@ -414,7 +436,7 @@ struct SessionDetailView: View {
     }
 
     /// Profil altimétrique simplifié (distance → altitude).
-    private func elevation_chart(_ elevation: ElevationAnalyzer.Report) -> some View {
+    private func elevation_chart(_ elevation: ElevationAnalyzer.Report, distanceMeters: Double?) -> some View {
         var points: [ProfileChartPoint] = []
         for (index, profilePoint) in elevation.profile.enumerated() {
             points.append(ProfileChartPoint(
@@ -431,6 +453,7 @@ struct SessionDetailView: View {
             .interpolationMethod(.monotone)
             .lineStyle(StrokeStyle(lineWidth: 1.5))
         }
+        .chartXScale(domain: 0...max(0.001, max((distanceMeters ?? 0) / 1000, points.map(\.distanceKm).max() ?? 0)))
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 3))
         }

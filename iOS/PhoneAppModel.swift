@@ -617,41 +617,38 @@ public final class PhoneAppModel: Observable {
     /// Le résultat est persisté avec la séance et daté (aucune re-requête à
     /// chaque ouverture). Renvoie la séance mise à jour, ou nil si rien à faire.
     public func load_archived_weather(for session: RunningSession, persist: Bool = true) async -> RunningSession? {
-        var updated: RunningSession?
-        let needsFullFetch = session.weather.isEmpty
-        let needsFieldCompletion = weather_needs_completion(session)
-        if needsFullFetch || needsFieldCompletion {
-            var firstPoint: GPSSample?
-            if let first = session.gpsPoints.first {
-                firstPoint = first
-            }
-            if let firstPoint {
-                let observation = await ArchiveWeatherService.fetch_hourly(
-                    latitude: firstPoint.latitude,
-                    longitude: firstPoint.longitude,
-                    referenceDate: session.startDate
-                )
-                if let observation {
-                    var copy = session
-                    if needsFullFetch {
-                        if let snapshot = ArchiveWeatherService.make_snapshot_from_observation(observation, latitude: firstPoint.latitude, longitude: firstPoint.longitude) {
-                            copy.weather.append(snapshot)
-                        }
-                    } else {
-                        copy.weather = complete_weather_fields(copy.weather, with: observation)
-                    }
-                    if !persist { return copy }
-                    do {
-                        try store.save(copy)
-                        refresh_sessions()
-                        updated = copy
-                    } catch {
-                        // Échec de persistance : nouvel essai à l'ouverture suivante.
-                    }
-                }
-            }
+        var current = session
+        let cached = store.load_weather(for: session.id)
+        if !cached.isEmpty {
+            current.weather = cached
+            return current
         }
-        return updated
+        let needsFullFetch = current.weather.isEmpty
+        guard needsFullFetch || weather_needs_completion(current),
+              let firstPoint = current.gpsPoints.first,
+              let observation = await ArchiveWeatherService.fetch_hourly(
+                latitude: firstPoint.latitude, longitude: firstPoint.longitude,
+                referenceDate: current.startDate
+              ) else { return nil }
+        if needsFullFetch {
+            if let snapshot = ArchiveWeatherService.make_snapshot_from_observation(observation, latitude: firstPoint.latitude, longitude: firstPoint.longitude) {
+                current.weather = [snapshot]
+            }
+        } else {
+            current.weather = complete_weather_fields(current.weather, with: observation)
+        }
+        guard !current.weather.isEmpty else { return nil }
+        do {
+            try store.save_weather(current.weather, for: current.id)
+            if persist, var latest = store.load(id: current.id) {
+                latest.weather = current.weather
+                try store.save(latest)
+                refresh_sessions()
+            }
+        } catch {
+            // Le résultat reste consultable pour cette ouverture.
+        }
+        return current
     }
 
     /// Vrai si au moins une observation porte des champs manquants et n'a jamais

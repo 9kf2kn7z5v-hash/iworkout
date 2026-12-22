@@ -213,6 +213,27 @@ struct SessionDetailPresenterTests {
         #expect(facts.trackPoints.count == 250)
     }
 
+    @Test("Biomécanique importée issue des mesures enrichies")
+    func imported_running_metrics() {
+        let workout = make_workout(withRoute: true)
+        var enrichment = make_enrichment(for: workout)
+        var metrics = RunningMetricEnrichment()
+        let date = workout.startDate
+        metrics.totalSteps = 7500
+        metrics.strideLength = [MetricSample(timestamp: date, value: 1.15)]
+        metrics.groundContactMs = [MetricSample(timestamp: date, value: 248)]
+        metrics.verticalOscillationCm = [MetricSample(timestamp: date, value: 8.6),
+                                         MetricSample(timestamp: date, value: .nan)]
+        metrics.power = [MetricSample(timestamp: date, value: 230)]
+        enrichment.runningMetrics = metrics
+        let facts = SessionDetailPresenter.facts(workout: workout, enrichment: enrichment, zones: .defaults, weather: nil, weatherOrigin: nil)
+        #expect(facts.stepLengthMeters == 1.15)
+        #expect(facts.groundContactMs == 248)
+        #expect(facts.verticalOscillationCm == 8.6)
+        #expect(facts.powerAvgW == 230)
+        #expect(facts.cadenceAvgSpm != nil)
+    }
+
     @Test("Activité importée enrichie : courbe, tracé, VO2max daté et précision Santé")
     func workout_facts_with_enrichment() {
         let workout = make_workout(withRoute: true)
