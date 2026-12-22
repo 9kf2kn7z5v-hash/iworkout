@@ -894,6 +894,14 @@ private struct SessionMetricDetailScreen: View {
     @State private var metric: PaceSpeedMetric = .pace
 
     var body: some View {
+        if let kind = RunningMetricDetail.Kind(anchor: route.anchor) {
+            RunningMetricDetail(kind: kind, session: session, analysis: analysis, data: data, unitSystem: unitSystem)
+        } else {
+            other_details
+        }
+    }
+
+    private var other_details: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -933,6 +941,79 @@ private struct SessionMetricDetailScreen: View {
                 }
             }
         }
+    }
+}
+
+/// Chaque entrée ouvre une page dédiée, avec son propre curseur et ses unités.
+private struct RunningMetricDetail: View {
+    enum Kind: String {
+        case pace = "Allure", speed = "Vitesse", power = "Puissance"
+
+        init?(anchor: String?) {
+            switch anchor {
+            case "card-allure": self = .pace
+            case "card-vitesse": self = .speed
+            case "card-puissance": self = .power
+            default: return nil
+            }
+        }
+    }
+
+    let kind: Kind
+    let session: RunningSession
+    let analysis: SessionAnalysis
+    let data: SessionChartData
+    let unitSystem: UnitSystem
+    @State private var axis: MetricChartAxis = .distance
+    @State private var cursor: Double?
+    @State private var metric: PaceSpeedMetric
+
+    init(kind: Kind, session: RunningSession, analysis: SessionAnalysis, data: SessionChartData, unitSystem: UnitSystem) {
+        self.kind = kind
+        self.session = session
+        self.analysis = analysis
+        self.data = data
+        self.unitSystem = unitSystem
+        _metric = State(initialValue: kind == .speed ? .speed : .pace)
+    }
+
+    private func split_value(_ split: SessionSplit) -> String {
+        switch kind {
+        case .pace: return Formatters.pace_string(sec_per_km: split.paceSecPerKm, unitSystem: unitSystem)
+        case .speed: return Formatters.speed_string(kmh: split.speedKmh, unitSystem: unitSystem)
+        case .power:
+            guard let power = split.avgPowerW else { return "—" }
+            return Formatters.number_string(power, decimals: 2) + " W"
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if kind == .power {
+                    PowerCard(session: session, data: data, axis: $axis, cursorX: $cursor)
+                } else {
+                    PaceSpeedCard(session: session, data: data, unitSystem: unitSystem,
+                                  metric: $metric, axis: $axis, cursorX: $cursor, showsMetricPicker: false)
+                }
+                SectionCard(title: kind.rawValue + " par kilomètre", systemImage: "list.number", tint: IWTheme.accent) {
+                    let splits = analysis.kilometerSplits.filter { $0.kind == .kilometer || $0.kind == .finalPartial }
+                    if splits.isEmpty {
+                        Text("Aucun segment exploitable.").foregroundStyle(IWTheme.textSecondary)
+                    } else {
+                        ForEach(splits) { split in
+                            DetailRow(title: "Segment \(split.index)", value: split_value(split))
+                        }
+                    }
+                }
+            }
+            .padding(IWTheme.cardPadding)
+        }
+        .screen_background()
+        .navigationTitle(kind.rawValue)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .onAppear { if !data.hasDistanceSamples { axis = .time } }
     }
 }
 

@@ -223,17 +223,20 @@ struct PaceSpeedCard: View {
     @Binding var metric: PaceSpeedMetric
     @Binding var axis: MetricChartAxis
     @Binding var cursorX: Double?
+    var showsMetricPicker: Bool = true
 
     var body: some View {
-        SectionCard(title: "Allure / Vitesse", systemImage: "speedometer", tint: IWTheme.metricPace) {
+        SectionCard(title: showsMetricPicker ? "Allure / Vitesse" : metric.label, systemImage: "speedometer", tint: IWTheme.metricPace) {
             VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
                 HStack(spacing: 8) {
+                    if showsMetricPicker {
                     Picker("Métrique", selection: $metric) {
                         ForEach(PaceSpeedMetric.allCases) { candidate in
                             Text(candidate.label).tag(candidate)
                         }
                     }
                     .pickerStyle(.segmented)
+                    }
                     Picker("Axe", selection: $axis) {
                         ForEach(MetricChartAxis.allCases) { candidate in
                             Text(candidate.label).tag(candidate)
