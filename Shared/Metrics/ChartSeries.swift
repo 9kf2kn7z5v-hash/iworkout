@@ -175,9 +175,14 @@ public struct SessionChartData: Sendable {
         if session.sourceDevice == HealthWorkoutImporter.sourceDevice {
             let measured = PaceSpeedSeries.convert_speed_to_pace_sec_per_km(session.runningSpeedSamples)
             if !measured.isEmpty { return measured }
+            let gps = TrackSeries.pace_samples(from: session.gpsPoints)
+            if !gps.isEmpty { return gps }
             let distance = DistanceSeriesResolver.resolve(session).samples
-            guard distance_axis_is_usable(distance, start: session.startDate, end: session.endDate) else { return [] }
-            return TrackSeries.distance_pace_samples(distance, pauses: session.pauses)
+            if distance_axis_is_usable(distance, start: session.startDate, end: session.endDate) {
+                let derived = TrackSeries.distance_pace_samples(distance, pauses: session.pauses)
+                if !derived.isEmpty { return derived }
+            }
+            return session.paceSamples.filter { $0.value.isFinite && $0.value > 0 }
         }
         return session.paceSamples.filter { $0.value.isFinite && $0.value > 0 }
     }

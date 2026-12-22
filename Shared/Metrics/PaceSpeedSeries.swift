@@ -28,13 +28,19 @@ public enum PaceSpeedSeries {
     /// Provenance de la série résolue (affichée en pied de carte).
     public enum Source: String, Sendable {
         case recordedPace
+        case gpsSpeed
+        case derivedFromGPSSpeed
         case recordedSpeed
         case derivedFromPace
         case derivedFromSpeed
 
         public func label(unitSystem: UnitSystem) -> String {
             var result = ""
-            if self == .recordedPace {
+            if self == .gpsSpeed {
+                result = "Vitesse fournie par les positions GPS"
+            } else if self == .derivedFromGPSSpeed {
+                result = "Allure convertie depuis la vitesse GPS"
+            } else if self == .recordedPace {
                 result = "Dérivée du tracé GPS (pas de série de vitesse enregistrée pour cette séance)"
             } else if self == .recordedSpeed {
                 result = "HealthKit — vitesse de course (runningSpeed)"
@@ -56,7 +62,7 @@ public enum PaceSpeedSeries {
         sessionStart: Date
     ) -> (points: [MetricChartPoint], stats: ChartSeriesStats?, source: Source) {
         let pace = SessionChartData.effective_pace_series(session)
-        let speed = session.runningSpeedSamples.compactMap { sample -> MetricSample? in
+        let healthSpeed = session.runningSpeedSamples.compactMap { sample -> MetricSample? in
             guard sample.value.isFinite, sample.value > 0 else { return nil }
             let kmh = sample.value * 3.6
             guard kmh.isFinite else { return nil }
@@ -67,17 +73,19 @@ public enum PaceSpeedSeries {
         // La vitesse mesurée est prioritaire pour les activités Santé.
         // Une différence de distance sur de longs intervalles ne décrit pas
         // l'allure instantanée, même si elle produit une valeur plausible.
+        let gpsSpeed = TrackSeries.normalized_points(session.gpsPoints).compactMap { point -> MetricSample? in
+            guard point.speedMs.isFinite, point.speedMs > 0 else { return nil }
+            return MetricSample(timestamp: point.timestamp, value: point.speedMs * 3.6)
+        }
+        let speed = healthSpeed.isEmpty ? gpsSpeed : healthSpeed
         let measuredPace = convert_speed_to_pace_sec_per_km(session.runningSpeedSamples)
-        let isHealthImport = session.sourceDevice == HealthWorkoutImporter.sourceDevice
-        let reliablePace = isHealthImport && !SessionChartData.distance_axis_is_usable(
-            DistanceSeriesResolver.resolve(session).samples, start: session.startDate, end: session.endDate
-        ) ? [] : pace
+        let reliablePace = pace
         if metric == .speed {
             samples = !speed.isEmpty ? speed : convert_pace_to_speed_kmh(reliablePace)
-            source = speed.isEmpty ? .derivedFromPace : .recordedSpeed
+            source = !healthSpeed.isEmpty ? .recordedSpeed : !gpsSpeed.isEmpty ? .gpsSpeed : .derivedFromPace
         } else {
-            samples = !measuredPace.isEmpty ? measuredPace : reliablePace
-            source = measuredPace.isEmpty ? .recordedPace : .derivedFromSpeed
+            samples = reliablePace
+            source = !measuredPace.isEmpty ? .derivedFromSpeed : !gpsSpeed.isEmpty ? .derivedFromGPSSpeed : .recordedPace
         }
         var statistics = stats(of: samples.map(\.value))
         // La moyenne de séance est distance / temps actif. Une moyenne

@@ -1354,20 +1354,50 @@ struct SleepNightCard: View {
         }
     }
 
-    /// Répartition : temps et % par stade + nombre et durée des réveils.
+    /// Les intervalles contigus d'un même stade forment une seule phase.
+    private func phase_intervals(_ stage: String, detail: NightDetail) -> [DateInterval] {
+        let segments = detail.segments.filter { $0.stageName == stage && $0.end > $0.start }
+            .sorted { $0.start < $1.start }
+        var result: [DateInterval] = []
+        for segment in segments {
+            if let last = result.last, segment.start <= last.end {
+                result[result.count - 1] = DateInterval(start: last.start, end: max(last.end, segment.end))
+            } else {
+                result.append(DateInterval(start: segment.start, end: segment.end))
+            }
+        }
+        return result
+    }
+
     private func distribution_rows(_ detail: NightDetail) -> some View {
-        let total = detail.report.totalSleepSeconds
-        return VStack(spacing: 4) {
-            if let deep = detail.report.deepSleepSeconds {
-                DetailRow(title: "Sommeil profond", value: "\(Formatters.duration_string(seconds: deep)) · \(percent(deep, total))")
+        let stages = [("éveillé", "Éveil", Color(red: 1, green: 0.46, blue: 0.38)),
+                      ("paradoxal", "Sommeil paradoxal", Color(red: 0, green: 0.72, blue: 0.84)),
+                      ("essentiel", "Lent", Color(red: 0, green: 0.52, blue: 1)),
+                      ("profond", "Profond", Color(red: 0.20, green: 0.20, blue: 0.66)),
+                      ("non spécifié", "Non spécifié", Color.gray),
+                      ("indéterminé", "Indéterminé", Color.gray)]
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(stages, id: \.0) { stage in
+                let intervals = phase_intervals(stage.0, detail: detail)
+                if !intervals.isEmpty {
+                    let duration = intervals.reduce(0.0) { $0 + $1.duration }
+                    DisclosureGroup {
+                        ForEach(intervals.indices, id: \.self) { index in
+                            let interval = intervals[index]
+                            DetailRow(title: "\(index + 1). \(Self.timeFormatter.string(from: interval.start)) – \(Self.timeFormatter.string(from: interval.end))",
+                                      value: Formatters.duration_string(seconds: interval.duration))
+                        }
+                    } label: {
+                        HStack {
+                            Text(stage.1).foregroundStyle(stage.2)
+                            Spacer()
+                            Text("\(intervals.count) · \(Formatters.duration_string(seconds: duration))")
+                                .monospacedDigit()
+                        }
+                    }
+                }
             }
-            if let rem = detail.report.remSleepSeconds {
-                DetailRow(title: "Sommeil paradoxal", value: "\(Formatters.duration_string(seconds: rem)) · \(percent(rem, total))")
-            }
-            if let core = detail.report.coreSleepSeconds {
-                DetailRow(title: "Sommeil lent", value: "\(Formatters.duration_string(seconds: core)) · \(percent(core, total))")
-            }
-            DetailRow(title: "Réveils", value: "\(detail.wakeCount) · \(Formatters.duration_string(seconds: detail.wakeTotalSeconds))")
+            DetailRow(title: "Score de sommeil Apple", value: "Indisponible via HealthKit")
         }
     }
 
@@ -1536,47 +1566,66 @@ struct HypnogramChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             chart
-            legend
+            HStack {
+                Text(Self.timeFormatter.string(from: episodeStart))
+                Spacer()
+                Text(Self.timeFormatter.string(from: episodeEnd))
+            }.font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
             selection_readout
         }
     }
 
     private var chart: some View {
-        Chart {
-            ForEach(Self.rowOrder, id: \.self) { row in
-                ForEach(segments_in_row(row), id: \.start) { segment in
-                    RectangleMark(
-                        xStart: .value("Début", minute(segment.start)),
-                        xEnd: .value("Fin", minute(segment.end)),
-                        y: .value("Stade", row)
-                    )
-                    .foregroundStyle(color(for: segment.stageName, row: row))
-                }
+        GeometryReader { geometry in
+            let duration = max(1, episodeEnd.timeIntervalSince(episodeStart))
+            let width = geometry.size.width
+            let height = geometry.size.height
+            let laneHeight = height / 5
+            let ordered = segments.filter { $0.end > $0.start }.sorted { $0.start < $1.start }
+            let x: (Date) -> CGFloat = { date in
+                width * min(1, max(0, date.timeIntervalSince(episodeStart) / duration))
             }
-            if let selectedMinute {
-                RuleMark(x: .value("Sélection", selectedMinute))
-                    .foregroundStyle(IWTheme.textSecondary.opacity(0.4))
+            let y: (String) -> CGFloat = { stage in
+                (CGFloat(Self.rowOrder.firstIndex(of: row_for(stage)) ?? 4) + 0.5) * laneHeight
             }
-        }
-        .chartXScale(domain: 0...max(1, minute(episodeEnd)))
-        .chartXSelection(value: $selectedMinute)
-        .chartYScale(domain: Self.rowOrder)
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine().foregroundStyle(IWTheme.separator)
-                AxisValueLabel {
-                    if let m = value.as(Double.self) {
-                        Text(Self.timeFormatter.string(from: date(at_minute: m)))
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(ordered.enumerated()), id: \.offset) { index, segment in
+                    let left = x(segment.start)
+                    let right = x(segment.end)
+                    let center = y(segment.stageName)
+                    let tint = color(for: segment.stageName, row: row_for(segment.stageName))
+                    if index > 0 {
+                        let previous = ordered[index - 1]
+                        if abs(segment.start.timeIntervalSince(previous.end)) < 1 &&
+                            row_for(previous.stageName) != row_for(segment.stageName) {
+                            let oldY = y(previous.stageName)
+                            let oldColor = color(for: previous.stageName, row: row_for(previous.stageName))
+                            Rectangle()
+                                .fill(LinearGradient(colors: [oldY < center ? oldColor : tint,
+                                                              oldY < center ? tint : oldColor],
+                                                     startPoint: .top, endPoint: .bottom))
+                                .frame(width: 4, height: abs(center - oldY))
+                                .position(x: left, y: (oldY + center) / 2)
+                        }
                     }
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(tint)
+                        .frame(width: max(1, right - left), height: min(17, laneHeight * 0.65))
+                        .position(x: (left + right) / 2, y: center)
+                }
+                if let selectedMinute {
+                    Rectangle().fill(IWTheme.textSecondary.opacity(0.6))
+                        .frame(width: 1, height: height)
+                        .position(x: x(date(at_minute: selectedMinute)), y: height / 2)
                 }
             }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                guard width > 0 else { return }
+                selectedMinute = Double(min(width, max(0, value.location.x)) / width) * duration / 60
+            })
         }
-        .chartYAxis {
-            AxisMarks { _ in
-                AxisValueLabel().font(.system(size: 10))
-            }
-        }
-        .frame(height: 110)
+        .frame(height: 130)
     }
 
     /// Rangée d'un stade canonique ; les stades génériques restent distincts de l'éveil.
@@ -1607,13 +1656,13 @@ struct HypnogramChart: View {
     private func color(for stageName: String, row: String) -> Color {
         var color = Color.gray.opacity(0.5)
         if stageName == "éveillé" {
-            color = .orange
+            color = Color(red: 1, green: 0.46, blue: 0.38)
         } else if stageName == "paradoxal" {
-            color = .purple
+            color = Color(red: 0, green: 0.72, blue: 0.84)
         } else if stageName == "essentiel" {
-            color = .blue
+            color = Color(red: 0, green: 0.52, blue: 1)
         } else if stageName == "profond" {
-            color = .indigo
+            color = Color(red: 0.20, green: 0.20, blue: 0.66)
         }
         return color
     }

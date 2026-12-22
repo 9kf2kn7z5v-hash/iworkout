@@ -136,4 +136,17 @@ extension ChartAuditTests {
         #expect(chart.groundContactMsPoints.map(\.value) == [240, 260])
         #expect(chart.groundContactMsStats?.mean == 250)
     }
+    @Test("Import sans runningSpeed : vitesse GPS réelle malgré une distance clairsemée")
+    func gps_speed_fallback() {
+        var session = RunningSession(id: UUID(), startDate: t, endDate: t.addingTimeInterval(600), sourceDevice: HealthWorkoutImporter.sourceDevice)
+        session.gpsPoints = [3.0, 4.0].enumerated().map { index, speed in
+            GPSSample(timestamp: t.addingTimeInterval(Double(index) * 60), latitude: 46, longitude: 1,
+                      altitude: 0, horizontalAccuracy: 5, speedMs: speed)
+        }
+        let result = PaceSpeedSeries.resolve(session: session, metric: .speed, kmLookup: KMLookup(series: []), sessionStart: t)
+        #expect(result.source == .gpsSpeed)
+        #expect(abs((result.stats?.min ?? 0) - 10.8) < 0.001)
+        #expect(abs((result.stats?.max ?? 0) - 14.4) < 0.001)
+    }
+
 }
