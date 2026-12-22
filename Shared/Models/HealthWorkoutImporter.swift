@@ -14,7 +14,7 @@ public enum HealthWorkoutImporter {
     /// - 1 (IW-UI-01-C02) : séries complètes + métadonnées ;
     /// - 2 (IW-UI-01-C04) : statistiques de puissance réelles, cadence fenêtrée
     ///   et clés météo officielles HealthKit (base du backfill historique).
-    public static let importerVersion = 4
+    public static let importerVersion = 5
 
     /// Renvoie nil si l'activité ne contient rien d'exploitable
     /// (ni distance, ni tracé GPS, ni identifiant valide).
@@ -34,6 +34,7 @@ public enum HealthWorkoutImporter {
             session.maxHeartRate = workout.maxHeartRate
             session.minHeartRate = workout.minHeartRate
             session.activeEnergyKcal = workout.activeEnergyKcal
+            session.totalEnergyKcal = workout.totalEnergyKcal
             session.activityTypeName = workout.activityTypeName
             session.heartRateZones = zones
             session.zoneSeconds = ZoneCalculator.accumulate_zone_seconds(
@@ -192,6 +193,8 @@ public enum HealthWorkoutImporter {
     /// - v3 : dates/pauses réelles et métadonnées typées ; les données existantes
     ///   ne sont remplacées que lorsque la source fournit une valeur autoritaire.
     public static func apply_enrichment(workout: HealthWorkout, to session: inout RunningSession) {
+        if let total = workout.totalEnergyKcal { session.totalEnergyKcal = total }
+        if let active = workout.activeEnergyKcal { session.activeEnergyKcal = active }
         if workout.recordedEndDate != nil {
             session.endDate = workout.endDate
             session.totalDuration = workout.elapsedDuration

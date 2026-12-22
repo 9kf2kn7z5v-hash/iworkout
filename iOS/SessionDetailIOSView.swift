@@ -709,7 +709,7 @@ private struct HealthStyleSessionOverview: View {
                   ])
             zone_overview
             group("Énergie", icon: "flame.fill", color: IWTheme.metricPace, filter: .summary,
-                  anchor: nil, rows: [
+                  anchor: "card-energie", rows: [
                     ("Énergie active", number(session.activeEnergyKcal, "kcal")),
                     ("Énergie totale", number(session.totalEnergyKcal, "kcal")),
                     ("Par kilomètre", number(energy_per_km, "kcal/km", 1))
@@ -900,9 +900,13 @@ private struct SessionMetricDetailScreen: View {
                     if route.filter == .summary && route.anchor == "card-temps" {
                         WorkoutTimeDetail(session: session)
                             .id("card-temps")
+                    } else if route.anchor == "card-energie" {
+                        WorkoutEnergyDetail(session: session)
+                            .id("card-energie")
                     } else if route.filter == .summary {
                         SummaryCard(session: session, unitSystem: unitSystem, analysis: analysis)
                     }
+                    if route.anchor != "card-energie" {
                     CardioRouteCards(
                         session: session, unitSystem: unitSystem, analysis: analysis, chartData: data,
                         trackColorMode: $trackColorMode, filter: route.filter, chartAxis: $axis,
@@ -912,11 +916,12 @@ private struct SessionMetricDetailScreen: View {
                                  chartData: data, filter: route.filter, chartAxis: $axis, cursorX: $cursor)
                     EnvironmentRecoveryCards(session: session, analysis: analysis, filter: route.filter,
                                              onRefreshRecovery: onRefreshRecovery)
+                    }
                 }
                 .padding(IWTheme.cardPadding)
             }
             .screen_background()
-            .navigationTitle(route.anchor == "card-temps" ? "Temps" : route.filter.label)
+            .navigationTitle(route.anchor == "card-temps" ? "Temps" : route.anchor == "card-energie" ? "Énergie" : route.filter.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
             .task {
@@ -931,72 +936,65 @@ private struct SessionMetricDetailScreen: View {
     }
 }
 
-/// Distribution des précisions horizontales réellement enregistrées par le GPS.
+/// Distribution lissée des précisions horizontales observées, en mètres.
+/// La densité décrit les points GPS disponibles, sans créer de mesures GPS.
 struct GPSAccuracyDistribution: View {
-    @State private var selection: Double?
-    @State private var lastSelection: Double?
-
-    private struct Bin: Identifiable {
-        let lower: Double
-        let upper: Double
-        let count: Int
-        var id: Double { lower }
+    private struct DensityPoint: Identifiable {
+        let x: Double
+        let density: Double
+        var id: Double { x }
     }
-
-    private let bins: [Bin]
+    private let curve: [DensityPoint]
     private let median: Double?
+    private let count: Int
+    @State private var selection: Double?
 
     init(points: [GPSSample]) {
         let values = points.map(\.horizontalAccuracy).filter { $0.isFinite && $0 > 0 }
+        count = values.count
         median = RunningMath.median(values)
-        guard let minimum = values.min(), let maximum = values.max() else {
-            bins = []
+        guard let low = values.min(), let high = values.max() else {
+            curve = []
             return
         }
-        let width = max(0.1, (maximum - minimum) / 12)
-        let lower = floor(minimum / width) * width
-        let count = max(1, min(13, Int(ceil((maximum - lower) / width))))
-        var counts = Array(repeating: 0, count: count)
-        for value in values {
-            let index = min(count - 1, max(0, Int((value - lower) / width)))
-            counts[index] += 1
+        let bandwidth = max(0.1, (high - low) / max(4, pow(Double(values.count), 0.2) * 2))
+        let start = max(0, low - 3 * bandwidth)
+        let end = high + 3 * bandwidth
+        curve = (0...80).map { index in
+            let x = start + (end - start) * Double(index) / 80
+            let sum = values.reduce(0.0) { partial, value in
+                let z = (x - value) / bandwidth
+                return partial + exp(-0.5 * z * z)
+            }
+            return DensityPoint(x: x, density: sum / (Double(values.count) * bandwidth * sqrt(2 * .pi)))
         }
-        bins = counts.enumerated().map { index, value in
-            Bin(lower: lower + Double(index) * width, upper: lower + Double(index + 1) * width, count: value)
-        }
-    }
-
-    private var selectedBin: Bin? {
-        guard let x = selection ?? lastSelection else { return nil }
-        return bins.first { x >= $0.lower && x < $0.upper } ??
-            bins.last(where: { abs(x - $0.upper) < 0.00001 })
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let median {
-                Text("Précision médiane  \(Formatters.number_string(median, decimals: 1)) m")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(IWTheme.metricDistance)
+        VStack(alignment: .leading, spacing: 8) {
+            if let median, !curve.isEmpty {
+                Text("Précision médiane  \(Formatters.number_string(median, decimals: 2)) m")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.metricDistance)
                 Chart {
-                    ForEach(bins) { bin in
-                        BarMark(xStart: .value("Précision (m)", bin.lower),
-                                xEnd: .value("Précision (m)", bin.upper),
-                                y: .value("Échantillons", bin.count))
-                            .foregroundStyle(IWTheme.metricDistance.opacity(selectedBin?.id == bin.id ? 1 : 0.65))
+                    ForEach(curve) { point in
+                        AreaMark(x: .value("Précision (m)", point.x), y: .value("Densité", point.density))
+                            .foregroundStyle(IWTheme.metricDistance.opacity(0.2))
+                        LineMark(x: .value("Précision (m)", point.x), y: .value("Densité", point.density))
+                            .foregroundStyle(IWTheme.metricDistance)
+                    }
+                    RuleMark(x: .value("Médiane", median)).foregroundStyle(IWTheme.textSecondary)
+                    if let selection {
+                        RuleMark(x: .value("Sélection", selection)).foregroundStyle(IWTheme.accent)
                     }
                 }
-                .selectable_metric_chart($selection)
-                .onChange(of: selection) { _, value in
-                    if let value { lastSelection = value }
+                .chartXSelection(value: $selection)
+                .chartYAxis(.hidden)
+                .frame(height: 155)
+                if let selection {
+                    Text("Précision sélectionnée : \(Formatters.number_string(selection, decimals: 2)) m")
+                        .font(.caption.monospacedDigit())
                 }
-                .chartYAxis { AxisMarks(position: .trailing) }
-                .frame(height: 130)
-                if let bin = selectedBin {
-                    Text("\(Formatters.number_string(bin.lower, decimals: 1))–\(Formatters.number_string(bin.upper, decimals: 1)) m · \(bin.count) points")
-                        .font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
-                }
-                Text("Précision horizontale · plus faible = meilleure")
+                Text("Précision horizontale (m) · \(count) points · plus faible = meilleure")
                     .font(.caption).foregroundStyle(IWTheme.textSecondary)
             } else {
                 Text("Précision GPS indisponible")
@@ -1006,8 +1004,28 @@ struct GPSAccuracyDistribution: View {
     }
 }
 
+private struct WorkoutEnergyDetail: View {
+    let session: RunningSession
 
-/// Détails temporels de la séance, avec les événements réellement enregistrés.
+    private func formatted(_ value: Double?, unit: String) -> String {
+        guard let value, value.isFinite, value >= 0 else { return "—" }
+        return Formatters.number_string(value, decimals: 2) + " " + unit
+    }
+
+    var body: some View {
+        let active = session.activeEnergyKcal
+        let minutes = session.activeDuration / 60
+        let kilometers = session.distanceMeters / 1000
+        SectionCard(title: "Énergie", systemImage: "flame.fill", tint: IWTheme.metricPace) {
+            DetailRow(title: "Énergie active", value: formatted(active, unit: "kcal"))
+            DetailRow(title: "Énergie totale", value: formatted(session.totalEnergyKcal, unit: "kcal"))
+            DetailRow(title: "Énergie active / minute", value: formatted(minutes > 0 ? active.map { $0 / minutes } : nil, unit: "kcal/min"))
+            DetailRow(title: "Énergie active / kilomètre", value: formatted(kilometers > 0 ? active.map { $0 / kilometers } : nil, unit: "kcal/km"))
+            ProvenanceLine(text: "Santé · énergie active enregistrée pendant la séance. Le total inclut l’énergie de repos lorsqu’elle est disponible.")
+        }
+    }
+}
+
 private struct WorkoutTimeDetail: View {
     let session: RunningSession
     private var pauses: [PauseInterval] {

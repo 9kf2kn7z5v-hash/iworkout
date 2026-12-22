@@ -30,6 +30,7 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
     public var avgHeartRate: Double?
     public var maxHeartRate: Double?
     public var activeEnergyKcal: Double?
+    public var totalEnergyKcal: Double?
     /// Tracé GPS de l'activité (vide si aucune route n'a été enregistrée).
     public var routePoints: [GPSSample]
     /// Courbe de fréquence cardiaque pendant l'activité (vide si indisponible).
@@ -100,7 +101,8 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
         recordedEndDate: Date? = nil,
         pauseIntervals: [PauseInterval]? = nil,
         vo2maxSampleDate: Date? = nil,
-        totalSteps: Double? = nil
+        totalSteps: Double? = nil,
+        totalEnergyKcal: Double? = nil
     ) {
         self.id = id
         self.startDate = startDate
@@ -117,6 +119,7 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
         self.avgHeartRate = avgHeartRate
         self.maxHeartRate = maxHeartRate
         self.activeEnergyKcal = activeEnergyKcal
+        self.totalEnergyKcal = totalEnergyKcal
         self.routePoints = routePoints
         self.heartRateSamples = heartRateSamples
         self.vo2maxMlPerKgMin = vo2maxMlPerKgMin

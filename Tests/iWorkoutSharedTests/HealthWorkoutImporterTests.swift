@@ -254,4 +254,19 @@ struct HealthWorkoutImporterTests {
         let session = HealthWorkoutImporter.session(from: workout, zones: .defaults)
         #expect(session?.vo2maxAtDate == nil)
     }
+    @Test func energy_import_preserves_measured_total_and_missing_values() {
+        var workout = make_workout()
+        workout.totalEnergyKcal = 350.25
+        var session = HealthWorkoutImporter.session(from: workout, zones: .defaults)
+        #expect(session?.activeEnergyKcal == 300)
+        #expect(session?.totalEnergyKcal == 350.25)
+        workout.totalEnergyKcal = nil
+        if var existing = session {
+            HealthWorkoutImporter.apply_enrichment(workout: workout, to: &existing)
+            session = existing
+        }
+        #expect(session?.totalEnergyKcal == 350.25)
+        #expect(HealthWorkoutImporter.session(from: workout, zones: .defaults)?.totalEnergyKcal == nil)
+    }
+
 }

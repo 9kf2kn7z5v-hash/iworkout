@@ -853,6 +853,7 @@ struct BiomechanicsCard: View {
 /// départ/arrivée, profil et pentes.
 struct ElevationCard: View {
     let analysis: SessionAnalysis
+    @State private var selectedKm: Double?
 
     var body: some View {
         SectionCard(title: "Altimétrie", systemImage: "mountain.2", tint: IWTheme.metricElevation) {
@@ -865,6 +866,12 @@ struct ElevationCard: View {
                     }
                     if !elevation.profile.isEmpty {
                         elevation_profile(elevation)
+                        if let selectedKm, let point = elevation.profile.min(by: {
+                            abs($0.distanceAlongTrackM / 1000 - selectedKm) < abs($1.distanceAlongTrackM / 1000 - selectedKm)
+                        }) {
+                            Text("\(Formatters.number_string(point.distanceAlongTrackM / 1000, decimals: 2)) km · \(Formatters.number_string(point.elevationM, decimals: 2)) m")
+                                .font(.caption.monospacedDigit()).foregroundStyle(IWTheme.metricElevation)
+                        }
                     } else {
                         UnavailableNote(message: "Profil indisponible (aucune altitude GPS exploitable).", systemImage: "mountain.2")
                     }
@@ -890,33 +897,42 @@ struct ElevationCard: View {
     }
 
     private func profile_chart(_ elevation: ElevationAnalyzer.Report) -> some View {
-        Chart(elevation.profile, id: \.distanceAlongTrackM) { point in
-            AreaMark(
-                x: .value("Distance (km)", point.distanceAlongTrackM / 1000.0),
-                y: .value("Altitude (m)", point.elevationM)
-            )
-            .foregroundStyle(IWTheme.metricElevation.opacity(0.15))
-            LineMark(
-                x: .value("Distance (km)", point.distanceAlongTrackM / 1000.0),
-                y: .value("Altitude (m)", point.elevationM)
-            )
-            .foregroundStyle(IWTheme.metricElevation)
+        let end = max(0.001, (elevation.profile.map(\.distanceAlongTrackM).max() ?? 0) / 1000)
+        let selected = selectedKm.flatMap { km in
+            elevation.profile.min { abs($0.distanceAlongTrackM / 1000 - km) < abs($1.distanceAlongTrackM / 1000 - km) }
         }
+        return Chart {
+            ForEach(elevation.profile, id: \.distanceAlongTrackM) { point in
+                AreaMark(x: .value("Distance (km)", point.distanceAlongTrackM / 1000),
+                         y: .value("Altitude (m)", point.elevationM))
+                    .foregroundStyle(IWTheme.metricElevation.opacity(0.15))
+                LineMark(x: .value("Distance (km)", point.distanceAlongTrackM / 1000),
+                         y: .value("Altitude (m)", point.elevationM))
+                    .foregroundStyle(IWTheme.metricElevation)
+            }
+            if let selected {
+                RuleMark(x: .value("Sélection", selected.distanceAlongTrackM / 1000))
+                    .foregroundStyle(IWTheme.textSecondary)
+                PointMark(x: .value("Distance", selected.distanceAlongTrackM / 1000),
+                          y: .value("Altitude", selected.elevationM))
+                    .foregroundStyle(IWTheme.metricElevation)
+            }
+        }
+        .chartXScale(domain: 0...end)
+        .chartXSelection(value: $selectedKm)
         .chartXAxis {
-            AxisMarks { _ in
+            AxisMarks(values: WorkoutChartTicks.values(total: end, distance: true)) { _ in
                 AxisGridLine().foregroundStyle(IWTheme.separator)
-                AxisValueLabel()
-                    .font(.system(size: 10))
+                AxisValueLabel().font(.system(size: 10))
             }
         }
         .chartYAxis {
             AxisMarks(position: .trailing) { _ in
                 AxisGridLine().foregroundStyle(IWTheme.separator)
-                AxisValueLabel()
-                    .font(.system(size: 10))
+                AxisValueLabel().font(.system(size: 10))
             }
         }
-        .frame(height: 140)
+        .frame(height: 190)
     }
 
     /// Domaine Y du profil : ±1 m quand l'altitude est parfaitement constante.
@@ -1532,19 +1548,22 @@ struct HypnogramChart: View {
                     .foregroundStyle(IWTheme.textSecondary.opacity(0.4))
             }
         }
+        .chartXScale(domain: 0...max(1, minute(episodeEnd)))
         .chartXSelection(value: $selectedMinute)
         .chartYScale(domain: Self.rowOrder)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+            AxisMarks(values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(IWTheme.separator)
-                AxisValueLabel()
-                    .font(.system(size: 10))
+                AxisValueLabel {
+                    if let m = value.as(Double.self) {
+                        Text(Self.timeFormatter.string(from: date(at_minute: m)))
+                    }
+                }
             }
         }
         .chartYAxis {
             AxisMarks { _ in
-                AxisValueLabel()
-                    .font(.system(size: 10))
+                AxisValueLabel().font(.system(size: 10))
             }
         }
         .frame(height: 110)

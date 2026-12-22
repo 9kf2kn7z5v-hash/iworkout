@@ -134,7 +134,8 @@ public final class HealthKitActivityReader {
             recordedEndDate: workout.endDate,
             totalSteps: HKQuantityType.quantityType(forIdentifier: .stepCount).flatMap {
                 HealthKitSafeUnits.double_value(statistics[$0]?.sumQuantity(), in: .count())
-            }
+            },
+            totalEnergyKcal: total_energy(in: statistics)
         )
     }
 
@@ -232,7 +233,8 @@ public final class HealthKitActivityReader {
             recordedEndDate: workout.endDate,
             pauseIntervals: Self.pause_intervals(for: workout),
             vo2maxSampleDate: vo2max?.date,
-            totalSteps: totalSteps
+            totalSteps: totalSteps,
+            totalEnergyKcal: total_energy(in: statistics)
         )
     }
 
@@ -529,6 +531,15 @@ public final class HealthKitActivityReader {
             return HealthKitSafeUnits.double_value(stats.sumQuantity(), in: .meter())
         }
         return values.count == 1 ? values.first : nil
+    }
+
+    /// L'énergie totale exige les deux composantes mesurées sur le workout.
+    private func total_energy(in statistics: [HKQuantityType: HKStatistics]) -> Double? {
+        guard let active = sum_kcal(in: statistics),
+              let basalType = HKQuantityType.quantityType(forIdentifier: .basalEnergyBurned),
+              let basal = HealthKitSafeUnits.double_value(statistics[basalType]?.sumQuantity(), in: .kilocalorie()),
+              active.isFinite, basal.isFinite, active >= 0, basal >= 0 else { return nil }
+        return active + basal
     }
 
     /// Énergie active enregistrée sur l'activité (kcal).
