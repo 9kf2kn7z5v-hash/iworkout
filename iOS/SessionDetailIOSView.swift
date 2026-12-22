@@ -811,15 +811,68 @@ private struct HealthStyleSessionOverview: View {
     }
 
     private func sleep_chart(_ detail: NightDetail, title: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let anchor = title == "Nuit précédente" ? "card-sommeil-precedent" : "card-sommeil-suivant"
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(title).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                Text(title).font(.subheadline.weight(.semibold))
                 Spacer()
-                Text(Formatters.duration_string(seconds: detail.report.totalSleepSeconds))
-                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+                Button { open(.sleep, anchor) } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(IWTheme.accent)
+                .accessibilityLabel("Détail du sommeil, \(title)")
             }
+            preview_sleep_row("Durée du sommeil", Formatters.duration_string(seconds: detail.report.totalSleepSeconds))
+            preview_sleep_row("Score de sommeil Apple", "Indisponible")
+            if let seconds = detail.report.deepSleepSeconds {
+                preview_sleep_row("Sommeil profond", Formatters.duration_string(seconds: seconds))
+            }
+            if let seconds = detail.report.remSleepSeconds {
+                preview_sleep_row("Sommeil paradoxal", Formatters.duration_string(seconds: seconds))
+            }
+            if let seconds = detail.report.coreSleepSeconds {
+                preview_sleep_row("Sommeil lent", Formatters.duration_string(seconds: seconds))
+            }
+            preview_sleep_row("Réveils", "\(detail.wakeCount) · \(Formatters.duration_string(seconds: detail.wakeTotalSeconds))")
             if !detail.segments.isEmpty {
                 HypnogramChart(segments: detail.segments, episodeStart: detail.report.episodeStart, episodeEnd: detail.report.episodeEnd)
+            }
+            sleep_measure_preview("Fréquence cardiaque", samples: detail.heartRateSamples, unit: "bpm")
+            sleep_measure_preview("Respiration", samples: detail.respiratoryRateSamples, unit: "resp/min")
+            sleep_measure_preview("VFC", samples: detail.hrvSdnnSamples, unit: "ms")
+            sleep_measure_preview("SpO₂", samples: detail.spo2Samples, unit: "%")
+            sleep_measure_preview("Température du poignet", samples: detail.wristTemperatureCelsiusSamples, unit: "°C")
+        }
+    }
+
+    private func preview_sleep_row(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(IWTheme.textSecondary)
+            Spacer()
+            Text(value).fontWeight(.semibold).monospacedDigit()
+                .multilineTextAlignment(.trailing)
+        }.font(.caption)
+    }
+
+    private func sleep_measure_preview(_ title: String, samples: [MetricSample], unit: String) -> some View {
+        let values = samples.map(\.value).filter { $0.isFinite }
+        func formatted(_ value: Double?) -> String {
+            guard let value else { return "—" }
+            return Formatters.number_string(value, decimals: 1) + " " + unit
+        }
+        let mean = values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(IWTheme.accent)
+            if values.isEmpty {
+                Text("Non mesurée").font(.caption).foregroundStyle(IWTheme.textSecondary)
+            } else {
+                preview_sleep_row("Minimum", formatted(values.min()))
+                preview_sleep_row("Moyenne", formatted(mean))
+                preview_sleep_row("Maximum", formatted(values.max()))
             }
         }
     }
