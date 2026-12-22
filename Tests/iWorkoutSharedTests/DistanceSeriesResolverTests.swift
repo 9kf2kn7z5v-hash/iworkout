@@ -44,6 +44,18 @@ struct DistanceSeriesResolverTests {
         #expect(resolved.samples.count == 2)
     }
 
+    @Test("Série enregistrée partielle : préférer un GPS complet cohérent avec le total")
+    func incomplete_recorded_series() {
+        var session = make_v1_session()
+        session.distanceSamples = [
+            MetricSample(timestamp: session.startDate, value: 0),
+            MetricSample(timestamp: session.endDate, value: session.distanceMeters * 0.8)
+        ]
+        let resolved = DistanceSeriesResolver.resolve(session)
+        #expect(resolved.source == .derivedFromGps)
+        #expect(abs((resolved.samples.last?.value ?? 0) - session.distanceMeters) < 0.01)
+    }
+
     @Test("Sans série enregistrée → dérivée du tracé GPS (cumul monotone, fin = longueur du tracé)")
     func derived_from_gps_track() {
         let session = make_v1_session()

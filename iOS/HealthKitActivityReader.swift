@@ -131,7 +131,10 @@ public final class HealthKitActivityReader {
             vo2maxMlPerKgMin: nil,
             gpsMeanAccuracyMeters: nil,
             gpsWorstAccuracyMeters: nil,
-            recordedEndDate: workout.endDate
+            recordedEndDate: workout.endDate,
+            totalSteps: HKQuantityType.quantityType(forIdentifier: .stepCount).flatMap {
+                HealthKitSafeUnits.double_value(statistics[$0]?.sumQuantity(), in: .count())
+            }
         )
     }
 
@@ -160,6 +163,9 @@ public final class HealthKitActivityReader {
         let statistics = workout.allStatistics
         let distance = sum_meters(in: statistics, activity: workout.workoutActivityType)
         let energy = sum_kcal(in: statistics)
+        let totalSteps = HKQuantityType.quantityType(forIdentifier: .stepCount).flatMap {
+            HealthKitSafeUnits.double_value(statistics[$0]?.sumQuantity(), in: .count())
+        }
         let hrStats = heart_rate_statistics(in: statistics)
         let hrSamples = await fetch_heart_rate_samples(for: workout)
         let routePoints = await fetch_route_points(for: workout)
@@ -225,7 +231,8 @@ public final class HealthKitActivityReader {
             comment: comment,
             recordedEndDate: workout.endDate,
             pauseIntervals: Self.pause_intervals(for: workout),
-            vo2maxSampleDate: vo2max?.date
+            vo2maxSampleDate: vo2max?.date,
+            totalSteps: totalSteps
         )
     }
 
@@ -366,17 +373,22 @@ public final class HealthKitActivityReader {
             sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
         )
         var samples = (try? await descriptor.result(for: store)) ?? []
-        if samples.isEmpty {
-            let range = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate,
-                                                    options: [.strictStartDate, .strictEndDate])
-            let fallback = HKSampleQueryDescriptor<HKQuantitySample>(
-                predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: range)],
-                sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
-            )
-            samples = ((try? await fallback.result(for: store)) ?? []).filter {
-                $0.sourceRevision.source.bundleIdentifier == workout.sourceRevision.source.bundleIdentifier
-            }
+        // Des producteurs associent seulement une partie des quantités au
+        // workout. Compléter aussi les associations partielles avec les
+        // échantillons du même producteur dans la fenêtre de cette séance.
+        let range = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate,
+                                                options: [.strictStartDate, .strictEndDate])
+        let fallback = HKSampleQueryDescriptor<HKQuantitySample>(
+            predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: range)],
+            sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
+        )
+        let associatedIDs = Set(samples.map(\.uuid))
+        let extra = ((try? await fallback.result(for: store)) ?? []).filter {
+            !associatedIDs.contains($0.uuid) &&
+            $0.sourceRevision.source.bundleIdentifier == workout.sourceRevision.source.bundleIdentifier
         }
+        samples.append(contentsOf: extra)
+        samples.sort { $0.startDate < $1.startDate }
         // Un HKQuantitySample condensé contient une série de quantités.
         // Sa quantity seule représente un agrégat. Lire les quantités internes
         // avant de préparer les courbes et les compteurs.

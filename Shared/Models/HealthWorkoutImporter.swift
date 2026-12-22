@@ -77,9 +77,7 @@ public enum HealthWorkoutImporter {
             // court), jamais présentée comme une mesure directe.
             session.stepCountSamples = workout.stepCountSamples
             if !workout.stepCountSamples.isEmpty { session.stepCountSource = .healthKit }
-            if let lastStep = workout.stepCountSamples.last {
-                session.totalSteps = lastStep.value
-            }
+            session.totalSteps = workout.totalSteps ?? workout.stepCountSamples.last?.value
             let cadence = SampleSeriesMath.cadence_series_windowed(workout.stepCountSamples, sessionStart: workout.startDate, pauses: session.pauses)
             if !cadence.isEmpty {
                 session.cadenceSamples = cadence
@@ -172,6 +170,9 @@ public enum HealthWorkoutImporter {
             copy.stepCountSamples = workout.stepCountSamples
             copy.stepCountSource = .healthKit
             copy.totalSteps = copy.stepCountSamples.last?.value
+        }
+        if let total = workout.totalSteps, total.isFinite, total >= 0 {
+            copy.totalSteps = total
         }
         // Les anciens imports peuvent porter une cadence estimée depuis la
         // longueur de pas. Ne pas la présenter comme une mesure HealthKit.

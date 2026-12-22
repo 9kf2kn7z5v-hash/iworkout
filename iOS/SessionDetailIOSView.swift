@@ -295,7 +295,7 @@ struct SessionDetailIOSView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Label("Enregistrée sur \(session.sourceDevice)", systemImage: "applewatch")
+                Label(session.sourceDevice == HealthWorkoutImporter.sourceDevice ? "Source Santé" : "Enregistrée sur \(session.sourceDevice)", systemImage: "applewatch")
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
                 if session.isInterrupted {
@@ -449,25 +449,30 @@ struct CardioRouteCards: View {
         if detail_filter_visible(.route, filter: filter) {
             route_preview_card
         }
+        if session.sourceDevice == HealthWorkoutImporter.sourceDevice {
+            cardio_cards
+            pace_card
+        } else {
+            pace_card
+            cardio_cards
+        }
+    }
+
+    @ViewBuilder private var pace_card: some View {
         if detail_filter_visible(.performance, filter: filter) {
             PaceSpeedCard(
-                session: session,
-                data: chartData,
-                unitSystem: unitSystem,
-                metric: $paceSpeedMetric,
-                axis: $chartAxis,
-                cursorX: $cursorX
+                session: session, data: chartData, unitSystem: unitSystem,
+                metric: $paceSpeedMetric, axis: $chartAxis, cursorX: $cursorX
             )
             .accessibilityIdentifier("card-allure")
         }
+    }
+
+    @ViewBuilder private var cardio_cards: some View {
         if detail_filter_visible(.cardio, filter: filter) {
             HeartRateCard(
-                session: session,
-                data: chartData,
-                analysis: analysis,
-                unitSystem: unitSystem,
-                axis: $chartAxis,
-                cursorX: $cursorX
+                session: session, data: chartData, analysis: analysis, unitSystem: unitSystem,
+                axis: $chartAxis, cursorX: $cursorX
             )
             .accessibilityIdentifier("card-fc")
             HeartRateZonesCard(session: session, analysis: analysis)

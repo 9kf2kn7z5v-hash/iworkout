@@ -23,6 +23,8 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
     /// Source qui a enregistré l'activité (ex. « Apple Watch »).
     public let sourceName: String
     public var distanceMeters: Double?
+    /// Total déclaré par le workout, distinct d'une somme de série partielle.
+    public var totalSteps: Double?
     public var avgPaceSecPerKm: Double?
     public var minHeartRate: Double?
     public var avgHeartRate: Double?
@@ -97,7 +99,8 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
         comment: String? = nil,
         recordedEndDate: Date? = nil,
         pauseIntervals: [PauseInterval]? = nil,
-        vo2maxSampleDate: Date? = nil
+        vo2maxSampleDate: Date? = nil,
+        totalSteps: Double? = nil
     ) {
         self.id = id
         self.startDate = startDate
@@ -108,6 +111,7 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
         self.activityTypeName = activityTypeName
         self.sourceName = sourceName
         self.distanceMeters = distanceMeters
+        self.totalSteps = totalSteps
         self.avgPaceSecPerKm = avgPaceSecPerKm
         self.minHeartRate = minHeartRate
         self.avgHeartRate = avgHeartRate

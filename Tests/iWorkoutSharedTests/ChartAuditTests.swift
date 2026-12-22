@@ -56,6 +56,16 @@ struct ChartAuditTests {
         #expect(SessionChartData.cadence_source_series(session).isEmpty)
     }
 
+    @Test("Moyenne d’allure de séance indépendante de la fréquence des points")
+    func workout_pace_mean() {
+        var session = RunningSession(id: UUID(), startDate: t, endDate: t.addingTimeInterval(600), sourceDevice: HealthWorkoutImporter.sourceDevice)
+        session.activeDuration = 600
+        session.distanceMeters = 2000
+        session.runningSpeedSamples = [sample(0, 4), sample(60, 5)]
+        let result = PaceSpeedSeries.resolve(session: session, metric: .pace, kmLookup: KMLookup(series: []), sessionStart: t)
+        #expect(result.stats?.mean == 300)
+    }
+
     @Test("Curseur calé sur un point réel et absent dans les trous")
     func cursor() {
         let points = [0.0, 1, 3, 4].enumerated().map {

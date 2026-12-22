@@ -99,7 +99,7 @@ public struct SessionChartData: Sendable {
         let elapsedSeconds = max(0, session.endDate.timeIntervalSince(session.startDate))
         return SessionChartData(
             heartRatePoints: prepare(session.heartRateSamples, kmLookup: kmLookup),
-            heartRateStats: stats(of: session.heartRateSamples.map { $0.value }),
+            heartRateStats: heart_rate_stats(session),
             pacePoints: prepare(paceSeries, kmLookup: kmLookup),
             paceStats: stats(of: paceSeries.map { $0.value }),
             cadencePoints: prepare(cadenceSeries, kmLookup: kmLookup),
@@ -144,6 +144,14 @@ public struct SessionChartData: Sendable {
             }
         }
         return covered / duration >= 0.9
+    }
+
+    private static func heart_rate_stats(_ session: RunningSession) -> ChartSeriesStats? {
+        guard let raw = stats(of: session.heartRateSamples.map(\.value)) else { return nil }
+        if let mean = session.avgHeartRate, mean.isFinite, mean > 0 {
+            return ChartSeriesStats(min: raw.min, mean: mean, max: raw.max)
+        }
+        return raw
     }
 
     private static func power_stats(_ session: RunningSession) -> ChartSeriesStats? {

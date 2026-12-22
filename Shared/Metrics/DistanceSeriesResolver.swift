@@ -21,9 +21,23 @@ public enum DistanceSeriesResolver {
         var source: DistanceSeriesSource = .none
         if samples.count >= 2 {
             source = .recorded
-        } else if session.gpsPoints.count >= 2 {
-            samples = TrackSeries.cumulative_distance_samples(from: session.gpsPoints)
-            if samples.count >= 2 { source = .derivedFromGps }
+        }
+        // Une série Santé peut ne couvrir qu'une partie du workout. Si le
+        // tracé GPS couvre la séance et concorde avec le total déclaré,
+        // l'utiliser pour les abscisses et les splits manquants.
+        let total = session.distanceMeters
+        let recordedTotal = samples.last?.value ?? 0
+        if session.gpsPoints.count >= 2,
+           source == .none || (total.isFinite && total > 0 && recordedTotal < total * 0.95) {
+            let gps = TrackSeries.cumulative_distance_samples(from: session.gpsPoints)
+            if let first = gps.first, let last = gps.last,
+               first.timestamp.timeIntervalSince(session.startDate) <= 120,
+               session.endDate.timeIntervalSince(last.timestamp) <= 120,
+               last.value > 0,
+               (source == .none || (total > 0 && abs(last.value - total) <= total * 0.05)) {
+                samples = gps
+                source = .derivedFromGps
+            }
         }
         return (samples: samples, source: source)
     }

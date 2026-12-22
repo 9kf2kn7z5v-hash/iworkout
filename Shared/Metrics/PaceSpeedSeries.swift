@@ -79,8 +79,14 @@ public enum PaceSpeedSeries {
             samples = !measuredPace.isEmpty ? measuredPace : reliablePace
             source = measuredPace.isEmpty ? .recordedPace : .derivedFromSpeed
         }
-        return (prepare(samples, kmLookup: kmLookup, sessionStart: sessionStart),
-                stats(of: samples.map(\.value)), source)
+        var statistics = stats(of: samples.map(\.value))
+        // La moyenne de séance est distance / temps actif. Une moyenne
+        // arithmétique des allures instantanées varie avec la fréquence de lecture.
+        let average = metric == .pace ? session.avgPaceSecPerKm : session.avgSpeedKmh
+        if let current = statistics, let average, average.isFinite, average > 0 {
+            statistics = ChartSeriesStats(min: current.min, mean: average, max: current.max)
+        }
+        return (prepare(samples, kmLookup: kmLookup, sessionStart: sessionStart), statistics, source)
     }
 
     /// Vitesse km/h depuis l'allure s/km (3600 / a) ; allures non positives écartées.

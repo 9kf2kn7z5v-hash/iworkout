@@ -149,7 +149,9 @@ struct SummaryCard: View {
                     MetricColumn(title: "Calories", value: kcal_string(session.activeEnergyKcal), systemImage: "flame.fill", tint: IWTheme.metricPace)
                     MetricColumn(title: "Pas", value: steps_string, systemImage: "figure.walk", tint: IWTheme.metricCadence)
                 }
-                ProvenanceLine(text: "Enregistrée sur \(session.sourceDevice) · source des données : \(session.dataSource)")
+                if session.sourceDevice != HealthWorkoutImporter.sourceDevice {
+                    ProvenanceLine(text: "Source : \(session.sourceDevice)")
+                }
             }
         }
     }
