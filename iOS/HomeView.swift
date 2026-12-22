@@ -213,6 +213,9 @@ struct HomeView: View {
             .foregroundStyle(bar_color(for: entry.date))
             .cornerRadius(4)
         }
+        .selectable_category_metric_chart(week_days.map {
+            ChartCategoryValue(label: Self.dayLabelFormatter.string(from: $0.date), value: $0.meters / 1000)
+        }) { Formatters.number_string($0, decimals: 2) + " km" }
         .chartXAxis {
             AxisMarks { _ in
                 AxisValueLabel()

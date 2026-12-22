@@ -352,6 +352,51 @@ private struct DateMetricInteraction: ViewModifier {
     }
 }
 
+struct ChartCategoryValue {
+    let label: String
+    let value: Double
+}
+
+private struct CategoryMetricInteraction: ViewModifier {
+    let values: [ChartCategoryValue]
+    let format: (Double) -> String
+    @State private var selected: String?
+
+    func body(content: Content) -> some View {
+        content.chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let anchor = proxy.plotFrame {
+                    let plot = geometry[anchor]
+                    ZStack {
+                        if let selected, let entry = values.first(where: { $0.label == selected }) {
+                            Text("\(entry.label) · \(format(entry.value))")
+                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .padding(4)
+                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        }
+                        Color.clear.contentShape(Rectangle())
+                            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
+                                guard let label = proxy.value(atX: min(max(0, event.location.x), plot.width), as: String.self),
+                                      label != selected, values.contains(where: { $0.label == label }) else { return }
+                                selected = label
+                                ChartSelectionFeedback.shared.changed()
+                            })
+                    }
+                    .frame(width: plot.width, height: plot.height)
+                    .position(x: plot.midX, y: plot.midY)
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    func selectable_category_metric_chart(_ values: [ChartCategoryValue], format: @escaping (Double) -> String) -> some View {
+        modifier(CategoryMetricInteraction(values: values, format: format))
+    }
+}
+
 extension View {
     func selectable_date_metric_chart(_ samples: [MetricSample], format: @escaping (Double) -> String) -> some View {
         modifier(DateMetricInteraction(samples: samples, format: format))

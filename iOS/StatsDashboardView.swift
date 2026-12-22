@@ -267,6 +267,7 @@ struct StatsDashboardView: View {
                     .foregroundStyle(IWTheme.metricDistance)
                     .cornerRadius(4)
                 }
+                .selectable_category_metric_chart(buckets.map { ChartCategoryValue(label: $0.label, value: $0.meters / 1000) }) { Formatters.number_string($0, decimals: 2) + " km" }
                 .chartXAxis {
                     AxisMarks { _ in
                         AxisValueLabel()
@@ -299,6 +300,7 @@ struct StatsDashboardView: View {
                     .foregroundStyle(IWTheme.accent)
                     .cornerRadius(4)
                 }
+                .selectable_category_metric_chart(buckets.map { ChartCategoryValue(label: $0.label, value: $0.seconds / 3600) }) { Formatters.number_string($0, decimals: 2) + " h" }
                 .chartXAxis {
                     AxisMarks { _ in
                         AxisValueLabel()
@@ -381,8 +383,10 @@ struct StatsDashboardView: View {
                         y: .value("Allure", point.value)
                     )
                     .foregroundStyle(IWTheme.metricPace)
+                    .symbolSize(7)
                 }
                 // Axe inversé (le plus rapide en haut), graduations en min:s/km (ou /mi).
+                .selectable_date_metric_chart(pace_trend_points.map { MetricSample(timestamp: $0.date, value: $0.value) }) { Formatters.pace_string(sec_per_km: $0, unitSystem: model.settings.unitSystem) }
                 .chartYScale(domain: .automatic(includesZero: false, reversed: true))
                 .chartXAxis {
                     AxisMarks(format: .dateTime.day().month())
@@ -420,8 +424,10 @@ struct StatsDashboardView: View {
                         y: .value("bpm", point.value)
                     )
                     .foregroundStyle(IWTheme.metricHeartRate)
+                    .symbolSize(7)
                 }
                 // Domaine sans zéro forcé : les variations de FC restent lisibles.
+                .selectable_date_metric_chart(heart_rate_trend_points.map { MetricSample(timestamp: $0.date, value: $0.value) }) { Formatters.number_string($0, decimals: 0) + " bpm" }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .chartXAxis {
                     AxisMarks(format: .dateTime.day().month())
