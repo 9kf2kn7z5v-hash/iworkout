@@ -118,11 +118,32 @@ public struct SessionChartData: Sendable {
             stepCountStats: stats(of: session.stepCountSamples.map { $0.value }),
             elevationPoints: prepare_elevation(session),
             elevationStats: stats(of: elevations),
-            hasDistanceSamples: distanceSeries.count >= 2,
+            hasDistanceSamples: distance_axis_is_usable(distanceSeries, start: session.startDate, end: session.endDate),
             distanceSeries: distanceSeries,
             totalDistanceKm: totalKm,
             totalElapsedSeconds: elapsedSeconds
         )
+    }
+
+    /// L'axe distance exige une couverture temporelle suffisante. Quelques
+    /// totaux HealthKit espacés ne permettent pas de placer les autres mesures.
+    public static func distance_axis_is_usable(_ samples: [MetricSample], start: Date, end: Date) -> Bool {
+        let series = SessionRecords.normalized_distance_series(samples)
+        let duration = end.timeIntervalSince(start)
+        guard duration > 0, let first = series.first, let last = series.last,
+              series.count >= 2, last.value > first.value,
+              first.timestamp.timeIntervalSince(start) <= 90,
+              end.timeIntervalSince(last.timestamp) <= 90 else { return false }
+        var covered = 0.0
+        for index in 1..<series.count {
+            let lower = max(start, series[index - 1].timestamp)
+            let upper = min(end, series[index].timestamp)
+            let span = series[index].timestamp.timeIntervalSince(series[index - 1].timestamp)
+            if span > 0 && span <= 90 {
+                covered += max(0, upper.timeIntervalSince(lower))
+            }
+        }
+        return covered / duration >= 0.9
     }
 
     private static func power_stats(_ session: RunningSession) -> ChartSeriesStats? {

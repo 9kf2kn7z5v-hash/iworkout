@@ -130,15 +130,22 @@ struct IWMetricChart: View {
         Chart {
             ForEach(segments) { segment in
                 ForEach(segment.points) { point in
-                    LineMark(
-                        x: .value(axis_label, x_of(point)),
-                        y: .value(unitLabel, point.value)
-                    )
-                    // Catégorie par segment : chaque segment est une série
-                    // distincte → la courbe s'interrompt aux trous de mesure.
-                    .foregroundStyle(by: .value("Segment", segment.id))
-                    .interpolationMethod(.linear)
-                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    if segment.points.count == 1 {
+                        PointMark(
+                            x: .value(axis_label, x_of(point)),
+                            y: .value(unitLabel, point.value)
+                        )
+                        .foregroundStyle(tint)
+                        .symbolSize(22)
+                    } else {
+                        LineMark(
+                            x: .value(axis_label, x_of(point)),
+                            y: .value(unitLabel, point.value)
+                        )
+                        .foregroundStyle(by: .value("Segment", segment.id))
+                        .interpolationMethod(.linear)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    }
                 }
             }
             if let selected = selected_point, let displaySelectionX = MetricChartSeries.x_value(selected, axis: axis) {

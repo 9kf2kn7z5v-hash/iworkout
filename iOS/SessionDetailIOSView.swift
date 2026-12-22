@@ -244,7 +244,11 @@ struct SessionDetailIOSView: View {
     private func load_analysis() {
         let computed = readOnly ? model.preview_analysis(for: session) : model.analysis(for: session)
         analysis = computed
-        chartData = SessionChartData.build(session: session, analysis: computed)
+        let data = SessionChartData.build(session: session, analysis: computed)
+        chartData = data
+        if !data.hasDistanceSamples {
+            chartAxis = .time
+        }
     }
 
     /// Recalcul manuel de l'analyse (formules versionnées, données brutes intactes).

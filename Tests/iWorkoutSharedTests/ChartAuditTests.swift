@@ -4,6 +4,16 @@ import iWorkoutShared
 
 @Suite("Graphiques et unités")
 struct ChartAuditTests {
+    @Test("Distance clairsemée : conserver les courbes temporelles")
+    func sparse_distance_requires_time_axis() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let end = start.addingTimeInterval(3600)
+        let sparse = (0...4).map { MetricSample(timestamp: start.addingTimeInterval(Double($0) * 900), value: Double($0) * 2500) }
+        #expect(!SessionChartData.distance_axis_is_usable(sparse, start: start, end: end))
+        let dense = (0...60).map { MetricSample(timestamp: start.addingTimeInterval(Double($0) * 60), value: Double($0) * 100) }
+        #expect(SessionChartData.distance_axis_is_usable(dense, start: start, end: end))
+    }
+
     private let t = Date(timeIntervalSince1970: 1_700_000_000)
     private func sample(_ seconds: Double, _ value: Double) -> MetricSample {
         MetricSample(timestamp: t.addingTimeInterval(seconds), value: value)

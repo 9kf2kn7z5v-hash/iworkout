@@ -230,6 +230,12 @@ struct PaceSpeedCard: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .disabled(!data.hasDistanceSamples)
+                }
+                if !data.hasDistanceSamples {
+                    Text("Axe temps utilisé : distance trop peu échantillonnée.")
+                        .font(IWTheme.label())
+                        .foregroundStyle(IWTheme.textSecondary)
                 }
                 chart_block
                 ProvenanceLine(text: resolved_source.label(unitSystem: unitSystem))
