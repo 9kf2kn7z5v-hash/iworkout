@@ -146,6 +146,40 @@ public enum HealthWorkoutImporter {
         return result.sorted { $0.startDate > $1.startDate }
     }
 
+    /// Enrichissement de consultation des anciens imports. Ne modifie pas le
+    /// stockage et conserve les données existantes si Santé ne fournit rien.
+    public static func detailed_preview(_ session: RunningSession, workout: HealthWorkout) -> RunningSession {
+        guard session.sourceDevice == sourceDevice, session.id.uuidString.caseInsensitiveCompare(workout.id) == .orderedSame else { return session }
+        var copy = session
+        if workout.heartRateSamples.count > copy.heartRateSamples.count { copy.heartRateSamples = workout.heartRateSamples }
+        if workout.runningSpeedSamples.count > copy.runningSpeedSamples.count { copy.runningSpeedSamples = workout.runningSpeedSamples }
+        if workout.powerSamples.count > copy.powerSamples.count {
+            copy.powerSamples = workout.powerSamples
+            copy.avgPower = RunningMath.covered_statistics(samples: copy.powerSamples, start: copy.startDate, end: copy.endDate, pauses: copy.pauses).mean
+            copy.maxPower = copy.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 }.max()
+        }
+        if workout.strideLengthSamples.count > copy.strideLengthSamples.count {
+            copy.strideLengthSamples = workout.strideLengthSamples
+            copy.avgStepLengthMeters = RunningMath.mean(copy.strideLengthSamples.map(\.value))
+        }
+        if workout.groundContactTimeMsSamples.count > copy.groundContactTimeMsSamples.count { copy.groundContactTimeMsSamples = workout.groundContactTimeMsSamples }
+        if workout.verticalOscillationCmSamples.count > copy.verticalOscillationCmSamples.count { copy.verticalOscillationCmSamples = workout.verticalOscillationCmSamples }
+        if workout.distanceSamples.count > copy.distanceSamples.count {
+            copy.distanceSamples = workout.distanceSamples
+            copy.paceSamples = TrackSeries.distance_pace_samples(copy.distanceSamples, pauses: copy.pauses)
+        }
+        if workout.stepCountSamples.count > copy.stepCountSamples.count {
+            copy.stepCountSamples = workout.stepCountSamples
+            copy.stepCountSource = .healthKit
+            copy.totalSteps = copy.stepCountSamples.last?.value
+            copy.cadenceSamples = SampleSeriesMath.cadence_series_windowed(copy.stepCountSamples, sessionStart: copy.startDate)
+            copy.avgCadence = RunningMath.mean(copy.cadenceSamples.map(\.value))
+            copy.minCadence = copy.cadenceSamples.map(\.value).min()
+            copy.maxCadence = copy.cadenceSamples.map(\.value).max()
+        }
+        return copy
+    }
+
     /// Enrichissement d'une séance importée EXISTANTE depuis l'activité HealthKit
     /// relue (backfill historique, IW-UI-01-C04 §7/§8/§10/§12). Règles :
     /// - les champs déjà renseignés ne sont JAMAIS écrasés ;

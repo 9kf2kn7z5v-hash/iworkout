@@ -121,7 +121,11 @@ struct ActivitiesView: View {
     private func entry_detail(_ entry: HistoryEntry) -> some View {
         switch entry {
         case .session(let session):
-            SessionDetailIOSView(session: session)
+            if session.sourceDevice == HealthWorkoutImporter.sourceDevice {
+                ImportedSessionDetailIOSView(session: session)
+            } else {
+                SessionDetailIOSView(session: session)
+            }
         case .healthWorkout(let workout):
             HealthWorkoutDetailIOSView(workout: workout)
         }

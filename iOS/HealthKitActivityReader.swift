@@ -359,40 +359,51 @@ public final class HealthKitActivityReader {
     /// Échantillons bruts (début, fin, valeur) d'un type quantité sur une fenêtre.
     /// Les échantillons condensés (endDate > startDate) sont conservés comme intervalles.
     private func fetch_quantity_intervals(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout) async -> [SampleSeriesMath.RawIntervalSample] {
-        var result: [SampleSeriesMath.RawIntervalSample] = []
-        if let quantityType = HKQuantityType.quantityType(forIdentifier: identifier) {
-            let predicate = HKQuery.predicateForObjects(from: workout)
-            let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
-                predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: predicate)],
-                sortDescriptors: [SortDescriptor(\.startDate)],
-                limit: nil
+        guard let quantityType = HKQuantityType.quantityType(forIdentifier: identifier) else { return [] }
+        let predicate = HKQuery.predicateForObjects(from: workout)
+        let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
+            predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: predicate)],
+            sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
+        )
+        var samples = (try? await descriptor.result(for: store)) ?? []
+        if samples.isEmpty {
+            let range = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate,
+                                                    options: [.strictStartDate, .strictEndDate])
+            let fallback = HKSampleQueryDescriptor<HKQuantitySample>(
+                predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: range)],
+                sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
+            )
+            samples = ((try? await fallback.result(for: store)) ?? []).filter {
+                $0.sourceRevision.source.bundleIdentifier == workout.sourceRevision.source.bundleIdentifier
+            }
+        }
+        // Un HKQuantitySample condensé contient une série de quantités.
+        // Sa quantity seule représente un agrégat. Lire les quantités internes
+        // avant de préparer les courbes et les compteurs.
+        let condensed = samples.filter { $0.endDate > $0.startDate }
+        var expanded: [UUID: [SampleSeriesMath.RawIntervalSample]] = [:]
+        if !condensed.isEmpty {
+            let ids = condensed.map { HKQuery.predicateForObject(with: $0.uuid) }
+            let series = HKQuantitySeriesSampleQueryDescriptor(
+                predicate: .quantitySample(type: quantityType, predicate: NSCompoundPredicate(orPredicateWithSubpredicates: ids)),
+                options: [.includeSample]
             )
             do {
-                let samples = try await descriptor.result(for: store)
-                for sample in samples {
-                    if let value = HealthKitSafeUnits.double_value(sample.quantity, in: unit) {
-                        result.append(SampleSeriesMath.RawIntervalSample(start: sample.startDate, end: sample.endDate, value: value))
+                for try await item in series.results(for: store) {
+                    if let id = item.sample?.uuid, let value = HealthKitSafeUnits.double_value(item.quantity, in: unit) {
+                        expanded[id, default: []].append(.init(start: item.dateInterval.start, end: item.dateInterval.end, value: value))
                     }
                 }
             } catch {
-                // La lecture des objets associés peut être indisponible.
+                // Une série illisible conserve son échantillon agrégé.
             }
-            if result.isEmpty {
-                // Certains producteurs enregistrent les mesures sans association au workout.
-                // Limiter le repli à la fenêtre et au même producteur.
-                let range = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate,
-                                                        options: [.strictStartDate, .strictEndDate])
-                let fallback = HKSampleQueryDescriptor<HKQuantitySample>(
-                    predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: range)],
-                    sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
-                )
-                if let samples = try? await fallback.result(for: store) {
-                    for sample in samples where sample.sourceRevision.source.bundleIdentifier == workout.sourceRevision.source.bundleIdentifier {
-                        if let value = HealthKitSafeUnits.double_value(sample.quantity, in: unit) {
-                            result.append(.init(start: sample.startDate, end: sample.endDate, value: value))
-                        }
-                    }
-                }
+        }
+        var result: [SampleSeriesMath.RawIntervalSample] = []
+        for sample in samples {
+            if let values = expanded[sample.uuid], !values.isEmpty {
+                result.append(contentsOf: values)
+            } else if let value = HealthKitSafeUnits.double_value(sample.quantity, in: unit) {
+                result.append(.init(start: sample.startDate, end: sample.endDate, value: value))
             }
         }
         return result

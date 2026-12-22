@@ -3,6 +3,29 @@ import Charts
 import MapKit
 import iWorkoutShared
 
+/// Les anciens imports peuvent contenir seulement les agrégats HealthKit.
+/// Relire les séries à l'ouverture sans réécrire les données locales.
+struct ImportedSessionDetailIOSView: View {
+    @Environment(PhoneAppModel.self) private var model
+    let session: RunningSession
+    @State private var detail: RunningSession?
+
+    var body: some View {
+        Group {
+            if let detail {
+                SessionDetailIOSView(session: detail, readOnly: true)
+            } else {
+                ProgressView("Chargement des séries Santé…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .screen_background()
+            }
+        }
+        .task {
+            detail = await model.imported_detail_preview(session)
+        }
+    }
+}
+
 /// Même présentation détaillée pour les activités Santé et les séances locales.
 /// La conversion reste en mémoire : consulter une activité ne l'importe pas.
 struct HealthWorkoutDetailIOSView: View {

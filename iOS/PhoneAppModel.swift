@@ -351,6 +351,12 @@ public final class PhoneAppModel: Observable {
         return result
     }
 
+    /// Relit les séries des imports existants sans modifier les séances enregistrées.
+    public func imported_detail_preview(_ session: RunningSession) async -> RunningSession {
+        guard let full = await activityReader.fetch_workout(uuid: session.id.uuidString, near: session.startDate) else { return session }
+        return HealthWorkoutImporter.detailed_preview(session, workout: full)
+    }
+
     /// Importe les activités chargées de l'app Santé comme séances iWorkout
     /// complètes (tracé GPS, courbe FC, distance : données réelles HealthKit).
     /// Les détails complets sont lus avant import (la liste ne porte que des

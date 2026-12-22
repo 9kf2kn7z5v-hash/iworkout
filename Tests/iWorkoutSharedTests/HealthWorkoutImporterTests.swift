@@ -191,6 +191,22 @@ struct HealthWorkoutImporterTests {
         }
     }
 
+    @Test("Aperçu d’un ancien import : séries enrichies sans modifier la séance")
+    func imported_preview_preserves_original() {
+        let rich = make_rich_workout()
+        guard var original = HealthWorkoutImporter.session(from: rich, zones: .defaults) else {
+            Issue.record("Séance attendue")
+            return
+        }
+        original.powerSamples = []
+        let preview = HealthWorkoutImporter.detailed_preview(original, workout: rich)
+        #expect(original.powerSamples.isEmpty)
+        #expect(preview.powerSamples == rich.powerSamples)
+        var other = rich
+        other = make_workout(id: "22222222-2222-3333-4444-555555555555")
+        #expect(HealthWorkoutImporter.detailed_preview(original, workout: other).powerSamples.isEmpty)
+    }
+
     @Test("Idempotence : deux imports de la même activité → même identifiant, pas de doublon")
     func import_is_idempotent() {
         let workout = make_rich_workout()
