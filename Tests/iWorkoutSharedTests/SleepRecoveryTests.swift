@@ -273,8 +273,8 @@ struct SleepRecoveryTests {
             .init(start: start, end: end, stageName: "paradoxal", sourceName: "B")
         ]
         let episode = SleepRecoveryMath.episodes_from_segments(segments).first
-        #expect(episode?.totalSleepSeconds == 4 * 3600)
-        #expect(episode?.stageSeconds["non spécifié"] == 4 * 3600)
+        #expect(episode?.totalSleepSeconds == 14_400.0)
+        #expect(episode?.stageSeconds["non spécifié"] == 14_400.0)
         #expect(episode?.stageSeconds["profond"] == nil)
     }
 

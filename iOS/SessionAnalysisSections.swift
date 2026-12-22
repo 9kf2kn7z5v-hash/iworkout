@@ -37,7 +37,12 @@ struct PerformanceSection: View {
                     splits_table
                 }
                 if let performance = analysis.performance {
+                    if performance.standardTimes.isEmpty && performance.bestKilometerPaceSecPerKm == nil {
+                        UnavailableNote(message: "Aucun temps de référence calculable sur la distance enregistrée.", systemImage: "timer")
+                    }
                     performance_rows(performance)
+                } else {
+                    UnavailableNote(message: "Analyse de performance indisponible.", systemImage: "timer")
                 }
             }
         }
@@ -47,7 +52,7 @@ struct PerformanceSection: View {
     /// franchissement du seuil), jamais durée totale ÷ nombre de km.
     private var splits_table: some View {
         VStack(spacing: 2) {
-            Text("Allure en min/km · FC en bpm · D+/D− en m · Cadence en spm · Puissance en W")
+            Text("Allure en min/km · FC en bpm · D+/D− en m · Cadence en pas/min · Puissance en W")
                 .font(.system(size: 10))
                 .foregroundStyle(IWTheme.textSecondary)
                 .padding(.horizontal, 8)

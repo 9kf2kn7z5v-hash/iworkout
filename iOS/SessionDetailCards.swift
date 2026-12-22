@@ -678,7 +678,7 @@ struct BiomechanicsCard: View {
                     title: "Pas (cumulés)",
                     icon: "figure.walk",
                     points: prepare_course_points(data.stepCountPoints, sessionStart: session.startDate),
-                    stats: step_total_string,
+                    stats: nil,
                     format: { "\(Int($0.rounded()))" },
                     unit: "pas",
                     unavailable: "Aucune série de pas enregistrée."
@@ -701,6 +701,9 @@ struct BiomechanicsCard: View {
                     unit: "ms",
                     unavailable: "Non fournie par la source pour cette séance."
                 )
+                if let steps = session.totalSteps, steps.isFinite, steps >= 0 {
+                    DetailRow(title: "Total des pas", value: Formatters.number_string(steps, decimals: 0))
+                }
                 stride_analysis_rows
                 Text("Balance gauche/droite : non fournie par les capteurs Apple (indisponible).")
                     .font(IWTheme.label())
@@ -770,16 +773,6 @@ struct BiomechanicsCard: View {
         var result = "Allure (min/km)"
         if unitSystem == .imperial {
             result = "Allure (min/mi)"
-        }
-        return result
-    }
-
-    /// Total de pas (dernière valeur du compteur) : pas de moyenne significative
-    /// sur une série croissante — le total remplace la statistique « Moyenne ».
-    private var step_total_string: ChartSeriesStats? {
-        var result: ChartSeriesStats?
-        if let total = session.totalSteps {
-            result = ChartSeriesStats(min: 0, mean: total, max: total)
         }
         return result
     }
@@ -984,7 +977,7 @@ struct Vo2maxCard: View {
                             .font(IWTheme.label())
                             .foregroundStyle(IWTheme.textSecondary)
                     }
-                    ProvenanceLine(text: "Mesuré le \(vo2max.sampleDate.formatted(date: .abbreviated, time: .shortened)) · source : \(vo2max.source)")
+                    ProvenanceLine(text: "Valeur Santé du \(vo2max.sampleDate.formatted(date: .abbreviated, time: .shortened)) · source : \(vo2max.source)")
                 }
             } else {
                 UnavailableNote(message: "Aucun VO2max connu à la date de cette séance.", systemImage: "lungs")

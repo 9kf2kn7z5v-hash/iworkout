@@ -57,6 +57,12 @@ struct IWMetricChart: View {
             UnavailableNote(message: unavailableMessage, systemImage: "chart.line.downtrend.xyaxis")
         } else {
             VStack(alignment: .leading, spacing: 6) {
+                if let mean = stats?.mean {
+                    Text(formatValue(mean))
+                        .font(.title2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(tint)
+                        .accessibilityLabel("Moyenne, \(formatValue(mean))")
+                }
                 chart
                 selection_readout
                 stat_chips
@@ -64,7 +70,7 @@ struct IWMetricChart: View {
         }
     }
 
-    /// Minimum / moyenne / maximum au-dessus du graphique (unités explicites).
+    /// Légende des valeurs sous le graphique, avec unités explicites.
     private var stat_chips: some View {
         StatChipsRow(
             stats: [
@@ -117,7 +123,7 @@ struct IWMetricChart: View {
                 lastSelectionX = nil
             }
             .chartXScale(domain: xDomain)
-            .iw_chart_style(yTick: yTick, xTick: x_tick_label, height: 160)
+            .iw_chart_style(yTick: yTick, xTick: x_tick_label, height: 190)
     }
 
     private var chart_content: some View {
@@ -132,6 +138,7 @@ struct IWMetricChart: View {
                     // distincte → la courbe s'interrompt aux trous de mesure.
                     .foregroundStyle(by: .value("Segment", segment.id))
                     .interpolationMethod(.linear)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 }
             }
             if let selected = selected_point, let displaySelectionX = MetricChartSeries.x_value(selected, axis: axis) {

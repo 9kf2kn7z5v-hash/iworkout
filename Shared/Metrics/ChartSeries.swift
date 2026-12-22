@@ -92,6 +92,10 @@ public struct SessionChartData: Sendable {
         if let lastDistance = distanceSeries.last {
             totalKm = max(0, lastDistance.value / 1000.0)
         }
+        // Ces mesures sont strictement positives dans leurs unités canoniques.
+        let stride = session.strideLengthSamples.filter { $0.value.isFinite && $0.value > 0 }
+        let contact = session.groundContactTimeMsSamples.filter { $0.value.isFinite && $0.value > 0 }
+        let oscillation = session.verticalOscillationCmSamples.filter { $0.value.isFinite && $0.value > 0 }
         let elapsedSeconds = max(0, session.endDate.timeIntervalSince(session.startDate))
         return SessionChartData(
             heartRatePoints: prepare(session.heartRateSamples, kmLookup: kmLookup),
@@ -104,12 +108,12 @@ public struct SessionChartData: Sendable {
             powerStats: power_stats(session),
             speedPoints: prepare(session.runningSpeedSamples, kmLookup: kmLookup),
             speedStats: stats(of: session.runningSpeedSamples.map { $0.value }),
-            strideLengthPoints: prepare(session.strideLengthSamples, kmLookup: kmLookup),
-            strideLengthStats: stats(of: session.strideLengthSamples.map { $0.value }),
-            groundContactMsPoints: prepare(session.groundContactTimeMsSamples, kmLookup: kmLookup),
-            groundContactMsStats: stats(of: session.groundContactTimeMsSamples.map { $0.value }),
-            verticalOscillationCmPoints: prepare(session.verticalOscillationCmSamples, kmLookup: kmLookup),
-            verticalOscillationCmStats: stats(of: session.verticalOscillationCmSamples.map { $0.value }),
+            strideLengthPoints: prepare(stride, kmLookup: kmLookup),
+            strideLengthStats: stats(of: stride.map { $0.value }),
+            groundContactMsPoints: prepare(contact, kmLookup: kmLookup),
+            groundContactMsStats: stats(of: contact.map { $0.value }),
+            verticalOscillationCmPoints: prepare(oscillation, kmLookup: kmLookup),
+            verticalOscillationCmStats: stats(of: oscillation.map { $0.value }),
             stepCountPoints: prepare(session.stepCountSamples, kmLookup: kmLookup),
             stepCountStats: stats(of: session.stepCountSamples.map { $0.value }),
             elevationPoints: prepare_elevation(session),

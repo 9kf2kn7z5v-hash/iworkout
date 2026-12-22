@@ -70,3 +70,17 @@ struct ChartAuditTests {
         #expect(report.negativeElevationM == 0)
     }
 }
+
+extension ChartAuditTests {
+    @Test("Biomécanique : unités conservées, mesures invalides absentes")
+    func biomechanics() {
+        var session = RunningSession(id: UUID(), startDate: t, endDate: t.addingTimeInterval(60), sourceDevice: "test")
+        session.verticalOscillationCmSamples = [sample(0, 8.5), sample(20, .nan), sample(40, -1), sample(60, 9.5)]
+        session.groundContactTimeMsSamples = [sample(0, 240), sample(30, 260), sample(40, 0)]
+        let chart = SessionChartData.build(session: session, analysis: nil)
+        #expect(chart.verticalOscillationCmPoints.map(\.value) == [8.5, 9.5])
+        #expect(chart.verticalOscillationCmStats?.mean == 9)
+        #expect(chart.groundContactMsPoints.map(\.value) == [240, 260])
+        #expect(chart.groundContactMsStats?.mean == 250)
+    }
+}
