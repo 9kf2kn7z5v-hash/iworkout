@@ -83,6 +83,14 @@ private func prepare_course_points(_ points: [ChartSeriesPoint], sessionStart: D
     MetricChartSeries.prepare(points, sessionStart: sessionStart)
 }
 
+private func course_pause_ranges(_ session: RunningSession) -> [ClosedRange<Double>] {
+    session.pauses.compactMap { pause in
+        let start = max(0, pause.start.timeIntervalSince(session.startDate))
+        let end = min(session.totalDuration, pause.end.timeIntervalSince(session.startDate))
+        return end > start ? start...end : nil
+    }
+}
+
 /// Domaine d'abscisse réel de l'axe choisi : 0 → distance totale (km) ou
 /// 0 → durée totale de la séance (s). Jamais plus court que la séance.
 private func course_x_domain(data: SessionChartData, axis: MetricChartAxis) -> ClosedRange<Double> {
@@ -269,7 +277,8 @@ struct PaceSpeedCard: View {
             yTick: axis_tick_format,
             reversedYAxis: metric == .pace,
             unitLabel: unit_label,
-            unavailableMessage: unavailable_message
+            unavailableMessage: unavailable_message,
+            pauseIntervals: course_pause_ranges(session)
         )
     }
 
@@ -351,7 +360,8 @@ struct HeartRateCard: View {
                     formatValue: bpm_format,
                     yTick: { "\(Int($0.rounded()))" },
                     unitLabel: "bpm",
-                    unavailableMessage: "Aucune fréquence cardiaque enregistrée pendant cette séance."
+                    unavailableMessage: "Aucune fréquence cardiaque enregistrée pendant cette séance.",
+                    pauseIntervals: course_pause_ranges(session)
                 )
                 if let drift = analysis.drift {
                     drift_rows(drift)
@@ -613,7 +623,8 @@ struct CadenceCard: View {
                     formatValue: { "\(Int($0.rounded())) pas/min" },
                     yTick: { "\(Int($0.rounded()))" },
                     unitLabel: "pas/min",
-                    unavailableMessage: "Aucune cadence calculable pour cette séance (pas de pas ni de longueur de pas)."
+                    unavailableMessage: "Aucune cadence calculable pour cette séance (pas de pas ni de longueur de pas).",
+                            pauseIntervals: course_pause_ranges(session), pointCloud: true
                 )
                 stride_rows
                 ProvenanceLine(text: "Dérivée par fenêtres de 60 s sur les pas cumulés HealthKit (pas/minute réels, pauses interrompues) — estimation documentée, jamais présentée comme mesure directe")
@@ -656,7 +667,8 @@ struct PowerCard: View {
                     formatValue: { "\(Int($0.rounded())) W" },
                     yTick: { "\(Int($0.rounded()))" },
                     unitLabel: "W",
-                    unavailableMessage: "Aucune puissance enregistrée pour cette séance (runningPower absent de la source)."
+                    unavailableMessage: "Aucune puissance enregistrée pour cette séance (runningPower absent de la source).",
+                    pauseIntervals: course_pause_ranges(session)
                 )
                 ProvenanceLine(text: "HealthKit — puissance de course (runningPower, \(session.powerSamples.count) échantillons)")
             }
@@ -750,7 +762,8 @@ struct BiomechanicsCard: View {
                     formatValue: { Formatters.number_string($0, decimals: 2) + " m" },
                     yTick: { Formatters.number_string($0, decimals: 1) },
                     unitLabel: "Longueur (m)",
-                    unavailableMessage: "Longueur de pas non fournie par la source pour cette séance."
+                    unavailableMessage: "Longueur de pas non fournie par la source pour cette séance.",
+                    pauseIntervals: course_pause_ranges(session), pointCloud: true
                 )
             }
             if data.pacePoints.isEmpty {
@@ -767,7 +780,8 @@ struct BiomechanicsCard: View {
                     yTick: { Formatters.pace_tick_string(secondsPerUnit: $0, unitSystem: unitSystem) },
                     reversedYAxis: true,
                     unitLabel: pace_unit_label,
-                    unavailableMessage: "Allure non calculable (tracé GPS insuffisant)."
+                    unavailableMessage: "Allure non calculable (tracé GPS insuffisant).",
+                    pauseIntervals: course_pause_ranges(session), pointCloud: true
                 )
             }
             Text("Deux courbes, deux axes Y distincts : corrélation visuelle, jamais causalité.")

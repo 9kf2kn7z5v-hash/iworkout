@@ -5,6 +5,14 @@ import iWorkoutShared
 @Suite("Cadence")
 struct CadenceCalculatorTests {
 
+    @Test("Cadence moyenne sur le temps actif de la séance")
+    func average_active_cadence() {
+        let cadence = CadenceCalculator.average_spm(totalSteps: 8226, activeSeconds: 2859)
+        #expect(abs((cadence ?? 0) - 172.6338) < 0.001)
+        #expect(CadenceCalculator.average_spm(totalSteps: nil, activeSeconds: 60) == nil)
+        #expect(CadenceCalculator.average_spm(totalSteps: 100, activeSeconds: 0) == nil)
+    }
+
     @Test("Cadence : 60 pas en 1 minute = 60 spm")
     func basic_cadence() {
         // Longueur de pas 1 m, 60 m parcourus en 60 s → 60 pas/min

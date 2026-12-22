@@ -88,10 +88,9 @@ public struct SessionChartData: Sendable {
         // du moteur restent conservés en série de repli.
         let cadenceSeries = cadence_source_series(session)
         // Bornes réelles des domaines d'abscisse communs (jamais inventées).
-        var totalKm = 0.0
-        if let lastDistance = distanceSeries.last {
-            totalKm = max(0, lastDistance.value / 1000.0)
-        }
+        let declaredKm = session.distanceMeters / 1000
+        let lastKm = (distanceSeries.last?.value ?? 0) / 1000
+        let totalKm = declaredKm.isFinite && declaredKm > 0 ? declaredKm : max(0, lastKm)
         // Ces mesures sont strictement positives dans leurs unités canoniques.
         let stride = session.strideLengthSamples.filter { $0.value.isFinite && $0.value > 0 }
         let contact = session.groundContactTimeMsSamples.filter { $0.value.isFinite && $0.value > 0 }
@@ -103,7 +102,7 @@ public struct SessionChartData: Sendable {
             pacePoints: prepare(paceSeries, kmLookup: kmLookup),
             paceStats: stats(of: paceSeries.map { $0.value }),
             cadencePoints: prepare(cadenceSeries, kmLookup: kmLookup),
-            cadenceStats: stats(of: cadenceSeries.map { $0.value }),
+            cadenceStats: cadence_stats(session, samples: cadenceSeries),
             powerPoints: prepare(session.powerSamples.filter { $0.value.isFinite && $0.value >= 0 }, kmLookup: kmLookup),
             powerStats: power_stats(session),
             speedPoints: prepare(session.runningSpeedSamples, kmLookup: kmLookup),
@@ -118,7 +117,8 @@ public struct SessionChartData: Sendable {
             stepCountStats: stats(of: session.stepCountSamples.map { $0.value }),
             elevationPoints: prepare_elevation(session),
             elevationStats: stats(of: elevations),
-            hasDistanceSamples: distance_axis_is_usable(distanceSeries, start: session.startDate, end: session.endDate),
+            hasDistanceSamples: distance_axis_is_usable(distanceSeries, start: session.startDate, end: session.endDate)
+                && (declaredKm <= 0 || lastKm >= declaredKm * 0.95),
             distanceSeries: distanceSeries,
             totalDistanceKm: totalKm,
             totalElapsedSeconds: elapsedSeconds
@@ -144,6 +144,12 @@ public struct SessionChartData: Sendable {
             }
         }
         return covered / duration >= 0.9
+    }
+
+    private static func cadence_stats(_ session: RunningSession, samples: [MetricSample]) -> ChartSeriesStats? {
+        guard let raw = stats(of: samples.map(\.value)) else { return nil }
+        let average = CadenceCalculator.average_spm(totalSteps: session.totalSteps, activeSeconds: session.activeDuration)
+        return ChartSeriesStats(min: raw.min, mean: average ?? raw.mean, max: raw.max)
     }
 
     private static func heart_rate_stats(_ session: RunningSession) -> ChartSeriesStats? {

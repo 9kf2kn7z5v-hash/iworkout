@@ -7,6 +7,14 @@ import Foundation
 ///   cadence (pas/min) = pas / Δt(en minutes)
 public enum CadenceCalculator {
 
+    /// Moyenne sur le temps actif déclaré par la séance.
+    public static func average_spm(totalSteps: Double?, activeSeconds: TimeInterval) -> Double? {
+        guard let totalSteps, totalSteps.isFinite, totalSteps > 0,
+              activeSeconds.isFinite, activeSeconds > 0 else { return nil }
+        let cadence = totalSteps * 60 / activeSeconds
+        return cadence.isFinite && cadence <= 300 ? cadence : nil
+    }
+
     /// Cadence en pas/min sur un intervalle. Renvoie nil si les données sont incohérentes.
     public static func cadence_spm(
         step_length_meters: Double,

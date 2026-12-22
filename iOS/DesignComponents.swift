@@ -311,10 +311,10 @@ extension View {
     /// de la métrique (ex. allure en min:s/km) ; `xTick` reformate les graduations
     /// d'abscisse numérique (km ou secondes écoulées, IW-UI-01-C04) ; sans
     /// formatteur, valeurs numériques par défaut.
-    func iw_chart_style(yTick: ((Double) -> String)? = nil, xTick: ((Double) -> String)? = nil, height: CGFloat = 150) -> some View {
+    func iw_chart_style(yTick: ((Double) -> String)? = nil, xTick: ((Double) -> String)? = nil, xValues: [Double], height: CGFloat = 150) -> some View {
         self
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                AxisMarks(values: xValues) { value in
                     AxisGridLine().foregroundStyle(IWTheme.separator)
                     if let xTick, let raw = value.as(Double.self) {
                         AxisValueLabel {

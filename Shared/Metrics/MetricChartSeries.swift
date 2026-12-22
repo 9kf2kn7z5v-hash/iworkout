@@ -69,7 +69,7 @@ public enum MetricChartSeries {
 
     /// Découpe la série en segments continus selon l'axe sélectionné.
     /// En mode distance, les points sans km réel sont écartés (jamais d'abscisse inventée).
-    public static func segments(_ points: [MetricChartPoint], axis: MetricChartAxis) -> [MetricChartSegment] {
+    public static func segments(_ points: [MetricChartPoint], axis: MetricChartAxis, pauses: [ClosedRange<Double>] = []) -> [MetricChartSegment] {
         var ordered: [MetricChartPoint] = []
         if axis == .distance {
             for point in points {
@@ -77,7 +77,10 @@ public enum MetricChartSeries {
                     ordered.append(point)
                 }
             }
-            ordered.sort { ($0.km ?? 0) < ($1.km ?? 0) }
+            ordered.sort {
+                if $0.km == $1.km { return $0.elapsedSeconds < $1.elapsedSeconds }
+                return ($0.km ?? 0) < ($1.km ?? 0)
+            }
         } else {
             ordered = points.sorted { $0.elapsedSeconds < $1.elapsedSeconds }
         }
@@ -90,12 +93,20 @@ public enum MetricChartSeries {
         var current: [MetricChartPoint] = []
         var previous: MetricChartPoint?
         for point in ordered {
+            if pauses.contains(where: { $0.contains(point.elapsedSeconds) && point.elapsedSeconds < $0.upperBound }) {
+                flush_segment(&result, &current)
+                previous = nil
+                continue
+            }
             if let previous {
                 let gap = axis_gap(previous: previous, current: point, axis: axis)
                 let timeGap = point.elapsedSeconds - previous.elapsedSeconds
                 // Rupture uniquement au-delà du seuil effectif (écart normal
                 // d'échantillonnage conservé dans le même segment).
-                if gap > threshold || timeGap > timeGapThreshold {
+                let crossesPause = pauses.contains {
+                    previous.elapsedSeconds < $0.upperBound && point.elapsedSeconds > $0.lowerBound
+                }
+                if gap > threshold || timeGap > timeGapThreshold || crossesPause {
                     flush_segment(&result, &current)
                 }
             }
@@ -211,5 +222,23 @@ public enum MetricChartSeries {
             result.append(MetricChartSegment(id: result.count, points: current))
         }
         current = []
+    }
+}
+
+/// Graduations adaptées à la durée ou à la distance de la séance.
+public enum WorkoutChartTicks {
+    public static func values(total: Double, distance: Bool) -> [Double] {
+        guard total.isFinite, total > 0 else { return [0] }
+        let target = total / 4
+        let steps: [Double] = distance
+            ? [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200]
+            : [1, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 28800]
+        let step = steps.min { abs(log($0 / target)) < abs(log($1 / target)) } ?? max(target, 1)
+        let count = min(5, Int(total / step))
+        var ticks = (0...count).map { Double($0) * step }
+        if let last = ticks.last, total - last > step * 0.7, ticks.count < 6 {
+            ticks.append(total)
+        }
+        return ticks
     }
 }

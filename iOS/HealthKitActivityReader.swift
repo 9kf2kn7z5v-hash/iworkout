@@ -187,8 +187,8 @@ public final class HealthKitActivityReader {
         // Unités canoniques sans fabrique dédiée : chaînes « ms » et « mm » (précédent hrv_sdnn_ms).
         let groundContactMs = await flatten_series(.runningGroundContactTime, unit: HKUnit(from: "ms"), workout: workout)
         let verticalOscillationMm = await flatten_series(.runningVerticalOscillation, unit: HKUnit(from: "mm"), workout: workout)
-        let steps = await cumulative_series(.stepCount, unit: HKUnit.count(), workout: workout)
-        let distanceSeries = await cumulative_series(.distanceWalkingRunning, unit: HKUnit.meter(), workout: workout)
+        let steps = await reconciled_cumulative_series(.stepCount, unit: .count(), workout: workout, declaredTotal: totalSteps)
+        let distanceSeries = await reconciled_cumulative_series(.distanceWalkingRunning, unit: .meter(), workout: workout, declaredTotal: distance)
         // L'oscillation verticale est stockée en mm ; affichée en cm.
         var verticalOscillationCm: [MetricSample] = []
         for sample in verticalOscillationMm {
@@ -424,6 +424,47 @@ public final class HealthKitActivityReader {
     private func flatten_series(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout) async -> [MetricSample] {
         let intervals = await fetch_quantity_intervals(identifier, unit: unit, workout: workout)
         return SampleSeriesMath.flatten_intervals(intervals)
+    }
+
+    /// HealthKit résout les séries condensées et les chevauchements lors du calcul
+    /// des sommes. Une somme par minute conserve les intervalles réellement mesurés.
+    private func reconciled_cumulative_series(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout, declaredTotal: Double?) async -> [MetricSample] {
+        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [] }
+        let query = HKStatisticsCollectionQuery(
+            quantityType: type,
+            quantitySamplePredicate: HKQuery.predicateForObjects(from: workout),
+            options: .cumulativeSum,
+            anchorDate: workout.startDate,
+            intervalComponents: DateComponents(minute: 1)
+        )
+        let start = workout.startDate
+        let end = workout.endDate
+        let buckets: [MetricSample] = await withCheckedContinuation { continuation in
+            query.initialResultsHandler = { _, collection, _ in
+                var result: [MetricSample] = []
+                var count = 0.0
+                collection?.enumerateStatistics(from: start, to: end) { statistics, _ in
+                    guard statistics.startDate < end,
+                          let value = HealthKitSafeUnits.double_value(statistics.sumQuantity(), in: unit),
+                          value.isFinite, value >= 0 else { return }
+                    if result.isEmpty && statistics.startDate <= start {
+                        result.append(MetricSample(timestamp: start, value: 0))
+                    }
+                    count += value
+                    result.append(MetricSample(timestamp: min(end, statistics.endDate), value: count))
+                }
+                continuation.resume(returning: result)
+            }
+            store.execute(query)
+        }
+        let raw = await cumulative_series(identifier, unit: unit, workout: workout)
+        guard let total = declaredTotal, total.isFinite, total > 0 else {
+            return buckets.isEmpty ? raw : buckets
+        }
+        // Un import peut contenir des associations partielles. Retenir la série
+        // dont le total est le plus proche de celui déclaré par la séance.
+        let candidates = [buckets, raw].filter { !$0.isEmpty }
+        return candidates.min { abs(($0.last?.value ?? 0) - total) < abs(($1.last?.value ?? 0) - total) } ?? []
     }
 
     /// HealthKit fournit la somme des quantités cumulatives de chaque intervalle,

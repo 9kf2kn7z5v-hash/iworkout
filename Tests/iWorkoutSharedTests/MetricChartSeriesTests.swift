@@ -36,6 +36,25 @@ struct MetricChartSeriesTests {
         #expect(prepared[2].elapsedSeconds == 120)
     }
 
+    @Test("Graduations adaptées à dix kilomètres")
+    func dynamic_ticks() {
+        #expect(WorkoutChartTicks.values(total: 10, distance: true) == [0, 2, 4, 6, 8, 10])
+        #expect(WorkoutChartTicks.values(total: 0, distance: true) == [0])
+        #expect(WorkoutChartTicks.values(total: 1, distance: true).allSatisfy { $0 <= 1 })
+    }
+
+    @Test("Une pause courte coupe la courbe même sur l'axe distance")
+    func short_pause_breaks_chart() {
+        let points = MetricChartSeries.prepare(
+            chart_points(elapsed: [0, 20, 35, 55], km: [0, 0.07, 0.08, 0.15]),
+            sessionStart: t0
+        )
+        let segments = MetricChartSeries.segments(points, axis: .distance, pauses: [22...32])
+        #expect(segments.count == 2)
+        #expect(segments[0].points.count == 2)
+        #expect(segments[1].points.count == 2)
+    }
+
     @Test("Segments (temps) : échantillonnage normal → un seul segment continu")
     func segments_time_continuous_single_segment() {
         // Écart d'échantillonnage de 5 s (bien inférieur au seuil de 90 s).

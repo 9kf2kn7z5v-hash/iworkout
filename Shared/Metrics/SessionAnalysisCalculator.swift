@@ -37,7 +37,7 @@ public enum SessionAnalysisCalculator {
             distanceSamples: distance.samples,
             stepCountSamples: session.stepCountSamples,
             heartRateSamples: session.heartRateSamples,
-            cadenceSamples: session.cadenceSamples,
+            cadenceSamples: SessionChartData.cadence_source_series(session),
             powerSamples: session.powerSamples,
             gpsPoints: session.gpsPoints,
             totalDistanceMeters: effectiveTotal,
@@ -92,7 +92,7 @@ public enum SessionAnalysisCalculator {
         let strideInput = StrideAnalyzer.Input(
             distanceMeters: session.distanceMeters,
             activeDuration: session.activeDuration,
-            cadenceSamples: session.cadenceSamples,
+            cadenceSamples: SessionChartData.cadence_source_series(session),
             stepLengthSamples: session.strideLengthSamples,
             kilometerSplits: analysis.kilometerSplits,
             measuredSteps: session.stepCountSource == .healthKit ? session.totalSteps : nil,

@@ -14,7 +14,7 @@ public enum HealthWorkoutImporter {
     /// - 1 (IW-UI-01-C02) : séries complètes + métadonnées ;
     /// - 2 (IW-UI-01-C04) : statistiques de puissance réelles, cadence fenêtrée
     ///   et clés météo officielles HealthKit (base du backfill historique).
-    public static let importerVersion = 3
+    public static let importerVersion = 4
 
     /// Renvoie nil si l'activité ne contient rien d'exploitable
     /// (ni distance, ni tracé GPS, ni identifiant valide).
@@ -78,11 +78,12 @@ public enum HealthWorkoutImporter {
             session.stepCountSamples = workout.stepCountSamples
             if !workout.stepCountSamples.isEmpty { session.stepCountSource = .healthKit }
             session.totalSteps = workout.totalSteps ?? workout.stepCountSamples.last?.value
+            session.avgCadence = CadenceCalculator.average_spm(totalSteps: session.totalSteps, activeSeconds: session.activeDuration)
             let cadence = SampleSeriesMath.cadence_series_windowed(workout.stepCountSamples, sessionStart: workout.startDate, pauses: session.pauses)
             if !cadence.isEmpty {
                 session.cadenceSamples = cadence
                 let cadenceValues = cadence.map(\.value)
-                session.avgCadence = RunningMath.mean(cadenceValues)
+                session.avgCadence = CadenceCalculator.average_spm(totalSteps: session.totalSteps, activeSeconds: session.activeDuration) ?? RunningMath.mean(cadenceValues)
                 session.maxCadence = cadenceValues.max()
                 session.minCadence = cadenceValues.min()
             }
@@ -177,7 +178,7 @@ public enum HealthWorkoutImporter {
         // Les anciens imports peuvent porter une cadence estimée depuis la
         // longueur de pas. Ne pas la présenter comme une mesure HealthKit.
         copy.cadenceSamples = SampleSeriesMath.cadence_series_windowed(copy.stepCountSamples, sessionStart: copy.startDate, pauses: copy.pauses)
-        copy.avgCadence = RunningMath.mean(copy.cadenceSamples.map(\.value))
+        copy.avgCadence = CadenceCalculator.average_spm(totalSteps: copy.totalSteps, activeSeconds: copy.activeDuration) ?? RunningMath.mean(copy.cadenceSamples.map(\.value))
         copy.minCadence = copy.cadenceSamples.map(\.value).min()
         copy.maxCadence = copy.cadenceSamples.map(\.value).max()
         return copy
@@ -231,11 +232,13 @@ public enum HealthWorkoutImporter {
         if session.verticalOscillationCmSamples.isEmpty, !workout.verticalOscillationCmSamples.isEmpty {
             session.verticalOscillationCmSamples = workout.verticalOscillationCmSamples
         }
-        if (session.stepCountSamples.isEmpty || session.stepCountSource != .healthKit), !workout.stepCountSamples.isEmpty {
+        if !workout.stepCountSamples.isEmpty {
             session.stepCountSamples = workout.stepCountSamples
-            if !workout.stepCountSamples.isEmpty { session.stepCountSource = .healthKit }
+            session.stepCountSource = .healthKit
         }
-        if let lastStep = session.stepCountSamples.last {
+        if let total = workout.totalSteps, total.isFinite, total > 0 {
+            session.totalSteps = total
+        } else if let lastStep = session.stepCountSamples.last {
             session.totalSteps = lastStep.value
         }
         // Statistiques de puissance RÉELLES (jamais inventées si la série est vide).
@@ -245,13 +248,14 @@ public enum HealthWorkoutImporter {
                     ?? RunningMath.mean(session.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 })
             session.maxPower = session.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 }.max()
         }
+        session.avgCadence = CadenceCalculator.average_spm(totalSteps: session.totalSteps, activeSeconds: session.activeDuration) ?? session.avgCadence
         // Cadence fenêtrée (pas/minute réels) : remplace la dérivation par intervalles.
         if session.stepCountSamples.count >= 2 {
             let cadence = SampleSeriesMath.cadence_series_windowed(session.stepCountSamples, sessionStart: session.startDate, pauses: session.pauses)
             if !cadence.isEmpty {
                 session.cadenceSamples = cadence
                 let cadenceValues = cadence.map(\.value)
-                session.avgCadence = RunningMath.mean(cadenceValues)
+                session.avgCadence = CadenceCalculator.average_spm(totalSteps: session.totalSteps, activeSeconds: session.activeDuration) ?? RunningMath.mean(cadenceValues)
                 session.maxCadence = cadenceValues.max()
                 session.minCadence = cadenceValues.min()
             }

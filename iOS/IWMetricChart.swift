@@ -37,11 +37,14 @@ struct IWMetricChart: View {
     /// Libellé d'unité de la métrique (axe Y et lecture).
     let unitLabel: String
     let unavailableMessage: String
+    var pauseIntervals: [ClosedRange<Double>] = []
+    var pointCloud = false
+    var fixedYDomain: ClosedRange<Double>? = nil
 
     /// Segments continus de l'axe sélectionné (la courbe ne relie jamais deux
     /// portions séparées par un trou de mesure).
     private var segments: [MetricChartSegment] {
-        MetricChartSeries.segments(points, axis: axis)
+        MetricChartSeries.segments(points, axis: axis, pauses: pauseIntervals)
     }
 
     /// Abscisse affichée : la sélection en cours, sinon le dernier point
@@ -58,7 +61,12 @@ struct IWMetricChart: View {
             UnavailableNote(message: unavailableMessage, systemImage: "chart.line.downtrend.xyaxis")
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                if let mean = stats?.mean {
+                if pointCloud, let stats {
+                    HStack {
+                        cloud_stat("Moyenne", value: stats.mean)
+                        cloud_stat("Maximum", value: stats.max)
+                    }
+                } else if let mean = stats?.mean {
                     Text(formatValue(mean))
                         .font(.title2.weight(.semibold).monospacedDigit())
                         .foregroundStyle(tint)
@@ -66,9 +74,16 @@ struct IWMetricChart: View {
                 }
                 chart
                 selection_readout
-                stat_chips
+                if !pointCloud { stat_chips }
             }
         }
+    }
+
+    private func cloud_stat(_ title: String, value: Double) -> some View {
+        VStack(spacing: 2) {
+            Text(formatValue(value)).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(tint)
+            Text(title).font(.caption).foregroundStyle(IWTheme.textSecondary)
+        }.frame(maxWidth: .infinity)
     }
 
     /// Légende des valeurs sous le graphique, avec unités explicites.
@@ -96,7 +111,9 @@ struct IWMetricChart: View {
     /// de Charts : « Linear scale domain must contain two values »).
     @ViewBuilder
     private var chart: some View {
-        if let safeDomain = explicit_y_domain {
+        if let fixedYDomain {
+            scaled_chart.chartYScale(domain: fixedYDomain)
+        } else if let safeDomain = explicit_y_domain {
             scaled_chart.chartYScale(domain: safeDomain)
         } else {
             scaled_chart.chartYScale(domain: .automatic(includesZero: false, reversed: reversedYAxis))
@@ -125,14 +142,14 @@ struct IWMetricChart: View {
                 interactionX = nil
             }
             .chartXScale(domain: xDomain)
-            .iw_chart_style(yTick: yTick, xTick: x_tick_label, height: 190)
+            .iw_chart_style(yTick: yTick, xTick: x_tick_label, xValues: WorkoutChartTicks.values(total: xDomain.upperBound, distance: axis == .distance), height: 190)
     }
 
     private var chart_content: some View {
         Chart {
             ForEach(segments) { segment in
                 ForEach(segment.points) { point in
-                    if segment.points.count == 1 {
+                    if pointCloud || segment.points.count == 1 {
                         PointMark(
                             x: .value(axis_label, x_of(point)),
                             y: .value(unitLabel, point.value)
