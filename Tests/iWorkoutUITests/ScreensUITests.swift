@@ -944,4 +944,19 @@ final class ScreensUITests: XCTestCase {
         }
         return result
     }
+    func test_metric_navigation_and_selection() {
+        launch_demo("detail")
+        let pace = app.buttons["overview-card-allure"]
+        for _ in 0..<8 where !pace.isHittable { app.swipeUp() }
+        XCTAssertTrue(pace.waitForExistence(timeout: 10))
+        pace.tap()
+        let mean = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Moyenne,")).firstMatch
+        XCTAssertTrue(mean.waitForExistence(timeout: 10))
+        mean.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .withOffset(CGVector(dx: 100, dy: 90)).tap()
+        XCTAssertTrue(app.staticTexts["metric-selection-value"].firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(pace.waitForExistence(timeout: 10))
+    }
+
 }

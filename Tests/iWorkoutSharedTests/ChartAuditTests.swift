@@ -76,6 +76,15 @@ struct ChartAuditTests {
         #expect(MetricChartSeries.nearest_point(2, segments: segments, axis: .distance) == nil)
     }
 
+    @Test("Une mesure isolée est sélectionnable sans combler les trous")
+    func isolated_selection() {
+        let points = [MetricChartPoint(id: 0, elapsedSeconds: 10, km: nil, value: 220),
+                      MetricChartPoint(id: 1, elapsedSeconds: 300, km: nil, value: 250)]
+        let segments = MetricChartSeries.segments(points, axis: .time)
+        #expect(MetricChartSeries.display_point(11, segments: segments, axis: .time, singletonTolerance: 5)?.value == 220)
+        #expect(MetricChartSeries.display_point(150, segments: segments, axis: .time, singletonTolerance: 5) == nil)
+    }
+
     @Test("Cadence sans interpolation à travers une interruption")
     func cadenceGap() {
         let result = SampleSeriesMath.cadence_series_windowed([sample(0, 0), sample(60, 170), sample(300, 850)], sessionStart: t)

@@ -150,6 +150,19 @@ public enum MetricChartSeries {
         return best
     }
 
+    /// Les mesures isolées sont sélectionnables près de leur abscisse.
+    /// Les trous entre deux séries ne sont jamais interpolés.
+    public static func display_point(_ x: Double, segments: [MetricChartSegment], axis: MetricChartAxis,
+                                     singletonTolerance: Double) -> MetricChartPoint? {
+        if let point = nearest_point(x, segments: segments, axis: axis) { return point }
+        guard x.isFinite, singletonTolerance > 0 else { return nil }
+        return segments.filter { $0.points.count == 1 }.compactMap { $0.points.first }
+            .compactMap { point -> (MetricChartPoint, Double)? in
+                guard let px = x_value(point, axis: axis), abs(px - x) <= singletonTolerance else { return nil }
+                return (point, abs(px - x))
+            }.min { $0.1 < $1.1 }?.0
+    }
+
     /// Abscisse d'un point dans l'unité de l'axe (km ou secondes).
     public static func x_value(_ point: MetricChartPoint, axis: MetricChartAxis) -> Double? {
         if axis == .distance {

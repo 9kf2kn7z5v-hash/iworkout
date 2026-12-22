@@ -77,6 +77,7 @@ struct SessionDetailIOSView: View {
     @State private var trackColorMode: TrackColorMode = .none
     /// Filtre actif (§13) : « Tous » par défaut, un seul à la fois.
     @State private var activeFilter: DetailFilter = .all
+    @State private var detailRoute: SessionMetricRoute?
     // État partagé des graphiques de course (§3) : axe global + curseur commun.
     @State private var chartAxis: MetricChartAxis = .distance
     @State private var cursorX: Double?
@@ -87,69 +88,29 @@ struct SessionDetailIOSView: View {
         // Tab bar masquée sur le détail (IW-UI-01-C01) pour exploiter la hauteur
         // de l'écran ; la navigation retour native est conservée (push dans la
         // NavigationStack de l'onglet parent).
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
-                    // Ancre de repositionnement au changement de filtre (§13).
-                    Color.clear
-                        .frame(height: 0)
-                        .id("detail-top")
-                    if activeFilter == .all, let analysis {
-                        HealthStyleSessionOverview(
-                            session: session, analysis: analysis, data: chart_data,
-                            unitSystem: model.settings.unitSystem, trackColorMode: $trackColorMode
-                        ) { filter, anchor in
-                            activeFilter = filter
-                            cursorX = nil
-                            if anchor == "card-vitesse" { paceSpeedMetric = .speed }
-                            if anchor == "card-allure" { paceSpeedMetric = .pace }
-                            Task { @MainActor in
-                                await Task.yield()
-                                proxy.scrollTo(anchor == "card-vitesse" ? "card-allure" : (anchor ?? "detail-top"), anchor: .top)
-                            }
-                        }
-                    } else {
-                        header
-                        SummaryCard(session: session, unitSystem: model.settings.unitSystem, analysis: analysis)
-                            .accessibilityIdentifier("card-summary")
-                        if let analysis {
-                            CardioRouteCards(
-                                session: session, unitSystem: model.settings.unitSystem,
-                                analysis: analysis, chartData: chart_data, trackColorMode: $trackColorMode,
-                                filter: activeFilter, chartAxis: $chartAxis, cursorX: $cursorX,
-                                paceSpeedMetric: $paceSpeedMetric
-                            )
-                            MetricsCards(
-                                session: session, unitSystem: model.settings.unitSystem,
-                                analysis: analysis, chartData: chart_data, filter: activeFilter,
-                                chartAxis: $chartAxis, cursorX: $cursorX
-                            )
-                            EnvironmentRecoveryCards(
-                                session: session, analysis: analysis, filter: activeFilter,
-                                onRefreshRecovery: refresh_recovery_task
-                            )
-                        } else {
-                            ProgressView().frame(maxWidth: .infinity)
-                        }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let analysis {
+                    HealthStyleSessionOverview(
+                        session: session, analysis: analysis, data: chart_data,
+                        unitSystem: model.settings.unitSystem, trackColorMode: $trackColorMode
+                    ) { filter, anchor in
+                        detailRoute = SessionMetricRoute(filter: filter, anchor: anchor)
                     }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, IWTheme.marginH)
-                .padding(.vertical, IWTheme.cardPadding)
             }
-            // Barre de filtres FIXE pendant le défilement (§13).
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if activeFilter != .all {
-                    Button {
-                        activeFilter = .all
-                        cursorX = nil
-                        proxy.scrollTo("detail-top", anchor: .top)
-                    } label: {
-                        Label("Toutes les données", systemImage: "chevron.left")
-                            .font(IWTheme.labelMedium())
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                    }
-                    .background(.regularMaterial)
+            .padding(.horizontal, IWTheme.marginH)
+            .padding(.vertical, IWTheme.cardPadding)
+        }
+            .navigationDestination(item: $detailRoute) { route in
+                if let analysis {
+                    SessionMetricDetailScreen(
+                        route: route, session: session, analysis: analysis, data: chart_data,
+                        unitSystem: model.settings.unitSystem, trackColorMode: $trackColorMode,
+                        onRefreshRecovery: refresh_recovery_task
+                    )
                 }
             }
             .screen_background()
@@ -174,7 +135,6 @@ struct SessionDetailIOSView: View {
                 // il est réinitialisé au changement Distance ↔ Temps.
                 cursorX = nil
             }
-        }
     }
 
     // MARK: - Barre de filtres (IW-UI-01-C04 §13)
@@ -460,8 +420,17 @@ struct CardioRouteCards: View {
     @Binding var chartAxis: MetricChartAxis
     @Binding var cursorX: Double?
     @Binding var paceSpeedMetric: PaceSpeedMetric
+    @State private var paceAxis: MetricChartAxis = .distance
+    @State private var heartAxis: MetricChartAxis = .distance
 
     var body: some View {
+        content.onAppear {
+            if !chartData.hasDistanceSamples { paceAxis = .time; heartAxis = .time }
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
         if detail_filter_visible(.route, filter: filter) {
             route_preview_card
         }
@@ -472,13 +441,14 @@ struct CardioRouteCards: View {
             pace_card
             cardio_cards
         }
+        }
     }
 
     @ViewBuilder private var pace_card: some View {
         if detail_filter_visible(.performance, filter: filter) {
             PaceSpeedCard(
                 session: session, data: chartData, unitSystem: unitSystem,
-                metric: $paceSpeedMetric, axis: $chartAxis, cursorX: $cursorX
+                metric: $paceSpeedMetric, axis: $paceAxis, cursorX: $cursorX
             )
             .id("card-allure")
             .accessibilityIdentifier("card-allure")
@@ -489,7 +459,7 @@ struct CardioRouteCards: View {
         if detail_filter_visible(.cardio, filter: filter) {
             HeartRateCard(
                 session: session, data: chartData, analysis: analysis, unitSystem: unitSystem,
-                axis: $chartAxis, cursorX: $cursorX
+                axis: $heartAxis, cursorX: $cursorX
             )
             .id("card-fc")
             .accessibilityIdentifier("card-fc")
@@ -527,21 +497,24 @@ struct MetricsCards: View {
     let filter: DetailFilter
     @Binding var chartAxis: MetricChartAxis
     @Binding var cursorX: Double?
+    @State private var cadenceAxis: MetricChartAxis = .distance
+    @State private var powerAxis: MetricChartAxis = .distance
+    @State private var bioAxis: MetricChartAxis = .distance
 
     var body: some View {
         if detail_filter_visible(.performance, filter: filter) {
             PerformanceSection(session: session, analysis: analysis, unitSystem: unitSystem)
                 .id("card-performance")
             .accessibilityIdentifier("card-performance")
-            CadenceCard(session: session, data: chartData, analysis: analysis, axis: $chartAxis, cursorX: $cursorX)
+            CadenceCard(session: session, data: chartData, analysis: analysis, axis: $cadenceAxis, cursorX: $cursorX)
                 .id("card-cadence")
             .accessibilityIdentifier("card-cadence")
-            PowerCard(session: session, data: chartData, axis: $chartAxis, cursorX: $cursorX)
+            PowerCard(session: session, data: chartData, axis: $powerAxis, cursorX: $cursorX)
                 .id("card-puissance")
             .accessibilityIdentifier("card-puissance")
         }
         if detail_filter_visible(.biomechanics, filter: filter) {
-            BiomechanicsCard(session: session, data: chartData, analysis: analysis, unitSystem: unitSystem, axis: $chartAxis, cursorX: $cursorX)
+            BiomechanicsCard(session: session, data: chartData, analysis: analysis, unitSystem: unitSystem, axis: $bioAxis, cursorX: $cursorX)
                 .id("card-biomecanique")
             .accessibilityIdentifier("card-biomecanique")
         }
@@ -595,6 +568,9 @@ struct EnvironmentRecoveryCards: View {
             .accessibilityIdentifier("card-sommeil-suivant")
         }
         if detail_filter_visible(.quality, filter: filter) {
+            SectionCard(title: "Signal GPS", systemImage: "location", tint: IWTheme.metricDistance) {
+                GPSAccuracyDistribution(points: session.gpsPoints)
+            }
             TechnicalSection(session: session, analysis: analysis)
                 .id("card-qualite")
             .accessibilityIdentifier("card-qualite")
@@ -661,7 +637,11 @@ private struct HealthStyleSessionOverview: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("overview-\(anchor ?? filter.rawValue)")
     }
+
+    @State private var heartSelection: Double?
+    @State private var lastHeartSelection: Double?
 
     private var zoneColors: [Color] { IWTheme.zoneColors }
     private var zones: [HeartRateZone] {
@@ -739,21 +719,100 @@ private struct HealthStyleSessionOverview: View {
                     ("TRIMP / km", number(analysis.trimp?.trimpPerKm, "", 1)),
                     ("TRIMP / min", number(analysis.trimp?.trimpPerMinute, "", 2))
                   ])
-            group("Météo", icon: "cloud.sun", color: IWTheme.accent, filter: .weather, anchor: nil, rows: [
-                ("Température", number(session.weather.last?.temperatureCelsius, "°C", 1)),
-                ("Humidité", number(session.weather.last?.humidity.map { $0 * 100 }, "%")),
-                ("Vent", number(session.weather.last?.windSpeedMs.map { $0 * 3.6 }, "km/h"))
-            ])
-            group("Sommeil et récupération", icon: "bed.double", color: IWTheme.accent, filter: .sleep,
-                  anchor: "card-sommeil-precedent", rows: [
-                    ("Nuit précédente", sleep_duration(analysis.recovery?.previousNightDetail?.report.totalSleepSeconds)),
-                    ("Nuit suivante", sleep_duration(analysis.recovery?.nightDetail?.report.totalSleepSeconds))
-                  ])
-            group("Signal GPS et source", icon: "location", color: IWTheme.metricDistance, filter: .quality,
-                  anchor: "card-qualite", rows: [
-                    ("Précision GPS moyenne", number(RunningMath.mean(session.gpsPoints.map(\.horizontalAccuracy).filter { $0 > 0 }), "m", 1)),
-                    ("Source", session.sourceDevice == HealthWorkoutImporter.sourceDevice ? "Santé" : session.sourceDevice)
-                  ])
+            weather_preview
+            sleep_preview
+            VStack(alignment: .leading, spacing: 10) {
+                Button { open(.quality, "card-qualite") } label: {
+                    Label("Signal GPS", systemImage: "location")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(IWTheme.metricDistance)
+                }.buttonStyle(.plain)
+                GPSAccuracyDistribution(points: session.gpsPoints)
+                Text(session.sourceDevice == HealthWorkoutImporter.sourceDevice ? "Source : Santé" : "Source : \(session.sourceDevice)")
+                    .font(.caption).foregroundStyle(IWTheme.textSecondary)
+            }
+            .padding(16)
+            .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private var weather_preview: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { open(.weather, nil) } label: {
+                Label("Météo", systemImage: "cloud.sun")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(IWTheme.accent)
+            }.buttonStyle(.plain)
+            if let weather = session.weather.last {
+                HStack(spacing: 10) {
+                    Image(systemName: weather.symbolName)
+                        .font(.largeTitle).symbolRenderingMode(.multicolor)
+                    Text(number(weather.temperatureCelsius, "°C"))
+                        .font(.title.bold().monospacedDigit())
+                    Spacer()
+                    Text(weather.observedAt.formatted(date: .omitted, time: .shortened))
+                        .font(.caption).foregroundStyle(IWTheme.textSecondary)
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: 12) {
+                    weather_tile("Humidité", icon: "humidity", value: weather.humidity.map { number($0 * 100, "%") })
+                    weather_tile("Vent", icon: "wind", value: weather.windSpeedMs.map { number($0 * 3.6, "km/h") })
+                    weather_tile("Rafales", icon: "wind.circle", value: weather.windGustMs.map { number($0 * 3.6, "km/h") })
+                    weather_tile("Pression", icon: "gauge.medium", value: weather.pressureHpa.map { number($0, "hPa") })
+                    weather_tile("Pluie", icon: "cloud.rain", value: weather.precipitationIntensityMmH.map { number($0, "mm/h", 1) })
+                    weather_tile("UV", icon: "sun.max", value: weather.uvIndex.map { number($0, "") })
+                }
+                Text(weather.source.label).font(.caption).foregroundStyle(IWTheme.textSecondary)
+            } else {
+                Text("Météo indisponible").font(.caption).foregroundStyle(IWTheme.textSecondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func weather_tile(_ title: String, icon: String, value: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: icon)
+                .font(.caption).foregroundStyle(IWTheme.accent)
+            Text(value ?? "—").font(.subheadline.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(IWTheme.textPrimary)
+        }
+    }
+
+    private var sleep_preview: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { open(.sleep, "card-sommeil-precedent") } label: {
+                Label("Sommeil et récupération", systemImage: "bed.double")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+            }.buttonStyle(.plain)
+            if let detail = analysis.recovery?.previousNightDetail {
+                sleep_chart(detail, title: "Nuit précédente")
+            }
+            if let detail = analysis.recovery?.nightDetail {
+                sleep_chart(detail, title: "Nuit suivante")
+            }
+            if analysis.recovery?.previousNightDetail == nil && analysis.recovery?.nightDetail == nil {
+                Text("Aucune nuit disponible pour cette séance.")
+                    .font(.caption).foregroundStyle(IWTheme.textSecondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func sleep_chart(_ detail: NightDetail, title: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                Spacer()
+                Text(Formatters.duration_string(seconds: detail.report.totalSleepSeconds))
+                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+            }
+            if !detail.segments.isEmpty {
+                HypnogramChart(segments: detail.segments, episodeStart: detail.report.episodeStart, episodeEnd: detail.report.episodeEnd)
+            }
         }
     }
 
@@ -809,6 +868,10 @@ private struct HealthStyleSessionOverview: View {
             let points = MetricChartSeries.prepare(data.heartRatePoints, sessionStart: session.startDate)
             let axis: MetricChartAxis = data.hasDistanceSamples ? .distance : .time
             let segments = MetricChartSeries.segments(points, axis: axis)
+            let selected = (heartSelection ?? lastHeartSelection).flatMap {
+                MetricChartSeries.display_point($0, segments: segments, axis: axis,
+                    singletonTolerance: (axis == .distance ? data.totalDistanceKm : data.totalElapsedSeconds) * 0.02)
+            }
             if !segments.isEmpty {
                 Chart {
                     ForEach(segments) { segment in
@@ -824,12 +887,25 @@ private struct HealthStyleSessionOverview: View {
                             }
                         }
                     }
+                    if let selected, let x = MetricChartSeries.x_value(selected, axis: axis) {
+                        RuleMark(x: .value("Sélection", x)).foregroundStyle(IWTheme.textSecondary.opacity(0.5))
+                        PointMark(x: .value("Position", x), y: .value("bpm", selected.value))
+                            .foregroundStyle(IWTheme.metricHeartRate).symbolSize(40)
+                    }
+                }
+                .selectable_metric_chart($heartSelection)
+                .onChange(of: heartSelection) { _, value in
+                    if let value { lastHeartSelection = value }
                 }
                 .chartForegroundStyleScale(range: [IWTheme.metricHeartRate])
                 .chartLegend(.hidden)
                 .chartYAxis { AxisMarks(position: .trailing) }
                 .chartYScale(domain: heart_domain)
                 .frame(height: 150)
+                if let selected, let x = MetricChartSeries.x_value(selected, axis: axis) {
+                    Text("\(axis == .distance ? Formatters.distance_string(meters: x * 1000) : Formatters.duration_string(seconds: x)) · \(number(selected.value, "bpm"))")
+                        .font(.caption.monospacedDigit()).foregroundStyle(IWTheme.metricHeartRate)
+                }
             } else {
                 Text("Courbe cardiaque indisponible")
                     .font(.caption).foregroundStyle(IWTheme.textSecondary)
@@ -896,5 +972,132 @@ private struct HealthStyleSessionOverview: View {
     private func sleep_duration(_ seconds: Double?) -> String {
         guard let seconds else { return "—" }
         return Formatters.duration_string(seconds: seconds)
+    }
+}
+
+private struct SessionMetricRoute: Hashable {
+    let filter: DetailFilter
+    let anchor: String?
+}
+
+private struct SessionMetricDetailScreen: View {
+    let route: SessionMetricRoute
+    let session: RunningSession
+    let analysis: SessionAnalysis
+    let data: SessionChartData
+    let unitSystem: UnitSystem
+    @Binding var trackColorMode: TrackColorMode
+    let onRefreshRecovery: () -> Void
+    @State private var axis: MetricChartAxis = .distance
+    @State private var cursor: Double?
+    @State private var metric: PaceSpeedMetric = .pace
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if route.filter == .summary {
+                        SummaryCard(session: session, unitSystem: unitSystem, analysis: analysis)
+                    }
+                    CardioRouteCards(
+                        session: session, unitSystem: unitSystem, analysis: analysis, chartData: data,
+                        trackColorMode: $trackColorMode, filter: route.filter, chartAxis: $axis,
+                        cursorX: $cursor, paceSpeedMetric: $metric
+                    )
+                    MetricsCards(session: session, unitSystem: unitSystem, analysis: analysis,
+                                 chartData: data, filter: route.filter, chartAxis: $axis, cursorX: $cursor)
+                    EnvironmentRecoveryCards(session: session, analysis: analysis, filter: route.filter,
+                                             onRefreshRecovery: onRefreshRecovery)
+                }
+                .padding(IWTheme.cardPadding)
+            }
+            .screen_background()
+            .navigationTitle(route.filter.label)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .tabBar)
+            .task {
+                if !data.hasDistanceSamples { axis = .time }
+                if route.anchor == "card-vitesse" { metric = .speed }
+                if let anchor = route.anchor {
+                    await Task.yield()
+                    proxy.scrollTo(anchor == "card-vitesse" ? "card-allure" : anchor, anchor: .top)
+                }
+            }
+        }
+    }
+}
+
+/// Distribution des précisions horizontales réellement enregistrées par le GPS.
+struct GPSAccuracyDistribution: View {
+    @State private var selection: Double?
+    @State private var lastSelection: Double?
+
+    private struct Bin: Identifiable {
+        let lower: Double
+        let upper: Double
+        let count: Int
+        var id: Double { lower }
+    }
+
+    private let bins: [Bin]
+    private let median: Double?
+
+    init(points: [GPSSample]) {
+        let values = points.map(\.horizontalAccuracy).filter { $0.isFinite && $0 > 0 }
+        median = RunningMath.median(values)
+        guard let minimum = values.min(), let maximum = values.max() else {
+            bins = []
+            return
+        }
+        let width = max(0.1, (maximum - minimum) / 12)
+        let lower = floor(minimum / width) * width
+        let count = max(1, min(13, Int(ceil((maximum - lower) / width))))
+        var counts = Array(repeating: 0, count: count)
+        for value in values {
+            let index = min(count - 1, max(0, Int((value - lower) / width)))
+            counts[index] += 1
+        }
+        bins = counts.enumerated().map { index, value in
+            Bin(lower: lower + Double(index) * width, upper: lower + Double(index + 1) * width, count: value)
+        }
+    }
+
+    private var selectedBin: Bin? {
+        guard let x = selection ?? lastSelection else { return nil }
+        return bins.first { x >= $0.lower && x < $0.upper } ??
+            bins.last(where: { abs(x - $0.upper) < 0.00001 })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let median {
+                Text("Précision médiane  \(Formatters.number_string(median, decimals: 1)) m")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(IWTheme.metricDistance)
+                Chart {
+                    ForEach(bins) { bin in
+                        BarMark(xStart: .value("Précision (m)", bin.lower),
+                                xEnd: .value("Précision (m)", bin.upper),
+                                y: .value("Échantillons", bin.count))
+                            .foregroundStyle(IWTheme.metricDistance.opacity(selectedBin?.id == bin.id ? 1 : 0.65))
+                    }
+                }
+                .selectable_metric_chart($selection)
+                .onChange(of: selection) { _, value in
+                    if let value { lastSelection = value }
+                }
+                .chartYAxis { AxisMarks(position: .trailing) }
+                .frame(height: 130)
+                if let bin = selectedBin {
+                    Text("\(Formatters.number_string(bin.lower, decimals: 1))–\(Formatters.number_string(bin.upper, decimals: 1)) m · \(bin.count) points")
+                        .font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
+                }
+                Text("Précision horizontale · plus faible = meilleure")
+                    .font(.caption).foregroundStyle(IWTheme.textSecondary)
+            } else {
+                Text("Précision GPS indisponible")
+                    .font(.caption).foregroundStyle(IWTheme.textSecondary)
+            }
+        }
     }
 }

@@ -23,6 +23,7 @@ struct IWMetricChart: View {
     let xDomain: ClosedRange<Double>
     /// Curseur partagé (abscisse dans l'unité de l'axe) ; nil = aucune sélection.
     @Binding var selectionX: Double?
+    @State private var interactionX: Double?
     /// Dernière abscisse sélectionnée : la sélection Charts est éphémère
     /// (remise à nil au relâchement du geste) ; on conserve le dernier point
     /// pour un curseur lisible après le geste (et capturable en test).
@@ -46,8 +47,8 @@ struct IWMetricChart: View {
     /// Abscisse affichée : la sélection en cours, sinon le dernier point
     /// sélectionné avant le relâchement du geste.
     private var display_selection_x: Double? {
-        if let selectionX {
-            return selectionX
+        if let interactionX {
+            return interactionX
         }
         return lastSelectionX
     }
@@ -109,8 +110,8 @@ struct IWMetricChart: View {
             // une valeur déclenche une assertion interne de Charts sur iOS 27).
             .chartForegroundStyleScale(range: [tint])
             .chartLegend(.hidden)
-            .chartXSelection(value: $selectionX)
-            .onChange(of: selectionX) { _, newValue in
+            .selectable_metric_chart($interactionX)
+            .onChange(of: interactionX) { _, newValue in
                 // Conserve la dernière sélection non nulle (le geste la remet
                 // à nil au relâchement).
                 if let newValue {
@@ -121,6 +122,7 @@ struct IWMetricChart: View {
                 // L'abscisse est dans l'unité de l'ancien axe : le curseur
                 // conservé n'a plus de sens après Distance ↔ Temps.
                 lastSelectionX = nil
+                interactionX = nil
             }
             .chartXScale(domain: xDomain)
             .iw_chart_style(yTick: yTick, xTick: x_tick_label, height: 190)
@@ -234,11 +236,14 @@ struct IWMetricChart: View {
                 Text(x_readout_label(displaySelectionX))
                 Text(formatValue(selected.value))
                     .foregroundStyle(tint)
+                    .accessibilityIdentifier("metric-selection-value")
                 Spacer()
             }
             .font(IWTheme.label())
             .monospacedDigit()
             .foregroundStyle(IWTheme.textSecondary)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("metric-selection-readout")
         }
     }
 
@@ -254,6 +259,24 @@ struct IWMetricChart: View {
 
     private var selected_point: MetricChartPoint? {
         guard let x = display_selection_x else { return nil }
-        return MetricChartSeries.nearest_point(x, segments: segments, axis: axis)
+        return MetricChartSeries.display_point(x, segments: segments, axis: axis,
+            singletonTolerance: (xDomain.upperBound - xDomain.lowerBound) * 0.02)
+    }
+}
+
+// Le geste est propre au graphique. Un tap sélectionne immédiatement un
+// point, un glissement horizontal permet de le déplacer.
+extension View {
+    func selectable_metric_chart(_ selection: Binding<Double?>) -> some View {
+        chartGesture { proxy in
+            SpatialTapGesture().onEnded { event in
+                selection.wrappedValue = proxy.value(atX: event.location.x, as: Double.self)
+            }
+            .simultaneously(with: DragGesture(minimumDistance: 8).onChanged { event in
+                if abs(event.translation.width) > abs(event.translation.height) {
+                    selection.wrappedValue = proxy.value(atX: event.location.x, as: Double.self)
+                }
+            })
+        }
     }
 }
