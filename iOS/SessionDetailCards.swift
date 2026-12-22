@@ -900,7 +900,9 @@ struct ElevationCard: View {
     }
 
     private func profile_chart(_ elevation: ElevationAnalyzer.Report) -> some View {
-        let end = max(0.001, (elevation.profile.map(\.distanceAlongTrackM).max() ?? 0) / 1000)
+        let profileEnd = elevation.profile.map(\.distanceAlongTrackM).max() ?? 0
+        let sessionEnd = analysis.distanceSamples.map(\.value).filter { $0.isFinite }.max() ?? 0
+        let end = max(0.001, max(profileEnd, sessionEnd) / 1000)
         let selected = selectedKm.flatMap { km in
             elevation.profile.min { abs($0.distanceAlongTrackM / 1000 - km) < abs($1.distanceAlongTrackM / 1000 - km) }
         }
