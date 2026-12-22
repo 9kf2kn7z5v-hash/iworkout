@@ -375,7 +375,24 @@ public final class HealthKitActivityReader {
                     }
                 }
             } catch {
-                // Donnée inaccessible ou absente : ne jamais emprunter à une autre séance.
+                // La lecture des objets associés peut être indisponible.
+            }
+            if result.isEmpty {
+                // Certains producteurs enregistrent les mesures sans association au workout.
+                // Limiter le repli à la fenêtre et au même producteur.
+                let range = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate,
+                                                        options: [.strictStartDate, .strictEndDate])
+                let fallback = HKSampleQueryDescriptor<HKQuantitySample>(
+                    predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: range)],
+                    sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
+                )
+                if let samples = try? await fallback.result(for: store) {
+                    for sample in samples where sample.sourceRevision.source.bundleIdentifier == workout.sourceRevision.source.bundleIdentifier {
+                        if let value = HealthKitSafeUnits.double_value(sample.quantity, in: unit) {
+                            result.append(.init(start: sample.startDate, end: sample.endDate, value: value))
+                        }
+                    }
+                }
             }
         }
         return result
@@ -390,7 +407,7 @@ public final class HealthKitActivityReader {
     /// pas un compteur absolu. Intégrer ces incréments à leur date de fin.
     private func cumulative_series(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout) async -> [MetricSample] {
         let intervals = await fetch_quantity_intervals(identifier, unit: unit, workout: workout)
-        return SampleSeriesMath.cumulative_count_series(intervals)
+        return SampleSeriesMath.cumulative_count_series(intervals, includeInitialZero: true)
     }
 
     /// Précision GPS du tracé (moyenne et pire valeur), via l'évaluateur partagé.

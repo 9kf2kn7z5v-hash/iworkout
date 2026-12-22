@@ -57,9 +57,9 @@ struct IWMetricChart: View {
             UnavailableNote(message: unavailableMessage, systemImage: "chart.line.downtrend.xyaxis")
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                stat_chips
                 chart
                 selection_readout
+                stat_chips
             }
         }
     }
@@ -131,16 +131,16 @@ struct IWMetricChart: View {
                     // Catégorie par segment : chaque segment est une série
                     // distincte → la courbe s'interrompt aux trous de mesure.
                     .foregroundStyle(by: .value("Segment", segment.id))
-                    .interpolationMethod(.monotone)
+                    .interpolationMethod(.linear)
                 }
             }
-            if let displaySelectionX = display_selection_x, let selectedValue = value_at(displaySelectionX) {
+            if let selected = selected_point, let displaySelectionX = MetricChartSeries.x_value(selected, axis: axis) {
                 RuleMark(x: .value("Sélection", displaySelectionX))
                     .foregroundStyle(IWTheme.textSecondary.opacity(0.4))
                     .lineStyle(StrokeStyle(lineWidth: 1))
                 PointMark(
                     x: .value("Sélection", displaySelectionX),
-                    y: .value(unitLabel, selectedValue)
+                    y: .value(unitLabel, selected.value)
                 )
                 .foregroundStyle(tint)
                 .symbolSize(30)
@@ -215,10 +215,10 @@ struct IWMetricChart: View {
     /// Lecture sous le graphique : abscisse sélectionnée + valeur f(x).
     @ViewBuilder
     private var selection_readout: some View {
-        if let displaySelectionX = display_selection_x, let selectedValue = value_at(displaySelectionX) {
+        if let selected = selected_point, let displaySelectionX = MetricChartSeries.x_value(selected, axis: axis) {
             HStack(spacing: 8) {
                 Text(x_readout_label(displaySelectionX))
-                Text(formatValue(selectedValue))
+                Text(formatValue(selected.value))
                     .foregroundStyle(tint)
                 Spacer()
             }
@@ -238,26 +238,8 @@ struct IWMetricChart: View {
         return result
     }
 
-    /// Valeur de la métrique au point le plus proche de l'abscisse sélectionnée.
-    private func value_at(_ x: Double) -> Double? {
-        var result: Double?
-        var bestGap: Double?
-        for segment in segments {
-            for point in segment.points {
-                if let pointX = MetricChartSeries.x_value(point, axis: axis) {
-                    let gap = abs(pointX - x)
-                    if let currentBest = bestGap {
-                        if gap < currentBest {
-                            bestGap = gap
-                            result = point.value
-                        }
-                    } else {
-                        bestGap = gap
-                        result = point.value
-                    }
-                }
-            }
-        }
-        return result
+    private var selected_point: MetricChartPoint? {
+        guard let x = display_selection_x else { return nil }
+        return MetricChartSeries.nearest_point(x, segments: segments, axis: axis)
     }
 }

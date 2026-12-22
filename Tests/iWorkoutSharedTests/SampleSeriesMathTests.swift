@@ -104,63 +104,39 @@ struct SampleSeriesMathTests {
 
     // MARK: - cadence_series_windowed (IW-UI-01-C04 §8)
 
-    @Test("Cadence fenêtrée : série cumulée condensée — aucun pic artificiel")
+    @Test("Cadence : des mesures trop espacées ne permettent pas de connaître les fenêtres")
     func windowed_cadence_sparse_cumulative_no_spike() {
-        // 900 pas en 10 min condensés en 3 échantillons cumulés espacés :
-        // l'interpolation linéaire répartit les pas uniformément → 90 spm partout.
-        let steps = [
-            MetricSample(timestamp: t0.addingTimeInterval(150), value: 225),
-            MetricSample(timestamp: t0.addingTimeInterval(300), value: 450),
-            MetricSample(timestamp: t0.addingTimeInterval(600), value: 900)
-        ]
-        let result = SampleSeriesMath.cadence_series_windowed(steps, sessionStart: t0)
-        #expect(result.count == 10, "un échantillon par fenêtre complète de 60 s")
-        for sample in result {
-            #expect(abs(sample.value - 90) < 0.01, "chaque fenêtre compte 90 pas → 90 spm")
+        let steps = [150.0, 300, 600].map {
+            MetricSample(timestamp: t0.addingTimeInterval($0), value: $0 * 1.5)
         }
+        #expect(SampleSeriesMath.cadence_series_windowed(steps, sessionStart: t0).isEmpty)
     }
 
-    @Test("Cadence fenêtrée : pause sans pas → aucun échantillon, la courbe s'interrompt")
+    @Test("Cadence fenêtrée : pause sans pas → aucun échantillon")
     func windowed_cadence_pause_breaks_curve() {
-        // 300 pas sur 5 min, pause de 2 min, puis 120 pas.
-        let steps = [
-            MetricSample(timestamp: t0.addingTimeInterval(300), value: 300),
-            MetricSample(timestamp: t0.addingTimeInterval(420), value: 300),
-            MetricSample(timestamp: t0.addingTimeInterval(600), value: 420)
-        ]
-        let result = SampleSeriesMath.cadence_series_windowed(steps, sessionStart: t0)
-        let timestamps = result.map { $0.timestamp.timeIntervalSince(t0) }
-        #expect(result.count == 8, "fenêtres vides de la pause sans échantillon")
-        #expect(timestamps.contains(300), "dernière fenêtre avant la pause conservée")
-        #expect(!timestamps.contains(360), "fenêtre de pause [300, 360] : pas d'échantillon")
-        #expect(!timestamps.contains(420), "fenêtre de pause [360, 420] : pas d'échantillon")
-        #expect(timestamps.contains(600), "fenêtre après la pause conservée")
-    }
-
-    @Test("Cadence fenêtrée : recule du compteur normalisé (jamais de valeur négative)")
-    func windowed_cadence_counter_rewind_normalized() {
-        let steps = [
-            MetricSample(timestamp: t0.addingTimeInterval(60), value: 100),
-            MetricSample(timestamp: t0.addingTimeInterval(120), value: 80),   // recule
-            MetricSample(timestamp: t0.addingTimeInterval(180), value: 160)
-        ]
-        let result = SampleSeriesMath.cadence_series_windowed(steps, sessionStart: t0)
-        #expect(result.count == 2, "[0,60] → 100 spm ; [60,120] plat → rien ; [120,180] → 60 spm")
-        for sample in result {
-            #expect(sample.value > 0, "la cadence reste positive après normalisation")
+        let steps = [0.0, 60, 120, 180, 240].enumerated().map { index, seconds in
+            MetricSample(timestamp: t0.addingTimeInterval(seconds), value: [0.0, 170, 170, 170, 340][index])
         }
-        #expect(abs(result[0].value - 100) < 0.01)
-        #expect(abs(result[1].value - 60) < 0.01)
+        let result = SampleSeriesMath.cadence_series_windowed(steps, sessionStart: t0)
+        #expect(result.map { $0.timestamp.timeIntervalSince(t0) } == [60, 240])
+        #expect(result.allSatisfy { $0.value == 170 })
     }
 
-    @Test("Cadence fenêtrée : fenêtre finale incomplète sans échantillon")
-    func windowed_cadence_partial_last_window_skipped() {
-        let steps = [
-            MetricSample(timestamp: t0.addingTimeInterval(90), value: 135)
-        ]
+    @Test("Cadence fenêtrée : recule du compteur normalisé")
+    func windowed_cadence_counter_rewind_normalized() {
+        let steps = [0.0, 100, 80, 160].enumerated().map { index, value in
+            MetricSample(timestamp: t0.addingTimeInterval(Double(index) * 60), value: value)
+        }
         let result = SampleSeriesMath.cadence_series_windowed(steps, sessionStart: t0)
-        #expect(result.count == 1, "seule la fenêtre complète [0, 60] produit un échantillon")
-        #expect(abs(result[0].value - 90) < 0.01, "135 pas / 90 s = 90 pas par minute")
+        #expect(result.map(\.value) == [100, 60])
+    }
+
+    @Test("Cadence : fenêtre finale incomplète sans échantillon")
+    func windowed_cadence_partial_last_window_skipped() {
+        let steps = [MetricSample(timestamp: t0, value: 0),
+                     MetricSample(timestamp: t0.addingTimeInterval(60), value: 90),
+                     MetricSample(timestamp: t0.addingTimeInterval(90), value: 135)]
+        #expect(SampleSeriesMath.cadence_series_windowed(steps, sessionStart: t0).map(\.value) == [90])
     }
 
     @Test("Cadence fenêtrée : compteur non nul à T0 rebasé — aucun pic dans la 1re fenêtre")
@@ -316,7 +292,7 @@ struct SampleSeriesMathTests {
         #expect(report.positiveElevationM == 42, "le D+ HealthKit doit primer sur le calcul GPS")
         #expect(report.negativeElevationM == 17)
         #expect(report.elevationSource == .healthKit)
-        #expect(ElevationAnalyzer.formulaVersion == 4)
+        #expect(ElevationAnalyzer.formulaVersion == 5)
     }
 
     @Test("Sans dénivelé HealthKit : estimation GPS documentée")

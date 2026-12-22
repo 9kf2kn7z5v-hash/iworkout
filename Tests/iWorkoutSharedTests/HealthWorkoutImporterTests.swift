@@ -116,11 +116,9 @@ struct HealthWorkoutImporterTests {
         workout.groundContactTimeMsSamples = [MetricSample(timestamp: start.addingTimeInterval(60), value: 240)]
         workout.verticalOscillationCmSamples = [MetricSample(timestamp: start.addingTimeInterval(60), value: 8.5)]
         // Pas cumulés : 900 pas en 600 s → cadence moyenne 90 spm.
-        workout.stepCountSamples = [
-            MetricSample(timestamp: start.addingTimeInterval(150), value: 225),
-            MetricSample(timestamp: start.addingTimeInterval(300), value: 450),
-            MetricSample(timestamp: start.addingTimeInterval(600), value: 900)
-        ]
+        workout.stepCountSamples = (0...10).map {
+            MetricSample(timestamp: start.addingTimeInterval(Double($0) * 60), value: Double($0) * 90)
+        }
         workout.distanceSamples = [
             MetricSample(timestamp: start, value: 0),
             MetricSample(timestamp: start.addingTimeInterval(600), value: 3000)

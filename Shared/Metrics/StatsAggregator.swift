@@ -36,7 +36,9 @@ public enum StatsAggregator {
             session.startHeartRate = valid_summary(session.startHeartRate, positive: true)
             session.endHeartRate = valid_summary(session.endHeartRate, positive: true)
         }
-        session.avgPower = powers.isEmpty ? valid_summary(session.avgPower) : finite_mean(powers)
+        let powerMean = RunningMath.covered_statistics(samples: valid(session.powerSamples),
+            start: start, end: end, pauses: pauses).mean
+        session.avgPower = powers.isEmpty ? valid_summary(session.avgPower) : (powerMean ?? finite_mean(powers))
         session.maxPower = powers.isEmpty ? valid_summary(session.maxPower) : powers.max()
         session.avgCadence = cadences.isEmpty ? valid_summary(session.avgCadence) : finite_mean(cadences)
         session.maxCadence = cadences.isEmpty ? valid_summary(session.maxCadence) : cadences.max()

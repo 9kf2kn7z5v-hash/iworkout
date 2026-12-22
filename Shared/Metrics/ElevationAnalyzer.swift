@@ -14,7 +14,7 @@ public enum ElevationAnalyzer {
     /// v3 : précision verticale et découpage des portions valides. v2 (IW-UI-01-C02) : priorité aux métadonnées HealthKit de l'activité
     /// (HKMetadataKeyElevationAscended / Descended) pour le dénivelé ; le calcul
     /// GPS n'est plus qu'un repli documenté. Jamais l'inverse.
-    public static let formulaVersion = 4
+    public static let formulaVersion = 5
 
     /// Deadband anti-bruit en mètres (même valeur que les splits, cohérence).
     public static let deadbandMeters = 2.0
@@ -60,7 +60,11 @@ public enum ElevationAnalyzer {
             }
             if let reference = anchor {
                 let delta = point.altitude - reference.altitude
-                if delta.isFinite, abs(delta) > deadbandMeters {
+                // Une variation plus petite que la précision verticale annoncée
+                // reste indiscernable du bruit GPS.
+                let uncertainty = max(reference.verticalAccuracy ?? 0, point.verticalAccuracy ?? 0)
+                let threshold = max(deadbandMeters, uncertainty.isFinite ? uncertainty : deadbandMeters)
+                if delta.isFinite, abs(delta) > threshold {
                     segments.append(ElevationSegment(start: reference.timestamp, end: point.timestamp, delta: delta))
                     anchor = point
                 }

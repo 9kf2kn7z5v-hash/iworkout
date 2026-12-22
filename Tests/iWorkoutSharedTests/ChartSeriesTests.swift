@@ -73,12 +73,12 @@ struct ChartSeriesTests {
     func km_lookup_interpolation() {
         let series = [
             MetricSample(timestamp: start, value: 0),
-            MetricSample(timestamp: start.addingTimeInterval(100), value: 1000)
+            MetricSample(timestamp: start.addingTimeInterval(80), value: 1000)
         ]
         let lookup = KMLookup(series: series)
-        #expect(abs((lookup.km(at: start.addingTimeInterval(50)) ?? -1) - 0.5) < 0.001)
-        #expect(abs((lookup.km(at: start.addingTimeInterval(-10)) ?? -1) - 0.0) < 0.001)
-        #expect(abs((lookup.km(at: start.addingTimeInterval(200)) ?? -1) - 1.0) < 0.001)
+        #expect(abs((lookup.km(at: start.addingTimeInterval(40)) ?? -1) - 0.5) < 0.001)
+        #expect(lookup.km(at: start.addingTimeInterval(-10)) == nil)
+        #expect(lookup.km(at: start.addingTimeInterval(200)) == nil)
     }
 
     @Test("Distance indisponible (série unique) : km nil")

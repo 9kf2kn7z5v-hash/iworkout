@@ -1,0 +1,72 @@
+import Foundation
+import Testing
+import iWorkoutShared
+
+@Suite("Graphiques et unités")
+struct ChartAuditTests {
+    private let t = Date(timeIntervalSince1970: 1_700_000_000)
+    private func sample(_ seconds: Double, _ value: Double) -> MetricSample {
+        MetricSample(timestamp: t.addingTimeInterval(seconds), value: value)
+    }
+
+    @Test("Distance sans extrapolation, trou et ordre irrégulier")
+    func distance() {
+        let lookup = KMLookup(series: [sample(120, 2000), sample(0, 0), sample(20, 200)])
+        #expect(lookup.km(at: t) == 0)
+        #expect(lookup.km(at: t.addingTimeInterval(10)) == 0.1)
+        #expect(lookup.km(at: t.addingTimeInterval(60)) == nil)
+        #expect(lookup.km(at: t.addingTimeInterval(-1)) == nil)
+    }
+
+    @Test("Vitesse HealthKit en m/s convertie en km/h")
+    func speed() {
+        var session = RunningSession(id: UUID(), startDate: t, endDate: t.addingTimeInterval(60), sourceDevice: "test")
+        session.runningSpeedSamples = [sample(0, 3), sample(30, 4)]
+        let result = PaceSpeedSeries.resolve(session: session, metric: .speed,
+            kmLookup: KMLookup(series: []), sessionStart: t)
+        #expect(abs((result.points.first?.value ?? 0) - 10.8) < 0.001)
+        #expect(abs((result.points.last?.value ?? 0) - 14.4) < 0.001)
+        #expect(PaceSpeedSeries.convert_speed_to_pace_sec_per_km([sample(0, .nan)]).isEmpty)
+    }
+
+    @Test("Curseur calé sur un point réel et absent dans les trous")
+    func cursor() {
+        let points = [0.0, 1, 3, 4].enumerated().map {
+            MetricChartPoint(id: $0.offset, elapsedSeconds: $0.element * 60, km: $0.element, value: Double($0.offset) + 140)
+        }
+        let segments = MetricChartSeries.segments(points, axis: .distance)
+        #expect(MetricChartSeries.nearest_point(0.7, segments: segments, axis: .distance)?.km == 1)
+        #expect(MetricChartSeries.nearest_point(2, segments: segments, axis: .distance) == nil)
+    }
+
+    @Test("Cadence sans interpolation à travers une interruption")
+    func cadenceGap() {
+        let result = SampleSeriesMath.cadence_series_windowed([sample(0, 0), sample(60, 170), sample(300, 850)], sessionStart: t)
+        #expect(result.count == 1)
+        #expect(result.first?.value == 170)
+    }
+    @Test("Incrément initial borné par son intervalle et moyenne de puissance temporelle")
+    func intervalsAndPower() {
+        let interval = SampleSeriesMath.RawIntervalSample(start: t, end: t.addingTimeInterval(10), value: 30)
+        let counts = SampleSeriesMath.cumulative_count_series([interval], includeInitialZero: true)
+        #expect(counts.map(\.value) == [0, 30])
+        var session = RunningSession(id: UUID(), startDate: t, endDate: t.addingTimeInterval(30), sourceDevice: "test")
+        session.powerSamples = [sample(0, 100), sample(10, 300), sample(30, 200)]
+        StatsAggregator.apply_statistics(to: &session)
+        let expected = 7000.0 / 30
+        #expect(abs((session.avgPower ?? 0) - expected) < 0.001)
+        #expect(abs((SessionChartData.build(session: session, analysis: nil).powerStats?.mean ?? 0) - expected) < 0.001)
+    }
+    @Test("Altitude presque plate dans la précision verticale GPS")
+    func elevationNoise() {
+        let points = (0..<5).map { index in
+            GPSSample(timestamp: t.addingTimeInterval(Double(index) * 10),
+                latitude: 48.0 + Double(index) * 0.0001, longitude: 2,
+                altitude: [100.0, 103, 99, 102, 100][index], horizontalAccuracy: 5,
+                speedMs: 3, verticalAccuracy: 8)
+        }
+        let report = ElevationAnalyzer.compute(points: points)
+        #expect(report.positiveElevationM == 0)
+        #expect(report.negativeElevationM == 0)
+    }
+}

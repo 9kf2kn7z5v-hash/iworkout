@@ -304,8 +304,6 @@ public enum ArchiveWeatherService {
             var apparent: Double?
             if let raw = hourly.apparent_temperature[safe: index] {
                 apparent = raw
-            } else if let temperature {
-                apparent = temperature
             }
             var humidity: Double?
             if let rawHumidity = hourly.relative_humidity_2m[safe: index] {
@@ -328,7 +326,7 @@ public enum ArchiveWeatherService {
                 pressureHpa = rawPressure
             }
             var precipitationMmH: Double?
-            if let rawPrecipitation = hourly.precipitation[safe: index], rawPrecipitation > 0 {
+            if let rawPrecipitation = hourly.precipitation[safe: index], rawPrecipitation >= 0 {
                 precipitationMmH = rawPrecipitation
             }
             var uvIndex: Double?

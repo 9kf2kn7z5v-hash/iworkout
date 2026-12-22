@@ -92,9 +92,10 @@ public enum MetricChartSeries {
         for point in ordered {
             if let previous {
                 let gap = axis_gap(previous: previous, current: point, axis: axis)
+                let timeGap = point.elapsedSeconds - previous.elapsedSeconds
                 // Rupture uniquement au-delà du seuil effectif (écart normal
                 // d'échantillonnage conservé dans le même segment).
-                if gap > threshold {
+                if gap > threshold || timeGap > timeGapThreshold {
                     flush_segment(&result, &current)
                 }
             }
@@ -129,6 +130,24 @@ public enum MetricChartSeries {
             }
         }
         return result
+    }
+
+    /// Point réellement tracé le plus proche, sans sélection dans un trou.
+    public static func nearest_point(_ x: Double, segments: [MetricChartSegment], axis: MetricChartAxis) -> MetricChartPoint? {
+        guard x.isFinite else { return nil }
+        var best: MetricChartPoint?
+        var distance = Double.infinity
+        for segment in segments {
+            let xs = segment.points.compactMap { x_value($0, axis: axis) }
+            guard let lower = xs.min(), let upper = xs.max(), x >= lower, x <= upper else { continue }
+            for point in segment.points {
+                if let px = x_value(point, axis: axis), abs(px - x) < distance {
+                    best = point
+                    distance = abs(px - x)
+                }
+            }
+        }
+        return best
     }
 
     /// Abscisse d'un point dans l'unité de l'axe (km ou secondes).

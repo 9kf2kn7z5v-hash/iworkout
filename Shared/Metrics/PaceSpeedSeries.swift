@@ -55,43 +55,31 @@ public enum PaceSpeedSeries {
         kmLookup: KMLookup,
         sessionStart: Date
     ) -> (points: [MetricChartPoint], stats: ChartSeriesStats?, source: Source) {
+        let pace = SessionChartData.effective_pace_series(session)
+        let speed = session.runningSpeedSamples.compactMap { sample -> MetricSample? in
+            guard sample.value.isFinite, sample.value > 0 else { return nil }
+            let kmh = sample.value * 3.6
+            guard kmh.isFinite else { return nil }
+            return MetricSample(timestamp: sample.timestamp, value: kmh)
+        }
+        let samples: [MetricSample]
+        let source: Source
         if metric == .speed {
-            if !session.runningSpeedSamples.isEmpty {
-                let samples = session.runningSpeedSamples
-                return (
-                    points: prepare(samples, kmLookup: kmLookup, sessionStart: sessionStart),
-                    stats: stats(of: samples.map(\.value)),
-                    source: .recordedSpeed
-                )
-            }
-            let converted = convert_pace_to_speed_kmh(session.paceSamples)
-            return (
-                points: prepare(converted, kmLookup: kmLookup, sessionStart: sessionStart),
-                stats: stats(of: converted.map(\.value)),
-                source: .derivedFromPace
-            )
+            samples = speed.isEmpty ? convert_pace_to_speed_kmh(pace) : speed
+            source = speed.isEmpty ? .derivedFromPace : .recordedSpeed
+        } else {
+            samples = pace.isEmpty ? convert_speed_to_pace_sec_per_km(session.runningSpeedSamples) : pace
+            source = pace.isEmpty ? .derivedFromSpeed : .recordedPace
         }
-        if !session.paceSamples.isEmpty {
-            let samples = session.paceSamples
-            return (
-                points: prepare(samples, kmLookup: kmLookup, sessionStart: sessionStart),
-                stats: stats(of: samples.map(\.value)),
-                source: .recordedPace
-            )
-        }
-        let converted = convert_speed_to_pace_sec_per_km(session.runningSpeedSamples)
-        return (
-            points: prepare(converted, kmLookup: kmLookup, sessionStart: sessionStart),
-            stats: stats(of: converted.map(\.value)),
-            source: .derivedFromSpeed
-        )
+        return (prepare(samples, kmLookup: kmLookup, sessionStart: sessionStart),
+                stats(of: samples.map(\.value)), source)
     }
 
     /// Vitesse km/h depuis l'allure s/km (3600 / a) ; allures non positives écartées.
     public static func convert_pace_to_speed_kmh(_ paceSamples: [MetricSample]) -> [MetricSample] {
         var result: [MetricSample] = []
         for sample in paceSamples {
-            if sample.value > 0 {
+            if sample.value.isFinite, sample.value > 0 {
                 result.append(MetricSample(timestamp: sample.timestamp, value: 3600.0 / sample.value))
             }
         }
@@ -102,7 +90,7 @@ public enum PaceSpeedSeries {
     public static func convert_speed_to_pace_sec_per_km(_ speedSamplesMs: [MetricSample]) -> [MetricSample] {
         var result: [MetricSample] = []
         for sample in speedSamplesMs {
-            if sample.value > 0 {
+            if sample.value.isFinite, sample.value > 0 {
                 result.append(MetricSample(timestamp: sample.timestamp, value: 1000.0 / sample.value))
             }
         }

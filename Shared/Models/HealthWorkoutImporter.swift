@@ -67,7 +67,9 @@ public enum HealthWorkoutImporter {
             // Statistiques de puissance RÉELLES depuis la série runningPower
             // (IW-UI-01-C04 §7) ; jamais inventées si la série est vide.
             if !workout.powerSamples.isEmpty {
-                session.avgPower = RunningMath.mean(workout.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 })
+                session.avgPower = RunningMath.covered_statistics(samples: workout.powerSamples, start: session.startDate,
+                    end: session.endDate, pauses: session.pauses).mean
+                    ?? RunningMath.mean(workout.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 })
                 session.maxPower = workout.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 }.max()
             }
             // Pas cumulés réels + statistiques ; cadence DÉRIVÉE par fenêtres de
@@ -201,7 +203,9 @@ public enum HealthWorkoutImporter {
         }
         // Statistiques de puissance RÉELLES (jamais inventées si la série est vide).
         if !session.powerSamples.isEmpty {
-            session.avgPower = RunningMath.mean(session.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 })
+            session.avgPower = RunningMath.covered_statistics(samples: session.powerSamples, start: session.startDate,
+                    end: session.endDate, pauses: session.pauses).mean
+                    ?? RunningMath.mean(session.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 })
             session.maxPower = session.powerSamples.map(\.value).filter { $0.isFinite && $0 >= 0 }.max()
         }
         // Cadence fenêtrée (pas/minute réels) : remplace la dérivation par intervalles.

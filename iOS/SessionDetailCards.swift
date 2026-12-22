@@ -592,7 +592,7 @@ struct CadenceCard: View {
     @Binding var cursorX: Double?
 
     var body: some View {
-        SectionCard(title: "Cadence (spm)", systemImage: "shoeprints.fill", tint: IWTheme.metricCadence) {
+        SectionCard(title: "Cadence (pas/min)", systemImage: "shoeprints.fill", tint: IWTheme.metricCadence) {
             VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
                 let effectiveAxis = effective_course_axis(requested: axis, hasDistanceSeries: data.hasDistanceSamples)
                 IWMetricChart(
@@ -602,9 +602,9 @@ struct CadenceCard: View {
                     axis: effectiveAxis,
                     xDomain: course_x_domain(data: data, axis: effectiveAxis),
                     selectionX: $cursorX,
-                    formatValue: { "\(Int($0.rounded())) spm" },
+                    formatValue: { "\(Int($0.rounded())) pas/min" },
                     yTick: { "\(Int($0.rounded()))" },
-                    unitLabel: "spm",
+                    unitLabel: "pas/min",
                     unavailableMessage: "Aucune cadence calculable pour cette séance (pas de pas ni de longueur de pas)."
                 )
                 stride_rows
@@ -984,7 +984,7 @@ struct Vo2maxCard: View {
                             .font(IWTheme.label())
                             .foregroundStyle(IWTheme.textSecondary)
                     }
-                    ProvenanceLine(text: "Connu à la date de la séance · source : \(vo2max.source)")
+                    ProvenanceLine(text: "Mesuré le \(vo2max.sampleDate.formatted(date: .abbreviated, time: .shortened)) · source : \(vo2max.source)")
                 }
             } else {
                 UnavailableNote(message: "Aucun VO2max connu à la date de cette séance.", systemImage: "lungs")

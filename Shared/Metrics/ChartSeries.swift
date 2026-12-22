@@ -81,13 +81,7 @@ public struct SessionChartData: Sendable {
         }
         let kmLookup = KMLookup(series: distanceSeries)
         let elevations = session.gpsPoints.filter(\.hasValidAltitude).map { $0.altitude }
-        let paceSeries: [MetricSample]
-        if session.sourceDevice == HealthWorkoutImporter.sourceDevice {
-            let distance = DistanceSeriesResolver.resolve(session).samples
-            paceSeries = TrackSeries.distance_pace_samples(distance, pauses: session.pauses)
-        } else {
-            paceSeries = session.paceSamples.filter { $0.value.isFinite && $0.value > 0 }
-        }
+        let paceSeries = effective_pace_series(session)
         // IW-UI-01-C04 §8 : la courbe de cadence est dérivée par fenêtres de
         // 60 s depuis les pas cumulés (pas/minute réels, pauses interrompues,
         // aucun pic par division sur intervalle court). Les échantillons bruts
@@ -107,7 +101,7 @@ public struct SessionChartData: Sendable {
             cadencePoints: prepare(cadenceSeries, kmLookup: kmLookup),
             cadenceStats: stats(of: cadenceSeries.map { $0.value }),
             powerPoints: prepare(session.powerSamples.filter { $0.value.isFinite && $0.value >= 0 }, kmLookup: kmLookup),
-            powerStats: stats(of: session.powerSamples.map { $0.value }),
+            powerStats: power_stats(session),
             speedPoints: prepare(session.runningSpeedSamples, kmLookup: kmLookup),
             speedStats: stats(of: session.runningSpeedSamples.map { $0.value }),
             strideLengthPoints: prepare(session.strideLengthSamples, kmLookup: kmLookup),
@@ -125,6 +119,25 @@ public struct SessionChartData: Sendable {
             totalDistanceKm: totalKm,
             totalElapsedSeconds: elapsedSeconds
         )
+    }
+
+    private static func power_stats(_ session: RunningSession) -> ChartSeriesStats? {
+        let samples = session.powerSamples.filter { sample in
+            sample.value.isFinite && sample.value >= 0 && sample.timestamp >= session.startDate && sample.timestamp <= session.endDate
+                && !session.pauses.contains { pause in pause.start <= sample.timestamp && sample.timestamp < pause.end }
+        }
+        guard let raw = stats(of: samples.map(\.value)) else { return nil }
+        let mean = RunningMath.covered_statistics(samples: samples, start: session.startDate,
+            end: session.endDate, pauses: session.pauses).mean ?? raw.mean
+        return ChartSeriesStats(min: raw.min, mean: mean, max: raw.max)
+    }
+
+    public static func effective_pace_series(_ session: RunningSession) -> [MetricSample] {
+        if session.sourceDevice == HealthWorkoutImporter.sourceDevice {
+            let distance = DistanceSeriesResolver.resolve(session).samples
+            return TrackSeries.distance_pace_samples(distance, pauses: session.pauses)
+        }
+        return session.paceSamples.filter { $0.value.isFinite && $0.value > 0 }
     }
 
     /// Série source de la cadence affichée (IW-UI-01-C04 §8) : fenêtres de 60 s
@@ -203,7 +216,7 @@ public struct KMLookup: Sendable {
     private let series: [MetricSample]
 
     public init(series: [MetricSample]) {
-        self.series = series
+        self.series = SessionRecords.normalized_distance_series(series)
     }
 
     public func km(at date: Date) -> Double? {
@@ -211,9 +224,11 @@ public struct KMLookup: Sendable {
         let count = series.count
         if count >= 2 {
             var meters: Double?
-            if date <= series.first!.timestamp {
+            if date < series.first!.timestamp || date > series[count - 1].timestamp {
+                return nil
+            } else if date == series.first!.timestamp {
                 meters = series.first!.value
-            } else if date >= series[count - 1].timestamp {
+            } else if date == series[count - 1].timestamp {
                 meters = series[count - 1].value
             } else {
                 var i = 0
@@ -222,10 +237,12 @@ public struct KMLookup: Sendable {
                     let upper = series[i + 1]
                     if date >= lower.timestamp && date <= upper.timestamp {
                         let span = upper.timestamp.timeIntervalSince(lower.timestamp)
-                        if span > 0 {
+                        if span > 0 && span <= 90 {
                             let fraction = date.timeIntervalSince(lower.timestamp) / span
                             meters = lower.value + (upper.value - lower.value) * fraction
-                        } else {
+                        } else if date == lower.timestamp {
+                            meters = lower.value
+                        } else if date == upper.timestamp {
                             meters = upper.value
                         }
                         break

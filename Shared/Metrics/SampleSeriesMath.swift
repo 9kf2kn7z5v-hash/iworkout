@@ -51,7 +51,7 @@ public enum SampleSeriesMath {
     /// chaque échantillon apporte `value` unités sur [start, end] ; le cumul
     /// est placé à la fin de l'intervalle (les pas sont comptés pendant qu'il dure).
     /// Les chevauchements sont écartés comme dans `flatten_intervals`.
-    public static func cumulative_count_series(_ samples: [RawIntervalSample]) -> [MetricSample] {
+    public static func cumulative_count_series(_ samples: [RawIntervalSample], includeInitialZero: Bool = false) -> [MetricSample] {
         var result: [MetricSample] = []
         let sorted = samples.sorted { $0.start < $1.start }
         var cumulative = 0.0
@@ -61,6 +61,10 @@ public enum SampleSeriesMath {
                 continue
             }
             guard sample.value.isFinite, sample.value >= 0, sample.end >= sample.start else { continue }
+            if includeInitialZero && result.isEmpty && sample.end > sample.start {
+                // L’intervalle réellement fourni délimite le début du premier incrément.
+                result.append(MetricSample(timestamp: sample.start, value: 0))
+            }
             let end = sample.end
             cumulative += sample.value
             result.append(MetricSample(timestamp: end, value: cumulative))
@@ -147,6 +151,15 @@ public enum SampleSeriesMath {
                 var windowEnd = sessionStart.addingTimeInterval(windowSeconds)
                 while windowEnd <= lastAnchor {
                     let windowStart = windowEnd.addingTimeInterval(-windowSeconds)
+                    // Une fenêtre traversant un trou ne représente pas une cadence mesurée.
+                    let hasGap = zip(anchors, anchors.dropFirst()).contains {
+                        $0.1.timestamp > windowStart && $0.0.timestamp < windowEnd &&
+                        $0.1.timestamp.timeIntervalSince($0.0.timestamp) > 90
+                    }
+                    if hasGap {
+                        windowEnd = windowEnd.addingTimeInterval(windowSeconds)
+                        continue
+                    }
                     let stepsInWindow = interpolated_cumulative(at: windowEnd, anchors: anchors) - interpolated_cumulative(at: windowStart, anchors: anchors)
                     if stepsInWindow > 0 {
                         let spm = stepsInWindow * 60.0 / windowSeconds
@@ -177,7 +190,7 @@ public enum SampleSeriesMath {
             baseline = first.value
         }
         var result: [(timestamp: Date, value: Double)] = []
-        if baseline == 0 {
+        if baseline == 0 && first.timestamp <= sessionStart {
             result.append((sessionStart, 0))
         }
         for sample in normalized {
