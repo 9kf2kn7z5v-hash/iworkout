@@ -434,12 +434,19 @@ struct RoutePreview: View {
                             .stroke(Color(uiColor: segment.color), lineWidth: 4)
                     }
                     if let first = points.first {
-                        Marker("Départ", systemImage: "circle.fill", coordinate: first.coordinate).tint(.green)
+                        Annotation("Départ", coordinate: first.coordinate, anchor: .center) {
+                            Circle().fill(.green).frame(width: 11, height: 11)
+                                .overlay(Circle().stroke(.white, lineWidth: 2))
+                        }
                     }
                     if let last = points.last {
-                        Marker("Arrivée", systemImage: "flag.checkered", coordinate: last.coordinate).tint(.red)
+                        Annotation("Arrivée", coordinate: last.coordinate, anchor: .center) {
+                            Circle().fill(.red).frame(width: 11, height: 11)
+                                .overlay(Circle().stroke(.white, lineWidth: 2))
+                        }
                     }
                 }
+                .mapStyle(.standard(pointsOfInterest: .excludingAll))
             } else {
                 UnavailableNote(message: "Tracé GPS indisponible.", systemImage: "map")
             }

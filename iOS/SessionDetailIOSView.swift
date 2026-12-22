@@ -13,6 +13,7 @@ import iWorkoutShared
 /// concernées sans modifier leur contenu ni leur ordre interne.
 enum DetailFilter: String, CaseIterable, Identifiable {
     case all
+    case summary
     case performance
     case cardio
     case route
@@ -29,6 +30,8 @@ enum DetailFilter: String, CaseIterable, Identifiable {
         switch self {
         case .all:
             result = "Tous"
+        case .summary:
+            result = "Résumé"
         case .performance:
             result = "Performance"
         case .cardio:
@@ -91,41 +94,43 @@ struct SessionDetailIOSView: View {
                     Color.clear
                         .frame(height: 0)
                         .id("detail-top")
-                    header
-                    // Résumé permanent : toujours visible quel que soit le filtre.
-                    SummaryCard(session: session, unitSystem: model.settings.unitSystem, analysis: analysis)
-                        .accessibilityIdentifier("card-summary")
-                    if let analysis {
-                        CardioRouteCards(
-                            session: session,
-                            unitSystem: model.settings.unitSystem,
-                            analysis: analysis,
-                            chartData: chart_data,
-                            trackColorMode: $trackColorMode,
-                            filter: activeFilter,
-                            chartAxis: $chartAxis,
-                            cursorX: $cursorX,
-                            paceSpeedMetric: $paceSpeedMetric
-                        )
-                        MetricsCards(
-                            session: session,
-                            unitSystem: model.settings.unitSystem,
-                            analysis: analysis,
-                            chartData: chart_data,
-                            filter: activeFilter,
-                            chartAxis: $chartAxis,
-                            cursorX: $cursorX
-                        )
-                        EnvironmentRecoveryCards(
-                            session: session,
-                            analysis: analysis,
-                            filter: activeFilter,
-                            onRefreshRecovery: refresh_recovery_task
-                        )
+                    if activeFilter == .all, let analysis {
+                        HealthStyleSessionOverview(
+                            session: session, analysis: analysis, data: chart_data,
+                            unitSystem: model.settings.unitSystem, trackColorMode: $trackColorMode
+                        ) { filter, anchor in
+                            activeFilter = filter
+                            cursorX = nil
+                            if anchor == "card-vitesse" { paceSpeedMetric = .speed }
+                            if anchor == "card-allure" { paceSpeedMetric = .pace }
+                            Task { @MainActor in
+                                await Task.yield()
+                                proxy.scrollTo(anchor == "card-vitesse" ? "card-allure" : (anchor ?? "detail-top"), anchor: .top)
+                            }
+                        }
                     } else {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, IWTheme.sectionSpacing)
+                        header
+                        SummaryCard(session: session, unitSystem: model.settings.unitSystem, analysis: analysis)
+                            .accessibilityIdentifier("card-summary")
+                        if let analysis {
+                            CardioRouteCards(
+                                session: session, unitSystem: model.settings.unitSystem,
+                                analysis: analysis, chartData: chart_data, trackColorMode: $trackColorMode,
+                                filter: activeFilter, chartAxis: $chartAxis, cursorX: $cursorX,
+                                paceSpeedMetric: $paceSpeedMetric
+                            )
+                            MetricsCards(
+                                session: session, unitSystem: model.settings.unitSystem,
+                                analysis: analysis, chartData: chart_data, filter: activeFilter,
+                                chartAxis: $chartAxis, cursorX: $cursorX
+                            )
+                            EnvironmentRecoveryCards(
+                                session: session, analysis: analysis, filter: activeFilter,
+                                onRefreshRecovery: refresh_recovery_task
+                            )
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity)
+                        }
                     }
                 }
                 .padding(.horizontal, IWTheme.marginH)
@@ -133,12 +138,23 @@ struct SessionDetailIOSView: View {
             }
             // Barre de filtres FIXE pendant le défilement (§13).
             .safeAreaInset(edge: .top, spacing: 0) {
-                if analysis != nil {
-                    filter_bar(proxy: proxy)
+                if activeFilter != .all {
+                    Button {
+                        activeFilter = .all
+                        cursorX = nil
+                        proxy.scrollTo("detail-top", anchor: .top)
+                    } label: {
+                        Label("Toutes les données", systemImage: "chevron.left")
+                            .font(IWTheme.labelMedium())
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                    }
+                    .background(.regularMaterial)
                 }
             }
             .screen_background()
             .navigationTitle(Self.titleDateFormatter.string(from: session.startDate))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar_content }
             .toolbar(.hidden, for: .tabBar)
             .task {
@@ -464,6 +480,7 @@ struct CardioRouteCards: View {
                 session: session, data: chartData, unitSystem: unitSystem,
                 metric: $paceSpeedMetric, axis: $chartAxis, cursorX: $cursorX
             )
+            .id("card-allure")
             .accessibilityIdentifier("card-allure")
         }
     }
@@ -474,9 +491,11 @@ struct CardioRouteCards: View {
                 session: session, data: chartData, analysis: analysis, unitSystem: unitSystem,
                 axis: $chartAxis, cursorX: $cursorX
             )
+            .id("card-fc")
             .accessibilityIdentifier("card-fc")
             HeartRateZonesCard(session: session, analysis: analysis)
-                .accessibilityIdentifier("card-zones")
+                .id("card-zones")
+            .accessibilityIdentifier("card-zones")
         }
     }
 
@@ -512,15 +531,19 @@ struct MetricsCards: View {
     var body: some View {
         if detail_filter_visible(.performance, filter: filter) {
             PerformanceSection(session: session, analysis: analysis, unitSystem: unitSystem)
-                .accessibilityIdentifier("card-performance")
+                .id("card-performance")
+            .accessibilityIdentifier("card-performance")
             CadenceCard(session: session, data: chartData, analysis: analysis, axis: $chartAxis, cursorX: $cursorX)
-                .accessibilityIdentifier("card-cadence")
+                .id("card-cadence")
+            .accessibilityIdentifier("card-cadence")
             PowerCard(session: session, data: chartData, axis: $chartAxis, cursorX: $cursorX)
-                .accessibilityIdentifier("card-puissance")
+                .id("card-puissance")
+            .accessibilityIdentifier("card-puissance")
         }
         if detail_filter_visible(.biomechanics, filter: filter) {
             BiomechanicsCard(session: session, data: chartData, analysis: analysis, unitSystem: unitSystem, axis: $chartAxis, cursorX: $cursorX)
-                .accessibilityIdentifier("card-biomecanique")
+                .id("card-biomecanique")
+            .accessibilityIdentifier("card-biomecanique")
         }
     }
 }
@@ -536,15 +559,18 @@ struct EnvironmentRecoveryCards: View {
     var body: some View {
         if detail_filter_visible(.elevation, filter: filter) {
             ElevationCard(analysis: analysis)
-                .accessibilityIdentifier("card-altimetrie")
+                .id("card-altimetrie")
+            .accessibilityIdentifier("card-altimetrie")
         }
         if detail_filter_visible(.cardio, filter: filter) {
             Vo2maxCard(session: session)
-                .accessibilityIdentifier("card-vo2max")
+                .id("card-vo2max")
+            .accessibilityIdentifier("card-vo2max")
         }
         if detail_filter_visible(.weather, filter: filter) {
             WeatherCard(session: session, analysis: analysis)
-                .accessibilityIdentifier("card-meteo")
+                .id("card-meteo")
+            .accessibilityIdentifier("card-meteo")
         }
         if detail_filter_visible(.sleep, filter: filter) {
             SleepNightCard(
@@ -555,6 +581,7 @@ struct EnvironmentRecoveryCards: View {
                 noEpisodeMessage: "Aucun épisode de sommeil significatif trouvé avant la séance.",
                 onRefresh: onRefreshRecovery
             )
+            .id("card-sommeil-precedent")
             .accessibilityIdentifier("card-sommeil-precedent")
             SleepNightCard(
                 title: "Sommeil suivant et récupération",
@@ -569,7 +596,8 @@ struct EnvironmentRecoveryCards: View {
         }
         if detail_filter_visible(.quality, filter: filter) {
             TechnicalSection(session: session, analysis: analysis)
-                .accessibilityIdentifier("card-qualite")
+                .id("card-qualite")
+            .accessibilityIdentifier("card-qualite")
         }
     }
 }
@@ -583,3 +611,290 @@ struct EnvironmentRecoveryCards: View {
     .environment(model)
 }
 #endif
+
+// Vue d’ensemble de la séance. Les cartes de détail conservent les séries,
+// leur provenance et leurs commandes de sélection.
+private struct HealthStyleSessionOverview: View {
+    let session: RunningSession
+    let analysis: SessionAnalysis
+    let data: SessionChartData
+    let unitSystem: UnitSystem
+    @Binding var trackColorMode: TrackColorMode
+    let open: (DetailFilter, String?) -> Void
+
+    private func number(_ value: Double?, _ unit: String, _ decimals: Int = 0) -> String {
+        guard let value, value.isFinite else { return "—" }
+        return "\(Formatters.number_string(value, decimals: decimals)) \(unit)"
+    }
+
+    private func group(_ title: String, icon: String, color: Color, filter: DetailFilter,
+                       anchor: String?, rows: [(String, String)]) -> some View {
+        Button {
+            open(filter, anchor)
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label(title, systemImage: icon)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(color)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(IWTheme.textSecondary)
+                }
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(row.0).foregroundStyle(IWTheme.textSecondary)
+                        Spacer(minLength: 4)
+                        Text(row.1)
+                            .foregroundStyle(IWTheme.textPrimary)
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .font(.subheadline)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var zoneColors: [Color] { IWTheme.zoneColors }
+    private var zones: [HeartRateZone] {
+        session.heartRateZones.zones.filter { (session.zoneSeconds[$0.index] ?? 0) > 0 }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(session.activityTypeName)
+                    .font(.title2.bold())
+                    .foregroundStyle(IWTheme.textPrimary)
+                Text(Formatters.distance_string(meters: session.distanceMeters))
+                    .font(.largeTitle.bold().monospacedDigit())
+                    .foregroundStyle(IWTheme.metricDistance)
+            }
+            if session.gpsPoints.count >= 2 {
+                RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode)
+            }
+            heart_preview
+            group("Temps", icon: "clock", color: IWTheme.accent, filter: .summary, anchor: nil, rows: [
+                ("Début", session.startDate.formatted(date: .omitted, time: .shortened)),
+                ("Temps actif", Formatters.duration_string(seconds: session.activeDuration)),
+                ("Temps total", Formatters.duration_string(seconds: session.totalDuration))
+            ])
+            group("Vitesse", icon: "speedometer", color: IWTheme.metricPace, filter: .performance,
+                  anchor: "card-vitesse", rows: [
+                    ("Vitesse moyenne", Formatters.speed_string(kmh: session.avgSpeedKmh, unitSystem: unitSystem)),
+                    ("Vitesse maximale", Formatters.speed_string(kmh: session.maxSpeedKmh, unitSystem: unitSystem))
+                  ])
+            group("Allure", icon: "gauge.with.dots.needle.50percent", color: IWTheme.metricPace,
+                  filter: .performance, anchor: "card-allure", rows: [
+                    ("Allure moyenne", Formatters.pace_string(sec_per_km: session.avgPaceSecPerKm, unitSystem: unitSystem)),
+                    ("Meilleure allure mesurée", number_pace(data.paceStats?.min))
+                  ])
+            splits_overview
+            group("Puissance", icon: "bolt.fill", color: IWTheme.metricPower, filter: .performance,
+                  anchor: "card-puissance", rows: [
+                    ("Puissance moyenne", number(session.avgPower, "W")),
+                    ("Puissance maximale", number(session.maxPower, "W")),
+                    ("Puissance minimale", number(data.powerStats?.min, "W"))
+                  ])
+            group("Dynamiques de course", icon: "figure.run", color: IWTheme.metricCadence,
+                  filter: .biomechanics, anchor: "card-biomecanique", rows: [
+                    ("Cadence moyenne", number(session.avgCadence, "pas/min")),
+                    ("Cadence maximale", number(session.maxCadence, "pas/min")),
+                    ("Pas", number(session.totalSteps, "")),
+                    ("Longueur de pas", number(data.strideLengthStats?.mean, "m", 2)),
+                    ("Oscillation verticale", number(data.verticalOscillationCmStats?.mean, "cm", 1)),
+                    ("Contact au sol", number(data.groundContactMsStats?.mean, "ms"))
+                  ])
+            group("Dénivelé", icon: "mountain.2", color: IWTheme.metricElevation, filter: .elevation,
+                  anchor: "card-altimetrie", rows: [
+                    ("Dénivelé positif", elevation_value(positive: true)),
+                    ("Dénivelé négatif", elevation_value(positive: false)),
+                    ("Altitude minimale", number(analysis.elevation?.minElevationM, "m")),
+                    ("Altitude maximale", number(analysis.elevation?.maxElevationM, "m"))
+                  ])
+            group("Cœur", icon: "heart.fill", color: IWTheme.metricHeartRate, filter: .cardio,
+                  anchor: "card-fc", rows: [
+                    ("FC moyenne", number(session.avgHeartRate, "bpm")),
+                    ("FC maximale", number(session.maxHeartRate, "bpm")),
+                    ("VO₂ max", number(session.vo2maxAtDate?.valueMlPerKgMin, "mL/(kg·min)", 1))
+                  ])
+            zone_overview
+            group("Énergie", icon: "flame.fill", color: IWTheme.metricPace, filter: .summary,
+                  anchor: nil, rows: [
+                    ("Énergie active", number(session.activeEnergyKcal, "kcal")),
+                    ("Énergie totale", number(session.totalEnergyKcal, "kcal")),
+                    ("Par kilomètre", number(energy_per_km, "kcal/km", 1))
+                  ])
+            group("Charge d’entraînement", icon: "chart.bar.xaxis", color: IWTheme.metricHeartRate,
+                  filter: .cardio, anchor: "card-zones", rows: [
+                    ("TRIMP", number(analysis.trimp?.totalTrimp, "")),
+                    ("TRIMP / km", number(analysis.trimp?.trimpPerKm, "", 1)),
+                    ("TRIMP / min", number(analysis.trimp?.trimpPerMinute, "", 2))
+                  ])
+            group("Météo", icon: "cloud.sun", color: IWTheme.accent, filter: .weather, anchor: nil, rows: [
+                ("Température", number(session.weather.last?.temperatureCelsius, "°C", 1)),
+                ("Humidité", number(session.weather.last?.humidity.map { $0 * 100 }, "%")),
+                ("Vent", number(session.weather.last?.windSpeedMs.map { $0 * 3.6 }, "km/h"))
+            ])
+            group("Sommeil et récupération", icon: "bed.double", color: IWTheme.accent, filter: .sleep,
+                  anchor: "card-sommeil-precedent", rows: [
+                    ("Nuit précédente", sleep_duration(analysis.recovery?.previousNightDetail?.report.totalSleepSeconds)),
+                    ("Nuit suivante", sleep_duration(analysis.recovery?.nightDetail?.report.totalSleepSeconds))
+                  ])
+            group("Signal GPS et source", icon: "location", color: IWTheme.metricDistance, filter: .quality,
+                  anchor: "card-qualite", rows: [
+                    ("Précision GPS moyenne", number(RunningMath.mean(session.gpsPoints.map(\.horizontalAccuracy).filter { $0 > 0 }), "m", 1)),
+                    ("Source", session.sourceDevice == HealthWorkoutImporter.sourceDevice ? "Santé" : session.sourceDevice)
+                  ])
+        }
+    }
+
+    private var splits_overview: some View {
+        let splits = analysis.kilometerSplits.filter { $0.kind == .kilometer && ($0.paceSecPerKm ?? 0) > 0 }
+        let paces = splits.compactMap(\.paceSecPerKm)
+        let median = RunningMath.median(paces)
+        return VStack(alignment: .leading, spacing: 10) {
+            Button { open(.performance, "card-performance") } label: {
+                Label("Splits de 1 km", systemImage: "chart.bar.xaxis")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(IWTheme.metricPace)
+            }.buttonStyle(.plain)
+            if let median, !splits.isEmpty {
+                HStack {
+                    Text("Médiane  \(number_pace(median))")
+                    Spacer()
+                    Text("Meilleur  \(number_pace(paces.min()))")
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(IWTheme.textSecondary)
+                Chart(splits) { split in
+                    if let pace = split.paceSecPerKm {
+                        BarMark(x: .value("Km", split.index), y: .value("Écart à la médiane (s/km)", median - pace))
+                            .foregroundStyle(pace < median ? IWTheme.metricDistance : IWTheme.metricPace)
+                    }
+                }
+                .chartLegend(.hidden)
+                .frame(height: 130)
+            } else {
+                Text("Splits indisponibles").font(.caption).foregroundStyle(IWTheme.textSecondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var heart_preview: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { open(.cardio, "card-fc") } label: {
+                Label("Rythme cardiaque", systemImage: "heart.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(IWTheme.metricHeartRate)
+            }.buttonStyle(.plain)
+            HStack {
+                Text("Moyenne  \(number(session.avgHeartRate, "bpm"))")
+                Spacer()
+                Text("Maximum  \(number(session.maxHeartRate, "bpm"))")
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(IWTheme.textSecondary)
+            let points = MetricChartSeries.prepare(data.heartRatePoints, sessionStart: session.startDate)
+            let axis: MetricChartAxis = data.hasDistanceSamples ? .distance : .time
+            let segments = MetricChartSeries.segments(points, axis: axis)
+            if !segments.isEmpty {
+                Chart {
+                    ForEach(segments) { segment in
+                        ForEach(segment.points) { point in
+                            if let x = MetricChartSeries.x_value(point, axis: axis) {
+                                if segment.points.count == 1 {
+                                    PointMark(x: .value("Position", x), y: .value("bpm", point.value))
+                                        .foregroundStyle(IWTheme.metricHeartRate)
+                                } else {
+                                    LineMark(x: .value("Position", x), y: .value("bpm", point.value))
+                                        .foregroundStyle(by: .value("Segment", segment.id))
+                                }
+                            }
+                        }
+                    }
+                }
+                .chartForegroundStyleScale(range: [IWTheme.metricHeartRate])
+                .chartLegend(.hidden)
+                .chartYAxis { AxisMarks(position: .trailing) }
+                .chartYScale(domain: heart_domain)
+                .frame(height: 150)
+            } else {
+                Text("Courbe cardiaque indisponible")
+                    .font(.caption).foregroundStyle(IWTheme.textSecondary)
+            }
+        }
+        .padding(16)
+        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var heart_domain: ClosedRange<Double> {
+        let values = data.heartRatePoints.map(\.value).filter { $0.isFinite }
+        let lower = max(0, (values.min() ?? 60) - 5)
+        let upper = max(lower + 10, (values.max() ?? 180) + 5)
+        return lower...upper
+    }
+
+    private var zone_overview: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button { open(.cardio, "card-zones") } label: {
+                Label("Zones de fréquence cardiaque", systemImage: "heart.circle")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(IWTheme.metricHeartRate)
+            }.buttonStyle(.plain)
+            if !zones.isEmpty {
+                Chart(zones, id: \.index) { zone in
+                    SectorMark(angle: .value("Durée", session.zoneSeconds[zone.index] ?? 0),
+                               innerRadius: .ratio(0.64), angularInset: 2)
+                        .foregroundStyle(zoneColors[min(4, max(0, zone.index - 1))])
+                }
+                .chartLegend(.hidden)
+                .frame(height: 145)
+                ForEach(zones, id: \.index) { zone in
+                    HStack {
+                        Circle().fill(zoneColors[min(4, max(0, zone.index - 1))]).frame(width: 8, height: 8)
+                        Text("Z\(zone.index) · \(zone.name)")
+                        Spacer()
+                        Text(Formatters.duration_string(seconds: session.zoneSeconds[zone.index] ?? 0))
+                            .monospacedDigit()
+                    }.font(.caption)
+                }
+            } else {
+                Text("Zones indisponibles").font(.caption).foregroundStyle(IWTheme.textSecondary)
+            }
+        }
+        .padding(16)
+        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var energy_per_km: Double? {
+        guard let energy = session.activeEnergyKcal, session.distanceMeters > 0 else { return nil }
+        return energy / (session.distanceMeters / 1000)
+    }
+
+    private func number_pace(_ value: Double?) -> String {
+        Formatters.pace_string(sec_per_km: value, unitSystem: unitSystem)
+    }
+
+    private func elevation_value(positive: Bool) -> String {
+        guard let elevation = analysis.elevation,
+              (positive ? elevation.positiveElevationAvailable : elevation.negativeElevationAvailable) != false else { return "—" }
+        return number(positive ? elevation.positiveElevationM : elevation.negativeElevationM, "m")
+    }
+
+    private func sleep_duration(_ seconds: Double?) -> String {
+        guard let seconds else { return "—" }
+        return Formatters.duration_string(seconds: seconds)
+    }
+}
