@@ -78,4 +78,11 @@ struct GPSQualityAssessorTests {
         #expect(abs((report.medianAccuracy ?? 0) - 10) < 0.001)
         #expect(abs((report.worstAccuracy ?? 0) - 20) < 0.001)
     }
+    @Test func invalid_accuracy_does_not_improve_quality() {
+        let report = GPSQualityAssessor.assess(points: make_points(count: 4, accuracy: -1), rejectedCount: 0, gaps: [])
+        #expect(report.meanAccuracy == nil)
+        #expect(report.medianAccuracy == nil)
+        #expect(report.level == .poor)
+    }
+
 }

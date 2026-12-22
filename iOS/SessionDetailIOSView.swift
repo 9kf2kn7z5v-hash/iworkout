@@ -1197,19 +1197,39 @@ private struct WorkoutPreviewCarousel: View {
     @State private var page: WorkoutPreviewMetric = .heart
 
     var body: some View {
-        TabView(selection: $page) {
-            ForEach(WorkoutPreviewMetric.allCases, id: \.self) { metric in
-                WorkoutPreviewChart(session: session, analysis: analysis, data: data, unitSystem: unitSystem, metric: metric) {
-                    let destination = metric.destination
-                    open(destination.0, destination.1)
+        VStack(spacing: 4) {
+            TabView(selection: $page) {
+                ForEach(WorkoutPreviewMetric.allCases, id: \.self) { metric in
+                    WorkoutPreviewChart(session: session, analysis: analysis, data: data, unitSystem: unitSystem, metric: metric) {
+                        let destination = metric.destination
+                        open(destination.0, destination.1)
+                    }
+                    .tag(metric)
+                    .padding(.horizontal, 4)
                 }
-                .tag(metric)
-                .padding(.horizontal, 4)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 252)
+            HStack(spacing: 8) {
+                ForEach(WorkoutPreviewMetric.allCases, id: \.self) { metric in
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.25)) { page = metric }
+                    } label: {
+                        Circle()
+                            .fill(page == metric ? IWTheme.accent : IWTheme.textSecondary.opacity(0.35))
+                            .frame(width: 8, height: 8)
+                            .frame(width: 24, height: 30)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(metric.title)
+                    .accessibilityAddTraits(page == metric ? .isSelected : [])
+                }
+            }
+            .accessibilityLabel("Graphiques de la séance")
         }
-        .tabViewStyle(.page(indexDisplayMode: .always))
-        .frame(height: 285)
         .padding(.horizontal, 12)
+        .padding(.bottom, 4)
         .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
     }
 }

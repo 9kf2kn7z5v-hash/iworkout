@@ -10,7 +10,7 @@ public enum GPSQualityAssessor {
         rejectedCount: Int,
         gaps: [TimeInterval]
     ) -> GPSQualityReport {
-        let accuracies = points.map { $0.horizontalAccuracy }
+        let accuracies = points.map { $0.horizontalAccuracy }.filter { $0.isFinite && $0 > 0 }
         let mean = RunningMath.mean(accuracies)
         let median = RunningMath.median(accuracies)
         let worst = accuracies.max()
