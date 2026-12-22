@@ -838,14 +838,28 @@ private struct HealthStyleSessionOverview: View {
                 }
                 .chartLegend(.hidden)
                 .frame(height: 145)
+                let classified = zones.reduce(0.0) { $0 + (session.zoneSeconds[$1.index] ?? 0) }
                 ForEach(zones, id: \.index) { zone in
-                    HStack {
-                        Circle().fill(zoneColors[min(4, max(0, zone.index - 1))]).frame(width: 8, height: 8)
-                        Text("Z\(zone.index) · \(zone.name)")
-                        Spacer()
-                        Text(Formatters.duration_string(seconds: session.zoneSeconds[zone.index] ?? 0))
-                            .monospacedDigit()
-                    }.font(.caption)
+                    let seconds = session.zoneSeconds[zone.index] ?? 0
+                    let fraction = classified > 0 ? min(1, max(0, seconds / classified)) : 0
+                    let color = zoneColors[min(4, max(0, zone.index - 1))]
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text("Z\(zone.index) · \(zone.name)").foregroundStyle(color)
+                            Spacer()
+                            Text(Formatters.duration_string(seconds: seconds)).monospacedDigit()
+                        }.font(.caption)
+                        HStack {
+                            GeometryReader { proxy in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(color.opacity(0.16))
+                                    Capsule().fill(color).frame(width: proxy.size.width * fraction)
+                                }
+                            }.frame(height: 10)
+                            Text(Formatters.number_string(fraction * 100, decimals: 0) + " %")
+                                .font(.caption.monospacedDigit()).frame(width: 42, alignment: .trailing)
+                        }
+                    }
                 }
             } else {
                 Text("Zones indisponibles").font(.caption).foregroundStyle(IWTheme.textSecondary)

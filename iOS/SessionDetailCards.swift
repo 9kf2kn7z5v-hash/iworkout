@@ -419,6 +419,13 @@ struct HeartRateZonesCard: View {
         SectionCard(title: "Zones cardiaques", systemImage: "gauge.with.dots.needle.67percent", tint: IWTheme.metricHeartRate) {
             if has_zone_data {
                 VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
+                    Chart(zones.filter { (session.zoneSeconds[$0.index] ?? 0) > 0 }, id: \.index) { zone in
+                        SectorMark(angle: .value("Durée", session.zoneSeconds[zone.index] ?? 0),
+                                   innerRadius: .ratio(0.64), angularInset: 2)
+                            .foregroundStyle(IWTheme.zoneColors[min(4, max(0, zone.index - 1))])
+                    }
+                    .chartLegend(.hidden)
+                    .frame(height: 160)
                     zone_rows
                     unclassified_note
                     if let trimp = analysis.trimp {
