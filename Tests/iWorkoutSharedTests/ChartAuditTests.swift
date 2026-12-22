@@ -39,6 +39,23 @@ struct ChartAuditTests {
         #expect(PaceSpeedSeries.convert_speed_to_pace_sec_per_km([sample(0, .nan)]).isEmpty)
     }
 
+    @Test("Import Santé : allure issue de la vitesse mesurée avant la distance clairsemée")
+    func measured_speed_precedes_sparse_distance() {
+        var session = RunningSession(id: UUID(), startDate: t, endDate: t.addingTimeInterval(600), sourceDevice: HealthWorkoutImporter.sourceDevice)
+        session.distanceSamples = [sample(0, 0), sample(60, 300), sample(600, 3000)]
+        session.runningSpeedSamples = [sample(0, 4), sample(60, 5)]
+        let result = PaceSpeedSeries.resolve(session: session, metric: .pace, kmLookup: KMLookup(series: []), sessionStart: t)
+        #expect(result.points.map(\.value) == [250, 200])
+        #expect(result.source == .derivedFromSpeed)
+    }
+
+    @Test("Import Santé : une ancienne cadence estimée sans pas est écartée")
+    func imported_estimated_cadence_is_not_measured() {
+        var session = RunningSession(id: UUID(), startDate: t, endDate: t.addingTimeInterval(600), sourceDevice: HealthWorkoutImporter.sourceDevice)
+        session.cadenceSamples = [sample(60, 174)]
+        #expect(SessionChartData.cadence_source_series(session).isEmpty)
+    }
+
     @Test("Curseur calé sur un point réel et absent dans les trous")
     func cursor() {
         let points = [0.0, 1, 3, 4].enumerated().map {
@@ -54,6 +71,13 @@ struct ChartAuditTests {
         let result = SampleSeriesMath.cadence_series_windowed([sample(0, 0), sample(60, 170), sample(300, 850)], sessionStart: t)
         #expect(result.count == 1)
         #expect(result.first?.value == 170)
+    }
+    @Test("Cadence : aucune fenêtre traversant une pause")
+    func cadence_pause() {
+        let steps = [sample(0, 0), sample(60, 170), sample(120, 330)]
+        let pause = PauseInterval(start: t.addingTimeInterval(70), end: t.addingTimeInterval(90))
+        let cadence = SampleSeriesMath.cadence_series_windowed(steps, sessionStart: t, pauses: [pause])
+        #expect(cadence.map(\.value) == [170])
     }
     @Test("Incrément initial borné par son intervalle et moyenne de puissance temporelle")
     func intervalsAndPower() {

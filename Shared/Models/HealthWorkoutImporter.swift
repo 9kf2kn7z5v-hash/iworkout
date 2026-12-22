@@ -80,7 +80,7 @@ public enum HealthWorkoutImporter {
             if let lastStep = workout.stepCountSamples.last {
                 session.totalSteps = lastStep.value
             }
-            let cadence = SampleSeriesMath.cadence_series_windowed(workout.stepCountSamples, sessionStart: workout.startDate)
+            let cadence = SampleSeriesMath.cadence_series_windowed(workout.stepCountSamples, sessionStart: workout.startDate, pauses: session.pauses)
             if !cadence.isEmpty {
                 session.cadenceSamples = cadence
                 let cadenceValues = cadence.map(\.value)
@@ -168,15 +168,17 @@ public enum HealthWorkoutImporter {
             copy.distanceSamples = workout.distanceSamples
             copy.paceSamples = TrackSeries.distance_pace_samples(copy.distanceSamples, pauses: copy.pauses)
         }
-        if workout.stepCountSamples.count > copy.stepCountSamples.count {
+        if workout.stepCountSamples.count >= copy.stepCountSamples.count && !workout.stepCountSamples.isEmpty {
             copy.stepCountSamples = workout.stepCountSamples
             copy.stepCountSource = .healthKit
             copy.totalSteps = copy.stepCountSamples.last?.value
-            copy.cadenceSamples = SampleSeriesMath.cadence_series_windowed(copy.stepCountSamples, sessionStart: copy.startDate)
-            copy.avgCadence = RunningMath.mean(copy.cadenceSamples.map(\.value))
-            copy.minCadence = copy.cadenceSamples.map(\.value).min()
-            copy.maxCadence = copy.cadenceSamples.map(\.value).max()
         }
+        // Les anciens imports peuvent porter une cadence estimée depuis la
+        // longueur de pas. Ne pas la présenter comme une mesure HealthKit.
+        copy.cadenceSamples = SampleSeriesMath.cadence_series_windowed(copy.stepCountSamples, sessionStart: copy.startDate, pauses: copy.pauses)
+        copy.avgCadence = RunningMath.mean(copy.cadenceSamples.map(\.value))
+        copy.minCadence = copy.cadenceSamples.map(\.value).min()
+        copy.maxCadence = copy.cadenceSamples.map(\.value).max()
         return copy
     }
 
@@ -244,7 +246,7 @@ public enum HealthWorkoutImporter {
         }
         // Cadence fenêtrée (pas/minute réels) : remplace la dérivation par intervalles.
         if session.stepCountSamples.count >= 2 {
-            let cadence = SampleSeriesMath.cadence_series_windowed(session.stepCountSamples, sessionStart: session.startDate)
+            let cadence = SampleSeriesMath.cadence_series_windowed(session.stepCountSamples, sessionStart: session.startDate, pauses: session.pauses)
             if !cadence.isEmpty {
                 session.cadenceSamples = cadence
                 let cadenceValues = cadence.map(\.value)

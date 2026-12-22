@@ -142,7 +142,7 @@ public enum SampleSeriesMath {
     /// - fenêtre sans pas (pause, trou de mesure) : aucun échantillon → la courbe
     ///   s'interrompt, jamais un zéro ni un pic inventé ;
     /// - doublons d'horodatage et recules du compteur normalisés avant calcul.
-    public static func cadence_series_windowed(_ steps: [MetricSample], sessionStart: Date, windowSeconds: Double = 60) -> [MetricSample] {
+    public static func cadence_series_windowed(_ steps: [MetricSample], sessionStart: Date, windowSeconds: Double = 60, pauses: [PauseInterval] = []) -> [MetricSample] {
         var result: [MetricSample] = []
         if windowSeconds.isFinite && windowSeconds >= 1 {
             let anchors = cumulative_anchors(steps: steps, sessionStart: sessionStart)
@@ -151,6 +151,10 @@ public enum SampleSeriesMath {
                 var windowEnd = sessionStart.addingTimeInterval(windowSeconds)
                 while windowEnd <= lastAnchor {
                     let windowStart = windowEnd.addingTimeInterval(-windowSeconds)
+                    if RunningMath.paused_duration(start: windowStart, end: windowEnd, pauses: pauses) > 0 {
+                        windowEnd = windowEnd.addingTimeInterval(windowSeconds)
+                        continue
+                    }
                     // Une fenêtre traversant un trou ne représente pas une cadence mesurée.
                     let hasGap = zip(anchors, anchors.dropFirst()).contains {
                         $0.1.timestamp > windowStart && $0.0.timestamp < windowEnd &&

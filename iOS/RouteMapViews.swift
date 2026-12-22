@@ -399,9 +399,7 @@ struct RoutePreview: View {
     let splits: [SessionSplit]
     @Binding var colorMode: TrackColorMode
 
-    @State private var previewImage: UIImage?
     @State private var showFullMap = false
-    @Environment(\.self) private var environment
 
     /// Hauteur imposée par le mandat (200–220 pt) et la charte (210 pt).
     private let mapHeight: CGFloat = 210
@@ -423,104 +421,42 @@ struct RoutePreview: View {
         }
     }
 
+    // MapKit projette fond et polylignes dans le même système de coordonnées.
+    // La miniature utilise ainsi exactement la géométrie de la carte ouverte.
     private var track_area: some View {
-        GeometryReader { geo in
-            Group {
-                if let previewImage {
-                    Image(uiImage: previewImage)
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                } else {
-                    Rectangle()
-                        .fill(IWTheme.background)
+        Group {
+            if let region = GPSMath.bounding_region(points: points) {
+                Map(initialPosition: .region(region), interactionModes: []) {
+                    MapPolyline(coordinates: points.map(\.coordinate))
+                        .stroke(Color(uiColor: RouteTrackStyle.base_color(mode: colorMode)), lineWidth: 3)
+                    ForEach(RouteTrackStyle.colored_segments(points: points, splits: splits, mode: colorMode)) { segment in
+                        MapPolyline(coordinates: segment.coordinates)
+                            .stroke(Color(uiColor: segment.color), lineWidth: 4)
+                    }
+                    if let first = points.first {
+                        Marker("Départ", systemImage: "circle.fill", coordinate: first.coordinate).tint(.green)
+                    }
+                    if let last = points.last {
+                        Marker("Arrivée", systemImage: "flag.checkered", coordinate: last.coordinate).tint(.red)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .onTapGesture { showFullMap = true }
-            .task(id: render_key(size: geo.size)) {
-                await render_preview(size: geo.size)
+            } else {
+                UnavailableNote(message: "Tracé GPS indisponible.", systemImage: "map")
             }
         }
         .frame(height: mapHeight)
         .clipShape(RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
+        .allowsHitTesting(false)
+        .overlay {
+            Color.clear.contentShape(Rectangle()).onTapGesture { showFullMap = true }
+        }
         .fullScreenCover(isPresented: $showFullMap) {
             FullscreenRouteMap(points: points, splits: splits, colorMode: $colorMode)
         }
-        // Élément d'accessibilité unique : sans ce regroupement, l'identifiant
-        // de la carte parente (« card-parcours ») se propage à la zone et masque
-        // « route-mini » dans les tests UI.
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("route-mini")
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Parcours : ouvrir la carte en plein écran")
-    }
-
-    /// Clé de rendu : le fond est mis en cache ; le composite est re-fait
-    /// uniquement si le mode, la taille ou le tracé changent.
-    private struct RenderKey: Hashable {
-        let mode: String
-        let width: Int
-        let height: Int
-        let pointCount: Int
-    }
-
-    private func render_key(size: CGSize) -> RenderKey {
-        RenderKey(mode: colorMode.rawValue, width: Int(size.width), height: Int(size.height), pointCount: points.count)
-    }
-
-    /// Rendu de la miniature : snapshot de la région englobante (ou fond neutre
-    /// hors connexion) + tracé de base toujours visible + segments colorés.
-    private func render_preview(size: CGSize) async {
-        var result: UIImage?
-        if size.width > 50, size.height > 50, points.count >= 2 {
-            let scale = UIScreen.main.scale
-            let pixelSize = CGSize(width: size.width * scale, height: size.height * scale)
-            var trackPoints: [CGPoint] = []
-            var mapImage: UIImage?
-            // Le fond est capturé en pixels (netteté), mais le tracé est projeté
-            // dans l'espace POINTS du canvas de rendu (le renderer applique
-            // lui-même l'échelle de l'écran).
-            if let region = GPSMath.bounding_region(points: points) {
-                mapImage = await RouteSnapshot.shared.capture_image(region: region, pixelSize: pixelSize, scale: scale)
-                let coordinates = points.map { $0.coordinate }
-                trackPoints = RouteComposite.project_in_region(coordinates: coordinates, region: region, canvasSize: size)
-            }
-            if trackPoints.isEmpty {
-                trackPoints = RouteComposite.project_offline(points: points, into: size)
-            }
-            let styled = RouteTrackStyle.colored_segments(points: points, splits: splits, mode: colorMode)
-            var compositeSegments: [RouteComposite.RouteCompositeSegment] = []
-            for segment in styled {
-                let projected = segment.pointIndices.compactMap { index in
-                    if index < trackPoints.count {
-                        return trackPoints[index]
-                    }
-                    return nil
-                }
-                if projected.count >= 2 {
-                    compositeSegments.append(RouteComposite.RouteCompositeSegment(id: segment.id, points: projected, color: segment.color))
-                }
-            }
-            let resolvedBackground = IWTheme.background.resolve(in: environment)
-            let backgroundColor = UIColor(
-                red: CGFloat(resolvedBackground.red),
-                green: CGFloat(resolvedBackground.green),
-                blue: CGFloat(resolvedBackground.blue),
-                alpha: CGFloat(resolvedBackground.opacity)
-            )
-            result = RouteComposite.render(
-                background: mapImage,
-                backgroundColor: backgroundColor,
-                trackPoints: trackPoints,
-                segments: compositeSegments,
-                baseColor: RouteTrackStyle.base_color(mode: colorMode),
-                size: size,
-                scale: scale
-            )
-        }
-        previewImage = result
     }
 
     /// Légende : couleurs et bornes réelles de l'échelle (ou tracé complet).

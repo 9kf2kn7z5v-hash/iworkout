@@ -64,12 +64,20 @@ public enum PaceSpeedSeries {
         }
         let samples: [MetricSample]
         let source: Source
+        // La vitesse mesurée est prioritaire pour les activités Santé.
+        // Une différence de distance sur de longs intervalles ne décrit pas
+        // l'allure instantanée, même si elle produit une valeur plausible.
+        let measuredPace = convert_speed_to_pace_sec_per_km(session.runningSpeedSamples)
+        let isHealthImport = session.sourceDevice == HealthWorkoutImporter.sourceDevice
+        let reliablePace = isHealthImport && !SessionChartData.distance_axis_is_usable(
+            DistanceSeriesResolver.resolve(session).samples, start: session.startDate, end: session.endDate
+        ) ? [] : pace
         if metric == .speed {
-            samples = speed.isEmpty ? convert_pace_to_speed_kmh(pace) : speed
+            samples = !speed.isEmpty ? speed : convert_pace_to_speed_kmh(reliablePace)
             source = speed.isEmpty ? .derivedFromPace : .recordedSpeed
         } else {
-            samples = pace.isEmpty ? convert_speed_to_pace_sec_per_km(session.runningSpeedSamples) : pace
-            source = pace.isEmpty ? .derivedFromSpeed : .recordedPace
+            samples = !measuredPace.isEmpty ? measuredPace : reliablePace
+            source = measuredPace.isEmpty ? .recordedPace : .derivedFromSpeed
         }
         return (prepare(samples, kmLookup: kmLookup, sessionStart: sessionStart),
                 stats(of: samples.map(\.value)), source)

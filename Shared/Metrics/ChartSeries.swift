@@ -159,7 +159,10 @@ public struct SessionChartData: Sendable {
 
     public static func effective_pace_series(_ session: RunningSession) -> [MetricSample] {
         if session.sourceDevice == HealthWorkoutImporter.sourceDevice {
+            let measured = PaceSpeedSeries.convert_speed_to_pace_sec_per_km(session.runningSpeedSamples)
+            if !measured.isEmpty { return measured }
             let distance = DistanceSeriesResolver.resolve(session).samples
+            guard distance_axis_is_usable(distance, start: session.startDate, end: session.endDate) else { return [] }
             return TrackSeries.distance_pace_samples(distance, pauses: session.pauses)
         }
         return session.paceSamples.filter { $0.value.isFinite && $0.value > 0 }
@@ -172,8 +175,8 @@ public struct SessionChartData: Sendable {
     public static func cadence_source_series(_ session: RunningSession) -> [MetricSample] {
         var result: [MetricSample] = []
         if session.stepCountSamples.count >= 2 {
-            result = SampleSeriesMath.cadence_series_windowed(session.stepCountSamples, sessionStart: session.startDate)
-        } else if !session.cadenceSamples.isEmpty {
+            result = SampleSeriesMath.cadence_series_windowed(session.stepCountSamples, sessionStart: session.startDate, pauses: session.pauses)
+        } else if session.sourceDevice != HealthWorkoutImporter.sourceDevice && !session.cadenceSamples.isEmpty {
             result = session.cadenceSamples.filter { $0.value.isFinite && $0.value > 0 && $0.value <= 300 }
         }
         return result
