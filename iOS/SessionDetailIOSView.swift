@@ -641,6 +641,12 @@ private struct HealthStyleSessionOverview: View {
     }
 
 
+    private var speedStats: ChartSeriesStats? {
+        PaceSpeedSeries.resolve(session: session, metric: .speed,
+                                kmLookup: KMLookup(series: data.distanceSeries),
+                                sessionStart: session.startDate).stats
+    }
+
     private var zoneColors: [Color] { IWTheme.zoneColors }
     private var zones: [HeartRateZone] {
         session.heartRateZones.zones.filter { (session.zoneSeconds[$0.index] ?? 0) > 0 }
@@ -670,8 +676,9 @@ private struct HealthStyleSessionOverview: View {
             ])
             group("Vitesse", icon: "speedometer", color: IWTheme.metricPace, filter: .performance,
                   anchor: "card-vitesse", rows: [
-                    ("Vitesse moyenne", Formatters.speed_string(kmh: session.avgSpeedKmh, unitSystem: unitSystem)),
-                    ("Vitesse maximale", Formatters.speed_string(kmh: session.maxSpeedKmh, unitSystem: unitSystem))
+                    ("Vitesse minimale", Formatters.speed_string(kmh: speedStats?.min, unitSystem: unitSystem)),
+                    ("Vitesse moyenne", Formatters.speed_string(kmh: speedStats?.mean ?? session.avgSpeedKmh, unitSystem: unitSystem)),
+                    ("Vitesse maximale", Formatters.speed_string(kmh: speedStats?.max, unitSystem: unitSystem))
                   ])
             group("Allure", icon: "gauge.with.dots.needle.50percent", color: IWTheme.metricPace,
                   filter: .performance, anchor: "card-allure", rows: [
@@ -1016,7 +1023,12 @@ private struct RunningMetricDetail: View {
                         Text("Aucun segment exploitable.").foregroundStyle(IWTheme.textSecondary)
                     } else {
                         ForEach(splits) { split in
-                            DetailRow(title: "Segment \(split.index)", value: split_value(split))
+                            DetailRow(
+                                title: split.kind == .finalPartial
+                                    ? "Fin de course · \(Formatters.number_string(split.distanceM / 1000, decimals: 2)) km"
+                                    : "Kilomètre \(split.index)",
+                                value: split_value(split)
+                            )
                         }
                     }
                 }
