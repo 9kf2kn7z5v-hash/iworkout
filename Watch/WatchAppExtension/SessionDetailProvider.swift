@@ -127,8 +127,17 @@ public final class SessionDetailProvider {
 
     private func load_session_details(_ session: RunningSession) async {
         if analysis == nil {
-            let computed = compute_local_analysis(session)
-            analysis = computed
+            let settings = current_settings()
+            let parameters = SessionAnalysisCalculator.Parameters(
+                restingHeartRateBpm: Double(settings.restingHeartRateBpm),
+                maxHeartRateBpm: Double(settings.maxHeartRateBpm),
+                trimpGender: settings.trimpGender
+            )
+            let computed = await Task.detached(priority: .userInitiated) {
+                SessionAnalysisCalculator.compute(session: session, parameters: parameters)
+            }.value
+            guard currentEntryID == "session-" + session.id.uuidString else { return }
+            if analysis == nil { analysis = computed }
             history.save_analysis(sessionID: session.id, computed)
         }
         // Enrichissement via l'iPhone quand disponible (réponse asynchrone) ;
@@ -179,20 +188,6 @@ public final class SessionDetailProvider {
                 weatherOrigin = .archive
             }
         }
-    }
-
-    // MARK: - Calcul local (calculateurs partagés, aucune duplication)
-
-    /// Analyse locale d'une séance : même orchestrateur pur que l'iPhone,
-    /// avec les réglages persistés sur la montre (autonomie).
-    private func compute_local_analysis(_ session: RunningSession) -> SessionAnalysis {
-        let settings = current_settings()
-        let parameters = SessionAnalysisCalculator.Parameters(
-            restingHeartRateBpm: Double(settings.restingHeartRateBpm),
-            maxHeartRateBpm: Double(settings.maxHeartRateBpm),
-            trimpGender: settings.trimpGender
-        )
-        return SessionAnalysisCalculator.compute(session: session, parameters: parameters)
     }
 
     private func current_settings() -> AppSettings {

@@ -974,12 +974,38 @@ final class ScreensUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
         app.buttons["preview-page-power"].tap()
-        XCTAssertFalse(app.staticTexts["preview-selection-heart"].exists)
+        XCTAssertEqual(app.buttons["preview-page-power"].value as? String, "Sélectionné")
         app.buttons["preview-page-heart"].tap()
         let returned = app.descendants(matching: .any)["preview-chart-heart"].firstMatch
         XCTAssertTrue(returned.waitForExistence(timeout: 5))
         returned.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
         XCTAssertTrue(app.staticTexts["preview-selection-heart"].waitForExistence(timeout: 5))
     }
+
+    func test_preview_chart_swipes_and_scrubs() {
+        launch_demo("detail")
+        let heart = app.buttons["preview-page-heart"]
+        for _ in 0..<8 where !heart.isHittable { app.swipeUp() }
+        XCTAssertTrue(heart.waitForExistence(timeout: 10))
+        heart.tap()
+        let chart = app.descendants(matching: .any)["preview-chart-heart"].firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        let start = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
+        let end = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        start.press(forDuration: 0.35, thenDragTo: end)
+        XCTAssertTrue(app.staticTexts["preview-selection-heart"].waitForExistence(timeout: 5))
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+            .press(forDuration: 0.01, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)))
+        let power = app.buttons["preview-page-power"]
+        let powerSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Sélectionné"), object: power)
+        XCTAssertEqual(XCTWaiter.wait(for: [powerSelected], timeout: 5), .completed)
+        let powerChart = app.descendants(matching: .any)["preview-chart-power"].firstMatch
+        XCTAssertTrue(powerChart.waitForExistence(timeout: 5))
+        powerChart.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+            .press(forDuration: 0.01, thenDragTo: powerChart.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+        let heartSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Sélectionné"), object: heart)
+        XCTAssertEqual(XCTWaiter.wait(for: [heartSelected], timeout: 5), .completed)
+    }
+
 
 }

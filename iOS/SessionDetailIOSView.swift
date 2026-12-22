@@ -118,7 +118,7 @@ struct SessionDetailIOSView: View {
                 }
             }
             .screen_background()
-            .navigationTitle(Self.titleDateFormatter.string(from: session.startDate))
+            .navigationTitle(session.activityTypeName + (session.locationTypeName.lowercased().contains("extérieur") ? " (plein air)" : ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar_content }
             .toolbar(.hidden, for: .tabBar)
@@ -667,21 +667,16 @@ private struct HealthStyleSessionOverview: View {
         }
         let name = session.name.flatMap { $0.hasPrefix("Importée depuis") ? nil : $0 }
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(LinearGradient(colors: [IWTheme.accent, IWTheme.metricCadence],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                                in: RoundedRectangle(cornerRadius: 15))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(session.activityTypeName).font(.title2.bold()).foregroundStyle(IWTheme.textPrimary)
-                    Text(name ?? session.locationTypeName).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
-                }
+            Text(Self.workout_date(session.startDate))
+                .font(.title3.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+            if let name {
+                Text(name).font(.headline).foregroundStyle(IWTheme.textPrimary)
             }
             HStack(alignment: .firstTextBaseline) {
+                Image(systemName: symbol)
+                    .font(.title3.weight(.semibold)).foregroundStyle(IWTheme.textSecondary)
                 Text(Formatters.distance_string(meters: session.distanceMeters))
-                    .font(.largeTitle.bold().monospacedDigit()).foregroundStyle(IWTheme.metricDistance)
+                    .font(.title2.bold().monospacedDigit()).foregroundStyle(IWTheme.textPrimary)
                 Spacer()
                 if let effortZone {
                     Label("Z\(effortZone.index) · \(effortZone.name)", systemImage: "heart.fill")
@@ -695,6 +690,10 @@ private struct HealthStyleSessionOverview: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private static func workout_date(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+
     private var zoneColors: [Color] { IWTheme.zoneColors }
     private var zones: [HeartRateZone] {
         session.heartRateZones.zones.filter { (session.zoneSeconds[$0.index] ?? 0) > 0 }
@@ -703,13 +702,19 @@ private struct HealthStyleSessionOverview: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 14) {
             workout_header
-            if session.gpsPoints.count >= 2 {
-                RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode,
-                             windFromDegrees: session.weather.sorted { $0.observedAt < $1.observedAt }.compactMap(\.windFromDegrees).first)
+            VStack(spacing: 10) {
+                if session.gpsPoints.count >= 2 {
+                    RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode,
+                                 windFromDegrees: session.weather.sorted { $0.observedAt < $1.observedAt }.compactMap(\.windFromDegrees).first)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 12)
+                }
+                WorkoutPreviewCarousel(session: session, analysis: analysis, data: data, series: previewSeries, unitSystem: unitSystem) { filter, anchor in
+                    open(filter, anchor)
+                }
             }
-            WorkoutPreviewCarousel(session: session, analysis: analysis, data: data, series: previewSeries, unitSystem: unitSystem) { filter, anchor in
-                open(filter, anchor)
-            }
+            .padding(.vertical, 4)
+            .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 20))
             group("Temps", icon: "clock", color: IWTheme.accent, filter: .summary, anchor: "card-temps", rows: [
                 ("Départ", session.startDate.formatted(date: .omitted, time: .shortened)),
                 ("Arrivée", session.endDate.formatted(date: .omitted, time: .shortened)),
@@ -1329,68 +1334,74 @@ private struct WorkoutPreviewCarousel: View {
     let unitSystem: UnitSystem
     let open: (DetailFilter, String?) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var chartHeight = 180.0
     @State private var page: WorkoutPreviewMetric = .heart
-    @State private var forward = true
+    @GestureState private var dragOffset: CGFloat = 0
+    @State private var isScrubbing = false
 
     var body: some View {
         VStack(spacing: 4) {
-            ZStack {
-                WorkoutPreviewChart(session: session, analysis: analysis, data: data, segments: series[page] ?? [], unitSystem: unitSystem, metric: page,
-                    open: {
-                        let destination = page.destination
-                        open(destination.0, destination.1)
-                    }, swipe: change_by_swipe)
-                .id(page)
-                .padding(.horizontal, 4)
-                .transition(.asymmetric(
-                    insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)
-                ))
+            GeometryReader { geometry in
+                let width = geometry.size.width
+                let index = WorkoutPreviewMetric.allCases.firstIndex(of: page) ?? 0
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(WorkoutPreviewMetric.allCases, id: \.self) { metric in
+                        WorkoutPreviewChart(session: session, analysis: analysis, data: data,
+                            segments: series[metric] ?? [], unitSystem: unitSystem, metric: metric,
+                            chartHeight: chartHeight, isScrubbing: $isScrubbing, open: {
+                                let destination = metric.destination
+                                open(destination.0, destination.1)
+                            })
+                            .padding(.horizontal, 4)
+                            .frame(width: width)
+                    }
+                }
+                .offset(x: -CGFloat(index) * width + dragOffset)
+                .frame(width: width, alignment: .leading)
+                .clipped()
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 18)
+                        .updating($dragOffset) { value, offset, _ in
+                            guard !isScrubbing, abs(value.translation.width) > abs(value.translation.height) else { return }
+                            let dx = value.translation.width
+                            offset = (index == 0 && dx > 0) || (index == WorkoutPreviewMetric.allCases.count - 1 && dx < 0) ? dx * 0.18 : dx
+                        }
+                        .onEnded { value in
+                            guard !isScrubbing, abs(value.translation.width) > abs(value.translation.height) else { return }
+                            let dx = value.predictedEndTranslation.width
+                            let step = dx < -width * 0.22 ? 1 : (dx > width * 0.22 ? -1 : 0)
+                            let next = min(max(0, index + step), WorkoutPreviewMetric.allCases.count - 1)
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.88)) {
+                                page = WorkoutPreviewMetric.allCases[next]
+                            }
+                        }
+                )
             }
-            .frame(height: 252)
-            .clipped()
-            HStack(spacing: 8) {
+            .frame(height: chartHeight + 120)
+
+            HStack(spacing: 6) {
                 ForEach(WorkoutPreviewMetric.allCases, id: \.self) { metric in
                     Button {
-                        change_page(to: metric)
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { page = metric }
                     } label: {
-                        Circle()
-                            .fill(page == metric ? IWTheme.accent : IWTheme.textSecondary.opacity(0.35))
-                            .frame(width: 8, height: 8)
-                            .frame(width: 24, height: 30)
+                        Capsule()
+                            .fill(page == metric ? IWTheme.accent : IWTheme.textSecondary.opacity(0.3))
+                            .frame(width: page == metric ? 18 : 7, height: 7)
+                            .frame(width: 26, height: 30)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(metric.title)
                     .accessibilityIdentifier("preview-page-\(metric.rawValue)")
+                    .accessibilityValue(page == metric ? "Sélectionné" : "Non sélectionné")
                     .accessibilityAddTraits(page == metric ? .isSelected : [])
                 }
             }
             .accessibilityLabel("Graphiques de la séance")
-            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
-                if abs(value.translation.width) > abs(value.translation.height) {
-                    change_by_swipe(value.translation.width)
-                }
-            })
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
-        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private func change_by_swipe(_ width: CGFloat) {
-        let pages = WorkoutPreviewMetric.allCases
-        guard abs(width) > 24, let index = pages.firstIndex(of: page) else { return }
-        let next = index + (width < 0 ? 1 : -1)
-        if pages.indices.contains(next) { change_page(to: pages[next]) }
-    }
-
-    private func change_page(to next: WorkoutPreviewMetric) {
-        let pages = WorkoutPreviewMetric.allCases
-        guard let oldIndex = pages.firstIndex(of: page), let newIndex = pages.firstIndex(of: next),
-              oldIndex != newIndex else { return }
-        forward = newIndex > oldIndex
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { page = next }
     }
 }
 
@@ -1401,8 +1412,9 @@ private struct WorkoutPreviewChart: View {
     let segments: [MetricChartSegment]
     let unitSystem: UnitSystem
     let metric: WorkoutPreviewMetric
+    let chartHeight: Double
+    @Binding var isScrubbing: Bool
     let open: () -> Void
-    let swipe: (CGFloat) -> Void
     @State private var selection: Double?
 
     private var axis: MetricChartAxis { data.hasDistanceSamples ? .distance : .time }
@@ -1450,9 +1462,6 @@ private struct WorkoutPreviewChart: View {
                 .foregroundStyle(metric.tint)
             }
             .buttonStyle(.plain)
-            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
-                if abs(value.translation.width) > abs(value.translation.height) { swipe(value.translation.width) }
-            })
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(summary.1).font(.title2.bold().monospacedDigit()).foregroundStyle(metric.tint)
@@ -1495,6 +1504,25 @@ private struct WorkoutPreviewChart: View {
         return metric == .pace ? (values.max() ?? 0) : (values.min() ?? 0)
     }
 
+    private var heart_gradient: LinearGradient {
+        let values = segments.flatMap(\.points).map(\.value).filter(\.isFinite)
+        let low = values.min() ?? 0
+        let high = max(low + 1, values.max() ?? 1)
+        let colors = IWTheme.zoneColors
+        let zones = session.heartRateZones.zones.sorted { $0.upperBoundBpm < $1.upperBoundBpm }
+        func color(_ bpm: Double) -> Color {
+            let index = zones.firstIndex { bpm <= $0.upperBoundBpm } ?? max(0, zones.count - 1)
+            return colors.isEmpty ? IWTheme.metricHeartRate : colors[min(index, colors.count - 1)]
+        }
+        var stops: [Gradient.Stop] = [.init(color: color(low), location: 0)]
+        for zone in zones where zone.upperBoundBpm > low && zone.upperBoundBpm < high {
+            let position = (zone.upperBoundBpm - low) / (high - low)
+            stops.append(.init(color: color(zone.upperBoundBpm), location: position))
+        }
+        stops.append(.init(color: color(high), location: 1))
+        return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
+    }
+
     private var preview_chart: some View {
         let baseline = preview_baseline
         let chartSegments = segments
@@ -1506,20 +1534,19 @@ private struct WorkoutPreviewChart: View {
                             PointMark(x: .value("Position", x), y: .value("Valeur", point.value))
                                 .foregroundStyle(metric.tint)
                         } else {
-                            AreaMark(
-                                x: .value("Position", x),
-                                yStart: .value("Valeur", baseline),
-                                yEnd: .value("Valeur", point.value),
-                                series: .value("Zone", segment.id)
-                            )
-                            .foregroundStyle(LinearGradient(
-                                colors: [metric.tint.opacity(0.22), metric.tint.opacity(0.025)],
-                                startPoint: metric == .pace ? .bottom : .top,
-                                endPoint: metric == .pace ? .top : .bottom
-                            ))
-                            LineMark(x: .value("Position", x), y: .value("Valeur", point.value))
-                                .foregroundStyle(by: .value("Segment", segment.id))
-                                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                            if metric != .heart {
+                                AreaMark(
+                                    x: .value("Position", x),
+                                    yStart: .value("Valeur", baseline),
+                                    yEnd: .value("Valeur", point.value),
+                                    series: .value("Zone", segment.id)
+                                )
+                                .foregroundStyle(metric.tint.opacity(0.08))
+                            }
+                            LineMark(x: .value("Position", x), y: .value("Valeur", point.value),
+                                     series: .value("Segment", segment.id))
+                                .foregroundStyle(metric == .heart ? AnyShapeStyle(heart_gradient) : AnyShapeStyle(metric.tint))
+                                .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round))
                         }
                     }
                 }
@@ -1554,12 +1581,12 @@ private struct WorkoutPreviewChart: View {
                 }
             }
         }
-        .selectable_metric_chart($selection) { x in
+        .paged_metric_chart($selection, isScrubbing: $isScrubbing) { x in
             guard let point = MetricChartSeries.display_point(x, segments: segments, axis: axis,
                 singletonTolerance: total * 0.02) else { return nil }
             return MetricChartSeries.x_value(point, axis: axis)
         }
-        .frame(height: 130)
+        .frame(height: chartHeight)
         .accessibilityIdentifier("preview-chart-\(metric.rawValue)")
     }
 }

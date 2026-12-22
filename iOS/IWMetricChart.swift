@@ -404,6 +404,42 @@ extension View {
 }
 
 extension View {
+    /// Un glissement immédiat reste disponible pour la pagination. Le maintien
+    /// sur le tracé permet ensuite de parcourir les mesures.
+    func paged_metric_chart(_ selection: Binding<Double?>, isScrubbing: Binding<Bool>,
+                            snap: @escaping (Double) -> Double?) -> some View {
+        chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let anchor = proxy.plotFrame {
+                    let plot = geometry[anchor]
+                    let select: (CGFloat) -> Void = { location in
+                        guard plot.width > 0,
+                              let raw = proxy.value(atX: min(max(0, location), plot.width), as: Double.self),
+                              let value = snap(raw), value != selection.wrappedValue else { return }
+                        selection.wrappedValue = value
+                        ChartSelectionFeedback.shared.changed()
+                    }
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x) })
+                        .simultaneousGesture(
+                            LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
+                                .sequenced(before: DragGesture(minimumDistance: 0))
+                                .onChanged { phase in
+                                    if case .second(true, let drag?) = phase {
+                                        isScrubbing.wrappedValue = true
+                                        select(drag.location.x)
+                                    }
+                                }
+                                .onEnded { _ in isScrubbing.wrappedValue = false }
+                        )
+                        .frame(width: plot.width, height: plot.height)
+                        .position(x: plot.midX, y: plot.midY)
+                }
+            }
+        }
+    }
+
     func selectable_metric_chart(_ selection: Binding<Double?>,
                                  snap: @escaping (Double) -> Double? = { $0 }) -> some View {
         chartOverlay { proxy in

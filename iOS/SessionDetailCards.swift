@@ -1547,226 +1547,191 @@ private extension Array where Element == Double {
 
 // MARK: - Hypnogramme
 
-/// Hypnogramme : RectangleMark sur les VRAIS intervalles de sommeil, 4 rangées
-/// (éveil, paradoxal, lent, profond), légende et sélection interactive.
-/// Les stades non classifiés (« au lit », « non spécifié ») restent visibles
-/// en gris sur la rangée éveil : aucun stade n'est inventé.
+/// Phases mesurées pendant la nuit, avec une échelle temporelle commune.
 struct HypnogramChart: View {
     let segments: [SleepRecoveryMath.SleepSegment]
     let episodeStart: Date
     let episodeEnd: Date
+    @State private var selectedDate: Date?
 
-    @State private var selectedMinute: Double?
+    private enum Stage: Int, CaseIterable {
+        case awake, rem, core, deep, other
 
-    /// Ordre des rangées (haut → bas).
-    private static let rowOrder = ["Éveillé", "Paradoxal", "Lent", "Profond", "Autre"]
+        init(_ name: String) {
+            switch name {
+            case "éveillé": self = .awake
+            case "paradoxal": self = .rem
+            case "essentiel": self = .core
+            case "profond": self = .deep
+            default: self = .other
+            }
+        }
 
-    private var rows: [String] {
-        segments.contains { row_for($0.stageName) == "Autre" } ? Self.rowOrder : Array(Self.rowOrder.prefix(4))
+        var label: String {
+            switch self {
+            case .awake: "Éveillé"
+            case .rem: "Paradoxal"
+            case .core: "Lent"
+            case .deep: "Profond"
+            case .other: "Autre"
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .awake: Color(red: 1, green: 0.58, blue: 0.19)
+            case .rem: Color(red: 0.30, green: 0.78, blue: 0.89)
+            case .core: Color(red: 0.20, green: 0.51, blue: 0.96)
+            case .deep: Color(red: 0.29, green: 0.25, blue: 0.76)
+            case .other: .gray
+            }
+        }
+    }
+
+    private var stages: [Stage] {
+        segments.contains { Stage($0.stageName) == .other }
+            ? Stage.allCases : [.awake, .rem, .core, .deep]
+    }
+
+    private var intervals: [SleepRecoveryMath.SleepSegment] {
+        segments.filter { $0.end > $0.start && $0.end > episodeStart && $0.start < episodeEnd }
+            .sorted { $0.start < $1.start }
+    }
+
+    private var duration: TimeInterval { max(1, episodeEnd.timeIntervalSince(episodeStart)) }
+
+    private var selected: SleepRecoveryMath.SleepSegment? {
+        guard let selectedDate else { return nil }
+        return intervals.first { $0.start <= selectedDate && selectedDate < $0.end }
+    }
+
+    private var ticks: [Date] {
+        let calendar = Calendar.current
+        let hours = duration / 3600
+        let step = max(1, Int(ceil(hours / 4)))
+        let hour = calendar.dateInterval(of: .hour, for: episodeStart)?.end ?? episodeStart
+        var result: [Date] = []
+        var date = hour
+        while date < episodeEnd && result.count < 8 {
+            result.append(date)
+            guard let next = calendar.date(byAdding: .hour, value: step, to: date), next > date else { break }
+            date = next
+        }
+        if result.isEmpty {
+            result = [episodeStart, episodeStart.addingTimeInterval(duration / 2), episodeEnd]
+        }
+        return result
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 8) {
-                GeometryReader { geo in
-                    ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                        Text(row)
-                            .font(.system(size: 10, weight: .medium))
+        VStack(alignment: .leading, spacing: 7) {
+            GeometryReader { geo in
+                let labelWidth: CGFloat = 58
+                let plotWidth = max(1, geo.size.width - labelWidth - 6)
+                let height = geo.size.height
+                let rowHeight = height / CGFloat(stages.count)
+                ZStack(alignment: .topLeading) {
+                    sleep_plot(width: plotWidth, height: height, rowHeight: rowHeight)
+                    if let selectedDate {
+                        let x = x_position(selectedDate, width: plotWidth)
+                        Rectangle().fill(IWTheme.textSecondary.opacity(0.65))
+                            .frame(width: 1, height: height)
+                            .position(x: x, y: height / 2)
+                            .allowsHitTesting(false)
+                    }
+                    ForEach(Array(stages.enumerated()), id: \.offset) { index, stage in
+                        Text(stage.label)
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(IWTheme.textSecondary)
-                            .frame(width: geo.size.width, height: geo.size.height / CGFloat(rows.count), alignment: .trailing)
-                            .position(x: geo.size.width / 2, y: (CGFloat(index) + 0.5) * geo.size.height / CGFloat(rows.count))
+                            .frame(width: labelWidth, height: rowHeight, alignment: .leading)
+                            .position(x: plotWidth + 6 + labelWidth / 2, y: (CGFloat(index) + 0.5) * rowHeight)
                     }
-                }
-                .frame(width: 55, height: 148)
-                chart
-            }
-            HStack(spacing: 8) {
-                Color.clear.frame(width: 55, height: 1)
-                GeometryReader { geo in
-                    ForEach(0..<4, id: \.self) { index in
-                        let fraction = Double(index) / 3
-                        let date = episodeStart.addingTimeInterval(episodeEnd.timeIntervalSince(episodeStart) * fraction)
-                        Text(Self.timeFormatter.string(from: date))
-                            .font(.system(size: 10).monospacedDigit())
-                            .foregroundStyle(IWTheme.textSecondary)
-                            .position(x: min(max(20, geo.size.width * fraction), max(20, geo.size.width - 20)), y: 7)
-                    }
-                }
-                .frame(height: 14)
-            }
-            selection_readout
-        }
-        .onChange(of: selectedMinute.flatMap { segment_at($0)?.start }) { _, _ in
-            ChartSelectionFeedback.shared.changed()
-        }
-    }
-
-    private var chart: some View {
-        GeometryReader { geometry in
-            let duration = max(1, episodeEnd.timeIntervalSince(episodeStart))
-            let width = geometry.size.width
-            let height = geometry.size.height
-            let laneHeight = height / CGFloat(rows.count)
-            let ordered = segments.filter { $0.end > $0.start }.sorted { $0.start < $1.start }
-            let x: (Date) -> CGFloat = { date in
-                width * min(1, max(0, date.timeIntervalSince(episodeStart) / duration))
-            }
-            let y: (String) -> CGFloat = { stage in
-                (CGFloat(rows.firstIndex(of: row_for(stage)) ?? 0) + 0.5) * laneHeight
-            }
-            ZStack(alignment: .topLeading) {
-                ForEach(0..<rows.count, id: \.self) { index in
-                    Rectangle().fill(IWTheme.separator.opacity(0.55))
-                        .frame(width: width, height: 0.5)
-                        .position(x: width / 2, y: CGFloat(index + 1) * laneHeight)
-                }
-                ForEach(0..<5, id: \.self) { index in
-                    Rectangle().fill(IWTheme.separator.opacity(0.5))
-                        .frame(width: 0.5, height: height)
-                        .position(x: width * CGFloat(index) / 4, y: height / 2)
-                }
-                ForEach(Array(ordered.enumerated()), id: \.offset) { index, segment in
-                    let left = x(segment.start)
-                    let right = x(segment.end)
-                    let center = y(segment.stageName)
-                    let tint = color(for: segment.stageName, row: row_for(segment.stageName))
-                    if index > 0 {
-                        let previous = ordered[index - 1]
-                        let oldY = y(previous.stageName)
-                        if abs(segment.start.timeIntervalSince(previous.end)) < 1 && oldY != center {
-                            Capsule().fill(tint.opacity(0.40))
-                                .frame(width: 3, height: abs(center - oldY))
-                                .position(x: left, y: (oldY + center) / 2)
-                        }
-                    }
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(tint.gradient)
-                        .frame(width: max(1, right - left), height: min(16, laneHeight * 0.55))
-                        .position(x: (left + right) / 2, y: center)
-                }
-                if let selectedMinute {
-                    Rectangle().fill(IWTheme.textSecondary.opacity(0.7))
-                        .frame(width: 1, height: height)
-                        .position(x: x(date(at_minute: selectedMinute)), y: height / 2)
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .frame(width: plotWidth, height: height)
+                        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
+                            guard plotWidth > 0 else { return }
+                            if abs(event.translation.height) > 8 && abs(event.translation.height) > abs(event.translation.width) { return }
+                            let previous = selected?.start
+                            let fraction = min(0.999999, max(0, event.location.x / plotWidth))
+                            selectedDate = episodeStart.addingTimeInterval(duration * fraction)
+                            if selected?.start != previous { ChartSelectionFeedback.shared.changed() }
+                        })
                 }
             }
-            .clipped()
-            .contentShape(Rectangle())
-            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { value in
-                guard width > 0 else { return }
-                selectedMinute = Double(min(width, max(0, value.location.x)) / width) * duration / 60
-            })
-        }
-        .frame(height: 148)
-    }
-
-    /// Rangée d'un stade canonique ; les stades génériques restent distincts de l'éveil.
-    private func row_for(_ stageName: String) -> String {
-        var result = "Autre"
-        if stageName == "éveillé" {
-            result = "Éveillé"
-        } else if stageName == "paradoxal" {
-            result = "Paradoxal"
-        } else if stageName == "essentiel" {
-            result = "Lent"
-        } else if stageName == "profond" {
-            result = "Profond"
-        }
-        return result
-    }
-
-    private func segments_in_row(_ row: String) -> [SleepRecoveryMath.SleepSegment] {
-        var result: [SleepRecoveryMath.SleepSegment] = []
-        for segment in segments {
-            if row_for(segment.stageName) == row {
-                result.append(segment)
+            .frame(height: 164)
+            GeometryReader { geo in
+                let width = max(1, geo.size.width - 64)
+                ForEach(ticks, id: \.self) { date in
+                    let x = x_position(date, width: width)
+                    Text(date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute()))
+                        .font(.system(size: 10).monospacedDigit())
+                        .foregroundStyle(IWTheme.textSecondary)
+                        .position(x: min(max(19, x), max(19, width - 19)), y: 7)
+                }
             }
-        }
-        return result
-    }
-
-    private func color(for stageName: String, row: String) -> Color {
-        var color = Color.gray.opacity(0.5)
-        if stageName == "éveillé" {
-            color = Color(red: 1, green: 0.46, blue: 0.38)
-        } else if stageName == "paradoxal" {
-            color = Color(red: 0, green: 0.72, blue: 0.84)
-        } else if stageName == "essentiel" {
-            color = Color(red: 0, green: 0.52, blue: 1)
-        } else if stageName == "profond" {
-            color = Color(red: 0.20, green: 0.20, blue: 0.66)
-        }
-        return color
-    }
-
-    private var legend: some View {
-        HStack(spacing: 10) {
-            legend_swatch(color: .orange, label: "Éveillé")
-            legend_swatch(color: .purple, label: "Paradoxal")
-            legend_swatch(color: .blue, label: "Lent")
-            legend_swatch(color: .indigo, label: "Profond")
-            legend_swatch(color: Color.gray.opacity(0.5), label: "Autre")
-        }
-    }
-
-    private func legend_swatch(color: Color, label: String) -> some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(color)
-                .frame(width: 12, height: 8)
-            Text(label)
-                .font(IWTheme.label())
+            .frame(height: 14)
+            if let selected, let selectedDate {
+                HStack {
+                    Circle().fill(Stage(selected.stageName).color).frame(width: 8, height: 8)
+                    Text(Stage(selected.stageName).label)
+                    Spacer()
+                    Text(selectedDate.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute()))
+                }
+                .font(.caption.monospacedDigit())
                 .foregroundStyle(IWTheme.textSecondary)
-        }
-    }
-
-    @ViewBuilder
-    private var selection_readout: some View {
-        if let selectedMinute, let segment = segment_at(selectedMinute) {
-            HStack(spacing: 8) {
-                Text(stage_display_name(segment.stageName))
-                    .foregroundStyle(IWTheme.textPrimary)
-                Text(Self.timeFormatter.string(from: date(at_minute: selectedMinute)))
-                Spacer()
-            }
-            .font(IWTheme.label())
-            .monospacedDigit()
-            .foregroundStyle(IWTheme.textSecondary)
-        }
-    }
-
-    private func segment_at(_ atMinute: Double) -> SleepRecoveryMath.SleepSegment? {
-        var result: SleepRecoveryMath.SleepSegment?
-        for segment in segments {
-            let start = minute(segment.start)
-            let end = minute(segment.end)
-            if atMinute >= start && atMinute <= end {
-                result = segment
             }
         }
-        return result
     }
 
-    private func stage_display_name(_ stageName: String) -> String {
-        var result = stageName
-        if stageName == "essentiel" {
-            result = "lent"
+    private func sleep_plot(width: CGFloat, height: CGFloat, rowHeight: CGFloat) -> some View {
+        Canvas { context, _ in
+            let rows = stages
+            func y(_ name: String) -> CGFloat {
+                let index = rows.firstIndex(of: Stage(name)) ?? 0
+                return (CGFloat(index) + 0.5) * rowHeight
+            }
+            for index in 0...rows.count {
+                var line = Path()
+                line.move(to: CGPoint(x: 0, y: CGFloat(index) * rowHeight))
+                line.addLine(to: CGPoint(x: width, y: CGFloat(index) * rowHeight))
+                context.stroke(line, with: .color(IWTheme.separator.opacity(0.65)), lineWidth: 0.5)
+            }
+            for tick in ticks {
+                let x = x_position(tick, width: width)
+                var line = Path()
+                line.move(to: CGPoint(x: x, y: 0))
+                line.addLine(to: CGPoint(x: x, y: height))
+                context.stroke(line, with: .color(IWTheme.separator), style: StrokeStyle(lineWidth: 0.6, dash: [3, 3]))
+            }
+            let ordered = intervals
+            for index in ordered.indices {
+                let segment = ordered[index]
+                let stage = Stage(segment.stageName)
+                let left = x_position(segment.start, width: width)
+                let right = x_position(segment.end, width: width)
+                let center = y(segment.stageName)
+                if index > 0 {
+                    let previous = ordered[index - 1]
+                    let oldY = y(previous.stageName)
+                    if abs(segment.start.timeIntervalSince(previous.end)) < 0.5 && oldY != center {
+                        let bridge = CGRect(x: left - 2, y: min(oldY, center), width: 4, height: abs(center - oldY))
+                        let path = Path(roundedRect: bridge, cornerRadius: 2)
+                        context.fill(path, with: .linearGradient(
+                            Gradient(colors: [Stage(previous.stageName).color.opacity(0.5), stage.color.opacity(0.5)]),
+                            startPoint: CGPoint(x: left, y: oldY), endPoint: CGPoint(x: left, y: center)))
+                    }
+                }
+                let rect = CGRect(x: left, y: center - 7, width: max(1, right - left), height: 14)
+                context.fill(Path(roundedRect: rect, cornerRadius: 4), with: .color(stage.color))
+            }
         }
-        return result
+        .frame(width: width, height: height)
+        .clipped()
+        .accessibilityLabel("Phases du sommeil")
     }
 
-    private func minute(_ date: Date) -> Double {
-        date.timeIntervalSince(episodeStart) / 60.0
+    private func x_position(_ date: Date, width: CGFloat) -> CGFloat {
+        width * min(1, max(0, date.timeIntervalSince(episodeStart) / duration))
     }
-
-    private func date(at_minute minute: Double) -> Date {
-        episodeStart.addingTimeInterval(minute * 60.0)
-    }
-
-    private static let timeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }()
 }

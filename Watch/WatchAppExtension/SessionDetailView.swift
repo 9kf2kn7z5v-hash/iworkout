@@ -11,7 +11,7 @@ import iWorkoutShared
 struct SessionDetailView: View {
     @Environment(SessionDetailProvider.self) private var detail
     let entry: HistoryEntry
-    @FocusState private var scrollFocused: Bool
+    @State private var displayedFacts: SessionDetailFacts?
 
     /// Colonnes fixes de la grille 2 colonnes (largeurs égales, pas d'écrasement).
     private let gridColumns = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
@@ -19,58 +19,74 @@ struct SessionDetailView: View {
     /// Couleurs des zones cardiaques (index de zone → couleur).
     private static let zoneColors: [Color] = [.green, .mint, .yellow, .orange, .red]
 
-    var body: some View {
-        let facts = build_facts()
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                header_section(facts)
-                if facts.isInterrupted {
-                    Label("Séance interrompue", systemImage: "exclamationmark.triangle")
-                        .font(.caption2)
-                        .foregroundStyle(.yellow)
-                }
-                summary_section(facts)
-                pace_section(facts)
-                cardio_section(facts)
-                performance_section(facts)
-                biomechanics_section(facts)
-                elevation_section(facts)
-                weather_section(facts)
-
-            }
-            .padding(8)
-        }
-        .focusable()
-        .focused($scrollFocused)
-        .defaultFocus($scrollFocused, true)
-        .simultaneousGesture(TapGesture().onEnded { scrollFocused = true })
-        .onAppear { scrollFocused = true }
-        .navigationTitle("Détail")
-        .task(id: entry.id) {
-            await detail.load_detail(for: entry)
-        }
+    private struct DetailRevision: Equatable {
+        let entryID: String
+        let loadedID: String?
+        let analysisDate: Date?
+        let enrichmentDate: Date?
+        let weatherDate: Date?
+        let vo2max: VO2maxInfo?
     }
 
-    /// Faits normalisés depuis l'état chargé (progressif : base immédiate).
-    private func build_facts() -> SessionDetailFacts {
-        switch entry {
-        case .session(let session):
-            return SessionDetailPresenter.facts(
-                session: session,
-                analysis: detail.analysis,
-                weather: detail.weather,
-                weatherOrigin: detail.weatherOrigin,
-                vo2maxFallback: detail.vo2max
-            )
-        case .healthWorkout(let workout):
-            return SessionDetailPresenter.facts(
-                workout: workout,
-                enrichment: detail.enrichment,
-                zones: detail.zones,
-                weather: detail.weather,
-                weatherOrigin: detail.weatherOrigin
-            )
+    private var revision: DetailRevision {
+        let matches = detail.currentEntryID == entry.id
+        return DetailRevision(entryID: entry.id, loadedID: detail.currentEntryID,
+            analysisDate: matches ? detail.analysis?.computedAt : nil,
+            enrichmentDate: matches ? detail.enrichment?.enrichedAt : nil,
+            weatherDate: matches ? detail.weather?.fetchedAt : nil,
+            vo2max: matches ? detail.vo2max : nil)
+    }
+
+    var body: some View {
+        ScrollView {
+            if let facts = displayedFacts {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    track_section(facts)
+                    header_section(facts)
+                    summary_section(facts)
+                    vo2max_section(facts)
+                    if facts.isInterrupted {
+                        Label("Séance interrompue", systemImage: "exclamationmark.triangle")
+                            .font(.caption2).foregroundStyle(.yellow)
+                    }
+                    pace_section(facts)
+                    cardio_section(facts)
+                    performance_section(facts)
+                    biomechanics_section(facts)
+                    elevation_section(facts)
+                    weather_section(facts)
+                }
+                .padding(8)
+            } else {
+                ProgressView("Chargement…")
+            }
         }
+        .navigationTitle("Détail")
+        .task(id: entry.id) { await detail.load_detail(for: entry) }
+        .task(id: revision) { await refresh_facts() }
+    }
+
+    /// Les calculs de tracé et de splits restent hors du fil d'affichage.
+    private func refresh_facts() async {
+        let matches = detail.currentEntryID == entry.id
+        let analysis = matches ? detail.analysis : nil
+        let enrichment = matches ? detail.enrichment : nil
+        let weather = matches ? detail.weather : nil
+        let origin = matches ? detail.weatherOrigin : nil
+        let vo2max = matches ? detail.vo2max : nil
+        let zones = detail.zones
+        let currentEntry = entry
+        let facts = await Task.detached(priority: .userInitiated) {
+            switch currentEntry {
+            case .session(let session):
+                return SessionDetailPresenter.facts(session: session, analysis: analysis,
+                    weather: weather, weatherOrigin: origin, vo2maxFallback: vo2max)
+            case .healthWorkout(let workout):
+                return SessionDetailPresenter.facts(workout: workout, enrichment: enrichment,
+                    zones: zones, weather: weather, weatherOrigin: origin)
+            }
+        }.value
+        if !Task.isCancelled { displayedFacts = facts }
     }
 
     // MARK: - En-tête (date, source, distance en grand)
@@ -147,15 +163,7 @@ struct SessionDetailView: View {
                 DetailStatTile(label: "Calories", value: kcal_string(facts.activeEnergyKcal))
                 DetailStatTile(label: "Distance", value: dash_distance(facts.distanceMeters))
             }
-            if facts.trackPoints.count >= 2 {
-                TrackMapView(points: facts.trackPoints, region: track_region(facts))
-                    .frame(height: 110)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-            }
 
-            if facts.gpsMeanAccuracyMeters != nil || facts.gpsWorstAccuracyMeters != nil {
-                DetailValueRow(label: "Précision GPS", value: gps_accuracy_string(facts))
-            }
         }
     }
 
@@ -220,34 +228,34 @@ struct SessionDetailView: View {
         }
     }
 
-    /// Temps par zone, une ligne par zone avec pastille colorée.
+    /// Histogramme horizontal des durées réellement classées.
     private func zone_bars(_ facts: SessionDetailFacts) -> some View {
-        VStack(spacing: 3) {
+        let total = facts.zoneSeconds.values.reduce(0, +)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Zones cardiaques").font(.caption.bold())
             ForEach(facts.heartRateZones.zones, id: \.index) { zone in
-                zone_row(zone, facts: facts)
+                let seconds = max(0, facts.zoneSeconds[zone.index] ?? 0)
+                let fraction = total > 0 ? min(1, seconds / total) : 0
+                let color = Self.zoneColors[min(4, max(0, zone.index - 1))]
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text("Z\(zone.index) · \(zone.name)").lineLimit(1).minimumScaleFactor(0.8)
+                        Spacer(minLength: 2)
+                        Text("\(Int((fraction * 100).rounded())) %").monospacedDigit()
+                    }
+                    .font(.system(size: 10))
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(color.opacity(0.18))
+                            Capsule().fill(color).frame(width: geo.size.width * fraction)
+                        }
+                    }
+                    .frame(height: 7)
+                    Text(Formatters.duration_string(seconds: seconds))
+                        .font(.system(size: 9, design: .rounded)).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
             }
-        }
-    }
-
-    private func zone_row(_ zone: HeartRateZone, facts: SessionDetailFacts) -> some View {
-        let seconds = facts.zoneSeconds[zone.index] ?? 0
-        var color = Color.gray
-        if zone.index >= 1 && zone.index <= Self.zoneColors.count {
-            color = Self.zoneColors[zone.index - 1]
-        }
-        return HStack(spacing: 5) {
-            Circle()
-                .fill(color)
-                .frame(width: 6, height: 6)
-            Text(zone.name)
-                .font(.system(size: 10))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-            Spacer(minLength: 4)
-            Text(Formatters.duration_string(seconds: seconds))
-                .font(.system(size: 10, design: .rounded))
-                .monospacedDigit()
-                .lineLimit(1)
         }
     }
 
@@ -274,7 +282,6 @@ struct SessionDetailView: View {
     private func performance_section(_ facts: SessionDetailFacts) -> some View {
         DetailSectionCard(title: "Performance", systemImage: "timer") {
             splits_block(facts)
-            vo2max_block(facts)
             DetailProvenanceCaption(text: "Splits calculés (interpolation exacte des franchissements) ; VO2max = mesure Santé uniquement.")
         }
     }
@@ -324,6 +331,12 @@ struct SessionDetailView: View {
                 .font(.system(size: 11, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    private func vo2max_section(_ facts: SessionDetailFacts) -> some View {
+        DetailSectionCard(title: "VO₂ max", systemImage: "lungs.fill") {
+            vo2max_block(facts)
         }
     }
 

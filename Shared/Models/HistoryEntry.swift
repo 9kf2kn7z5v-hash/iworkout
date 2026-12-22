@@ -1,7 +1,7 @@
 import Foundation
 
 /// Entrée de l'historique : séance iWorkout ou activité importée de l'app Santé.
-public enum HistoryEntry: Identifiable, Hashable {
+public enum HistoryEntry: Identifiable, Hashable, Sendable {
     case session(RunningSession)
     case healthWorkout(HealthWorkout)
 

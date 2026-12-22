@@ -56,13 +56,20 @@ public enum HealthKitAuthorization {
         HKHealthStore.isHealthDataAvailable()
     }
 
-    /// Autorisation minimale pour l'historique de la montre : lecture des activités
-    /// (HKWorkout) seulement — sans solliciter l'ensemble des types de mesure.
+    /// Lecture des activités et des mesures nécessaires à leur détail sur la montre.
     public static func request_workout_read_access() async throws {
         if is_available() {
             let store = HKHealthStore()
             var readTypes: Set<HKObjectType> = []
             readTypes.insert(HKQuantityType.workoutType())
+            readTypes.insert(HKSeriesType.workoutRoute())
+            let identifiers: [HKQuantityTypeIdentifier] = [
+                .heartRate, .vo2Max, .runningPower, .runningStrideLength,
+                .runningGroundContactTime, .runningVerticalOscillation, .stepCount
+            ]
+            for identifier in identifiers {
+                if let type = HKQuantityType.quantityType(forIdentifier: identifier) { readTypes.insert(type) }
+            }
             let granted = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, Error>) in
                 store.requestAuthorization(toShare: [], read: readTypes) { success, error in
                     if let error {

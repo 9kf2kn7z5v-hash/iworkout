@@ -35,12 +35,7 @@ public struct HealthWorkoutEnricher: Sendable {
             }
             metrics = running
         }
-        let vo2maxSamples = await fetch_vo2max_samples(reference: endDate)
-        let selected = VO2maxSelector.select(samples: vo2maxSamples, reference: endDate)
-        var vo2max: VO2maxInfo?
-        if let selected {
-            vo2max = VO2maxInfo(valueMlPerKgMin: selected.valueMlPerKgMin, sampleDate: selected.date, source: "healthkit")
-        }
+        let vo2max = await fetch_vo2max(reference: endDate)
         var meanAccuracy: Double?
         var worstAccuracy: Double?
         if routePoints.count >= 2 {
@@ -97,10 +92,19 @@ public struct HealthWorkoutEnricher: Sendable {
         return result.sorted { $0.timestamp < $1.timestamp }
     }
 
+    /// Dernière mesure réelle disponible à la date de la séance, avec son horodatage.
     public func fetch_vo2max(reference: Date) async -> VO2maxInfo? {
-        let samples = await fetch_vo2max_samples(reference: reference)
-        guard let selected = VO2maxSelector.select(samples: samples, reference: reference) else { return nil }
-        return VO2maxInfo(valueMlPerKgMin: selected.valueMlPerKgMin, sampleDate: selected.date, source: "healthkit")
+        guard let type = HKQuantityType.quantityType(forIdentifier: .vo2Max) else { return nil }
+        let cutoff = reference.addingTimeInterval(Self.vo2maxWindowSeconds)
+        let predicate = HKQuery.predicateForSamples(withStart: nil, end: cutoff, options: .strictStartDate)
+        let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
+            predicates: [HKSamplePredicate.quantitySample(type: type, predicate: predicate)],
+            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 1
+        )
+        guard let samples = try? await descriptor.result(for: healthStore), let sample = samples.first,
+              let value = HealthKitSafeUnits.double_value(sample.quantity, in: HKUnit(from: "mL/(kg*min)")),
+              value > 0 else { return nil }
+        return VO2maxInfo(valueMlPerKgMin: value, sampleDate: sample.startDate, source: "healthkit")
     }
 
     /// L'HKWorkout correspondant à l'UUID donné (nil si absent ou illisible).
@@ -178,33 +182,4 @@ public struct HealthWorkoutEnricher: Sendable {
         return TrackSeries.normalized_points(points)
     }
 
-    /// Échantillons de VO2max enregistrés dans Santé autour de la fin de l'effort.
-    private func fetch_vo2max_samples(reference: Date) async -> [VO2maxSelector.Sample] {
-        var result: [VO2maxSelector.Sample] = []
-        if let vo2maxType = HKQuantityType.quantityType(forIdentifier: .vo2Max) {
-            let start = reference.addingTimeInterval(-Self.vo2maxWindowSeconds)
-            let end = reference.addingTimeInterval(Self.vo2maxWindowSeconds)
-            let timePredicate = NSPredicate(
-                format: "startDate >= %@ AND startDate <= %@",
-                argumentArray: [start, end]
-            )
-            let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
-                predicates: [HKSamplePredicate.quantitySample(type: vo2maxType, predicate: timePredicate)],
-                sortDescriptors: [SortDescriptor(\.startDate)],
-                limit: nil
-            )
-            do {
-                let samples = try await descriptor.result(for: healthStore)
-                let unit = HKUnit(from: "mL/(kg*min)")
-                for sample in samples {
-                    if let value = HealthKitSafeUnits.double_value(sample.quantity, in: unit) {
-                        result.append(VO2maxSelector.Sample(date: sample.startDate, valueMlPerKgMin: value))
-                    }
-                }
-            } catch {
-                // Aucun VO2max enregistré : la liste reste vide.
-            }
-        }
-        return result
-    }
 }

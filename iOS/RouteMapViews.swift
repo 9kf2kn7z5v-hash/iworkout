@@ -424,10 +424,10 @@ struct RoutePreview: View {
     @State private var showFullMap = false
 
     /// Hauteur imposée par le mandat (200–220 pt) et la charte (210 pt).
-    private let mapHeight: CGFloat = 210
+    private let mapHeight: CGFloat = 247
 
     var body: some View {
-        VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
+        VStack(alignment: .leading, spacing: 8) {
             track_area
             Picker("Coloration du parcours", selection: $colorMode) {
                 ForEach(TrackColorMode.allCases) { mode in
@@ -436,7 +436,7 @@ struct RoutePreview: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("route-mini-picker")
-            legend
+            if colorMode != .none { legend }
         }
     }
 
