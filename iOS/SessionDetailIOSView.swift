@@ -73,6 +73,9 @@ struct SessionDetailIOSView: View {
 
     @State private var analysis: SessionAnalysis?
     @State private var chartData: SessionChartData?
+    @State private var previewSeries: [WorkoutPreviewMetric: [MetricChartSegment]] = [:]
+    @State private var requestedWeather = false
+    @State private var cachedSpeedStats: ChartSeriesStats?
     @State private var exportURL: URL?
     @State private var showShareSheet = false
     @State private var trackColorMode: TrackColorMode = .none
@@ -93,7 +96,7 @@ struct SessionDetailIOSView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let analysis {
                     HealthStyleSessionOverview(
-                        session: session, analysis: analysis, data: chart_data,
+                        session: session, analysis: analysis, data: chart_data, previewSeries: previewSeries, speedStats: cachedSpeedStats,
                         unitSystem: model.settings.unitSystem, trackColorMode: $trackColorMode
                     ) { filter, anchor in
                         detailRoute = SessionMetricRoute(filter: filter, anchor: anchor)
@@ -120,13 +123,16 @@ struct SessionDetailIOSView: View {
             .toolbar { toolbar_content }
             .toolbar(.hidden, for: .tabBar)
             .task {
-                load_analysis()
-                if readOnly && !LaunchArguments.is_demo_mode {
-                    refresh_recovery_task()
+                if analysis == nil {
+                    load_analysis()
+                    if readOnly && !LaunchArguments.is_demo_mode { refresh_recovery_task() }
                 }
             }
             .task {
-                await load_archived_weather_task()
+                if !requestedWeather {
+                    requestedWeather = true
+                    await load_archived_weather_task()
+                }
             }
             .sheet(isPresented: $showShareSheet) {
                 share_sheet
@@ -223,6 +229,9 @@ struct SessionDetailIOSView: View {
         analysis = computed
         let data = SessionChartData.build(session: session, analysis: computed)
         chartData = data
+        previewSeries = WorkoutPreviewMetric.prepare(session: session, data: data)
+        cachedSpeedStats = PaceSpeedSeries.resolve(session: session, metric: .speed,
+            kmLookup: KMLookup(series: data.distanceSeries), sessionStart: session.startDate).stats
         if !data.hasDistanceSamples {
             chartAxis = .time
         }
@@ -232,7 +241,11 @@ struct SessionDetailIOSView: View {
     private func recalculate_analysis_task() {
         let recomputed = model.recalculate_analysis(for: session)
         analysis = recomputed
-        chartData = SessionChartData.build(session: session, analysis: recomputed)
+        let data = SessionChartData.build(session: session, analysis: recomputed)
+        chartData = data
+        previewSeries = WorkoutPreviewMetric.prepare(session: session, data: data)
+        cachedSpeedStats = PaceSpeedSeries.resolve(session: session, metric: .speed,
+            kmLookup: KMLookup(series: data.distanceSeries), sessionStart: session.startDate).stats
     }
 
     private func refresh_recovery_task() {
@@ -595,6 +608,8 @@ private struct HealthStyleSessionOverview: View {
     let session: RunningSession
     let analysis: SessionAnalysis
     let data: SessionChartData
+    let previewSeries: [WorkoutPreviewMetric: [MetricChartSegment]]
+    let speedStats: ChartSeriesStats?
     let unitSystem: UnitSystem
     @Binding var trackColorMode: TrackColorMode
     let open: (DetailFilter, String?) -> Void
@@ -642,10 +657,41 @@ private struct HealthStyleSessionOverview: View {
     }
 
 
-    private var speedStats: ChartSeriesStats? {
-        PaceSpeedSeries.resolve(session: session, metric: .speed,
-                                kmLookup: KMLookup(series: data.distanceSeries),
-                                sessionStart: session.startDate).stats
+    private var workout_header: some View {
+        let type = session.activityTypeName.lowercased()
+        let symbol = type.contains("vélo") || type.contains("cycl") ? "bicycle" :
+            type.contains("marche") ? "figure.walk" : "figure.run"
+        let effortZone = session.avgHeartRate.flatMap { bpm in
+            session.heartRateZones.zones.first { bpm <= $0.upperBoundBpm }
+        }
+        let name = session.name.flatMap { $0.hasPrefix("Importée depuis") ? nil : $0 }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(LinearGradient(colors: [IWTheme.accent, IWTheme.metricCadence],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: RoundedRectangle(cornerRadius: 15))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(session.activityTypeName).font(.title2.bold()).foregroundStyle(IWTheme.textPrimary)
+                    Text(name ?? session.locationTypeName).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                }
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(Formatters.distance_string(meters: session.distanceMeters))
+                    .font(.largeTitle.bold().monospacedDigit()).foregroundStyle(IWTheme.metricDistance)
+                Spacer()
+                if let effortZone {
+                    Label("Z\(effortZone.index) · \(effortZone.name)", systemImage: "heart.fill")
+                        .font(.caption.weight(.semibold)).foregroundStyle(IWTheme.metricHeartRate)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(IWTheme.metricHeartRate.opacity(0.1), in: Capsule())
+                        .accessibilityLabel("Zone de fréquence cardiaque moyenne : \(effortZone.name)")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var zoneColors: [Color] { IWTheme.zoneColors }
@@ -654,19 +700,12 @@ private struct HealthStyleSessionOverview: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(session.activityTypeName)
-                    .font(.title2.bold())
-                    .foregroundStyle(IWTheme.textPrimary)
-                Text(Formatters.distance_string(meters: session.distanceMeters))
-                    .font(.largeTitle.bold().monospacedDigit())
-                    .foregroundStyle(IWTheme.metricDistance)
-            }
+        LazyVStack(alignment: .leading, spacing: 14) {
+            workout_header
             if session.gpsPoints.count >= 2 {
                 RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode)
             }
-            WorkoutPreviewCarousel(session: session, analysis: analysis, data: data, unitSystem: unitSystem) { filter, anchor in
+            WorkoutPreviewCarousel(session: session, analysis: analysis, data: data, series: previewSeries, unitSystem: unitSystem) { filter, anchor in
                 open(filter, anchor)
             }
             group("Temps", icon: "clock", color: IWTheme.accent, filter: .summary, anchor: "card-temps", rows: [
@@ -1225,6 +1264,32 @@ private struct WorkoutTimeDetail: View {
 private enum WorkoutPreviewMetric: String, CaseIterable {
     case heart, power, pace, elevation
 
+    static func prepare(session: RunningSession, data: SessionChartData) -> [Self: [MetricChartSegment]] {
+        let axis: MetricChartAxis = data.hasDistanceSamples ? .distance : .time
+        let pauses = session.pauses.compactMap { pause -> ClosedRange<Double>? in
+            let start = max(0, pause.start.timeIntervalSince(session.startDate))
+            let end = min(session.totalDuration, pause.end.timeIntervalSince(session.startDate))
+            return end > start ? start...end : nil
+        }
+        let lookup = KMLookup(series: data.distanceSeries)
+        var result: [Self: [MetricChartSegment]] = [:]
+        for metric in allCases {
+            let series: [ChartSeriesPoint]
+            switch metric {
+            case .heart: series = data.heartRatePoints
+            case .power: series = data.powerPoints
+            case .pace: series = data.pacePoints
+            case .elevation:
+                series = data.elevationPoints.map {
+                    ChartSeriesPoint(id: $0.id, timestamp: $0.timestamp, km: lookup.km(at: $0.timestamp), value: $0.value)
+                }
+            }
+            let points = MetricChartSeries.prepare(series, sessionStart: session.startDate)
+            result[metric] = MetricChartSeries.segments(points, axis: axis, pauses: pauses)
+        }
+        return result
+    }
+
     var title: String {
         switch self {
         case .heart: return "Rythme cardiaque"
@@ -1258,6 +1323,7 @@ private struct WorkoutPreviewCarousel: View {
     let session: RunningSession
     let analysis: SessionAnalysis
     let data: SessionChartData
+    let series: [WorkoutPreviewMetric: [MetricChartSegment]]
     let unitSystem: UnitSystem
     let open: (DetailFilter, String?) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1267,7 +1333,7 @@ private struct WorkoutPreviewCarousel: View {
         VStack(spacing: 4) {
             TabView(selection: $page) {
                 ForEach(WorkoutPreviewMetric.allCases, id: \.self) { metric in
-                    WorkoutPreviewChart(session: session, analysis: analysis, data: data, unitSystem: unitSystem, metric: metric) {
+                    WorkoutPreviewChart(session: session, analysis: analysis, data: data, segments: series[metric] ?? [], unitSystem: unitSystem, metric: metric) {
                         let destination = metric.destination
                         open(destination.0, destination.1)
                     }
@@ -1305,6 +1371,7 @@ private struct WorkoutPreviewChart: View {
     let session: RunningSession
     let analysis: SessionAnalysis
     let data: SessionChartData
+    let segments: [MetricChartSegment]
     let unitSystem: UnitSystem
     let metric: WorkoutPreviewMetric
     let open: () -> Void
@@ -1312,29 +1379,6 @@ private struct WorkoutPreviewChart: View {
 
     private var axis: MetricChartAxis { data.hasDistanceSamples ? .distance : .time }
     private var total: Double { axis == .distance ? data.totalDistanceKm : data.totalElapsedSeconds }
-    private var points: [MetricChartPoint] {
-        let series: [ChartSeriesPoint]
-        switch metric {
-        case .heart: series = data.heartRatePoints
-        case .power: series = data.powerPoints
-        case .pace: series = data.pacePoints
-        case .elevation:
-            let lookup = KMLookup(series: data.distanceSeries)
-            series = data.elevationPoints.map {
-                ChartSeriesPoint(id: $0.id, timestamp: $0.timestamp, km: lookup.km(at: $0.timestamp), value: $0.value)
-            }
-        }
-        return MetricChartSeries.prepare(series, sessionStart: session.startDate)
-    }
-
-    private var segments: [MetricChartSegment] {
-        let pauses = session.pauses.compactMap { pause -> ClosedRange<Double>? in
-            let start = max(0, pause.start.timeIntervalSince(session.startDate))
-            let end = min(session.totalDuration, pause.end.timeIntervalSince(session.startDate))
-            return end > start ? start...end : nil
-        }
-        return MetricChartSeries.segments(points, axis: axis, pauses: pauses)
-    }
     private var selected: MetricChartPoint? {
         guard let selection else { return nil }
         return MetricChartSeries.display_point(selection, segments: segments, axis: axis, singletonTolerance: total * 0.02)
@@ -1378,9 +1422,16 @@ private struct WorkoutPreviewChart: View {
                 .foregroundStyle(metric.tint)
             }
             .buttonStyle(.plain)
-            HStack {
-                summary_item(summary.0, summary.1)
-                summary_item(summary.2, summary.3)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(summary.1).font(.title2.bold().monospacedDigit()).foregroundStyle(metric.tint)
+                    Text(summary.0).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(summary.3).font(.headline.monospacedDigit()).foregroundStyle(IWTheme.textPrimary)
+                    Text(summary.2).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                }
             }
             if segments.isEmpty {
                 Text("Données indisponibles").font(.caption).foregroundStyle(IWTheme.textSecondary)
@@ -1401,7 +1452,7 @@ private struct WorkoutPreviewChart: View {
     }
 
     private var preview_baseline: Double {
-        let values = points.map(\.value).filter(\.isFinite)
+        let values = segments.flatMap(\.points).map(\.value).filter(\.isFinite)
         return metric == .pace ? (values.max() ?? 0) : (values.min() ?? 0)
     }
 
@@ -1452,13 +1503,23 @@ private struct WorkoutPreviewChart: View {
                 }
             }
         }
-        .chartYAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.6)).foregroundStyle(IWTheme.separator)
+                AxisValueLabel {
+                    if let raw = value.as(Double.self) {
+                        Text(format(raw)).font(.system(size: 10, weight: .medium).monospacedDigit())
+                            .foregroundStyle(IWTheme.textSecondary)
+                    }
+                }
+            }
+        }
         .chartGesture { proxy in
             SpatialTapGesture().onEnded { event in
                 selection = proxy.value(atX: event.location.x, as: Double.self)
             }
         }
-        .frame(height: 135)
+        .frame(height: 145)
     }
 }
 
