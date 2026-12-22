@@ -41,6 +41,12 @@ public final class RecoveryService {
         }
     }
 
+    /// Consultation Santé sans écrire de sidecar.
+    public func preview_report(for session: RunningSession) async -> RecoveryReport? {
+        guard HealthKitAuthorization.is_available() else { return nil }
+        return await compute_report(sessionStart: session.startDate, sessionEnd: session.endDate)
+    }
+
     /// Construit le rapport complet : nuit suivante (+ nuit précédente, IW-UI-01-C02)
     /// avec hypnogramme et séries nocturnes, plus baselines 7 / 28 jours.
     /// Les deux nuits sont indépendantes : la précédente est disponible immédiatement.

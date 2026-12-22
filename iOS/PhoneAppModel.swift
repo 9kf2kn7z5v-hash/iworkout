@@ -567,6 +567,21 @@ public final class PhoneAppModel: Observable {
     /// Un sidecar dont l'empreinte ne correspond plus à la séance (re-seed démo,
     /// enrichissement d'une séance importée) est recalculé : les séries du sidecar
     /// doivent rester alignées sur les horodatages de la séance courante.
+    /// Analyse temporaire des activités Santé non importées, sans sidecar.
+    public func preview_analysis(for session: RunningSession) -> SessionAnalysis {
+        let parameters = SessionAnalysisCalculator.Parameters(
+            restingHeartRateBpm: Double(settings.restingHeartRateBpm),
+            maxHeartRateBpm: Double(settings.maxHeartRateBpm),
+            trimpGender: settings.trimpGender
+        )
+        return SessionAnalysisCalculator.compute(session: session, parameters: parameters)
+    }
+
+    public func preview_recovery(for session: RunningSession) async -> RecoveryReport? {
+        await recoveryService.preview_report(for: session)
+    }
+
+    /// Un sidecar dont l'empreinte ne correspond plus à la séance courante est recalculé.
     public func analysis(for session: RunningSession) -> SessionAnalysis {
         var result = analysisService.load_analysis(for: session.id)
         if let candidate = result {
@@ -595,7 +610,7 @@ public final class PhoneAppModel: Observable {
     ///    (seuls les champs manquants sont remplis, jamais une valeur écrasée).
     /// Le résultat est persisté avec la séance et daté (aucune re-requête à
     /// chaque ouverture). Renvoie la séance mise à jour, ou nil si rien à faire.
-    public func load_archived_weather(for session: RunningSession) async -> RunningSession? {
+    public func load_archived_weather(for session: RunningSession, persist: Bool = true) async -> RunningSession? {
         var updated: RunningSession?
         let needsFullFetch = session.weather.isEmpty
         let needsFieldCompletion = weather_needs_completion(session)
@@ -619,6 +634,7 @@ public final class PhoneAppModel: Observable {
                     } else {
                         copy.weather = complete_weather_fields(copy.weather, with: observation)
                     }
+                    if !persist { return copy }
                     do {
                         try store.save(copy)
                         refresh_sessions()

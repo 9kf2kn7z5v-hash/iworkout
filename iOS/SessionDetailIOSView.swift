@@ -60,7 +60,10 @@ struct SessionDetailIOSView: View {
     /// persistée avec sa provenance) peut l'enrichir sans renaviguer.
     @State private var session: RunningSession
 
-    init(session: RunningSession) {
+    private let readOnly: Bool
+
+    init(session: RunningSession, readOnly: Bool = false) {
+        self.readOnly = readOnly
         _session = State(initialValue: session)
     }
 
@@ -140,6 +143,9 @@ struct SessionDetailIOSView: View {
             .toolbar(.hidden, for: .tabBar)
             .task {
                 load_analysis()
+                if readOnly && !LaunchArguments.is_demo_mode {
+                    refresh_recovery_task()
+                }
             }
             .task {
                 await load_archived_weather_task()
@@ -236,7 +242,7 @@ struct SessionDetailIOSView: View {
     // MARK: - Chargement
 
     private func load_analysis() {
-        let computed = model.analysis(for: session)
+        let computed = readOnly ? model.preview_analysis(for: session) : model.analysis(for: session)
         analysis = computed
         chartData = SessionChartData.build(session: session, analysis: computed)
     }
@@ -250,8 +256,16 @@ struct SessionDetailIOSView: View {
 
     private func refresh_recovery_task() {
         Task {
-            await model.refresh_recovery(for: session)
-            analysis = model.analysis(for: session)
+            if readOnly {
+                let report = await model.preview_recovery(for: session)
+                if var current = analysis {
+                    current.recovery = report
+                    analysis = current
+                }
+            } else {
+                await model.refresh_recovery(for: session)
+                analysis = model.analysis(for: session)
+            }
         }
     }
 
@@ -265,7 +279,7 @@ struct SessionDetailIOSView: View {
             // Mode vérification : pas de requête réseau (captures déterministes).
             updated = nil
         } else {
-            updated = await model.load_archived_weather(for: session)
+            updated = await model.load_archived_weather(for: session, persist: !readOnly)
         }
         if let updated {
             session = updated
@@ -316,12 +330,14 @@ struct SessionDetailIOSView: View {
                 Button("CSV") { export_session(.csv) }
                 Button("JSON") { export_session(.json) }
             }
-            Button {
-                recalculate_analysis_task()
-            } label: {
-                Image(systemName: "arrow.clockwise")
+            if !readOnly {
+                Button {
+                    recalculate_analysis_task()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .help("Recalculer l'analyse")
             }
-            .help("Recalculer l'analyse")
         }
     }
 

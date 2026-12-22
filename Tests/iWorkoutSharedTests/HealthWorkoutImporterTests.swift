@@ -165,6 +165,32 @@ struct HealthWorkoutImporterTests {
         }
     }
 
+    @Test("Les séries Santé alimentent les graphiques communs, les absences restent vides")
+    func chart_data_from_health_workout() {
+        let rich = make_rich_workout()
+        guard let session = HealthWorkoutImporter.session(from: rich, zones: .defaults) else {
+            Issue.record("Séance riche attendue")
+            return
+        }
+        let charts = SessionChartData.build(session: session, analysis: nil)
+        #expect(charts.heartRatePoints.count == rich.heartRateSamples.count)
+        #expect(charts.powerPoints.first?.value == 250)
+        #expect(charts.strideLengthPoints.count == 2)
+        #expect(charts.groundContactMsPoints.first?.value == 240)
+        #expect(charts.verticalOscillationCmPoints.first?.value == 8.5)
+        #expect(!charts.cadencePoints.isEmpty)
+        let sparse = make_workout()
+        if let sparseSession = HealthWorkoutImporter.session(from: sparse, zones: .defaults) {
+            let empty = SessionChartData.build(session: sparseSession, analysis: nil)
+            #expect(empty.powerPoints.isEmpty)
+            #expect(empty.strideLengthPoints.isEmpty)
+            #expect(empty.groundContactMsPoints.isEmpty)
+            #expect(empty.verticalOscillationCmPoints.isEmpty)
+        } else {
+            Issue.record("Séance partielle attendue")
+        }
+    }
+
     @Test("Idempotence : deux imports de la même activité → même identifiant, pas de doublon")
     func import_is_idempotent() {
         let workout = make_rich_workout()

@@ -3,11 +3,39 @@ import Charts
 import MapKit
 import iWorkoutShared
 
+/// Même présentation détaillée pour les activités Santé et les séances locales.
+/// La conversion reste en mémoire : consulter une activité ne l'importe pas.
+struct HealthWorkoutDetailIOSView: View {
+    @Environment(PhoneAppModel.self) private var model
+    let workout: HealthWorkout
+    @State private var session: RunningSession?
+    @State private var loaded = false
+
+    var body: some View {
+        Group {
+            if let session {
+                SessionDetailIOSView(session: session, readOnly: true)
+            } else if loaded {
+                LegacyHealthWorkoutDetailView(workout: workout)
+            } else {
+                ProgressView("Chargement de l’activité…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .screen_background()
+            }
+        }
+        .task {
+            let full = await model.load_full_workout(workout)
+            session = HealthWorkoutImporter.session(from: full, zones: model.settings.heartRateZones)
+            loaded = true
+        }
+    }
+}
+
 /// Détail d'une activité importée de l'app Santé : statistiques, parcours,
 /// météo historique et courbe cardio. Les données détaillées (courbe FC,
 /// tracé GPS, séries) ne sont lues qu'à l'ouverture de la fiche : la liste
 /// paginée ne porte que des résumés.
-struct HealthWorkoutDetailIOSView: View {
+private struct LegacyHealthWorkoutDetailView: View {
     @Environment(PhoneAppModel.self) private var model
     /// Activité (résumé de la liste) ; remplacée par le détail complet lu à l'ouverture.
     @State private var workout: HealthWorkout
