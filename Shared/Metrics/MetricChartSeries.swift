@@ -149,9 +149,19 @@ public enum MetricChartSeries {
         var best: MetricChartPoint?
         var distance = Double.infinity
         for segment in segments {
-            let xs = segment.points.compactMap { x_value($0, axis: axis) }
-            guard let lower = xs.min(), let upper = xs.max(), x >= lower, x <= upper else { continue }
-            for point in segment.points {
+            let points = segment.points
+            guard let first = points.first, let last = points.last,
+                  let lower = x_value(first, axis: axis), let upper = x_value(last, axis: axis),
+                  x >= lower, x <= upper else { continue }
+            var lo = 0
+            var hi = points.count - 1
+            while lo < hi {
+                let mid = lo + (hi - lo) / 2
+                if (x_value(points[mid], axis: axis) ?? .infinity) < x { lo = mid + 1 }
+                else { hi = mid }
+            }
+            for index in [max(0, lo - 1), lo] {
+                let point = points[index]
                 if let px = x_value(point, axis: axis), abs(px - x) < distance {
                     best = point
                     distance = abs(px - x)

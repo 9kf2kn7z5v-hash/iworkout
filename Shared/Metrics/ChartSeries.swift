@@ -278,23 +278,22 @@ public struct KMLookup: Sendable {
             } else if date == series[count - 1].timestamp {
                 meters = series[count - 1].value
             } else {
-                var i = 0
-                while i + 1 < count {
-                    let lower = series[i]
-                    let upper = series[i + 1]
-                    if date >= lower.timestamp && date <= upper.timestamp {
-                        let span = upper.timestamp.timeIntervalSince(lower.timestamp)
-                        if span > 0 && span <= 90 {
-                            let fraction = date.timeIntervalSince(lower.timestamp) / span
-                            meters = lower.value + (upper.value - lower.value) * fraction
-                        } else if date == lower.timestamp {
-                            meters = lower.value
-                        } else if date == upper.timestamp {
-                            meters = upper.value
-                        }
-                        break
-                    }
-                    i += 1
+                var low = 0
+                var high = count - 1
+                while high - low > 1 {
+                    let mid = low + (high - low) / 2
+                    if series[mid].timestamp <= date { low = mid } else { high = mid }
+                }
+                let lower = series[low]
+                let upper = series[high]
+                let span = upper.timestamp.timeIntervalSince(lower.timestamp)
+                if date == lower.timestamp {
+                    meters = lower.value
+                } else if date == upper.timestamp {
+                    meters = upper.value
+                } else if span > 0 && span <= 90 {
+                    let fraction = date.timeIntervalSince(lower.timestamp) / span
+                    meters = lower.value + (upper.value - lower.value) * fraction
                 }
             }
             if let meters {

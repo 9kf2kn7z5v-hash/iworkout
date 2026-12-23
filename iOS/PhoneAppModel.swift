@@ -583,6 +583,10 @@ public final class PhoneAppModel: Observable {
         return SessionAnalysisCalculator.compute(session: session, parameters: parameters)
     }
 
+    public func analysis_for_display(for session: RunningSession, readOnly: Bool) async -> SessionAnalysis {
+        await analysisService.analysis_for_display(for: session, readOnly: readOnly)
+    }
+
     public func preview_recovery(for session: RunningSession) async -> RecoveryReport? {
         await recoveryService.preview_report(for: session)
     }

@@ -447,7 +447,9 @@ struct RoutePreview: View {
     // La miniature utilise ainsi exactement la géométrie de la carte ouverte.
     private var track_area: some View {
         Group {
-            if let region = GPSMath.bounding_region(points: points) {
+            if compact {
+                CompactRouteImage(points: points, splits: splits, mode: colorMode)
+            } else if let region = GPSMath.bounding_region(points: points) {
                 Map(initialPosition: .region(region), interactionModes: []) {
                     MapPolyline(coordinates: points.map(\.coordinate))
                         .stroke(.white, lineWidth: 6)
@@ -515,6 +517,49 @@ struct RoutePreview: View {
             Text(label)
                 .font(IWTheme.label())
                 .foregroundStyle(IWTheme.textSecondary)
+        }
+    }
+}
+
+/// Une image en cache évite de maintenir une carte interactive dans la liste
+/// pendant le défilement. La carte complète reste accessible au toucher.
+private struct CompactRouteImage: View {
+    let points: [GPSSample]
+    let splits: [SessionSplit]
+    let mode: TrackColorMode
+    @State private var image: UIImage?
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            Group {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    Color(uiColor: .secondarySystemGroupedBackground)
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .clipped()
+            .task(id: "\(Int(size.width))-\(Int(size.height))-\(points.count)-\(mode.rawValue)") {
+                guard size.width > 0, size.height > 0,
+                      let region = GPSMath.bounding_region(points: points) else { return }
+                let coordinates = points.map(\.coordinate)
+                let track = RouteComposite.project_in_region(coordinates: coordinates, region: region, canvasSize: size)
+                let segments = RouteTrackStyle.colored_segments(points: points, splits: splits, mode: mode).map { segment in
+                    RouteComposite.RouteCompositeSegment(id: segment.id,
+                        points: RouteComposite.project_in_region(coordinates: segment.coordinates, region: region, canvasSize: size),
+                        color: segment.color)
+                }
+                let scale = UIScreen.main.scale
+                let base = mode == .none ? UIColor(red: 0.94, green: 0.35, blue: 0.22, alpha: 1) : RouteTrackStyle.base_color(mode: mode)
+                image = RouteComposite.render(background: nil, backgroundColor: .secondarySystemGroupedBackground,
+                    trackPoints: track, segments: segments, baseColor: base, size: size, scale: scale)
+                let background = await RouteSnapshot.shared.capture_image(region: region, pixelSize: size, scale: scale)
+                guard !Task.isCancelled, let background else { return }
+                image = RouteComposite.render(background: background, backgroundColor: .secondarySystemGroupedBackground,
+                    trackPoints: track, segments: segments, baseColor: base, size: size, scale: scale)
+            }
         }
     }
 }

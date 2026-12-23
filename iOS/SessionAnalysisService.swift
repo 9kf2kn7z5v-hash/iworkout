@@ -21,6 +21,33 @@ public final class SessionAnalysisService {
         settingsProvider = provider
     }
 
+    /// Charge et calcule l’analyse hors du thread d’interface.
+    public func analysis_for_display(for session: RunningSession, readOnly: Bool) async -> SessionAnalysis {
+        let settings = settingsProvider?() ?? AppSettings()
+        let parameters = SessionAnalysisCalculator.Parameters(
+            restingHeartRateBpm: Double(settings.restingHeartRateBpm),
+            maxHeartRateBpm: Double(settings.maxHeartRateBpm),
+            trimpGender: settings.trimpGender
+        )
+        let store = analysisStore
+        return await Task.detached(priority: .userInitiated) {
+            let previous = readOnly ? nil : store.load(sessionID: session.id)
+            if let previous, previous.version >= SessionAnalysis.currentVersion, previous.is_current(for: session) {
+                return previous
+            }
+            var result = SessionAnalysisCalculator.compute(session: session, parameters: parameters)
+            if !readOnly {
+                result.sourceFingerprint = SessionAnalysis.fingerprint(of: session)
+                if let recovery = previous?.recovery,
+                   [recovery.night, recovery.previousNightDetail?.report].compactMap({ $0 }).allSatisfy({ $0.trace.formulaVersion == SleepRecoveryMath.formulaVersion }) {
+                    result.recovery = recovery
+                }
+                try? store.save(result)
+            }
+            return result
+        }.value
+    }
+
     /// Calcule l'analyse complète d'une séance et persiste le sidecar.
     /// Un rapport de récupération déjà calculé est conservé à travers le recalcul.
     public func compute_and_save(for session: RunningSession) -> SessionAnalysis {

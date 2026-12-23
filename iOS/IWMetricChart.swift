@@ -4,7 +4,7 @@ import UIKit
 import iWorkoutShared
 
 /// Tracé de séance avec repères de distance, moyenne et relief mesuré.
-enum HealthFitPlotStyle {
+enum HealthFitPlotStyle: Sendable {
     case heart, pace, speed, power, elevation, cloud
 
     func ordinate(_ value: Double) -> Double {
@@ -20,6 +20,127 @@ enum HealthFitPlotStyle {
     }
 }
 
+private struct PlotVertex: Equatable, Sendable {
+    let x: Double
+    let y: Double
+}
+
+private struct PlotDrawing: Equatable, Sendable {
+    let lines: [[PlotVertex]]
+    let relief: [PlotVertex]
+    let averageY: Double?
+    let colorMinY: Double
+    let colorMaxY: Double
+    let lower: Double
+    let span: Double
+
+    init(segments: [MetricChartSegment], elevation: [MetricChartPoint], axis: MetricChartAxis,
+         total: Double, style: HealthFitPlotStyle, average: Double?) {
+        let all = segments.flatMap(\.points).map { style.ordinate($0.value) }.filter(\.isFinite)
+        let low = all.min() ?? 0
+        let high = all.max() ?? 1
+        let lower: Double
+        let upper: Double
+        switch style {
+        case .speed, .power:
+            lower = min(0, low); upper = max(1, high * 1.12)
+        case .pace:
+            lower = min(low * 2, low - 1); upper = max(high * 0.88, high + 1)
+        case .elevation:
+            lower = min(0, low * 1.1); upper = max(100, high * 1.12)
+        case .heart, .cloud:
+            let padding = max((high - low) * 0.07, max(abs(low) * 0.01, 0.1))
+            lower = low - padding; upper = high + padding
+        }
+        let span = max(0.0001, upper - lower)
+        self.lower = lower
+        self.span = span
+        let extent = max(0.01, total)
+        lines = segments.map { segment in
+            segment.points.compactMap { point in
+                guard let x = MetricChartSeries.x_value(point, axis: axis), x.isFinite, point.value.isFinite else { return nil }
+                return PlotVertex(x: min(1, max(0, x / extent)), y: (style.ordinate(point.value) - lower) / span)
+            }
+        }
+        let drawnValues = lines.flatMap { $0.map(\.y) }
+        colorMinY = drawnValues.min() ?? 0
+        colorMaxY = drawnValues.max() ?? 1
+        let altitudes = elevation.map(\.value).filter(\.isFinite)
+        let minAlt = altitudes.min() ?? 0
+        let altSpan = max(0.0001, (altitudes.max() ?? minAlt) - minAlt)
+        relief = elevation.compactMap { point in
+            guard let x = MetricChartSeries.x_value(point, axis: axis), x.isFinite, point.value.isFinite else { return nil }
+            return PlotVertex(x: min(1, max(0, x / extent)), y: 0.025 + 0.09 * (point.value - minAlt) / altSpan)
+        }
+        averageY = average.flatMap { $0.isFinite ? (style.ordinate($0) - lower) / span : nil }
+    }
+}
+
+/// Tracé immédiat. Les coordonnées sont préparées hors des gestes de lecture.
+private struct PlotCanvas: View, Equatable {
+    let drawing: PlotDrawing
+    let style: HealthFitPlotStyle
+    let tint: Color
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.drawing == rhs.drawing && lhs.style == rhs.style && lhs.tint == rhs.tint
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            func point(_ vertex: PlotVertex) -> CGPoint {
+                CGPoint(x: vertex.x * size.width, y: (1 - vertex.y) * size.height)
+            }
+            func path(_ vertices: [PlotVertex]) -> Path {
+                var result = Path()
+                guard let first = vertices.first else { return result }
+                result.move(to: point(first))
+                for vertex in vertices.dropFirst() { result.addLine(to: point(vertex)) }
+                return result
+            }
+            if style != .elevation, let first = drawing.relief.first, let last = drawing.relief.last {
+                var area = path(drawing.relief)
+                area.addLine(to: CGPoint(x: last.x * size.width, y: size.height))
+                area.addLine(to: CGPoint(x: first.x * size.width, y: size.height))
+                area.closeSubpath()
+                context.fill(area, with: .color(.secondary.opacity(0.18)))
+            }
+            if let y = drawing.averageY, (0...1).contains(y) {
+                var rule = Path()
+                rule.move(to: CGPoint(x: 0, y: (1 - y) * size.height))
+                rule.addLine(to: CGPoint(x: size.width, y: (1 - y) * size.height))
+                context.stroke(rule, with: .color(.secondary.opacity(0.8)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+            for vertices in drawing.lines {
+                if style == .cloud || vertices.count == 1 {
+                    for vertex in vertices {
+                        let p = point(vertex)
+                        context.fill(Path(ellipseIn: CGRect(x: p.x - 1.5, y: p.y - 1.5, width: 3, height: 3)), with: .color(tint))
+                    }
+                } else {
+                    let line = path(vertices)
+                    if style == .elevation, let first = vertices.first, let last = vertices.last {
+                        var area = line
+                        area.addLine(to: CGPoint(x: last.x * size.width, y: size.height))
+                        area.addLine(to: CGPoint(x: first.x * size.width, y: size.height))
+                        area.closeSubpath()
+                        context.fill(area, with: .color(tint.opacity(0.12)))
+                    }
+                    if let colors = style.colors {
+                        context.stroke(line, with: .linearGradient(Gradient(colors: colors),
+                            startPoint: CGPoint(x: 0, y: (1 - drawing.colorMinY) * size.height),
+                            endPoint: CGPoint(x: 0, y: (1 - max(drawing.colorMinY + 0.0001, drawing.colorMaxY)) * size.height)),
+                            style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                    } else {
+                        context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 struct HealthFitPlot: View {
     let segments: [MetricChartSegment]
     let axis: MetricChartAxis
@@ -32,138 +153,82 @@ struct HealthFitPlot: View {
     var scrubbing: Binding<Bool>? = nil
     var height: CGFloat = 210
 
-    private var points: [MetricChartPoint] { segments.flatMap(\.points) }
-    private var domain: ClosedRange<Double> {
-        let values = points.map { style.ordinate($0.value) }.filter(\.isFinite)
-        let low = values.min() ?? 0
-        let high = values.max() ?? 1
-        switch style {
-        case .speed, .power:
-            return min(0, low)...max(1, high * 1.12)
-        case .pace:
-            return min(low * 2, low - 1)...max(high * 0.88, high + 1)
-        case .elevation:
-            return min(0, low * 1.1)...max(100, high * 1.12)
-        case .heart, .cloud:
-            let padding = max((high - low) * 0.07, max(abs(low) * 0.01, 0.1))
-            return (low - padding)...(max(low, high) + padding)
-        }
+    @State private var drawing: PlotDrawing?
+    private var drawingKey: String {
+        let first = segments.first?.points.first
+        let last = segments.last?.points.last
+        return "\(axis.rawValue)-\(total)-\(style)-\(average ?? -1)-\(segments.count)-\(first?.id ?? -1)-\(last?.id ?? -1)-\(last?.value ?? -1)-\(elevation.count)"
     }
 
     private var ticks: [Double] {
-        guard total.isFinite, total > 0 else { return [0] }
-        let target = total / 2.5
-        let candidates: [Double] = axis == .distance
-            ? [0.1, 0.2, 0.5, 1, 2, 4, 5, 10, 20, 40, 100, 200]
-            : [15, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 14400]
-        var step = candidates.min { abs(log($0 / target)) < abs(log($1 / target)) } ?? target
-        if axis == .distance {
-            let previous = floor(total / step) * step
-            if previous < total && total - previous < total * 0.23,
-               let alternative = candidates.filter({ $0 < step && total / $0 <= 4.5 }).last {
-                step = alternative
-            }
-        }
-        var result = [0.0]
-        var x = step
-        while x < total - step * 0.35 && result.count < 5 {
-            result.append(x)
-            x += step
-        }
-        result.append(total)
-        return result
-    }
-
-    private var selected: MetricChartPoint? {
-        guard let selection else { return nil }
-        return MetricChartSeries.display_point(selection, segments: segments, axis: axis, singletonTolerance: total * 0.02)
-    }
-
-    private func snap(_ x: Double) -> Double? {
-        guard let point = MetricChartSeries.display_point(x, segments: segments, axis: axis, singletonTolerance: total * 0.02) else { return nil }
-        return MetricChartSeries.x_value(point, axis: axis)
+        WorkoutChartTicks.values(total: total, distance: axis == .distance)
     }
 
     var body: some View {
-        Group {
-            if let scrubbing {
-                chart.paged_metric_chart($selection, isScrubbing: scrubbing, snap: snap)
-            } else {
-                chart.selectable_metric_chart($selection, snap: snap)
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let plotHeight = max(1, height - 23)
+            VStack(spacing: 3) {
+                ZStack {
+                    if let drawing {
+                        PlotCanvas(drawing: drawing, style: style, tint: tint).equatable()
+                    }
+                    if let selection, total > 0 {
+                        let x = min(width, max(0, selection / total * width))
+                        Path { path in
+                            path.move(to: CGPoint(x: x, y: 0))
+                            path.addLine(to: CGPoint(x: x, y: plotHeight))
+                        }.stroke(Color.secondary, lineWidth: 1)
+                        if let drawing,
+                           let point = MetricChartSeries.display_point(selection, segments: segments, axis: axis, singletonTolerance: total * 0.02) {
+                            let y = (style.ordinate(point.value) - drawing.lower) / drawing.span
+                            Circle().fill(tint).frame(width: 8, height: 8)
+                                .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                                .position(x: x, y: (1 - y) * plotHeight)
+                        }
+                    }
+                    Color.clear.contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: scrubbing == nil ? 0 : 10000)
+                            .onChanged { select($0.location.x, width: width) })
+                        .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x, width: width) })
+                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
+                            .sequenced(before: DragGesture(minimumDistance: 0))
+                            .onChanged { phase in
+                                guard scrubbing != nil else { return }
+                                if case .second(true, let drag?) = phase {
+                                    scrubbing?.wrappedValue = true
+                                    select(drag.location.x, width: width)
+                                }
+                            }.onEnded { _ in scrubbing?.wrappedValue = false })
+                }
+                .frame(height: plotHeight)
+                .clipped()
+                ZStack(alignment: .topLeading) {
+                    Rectangle().fill(Color.secondary.opacity(0.4)).frame(height: 0.5)
+                    ForEach(ticks, id: \.self) { tick in
+                        let label = axis == .distance
+                            ? Formatters.number_string(tick, decimals: tick.rounded() == tick ? 0 : 1) + " km"
+                            : Formatters.duration_string(seconds: tick)
+                        Text(label).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize()
+                            .position(x: min(max(25, total > 0 ? tick / total * width : 25), max(25, width - 25)), y: 11)
+                    }
+                }.frame(height: 20)
             }
         }
         .frame(height: height)
+        .task(id: drawingKey) {
+            drawing = PlotDrawing(segments: segments, elevation: elevation, axis: axis, total: total, style: style, average: average)
+        }
     }
 
-    private var chart: some View {
-        let range = domain
-        let altitudes = elevation.filter { $0.value.isFinite && MetricChartSeries.x_value($0, axis: axis) != nil }
-        let altMin = altitudes.map(\.value).min() ?? 0
-        let altMax = altitudes.map(\.value).max() ?? altMin
-        let span = range.upperBound - range.lowerBound
-        return Chart {
-            if style != .elevation {
-                ForEach(altitudes) { point in
-                    if let x = MetricChartSeries.x_value(point, axis: axis) {
-                        let fraction = altMax > altMin ? (point.value - altMin) / (altMax - altMin) : 0
-                        AreaMark(x: .value("Position", x), yStart: .value("Relief", range.lowerBound),
-                                 yEnd: .value("Relief", range.lowerBound + span * (0.025 + 0.09 * fraction)))
-                            .foregroundStyle(Color.secondary.opacity(0.18))
-                    }
-                }
-            }
-            if let average, average.isFinite {
-                RuleMark(y: .value("Moyenne", style.ordinate(average)))
-                    .foregroundStyle(Color.secondary.opacity(0.8))
-                    .lineStyle(StrokeStyle(lineWidth: 1.1, dash: [3, 3]))
-            }
-            ForEach(segments) { segment in
-                ForEach(segment.points) { point in
-                    if let x = MetricChartSeries.x_value(point, axis: axis) {
-                        let y = style.ordinate(point.value)
-                        if style == .cloud || segment.points.count == 1 {
-                            PointMark(x: .value("Position", x), y: .value("Valeur", y))
-                                .foregroundStyle(tint)
-                                .symbolSize(7)
-                        } else {
-                            if style == .elevation {
-                                AreaMark(x: .value("Position", x), yStart: .value("Valeur", range.lowerBound),
-                                         yEnd: .value("Valeur", y), series: .value("Zone", segment.id))
-                                    .foregroundStyle(tint.opacity(0.12))
-                            }
-                            LineMark(x: .value("Position", x), y: .value("Valeur", y), series: .value("Segment", segment.id))
-                                .foregroundStyle(style.colors.map {
-                                    AnyShapeStyle(LinearGradient(colors: $0, startPoint: .bottom, endPoint: .top))
-                                } ?? AnyShapeStyle(tint))
-                                .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-                        }
-                    }
-                }
-            }
-            if let selected, let x = MetricChartSeries.x_value(selected, axis: axis) {
-                RuleMark(x: .value("Sélection", x)).foregroundStyle(Color.secondary)
-                PointMark(x: .value("Position", x), y: .value("Valeur", style.ordinate(selected.value)))
-                    .foregroundStyle(tint).symbolSize(36)
-            }
-        }
-        .chartLegend(.hidden)
-        .chartPlotStyle { $0.clipped() }
-        .chartXScale(domain: 0...max(0.01, total))
-        .chartYScale(domain: range)
-        .chartYAxis(.hidden)
-        .chartXAxis {
-            AxisMarks(values: ticks) { value in
-                AxisTick().foregroundStyle(Color.secondary.opacity(0.5))
-                if let x = value.as(Double.self) {
-                    AxisValueLabel(anchor: x == 0 ? .topLeading : (x == total ? .topTrailing : .top)) {
-                        Text(axis == .distance
-                             ? Formatters.number_string(x, decimals: x.rounded() == x ? 0 : 1) + " km"
-                             : Formatters.duration_string(seconds: x))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
+    private func select(_ x: CGFloat, width: CGFloat) {
+        guard width > 0, total > 0,
+              let point = MetricChartSeries.display_point(min(1, max(0, x / width)) * total,
+                segments: segments, axis: axis, singletonTolerance: total * 0.02),
+              let value = MetricChartSeries.x_value(point, axis: axis), value != selection else { return }
+        selection = value
+        ChartSelectionFeedback.shared.changed()
     }
 }
 

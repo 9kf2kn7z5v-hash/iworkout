@@ -125,7 +125,7 @@ struct SessionDetailIOSView: View {
             .toolbar(.hidden, for: .tabBar)
             .task {
                 if analysis == nil {
-                    load_analysis()
+                    await load_analysis()
                     if readOnly && !LaunchArguments.is_demo_mode { refresh_recovery_task() }
                 }
             }
@@ -225,14 +225,22 @@ struct SessionDetailIOSView: View {
 
     // MARK: - Chargement
 
-    private func load_analysis() {
-        let computed = readOnly ? model.preview_analysis(for: session) : model.analysis(for: session)
-        analysis = computed
-        let data = SessionChartData.build(session: session, analysis: computed)
+    private func load_analysis() async {
+        let source = session
+        let computed = await model.analysis_for_display(for: source, readOnly: readOnly)
+        let prepared = await Task.detached(priority: .userInitiated) {
+            let data = SessionChartData.build(session: source, analysis: computed)
+            let series = WorkoutPreviewMetric.prepare(session: source, data: data)
+            let speed = PaceSpeedSeries.resolve(session: source, metric: .speed,
+                kmLookup: KMLookup(series: data.distanceSeries), sessionStart: source.startDate).stats
+            return (data, series, speed)
+        }.value
+        guard !Task.isCancelled else { return }
+        let (data, series, speed) = prepared
         chartData = data
-        previewSeries = WorkoutPreviewMetric.prepare(session: session, data: data)
-        cachedSpeedStats = PaceSpeedSeries.resolve(session: session, metric: .speed,
-            kmLookup: KMLookup(series: data.distanceSeries), sessionStart: session.startDate).stats
+        previewSeries = series
+        cachedSpeedStats = speed
+        analysis = computed
         if !data.hasDistanceSamples {
             chartAxis = .time
         }
@@ -1185,6 +1193,9 @@ private struct RunningMetricDetail: View {
     @State private var selectedLoad: Date?
     @State private var powerBins: [PowerProfile.Bin] = []
     @State private var powerEfforts: [PowerProfile.Effort] = []
+    @State private var points: [MetricChartPoint] = []
+    @State private var plotSegments: [MetricChartSegment] = []
+    @State private var plotElevation: [MetricChartPoint] = []
     let kind: Kind
     let session: RunningSession
     let analysis: SessionAnalysis
@@ -1203,11 +1214,12 @@ private struct RunningMetricDetail: View {
     }
     private var lookup: KMLookup { KMLookup(series: data.distanceSeries) }
     private func mapped(_ points: [ChartSeriesPoint], factor: Double = 1) -> [MetricChartPoint] {
-        MetricChartSeries.prepare(points.map {
+        let lookup = self.lookup
+        return MetricChartSeries.prepare(points.map {
             ChartSeriesPoint(id: $0.id, timestamp: $0.timestamp, km: lookup.km(at: $0.timestamp), value: $0.value * factor)
         }, sessionStart: session.startDate)
     }
-    private var points: [MetricChartPoint] {
+    private var sourcePoints: [MetricChartPoint] {
         switch kind {
         case .pace, .speed:
             return PaceSpeedSeries.resolve(session: session, metric: kind == .pace ? .pace : .speed,
@@ -1262,7 +1274,7 @@ private struct RunningMetricDetail: View {
     }
     private var selected: MetricChartPoint? {
         guard let cursor else { return nil }
-        return MetricChartSeries.display_point(cursor, segments: MetricChartSeries.segments(points, axis: axis, pauses: pauses),
+        return MetricChartSeries.display_point(cursor, segments: plotSegments,
                                                axis: axis, singletonTolerance: (axis == .distance ? data.totalDistanceKm : data.totalElapsedSeconds) * 0.02)
     }
 
@@ -1300,6 +1312,12 @@ private struct RunningMetricDetail: View {
             }
         }
         .onAppear { if !data.hasDistanceSamples { axis = .time } }
+        .task(id: axis) {
+            let prepared = sourcePoints
+            points = prepared
+            plotSegments = MetricChartSeries.segments(prepared, axis: axis, pauses: pauses)
+            plotElevation = kind == .elevation ? [] : mapped(data.elevationPoints)
+        }
         .task {
             guard kind == .power else { return }
             let source = session
@@ -1343,19 +1361,20 @@ private struct RunningMetricDetail: View {
             if points.isEmpty {
                 UnavailableNote(message: "Série non disponible pour cette séance.", systemImage: "chart.xyaxis.line")
             } else {
-                HealthFitPlot(segments: MetricChartSeries.segments(points, axis: axis, pauses: pauses),
+                HealthFitPlot(segments: plotSegments,
                               axis: axis, total: axis == .distance ? data.totalDistanceKm : data.totalElapsedSeconds,
                               style: style, tint: kind.color, average: average,
-                              elevation: kind == .elevation ? [] : mapped(data.elevationPoints),
+                              elevation: plotElevation,
                               selection: $cursor, height: 245)
+                    .accessibilityIdentifier("detail-metric-chart")
                 if let selected {
                     Text(formatted(selected.value)).font(.caption.monospacedDigit()).foregroundStyle(kind.color)
+                        .accessibilityIdentifier("metric-selection-value")
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .accessibilityIdentifier("detail-plot-\(kind.rawValue)")
     }
 
     private func stat(_ title: String, _ value: String) -> some View {
@@ -2126,7 +2145,7 @@ private struct WorkoutTimeDetail: View {
     }
 }
 
-private enum WorkoutPreviewMetric: String, CaseIterable {
+private enum WorkoutPreviewMetric: String, CaseIterable, Sendable {
     case heart, power, pace, elevation
 
     static func prepare(session: RunningSession, data: SessionChartData) -> [Self: [MetricChartSegment]] {
@@ -2274,6 +2293,8 @@ private struct WorkoutPreviewChart: View {
     @Binding var isScrubbing: Bool
     let open: () -> Void
     @State private var selection: Double?
+    @State private var preparedSegments: [MetricChartSegment] = []
+    @State private var preparedElevation: [MetricChartPoint] = []
 
     private var axis: MetricChartAxis { data.hasDistanceSamples ? .distance : .time }
     private var total: Double { axis == .distance ? data.totalDistanceKm : data.totalElapsedSeconds }
@@ -2325,12 +2346,7 @@ private struct WorkoutPreviewChart: View {
     }
 
     private var plotSegments: [MetricChartSegment] {
-        let pauses = session.pauses.compactMap { pause -> ClosedRange<Double>? in
-            let start = max(0, pause.start.timeIntervalSince(session.startDate))
-            let end = min(session.totalDuration, pause.end.timeIntervalSince(session.startDate))
-            return end > start ? start...end : nil
-        }
-        return MetricChartSeries.segments(segments.flatMap(\.points), axis: plotAxis, pauses: pauses)
+        preparedSegments
     }
 
     private var elevationPoints: [MetricChartPoint] {
@@ -2382,7 +2398,7 @@ private struct WorkoutPreviewChart: View {
                 HealthFitPlot(segments: plotSegments, axis: plotAxis,
                               total: plotAxis == .distance ? data.totalDistanceKm : data.totalElapsedSeconds,
                               style: plotStyle, tint: metric.tint, average: average,
-                              elevation: metric == .elevation ? [] : elevationPoints,
+                              elevation: preparedElevation,
                               selection: $selection, scrubbing: $isScrubbing, height: chartHeight)
                     .accessibilityIdentifier("preview-chart-\(metric.rawValue)")
                 if let selected {
@@ -2394,6 +2410,15 @@ private struct WorkoutPreviewChart: View {
             }
         }
         .padding(.top, 8)
+        .task(id: plotAxis) {
+            let pauses = session.pauses.compactMap { pause -> ClosedRange<Double>? in
+                let start = max(0, pause.start.timeIntervalSince(session.startDate))
+                let end = min(session.totalDuration, pause.end.timeIntervalSince(session.startDate))
+                return end > start ? start...end : nil
+            }
+            preparedSegments = MetricChartSeries.segments(segments.flatMap(\.points), axis: plotAxis, pauses: pauses)
+            preparedElevation = metric == .elevation ? [] : elevationPoints
+        }
     }
 
     private func summary_item(_ title: String, _ value: String) -> some View {
