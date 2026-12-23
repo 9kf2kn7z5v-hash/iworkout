@@ -83,6 +83,10 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleURLName: fr.belmokhtar.iworkout.strava
+            CFBundleURLSchemes:
+              - iworkout-strava
         NSHealthShareUsageDescription: "iWorkout lit votre VO2max et vos mesures de santé pour personnaliser vos séances."
         NSHealthUpdateUsageDescription: "iWorkout enregistre vos séances de course dans l'app Santé."
         # Justification localisation (la montre demande via l'iPhone compagnon ;

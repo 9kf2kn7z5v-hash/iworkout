@@ -82,6 +82,7 @@ struct SessionDetailIOSView: View {
     @State private var openedDemoMetric = false
     @State private var exportURL: URL?
     @State private var showShareSheet = false
+    @State private var showStrava = false
     @State private var trackColorMode: TrackColorMode = .none
     /// Filtre actif (§13) : « Tous » par défaut, un seul à la fois.
     @State private var activeFilter: DetailFilter = .all
@@ -162,6 +163,9 @@ struct SessionDetailIOSView: View {
             }
             .sheet(isPresented: $showShareSheet) {
                 share_sheet
+            }
+            .sheet(isPresented: $showStrava) {
+                StravaExportSheet(session: session)
             }
             .onChange(of: chartAxis) {
                 // Le curseur porte une abscisse dans l'unité de l'ancien axe :
@@ -356,6 +360,12 @@ struct SessionDetailIOSView: View {
 
     private var toolbar_content: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
+            Button {
+                showStrava = true
+            } label: {
+                Label("Exporter vers Strava", systemImage: "figure.run")
+            }
+            .help("Exporter vers Strava")
             Menu("Exporter", systemImage: "square.and.arrow.up") {
                 Button("GPX") { export_session(.gpx) }
                 Button("CSV") { export_session(.csv) }

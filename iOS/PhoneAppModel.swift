@@ -225,6 +225,22 @@ public final class PhoneAppModel: Observable {
         }
     }
 
+    private(set) var force_sync_running = false
+
+    public func force_sync() async -> String {
+        guard !force_sync_running else { return "Synchronisation déjà en cours." }
+        force_sync_running = true
+        defer { force_sync_running = false }
+        let watchRequested = sync.force_sync()
+        await reset_activity_pagination()
+        lastStatisticsRefresh = nil
+        await refresh_statistics_catalog()
+        await refresh_vo2max()
+        return watchRequested
+            ? "Actualisation Santé effectuée. Demande envoyée à la montre."
+            : "Actualisation Santé demandée. La liaison avec la montre sera réessayée à son activation."
+    }
+
     /// Charge la première page des activités de l'app Santé (pagination,
     /// onglet Activités ; sources autres que iWorkout).
     public func refresh_health_workouts() async {

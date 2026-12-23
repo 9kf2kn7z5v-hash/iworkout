@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B17000000000000000000002 /* StravaExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17000000000000000000001 /* StravaExport.swift */; };
 		00E7BBDB320EA451335741B0 /* ZoneCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 897A1BB066E0A0151C3B2ABE /* ZoneCalculator.swift */; };
 		013CC4728ACC5BF586F7F239 /* TrackSeriesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55C0673839E56AD9A5382A54 /* TrackSeriesTests.swift */; };
 		018D763DB80A389E0EB6E09F /* StatsAggregator.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEAADEE5B10AA20A2EDCDBBC /* StatsAggregator.swift */; };
@@ -333,6 +334,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B17000000000000000000001 /* StravaExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StravaExport.swift; sourceTree = "<group>"; };
 		016A9269BA827007FD049A9F /* SessionExporters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionExporters.swift; sourceTree = "<group>"; };
 		0186F3DF870FE2ACDC785CC0 /* WatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchApp.swift; sourceTree = "<group>"; };
 		0196628C8491D7FA87E254AC /* WorkoutEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEngine.swift; sourceTree = "<group>"; };
@@ -659,6 +661,7 @@
 				CB2C49A82175503D17EE52D8 /* SessionAnalysisService.swift */,
 				FE34FBBA2B97381BAC3644CB /* SessionComparisonView.swift */,
 				9903D34FDA120274CFBCA002 /* SessionDetailCards.swift */,
+				B17000000000000000000001 /* StravaExport.swift */,
 				050A806C6B9217927E35022E /* SessionDetailIOSView.swift */,
 				5DC1816AD5FC9A9B863FBA62 /* SettingsView.swift */,
 				391A411CAAC2289D04114FA8 /* StatsDashboardView.swift */,
@@ -1213,6 +1216,7 @@
 				A7F69268DCF51B0F87C38D60 /* SessionAnalysisService.swift in Sources */,
 				AAB6414F8FF45D5FE36B6200 /* SessionComparisonView.swift in Sources */,
 				72F20C5454677F8FF467AF8D /* SessionDetailCards.swift in Sources */,
+				B17000000000000000000002 /* StravaExport.swift in Sources */,
 				0F244F206B4A60DDF3AD7EF1 /* SessionDetailIOSView.swift in Sources */,
 				4138FE40CF2A2A4346C5FD36 /* SettingsView.swift in Sources */,
 				926FBB2BA2A3FFAEC126A993 /* StatsDashboardView.swift in Sources */,

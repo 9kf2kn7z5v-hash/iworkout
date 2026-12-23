@@ -21,6 +21,7 @@ struct ActivitiesView: View {
 
     @State private var filter: TimeFilter = .all
     @State private var path: [HistoryEntry] = []
+    @State private var syncMessage: String?
 
     init(autoOpenFirstSession: Bool = false) {
         self.autoOpenFirstSession = autoOpenFirstSession
@@ -60,7 +61,22 @@ struct ActivitiesView: View {
             .screen_background()
             .navigationTitle("Activités")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        Task { syncMessage = await model.force_sync() }
+                    } label: {
+                        if model.force_sync_running { ProgressView() }
+                        else { Label("Forcer la synchronisation", systemImage: "arrow.triangle.2.circlepath") }
+                    }
+                    .disabled(model.force_sync_running)
+                    .help("Actualiser Santé et demander les séances de la montre")
+                }
                 comparison_toolbar
+            }
+            .alert("Synchronisation", isPresented: Binding(get: { syncMessage != nil }, set: { if !$0 { syncMessage = nil } })) {
+                Button("OK", role: .cancel) { syncMessage = nil }
+            } message: {
+                Text(syncMessage ?? "")
             }
             .navigationDestination(for: HistoryEntry.self) { entry in
                 entry_detail(entry)
@@ -143,7 +159,7 @@ struct ActivitiesView: View {
         .pickerStyle(.segmented)
     }
 
-    /// Boutons d'outils : import des activités Santé et comparaison de deux séances.
+    /// Import des activités Santé et comparaison de deux séances.
     @ToolbarContentBuilder
     private var comparison_toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {

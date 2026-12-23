@@ -33,6 +33,11 @@ struct iWorkoutWatchApp: App {
             settingsStore: settings,
             sync: syncInstance
         )
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--watch-preview") {
+            engine.seed_watch_preview()
+        }
+        #endif
     }
 
     /// Derniers réglages persistés (reçus de l'iPhone) ou valeurs par défaut.
@@ -65,18 +70,21 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        TabView {
-            HomeView()
-                .tabItem {
-                    Label("Course", systemImage: "figure.run")
+        Group {
+            if showsWorkout {
+                HomeView()
+            } else {
+                TabView {
+                    HomeView()
+                        .tabItem { Label("Course", systemImage: "figure.run") }
+                    HistoryView()
+                        .tabItem { Label("Historique", systemImage: "list.bullet") }
                 }
-            HistoryView()
-                .tabItem {
-                    Label("Historique", systemImage: "list.bullet")
-                }
+            }
         }
         .preferredColorScheme(.light)
         .onAppear {
+            guard !isWatchPreview else { return }
             // Diagnostic HealthKit sur montre (argument --healthkit-diag).
             if HealthKitDiagnostics.is_requested {
                 Task {
@@ -92,12 +100,25 @@ struct RootView: View {
         }
         // Actualisation de l'historique au retour au premier plan (IW-01-C01).
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active {
+            if newPhase == .active && !isWatchPreview {
                 Task {
                     await history.refresh()
                 }
             }
         }
+    }
+
+    private var showsWorkout: Bool {
+        if case .error = engine.state { return true }
+        return engine.state.is_active || engine.state == .ending || engine.state == .completed || engine.state == .interrupted
+    }
+
+    private var isWatchPreview: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("--watch-preview")
+        #else
+        return false
+        #endif
     }
 
     /// Historique : actualisation immédiate au lancement + observation des

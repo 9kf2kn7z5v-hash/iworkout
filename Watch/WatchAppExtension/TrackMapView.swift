@@ -12,13 +12,16 @@ struct TrackMapView: View {
 
     var body: some View {
         Map(initialPosition: initial_camera_position) {
-            if !coordinates.isEmpty {
-                MapPolyline(coordinates: coordinates)
+            ForEach(Array(tracks.enumerated()), id: \.offset) { _, track in
+                MapPolyline(coordinates: track.map(\.coordinate))
                     .stroke(.green, lineWidth: 3)
             }
             if showUserMarker, let last = points.last {
-                Marker("Position", systemImage: "figure.run", coordinate: last.coordinate)
-                    .tint(.green)
+                Annotation("", coordinate: last.coordinate) {
+                    Image(systemName: "location.north.circle.fill")
+                        .font(.system(size: 19))
+                        .foregroundStyle(.green, .black)
+                }
             }
         }
         .allowsHitTesting(false)
@@ -33,8 +36,8 @@ struct TrackMapView: View {
         return result
     }
 
-    private var coordinates: [CLLocationCoordinate2D] {
-        points.map { $0.coordinate }
+    private var tracks: [[GPSSample]] {
+        GPSMath.display_segments(points, maxSpeed: 12)
     }
 }
 

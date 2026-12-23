@@ -107,6 +107,51 @@ public final class WorkoutEngine: NSObject {
         hasPendingSnapshot = SessionSnapshotStore.load() != nil
     }
 
+    #if DEBUG && os(watchOS)
+    /// Données synthétiques réservées aux captures du simulateur.
+    public func seed_watch_preview() {
+        let now = Date()
+        let start = now.addingTimeInterval(-1200)
+        var sample = RunningSession(id: UUID(), startDate: start, endDate: now, sourceDevice: "watch")
+        sample.distanceMeters = 4200
+        sample.activeDuration = 1200
+        var points: [GPSSample] = []
+        var heart: [MetricSample] = []
+        for index in 0..<120 {
+            let i = Double(index)
+            let date = start.addingTimeInterval(i * 10.0)
+            let latitude: Double = 46.160 + i * 0.00015
+            let longitude: Double = -1.153 + sin(i / 18.0) * 0.004
+            let altitude: Double = 8.0 + sin(i / 12.0) * 3.0
+            points.append(GPSSample(timestamp: date, latitude: latitude, longitude: longitude,
+                                    altitude: altitude, horizontalAccuracy: 5, speedMs: 3.5))
+            heart.append(MetricSample(timestamp: date, value: 150.0 + sin(i / 9.0) * 8.0))
+        }
+        sample.gpsPoints = points
+        sample.heartRateSamples = heart
+        sample.weather = [WeatherSnapshot(observedAt: start, fetchedAt: start, latitude: 46.16, longitude: -1.15,
+            temperatureCelsius: 12, apparentTemperatureCelsius: 10, windSpeedMs: 4, windFromDegrees: 240,
+            conditionCode: "clear", symbolName: "sun.max", source: .recorded)]
+        currentSession = sample
+        var live = LiveMetrics()
+        live.elapsedActiveSeconds = 1200
+        live.distanceMeters = 4200
+        live.currentPaceSecPerKm = 280
+        live.avgPaceSecPerKm = 286
+        live.heartRateBpm = 157
+        live.zoneIndex = 3
+        live.powerWatts = 246
+        live.cadenceSpm = 173
+        live.activeEnergyKcal = 260
+        live.elevationGainMeters = 12
+        live.lastPosition = sample.gpsPoints.last
+        live.headingDegrees = 75
+        live.headingReliable = true
+        liveMetrics = live
+        state = .running
+    }
+    #endif
+
     /// Branche le service de localisation sur le moteur (positions → filtre GPS).
     private func wire_location_service() {
         locationService.on_position = { [weak self] sample in
@@ -788,16 +833,30 @@ public final class WorkoutEngine: NSObject {
         }
     }
 
+    /// Ajoute un repère saisi par le coureur lorsque le lecteur ne partage pas ses métadonnées.
+    public func record_media(title: String, kind: String) {
+        guard state == .running || state == .paused, var session = currentSession,
+              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let now = Date()
+        close_open_media_event(&session, at: now)
+        session.mediaEvents.append(MediaEvent(
+            observedAt: now, endedAt: nil, title: title, artist: nil, album: nil,
+            mediaKind: kind, playState: "bookmarked", source: "manual",
+            reliabilityNote: "Repère ajouté par le coureur."
+        ))
+        currentSession = session
+        lastMediaSignature = nil
+        save_snapshot_now()
+    }
+
     /// Polling du centre Now Playing toutes les 15 s : seuls les médias réellement
     /// observés sont conservés (la lecture des autres apps n'est pas exposée sur iOS/watchOS).
     private func start_media_task() {
         mediaTask?.cancel()
         mediaTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15))
-                if let self {
-                    self.poll_media(now: Date())
-                }
+                if let self { self.poll_media(now: Date()) }
+                try? await Task.sleep(for: .seconds(3))
             }
         }
     }
@@ -818,7 +877,7 @@ public final class WorkoutEngine: NSObject {
                     let artist = info[MPMediaItemPropertyArtist] as? String
                     let album = info[MPMediaItemPropertyAlbumTitle] as? String
                     let signature = [title ?? "", artist ?? ""].joined(separator: "|")
-                    if signature != lastMediaSignature {
+                    if let title, !title.isEmpty, signature != lastMediaSignature {
                         close_open_media_event(&session, at: now)
                         let event = MediaEvent(
                             observedAt: now,
@@ -836,7 +895,7 @@ public final class WorkoutEngine: NSObject {
                     }
                 } else {
                     // Plus d'info Now Playing : on ferme l'événement encore ouvert.
-                    if !session.mediaEvents.isEmpty {
+                    if session.mediaEvents.last?.source != "manual", !session.mediaEvents.isEmpty {
                         close_open_media_event(&session, at: now)
                         lastMediaSignature = nil
                     }

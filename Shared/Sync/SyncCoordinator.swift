@@ -87,6 +87,21 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
         }
     }
 
+    /// Relit le manifeste disponible et demande une nouvelle publication à la montre.
+    public func force_sync() -> Bool {
+        guard isPhone, WCSession.isSupported() else { return false }
+        if !isActivated {
+            start()
+            return false
+        }
+        if let encoded = WCSession.default.receivedApplicationContext[SyncKeys.manifest] as? String,
+           let envelope = SyncEnvelope.decode(base64: encoded) {
+            handle_manifest(envelope)
+        }
+        send_message(SyncEnvelope(kind: .manifestRequest, payload: .manifest(entries: [])))
+        return true
+    }
+
     /// Pousse les paramètres vers la montre (source de vérité : iPhone).
     public func push_settings(_ settings: AppSettings) {
         if isActivated {
@@ -170,6 +185,12 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
         switch envelope.kind {
         case .manifest:
             handle_manifest(envelope)
+        case .manifestRequest:
+            if !isPhone {
+                let entries = store.load_all().map { SyncManifestEntry(id: $0.id, revision: $0.revision) }
+                send_message(SyncEnvelope(kind: .manifest, payload: .manifest(entries: entries)))
+                publish_manifest()
+            }
         case .missingRequest:
             handle_missing_request(envelope)
         case .sessionChunk:

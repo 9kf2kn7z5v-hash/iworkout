@@ -7,12 +7,25 @@ import iWorkoutShared
 /// Pages de séance, avec commandes à gauche et mesures accessibles par balayage.
 struct LiveWorkoutView: View {
     @Environment(WorkoutEngine.self) private var engine
-    @State private var page: Page = .run
+    @State private var panel: WorkoutPanel = .metrics
+    private var mapShown: Bool { panel == .map }
+    @State private var addMedia = false
+    @State private var showNowPlaying = false
     @State private var confirmation: Confirmation?
     @State private var lastSplit: SessionSplit?
 
-    private enum Page: Hashable {
-        case controls, run, splits, zones, dynamics, power, elevation, wind, music
+    private enum MetricPage: String { case run, splits, zones, dynamics, power, elevation, wind }
+    @State private var metricPage: MetricPage = .run
+
+    init() {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "--watch-preview-panel"), index + 1 < args.count {
+            let name = args[index + 1]
+            _panel = State(initialValue: WorkoutPanel(rawValue: name) ?? .metrics)
+            _metricPage = State(initialValue: MetricPage(rawValue: name) ?? .run)
+        }
+        #endif
     }
 
     private enum Confirmation: String, Identifiable {
@@ -31,25 +44,33 @@ struct LiveWorkoutView: View {
         Group {
             if terminal {
                 WorkoutFinishView(session: engine.lastCompletedSession) { engine.reset() }
+            } else if mapShown {
+                mapPanel
             } else {
-                TabView(selection: $page) {
-                    controls.tag(Page.controls)
-                    run.tag(Page.run)
-                    splits.tag(Page.splits)
-                    zones.tag(Page.zones)
-                    dynamics.tag(Page.dynamics)
-                    power.tag(Page.power)
-                    elevation.tag(Page.elevation)
-                    wind.tag(Page.wind)
-                    NowPlayingView().tag(Page.music)
+                Group {
+                    switch panel {
+                    case .metrics: metricsPanel
+                    case .controls: controls
+                    case .music: music
+                    case .map: mapPanel
+                    }
                 }
-                .tabViewStyle(.page(indexDisplayMode: .always))
-                .task(id: Int(live.distanceMeters / 1000)) { update_last_split() }
+                .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        panel = panel.horizontal_swipe(width: value.translation.width, height: value.translation.height)
+                    }
+                })
             }
         }
-        .background(Color.white)
-        .foregroundStyle(Color.black)
-        .preferredColorScheme(.light)
+        .background(panel == .metrics || mapShown ? Color.black : Color.white)
+        .foregroundStyle(panel == .metrics || mapShown ? Color.white : Color.black)
+        .preferredColorScheme(panel == .metrics || mapShown ? .dark : .light)
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showNowPlaying) { NowPlayingView().ignoresSafeArea() }
+        .sheet(isPresented: $addMedia) { MediaEntryView { title, kind in
+            engine.record_media(title: title, kind: kind)
+        } }
+        .task(id: Int(live.distanceMeters / 1000)) { update_last_split() }
         .confirmationDialog(confirmation == .discard ? "Abandonner la séance ?" : "Terminer la séance ?",
                             isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
                             titleVisibility: .visible) {
@@ -71,6 +92,54 @@ struct LiveWorkoutView: View {
         }
     }
 
+    private var metricsPanel: some View {
+        TabView(selection: $metricPage) {
+            run.tag(MetricPage.run)
+            splits.tag(MetricPage.splits)
+            zones.tag(MetricPage.zones)
+            dynamics.tag(MetricPage.dynamics)
+            power.tag(MetricPage.power)
+            elevation.tag(MetricPage.elevation)
+            wind.tag(MetricPage.wind)
+        }
+        .tabViewStyle(.verticalPage(transitionStyle: .identity))
+        .simultaneousGesture(TapGesture(count: 2).onEnded { withAnimation { panel = panel.double_tap() } })
+    }
+
+    private var mapPanel: some View {
+        ZStack {
+            TrackMapView(points: session?.gpsPoints ?? [], showUserMarker: true,
+                         region: GPSMath.bounding_region(points: session?.gpsPoints ?? []))
+                .ignoresSafeArea()
+            Color.clear.contentShape(Rectangle())
+                .onTapGesture(count: 2) { withAnimation { panel = panel.double_tap() } }
+                .accessibilityLabel("Carte. Touchez deux fois pour revenir aux métriques.")
+            VStack {
+                HStack {
+                    Image(systemName: "location.fill")
+                    Spacer()
+                    Button { panel = .metrics } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+            .padding(8)
+        }
+    }
+
+    private var music: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "music.note").font(.title2)
+            Button { showNowPlaying = true } label: {
+                Label("Lecture en cours", systemImage: "play.circle")
+            }
+            Button { addMedia = true } label: {
+                Label("Noter un média", systemImage: "bookmark")
+            }
+        }
+        .font(.system(size: 13, weight: .semibold))
+    }
+
     private var zoneColor: Color {
         switch live.zoneIndex {
         case 1: return .blue
@@ -87,7 +156,7 @@ struct LiveWorkoutView: View {
         return Formatters.number_string(value, decimals: decimals) + " " + unit
     }
 
-    private func metric(_ label: String, _ value: String, color: Color = .black, icon: String? = nil) -> some View {
+    private func metric(_ label: String, _ value: String, color: Color = .white, icon: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 3) {
                 if let icon { Image(systemName: icon) }
@@ -117,43 +186,60 @@ struct LiveWorkoutView: View {
 
     private var gpsIndicator: some View {
         let signal = gps
-        return HStack(spacing: 3) {
-            ForEach(1...3, id: \.self) { bar in
-                Capsule().fill(bar <= signal.2 ? signal.1 : Color.gray.opacity(0.22))
-                    .frame(width: 4, height: CGFloat(4 + bar * 3))
-            }
-            Text(signal.0).font(.system(size: 10, weight: .semibold))
-        }
-        .accessibilityLabel(signal.0)
+        return Image(systemName: "location.fill")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(signal.1)
+            .accessibilityLabel(signal.0)
     }
 
     private var run: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Label("Course", systemImage: "figure.run").foregroundStyle(.green)
-                Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                Image(systemName: "figure.run").foregroundStyle(.green)
                 gpsIndicator
+                Spacer(minLength: 0)
             }
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 12, weight: .semibold))
             Text(Formatters.duration_string(seconds: live.elapsedActiveSeconds))
-                .font(.system(size: 32, weight: .medium, design: .rounded))
+                .font(.system(size: 26, weight: .medium, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(live.isPaused ? .orange : .black)
-            HStack(alignment: .top, spacing: 10) {
-                metric("Distance", Formatters.distance_string(meters: live.distanceMeters), color: .green)
-                metric("Allure", Formatters.pace_string(sec_per_km: live.currentPaceSecPerKm))
+                .foregroundStyle(.yellow)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(Formatters.distance_string(meters: live.distanceMeters))
+                    .font(.system(size: 32, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
-            HStack {
-                metric("Fréquence", number(live.heartRateBpm, "bpm"), color: zoneColor, icon: "heart.fill")
-                if let zone = live.zoneIndex {
-                    Text("Z\(zone)").font(.headline.bold()).padding(7)
-                        .background(zoneColor.opacity(0.18), in: Capsule())
-                        .foregroundStyle(zoneColor)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(Formatters.pace_string(sec_per_km: live.currentPaceSecPerKm))
+                        .font(.system(size: 22, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.cyan)
+                    Text("Actuelle").font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(Formatters.pace_string(sec_per_km: live.avgPaceSecPerKm))
+                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                        .foregroundStyle(.cyan.opacity(0.8))
+                    Text("Moyenne").font(.system(size: 10)).foregroundStyle(.secondary)
                 }
             }
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: "heart.fill").foregroundStyle(.red)
+                Text(number(live.heartRateBpm, ""))
+                    .font(.system(size: 27, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.red)
+                Spacer(minLength: 0)
+                if let zone = live.zoneIndex {
+                    Text("Z\(zone)").font(.headline.bold()).foregroundStyle(zoneColor)
+                }
+            }
+            .monospacedDigit()
             if live.isPaused { Text("En pause").font(.caption.bold()).foregroundStyle(.orange) }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 7)
+        .accessibilityHint("Balayez verticalement pour les autres mesures. Touchez deux fois pour la carte.")
     }
 
     private func update_last_split() {
@@ -179,30 +265,40 @@ struct LiveWorkoutView: View {
     }
 
     private var zones: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            metric("Fréquence cardiaque", number(live.heartRateBpm, "bpm"), color: zoneColor, icon: "heart.fill")
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Zones cardiaques").font(.headline)
             if let session {
                 let seconds = ZoneCalculator.accumulate_zone_seconds(
                     heart_rate_samples: session.heartRateSamples, zones: session.heartRateZones,
                     end: Date(), start: session.startDate, pauses: session.pauses)
+                let maximum = max(1, seconds.values.max() ?? 1)
                 ForEach(session.heartRateZones.zones, id: \.index) { zone in
-                    HStack {
-                        Text("Z\(zone.index) · \(zone.name)").foregroundStyle(zoneColorFor(zone.index))
-                        Spacer()
-                        Text(Formatters.duration_string(seconds: seconds[zone.index] ?? 0)).monospacedDigit()
+                    VStack(spacing: 2) {
+                        HStack {
+                            Text("Z\(zone.index)").foregroundStyle(zoneColorFor(zone.index))
+                            Spacer()
+                            Text(Formatters.duration_string(seconds: seconds[zone.index] ?? 0)).monospacedDigit()
+                        }
+                        GeometryReader { geometry in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(.gray.opacity(0.3))
+                                Capsule().fill(zoneColorFor(zone.index))
+                                    .frame(width: geometry.size.width * (seconds[zone.index] ?? 0) / maximum)
+                            }
+                        }.frame(height: 5)
                     }
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11, weight: .semibold))
                 }
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 8)
     }
 
     private func zoneColorFor(_ zone: Int) -> Color {
         switch zone {
         case 1: return .blue
         case 2: return .green
-        case 3: return .orange
+        case 3: return .yellow
         case 4: return .orange
         case 5: return .red
         default: return .gray
@@ -213,7 +309,7 @@ struct LiveWorkoutView: View {
         VStack(alignment: .leading, spacing: 7) {
             metric("Cadence", number(live.cadenceSpm, "pas/min"), color: .teal)
             HStack(alignment: .top) {
-                metric("Longueur de pas", number(session?.strideLengthSamples.last?.value, "m", decimals: 2))
+                metric("Foulée", number(session?.strideLengthSamples.last?.value, "m", decimals: 2))
                 metric("Contact sol", number(session?.groundContactTimeMsSamples.last?.value, "ms"))
             }
             metric("Oscillation verticale", number(session?.verticalOscillationCmSamples.last?.value, "cm", decimals: 1))
@@ -226,7 +322,7 @@ struct LiveWorkoutView: View {
             metric("Puissance", number(live.powerWatts, "W"), color: .purple, icon: "bolt.fill")
             HStack {
                 metric("Allure moy.", Formatters.pace_string(sec_per_km: live.avgPaceSecPerKm))
-                metric("Énergie active", number(live.activeEnergyKcal, "kcal"), color: .orange)
+                metric("Énergie", number(live.activeEnergyKcal, "kcal"), color: .orange)
             }
             metric("Vitesse moy.", number(live.avgPaceSecPerKm.flatMap { $0 > 0 ? 3600 / $0 : nil }, "km/h", decimals: 1))
         }
@@ -255,39 +351,54 @@ struct LiveWorkoutView: View {
     }
 
     private var wind: some View {
-        let observation = session?.weather.first { $0.windFromDegrees?.isFinite == true && ($0.windSpeedMs ?? 0) > 0 }
-        let heading = live.isPaused ? nil : WindRelativeMath.recent_runner_heading(points: session?.gpsPoints ?? [], now: Date())
+        let observation = session?.weather.first { $0.windFromDegrees?.isFinite == true }
+        let heading = live.headingReliable ? live.headingDegrees : nil
         let relative = observation?.windFromDegrees.flatMap { from in
             heading.flatMap { WindRelativeMath.relative_from_degrees(wind_from: from, runner_heading: $0) }
         }
-        return VStack(spacing: 6) {
-            Text("Vent au départ").font(.headline)
+        return VStack(spacing: 4) {
+            Text("Boussole").font(.headline)
             ZStack {
-                Circle().stroke(Color.gray.opacity(0.35), lineWidth: 2)
+                Circle().stroke(.gray.opacity(0.5), lineWidth: 1)
+                ForEach(0..<36) { tick in
+                    Capsule().fill(tick % 9 == 0 ? Color.primary : Color.gray)
+                        .frame(width: 1, height: tick % 9 == 0 ? 8 : 4)
+                        .offset(y: -39)
+                        .rotationEffect(.degrees(Double(tick) * 10 - (heading ?? 0)))
+                }
+                ForEach(0..<4) { index in
+                    Text(["N", "E", "S", "O"][index]).font(.system(size: 9, weight: .bold))
+                        .offset(y: -29)
+                        .rotationEffect(.degrees(Double(index) * 90 - (heading ?? 0)))
+                }
                 Image(systemName: "location.north.fill").foregroundStyle(.green)
-                    .offset(y: -31)
                 if let relative {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 32, weight: .bold))
+                    Image(systemName: "arrow.down")
+                        .foregroundStyle(.cyan)
                         .rotationEffect(.degrees(relative))
-                        .foregroundStyle(.blue)
-                } else {
-                    Text("—").foregroundStyle(.secondary)
+                        .offset(y: -16)
                 }
             }
-            .frame(width: 90, height: 90)
-            if let observation {
-                Label(number(observation.windSpeedMs.map { WindMath.kmh(from_ms: $0) }, "km/h"), systemImage: "wind")
-                if let from = observation.windFromDegrees {
-                    Text("De \(WindMath.cardinal_name(from))").font(.caption)
-                }
-            } else {
-                Text("Météo indisponible").font(.caption).foregroundStyle(.secondary)
-            }
-            if relative == nil { Text("Direction relative indisponible").font(.caption2).foregroundStyle(.secondary) }
+            .frame(width: 86, height: 86)
+            .animation(.linear(duration: 0.3), value: heading)
+            Text(heading.map { "\(Int($0.rounded()))°" } ?? "Cap indisponible")
+            if let relative {
+                Text(windDescription(relative))
+            } else { Text("Vent relatif indisponible") }
+            if let speed = observation?.windSpeedMs {
+                Label(number(WindMath.kmh(from_ms: speed), "km/h"), systemImage: "wind")
+            } else { Text("Météo indisponible") }
         }
-        .font(.system(size: 13, weight: .medium))
+        .font(.system(size: 12, weight: .medium))
         .padding(.horizontal, 8)
+    }
+
+    private func windDescription(_ degrees: Double) -> String {
+        let angle = WindMath.normalized_degrees(degrees)
+        if angle < 45 || angle >= 315 { return "Vent de face" }
+        if angle < 135 { return "Vent de droite" }
+        if angle < 225 { return "Vent de dos" }
+        return "Vent de gauche"
     }
 
     private var controls: some View {
@@ -300,15 +411,42 @@ struct LiveWorkoutView: View {
                       systemImage: engine.state == .paused ? "play.fill" : "pause.fill")
             }
             .tint(engine.state == .paused ? .green : .orange)
-            Button { confirmation = .end } label: { Label("Terminer", systemImage: "stop.fill") }
+            Button { confirmation = .end } label: { Label("Arrêter et enregistrer", systemImage: "stop.fill") }
                 .tint(.red)
             Button(role: .destructive) { confirmation = .discard } label: {
                 Label("Abandonner", systemImage: "xmark")
             }
         }
         .buttonStyle(.bordered)
+        .foregroundStyle(.black)
         .font(.system(size: 14, weight: .semibold))
         .padding(.horizontal, 10)
+    }
+}
+
+private struct MediaEntryView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var kind = "music"
+    let save: (String, String) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Titre", text: $title)
+                Picker("Type", selection: $kind) {
+                    Text("Musique").tag("music")
+                    Text("Podcast").tag("podcast")
+                    Text("Autre").tag("unknown")
+                }
+                Button("Enregistrer") {
+                    save(title.trimmingCharacters(in: .whitespacesAndNewlines), kind)
+                    dismiss()
+                }
+                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .navigationTitle("Noter un média")
+        }
     }
 }
 

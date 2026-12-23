@@ -15,6 +15,7 @@ public struct SyncManifestEntry: Codable, Hashable, Sendable {
 public enum SyncMessageKind: String, Codable, Sendable {
     /// Manifeste des séances persistées (montre → téléphone, contexte d'application).
     case manifest
+    case manifestRequest
     /// Liste des identifiants manquants côté téléphone (téléphone → montre).
     case missingRequest
     /// Fragment d'une séance encodée (montre → téléphone).

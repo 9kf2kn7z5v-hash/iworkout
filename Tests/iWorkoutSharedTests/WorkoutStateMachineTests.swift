@@ -57,3 +57,23 @@ struct WorkoutStateMachineTests {
         #expect(WorkoutStateMachine.can_transition(from: .resuming, to: .paused))
     }
 }
+
+@Suite("Gestes de la séance sur la montre")
+struct WorkoutPanelTests {
+    @Test("Balayages horizontaux et verticaux")
+    func swipes() {
+        #expect(WorkoutPanel.metrics.horizontal_swipe(width: -80, height: 5) == .controls)
+        #expect(WorkoutPanel.metrics.horizontal_swipe(width: 80, height: 5) == .music)
+        #expect(WorkoutPanel.controls.horizontal_swipe(width: 80, height: 5) == .metrics)
+        #expect(WorkoutPanel.music.horizontal_swipe(width: -80, height: 5) == .metrics)
+        #expect(WorkoutPanel.metrics.horizontal_swipe(width: 20, height: 80) == .metrics)
+        #expect(WorkoutPanel.metrics.horizontal_swipe(width: 20, height: 0) == .metrics)
+    }
+
+    @Test("Double toucher entre métriques et carte")
+    func double_tap() {
+        #expect(WorkoutPanel.metrics.double_tap() == .map)
+        #expect(WorkoutPanel.map.double_tap() == .metrics)
+        #expect(WorkoutPanel.controls.double_tap() == .controls)
+    }
+}
