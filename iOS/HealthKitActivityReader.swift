@@ -169,6 +169,15 @@ public final class HealthKitActivityReader {
         }
         let hrStats = heart_rate_statistics(in: statistics)
         let hrSamples = await fetch_heart_rate_samples(for: workout)
+        let rawEnergy = await fetch_quantity_intervals(.activeEnergyBurned, unit: .kilocalorie(), workout: workout)
+        var energyIntervals: [EnergyInterval] = []
+        var energyEnd = workout.startDate
+        for item in rawEnergy.sorted(by: { $0.start < $1.start }) {
+            guard item.value.isFinite, item.value >= 0, item.start >= energyEnd,
+                  item.end >= item.start, item.end <= workout.endDate else { continue }
+            energyIntervals.append(EnergyInterval(start: item.start, end: item.end, kilocalories: item.value))
+            energyEnd = item.end
+        }
         let routePoints = await fetch_route_points(for: workout)
         let vo2max = await fetch_vo2max(for: workout)
         let quality = gps_quality(routePoints)
@@ -201,7 +210,7 @@ public final class HealthKitActivityReader {
             avgPace = workout.duration / (distance / 1000.0)
         }
 
-        return HealthWorkout(
+        var result = HealthWorkout(
             id: workout.uuid.uuidString,
             startDate: workout.startDate,
             duration: workout.duration,
@@ -236,6 +245,8 @@ public final class HealthKitActivityReader {
             totalSteps: totalSteps,
             totalEnergyKcal: total_energy(in: statistics)
         )
+        result.activeEnergyIntervals = energyIntervals.isEmpty ? nil : energyIntervals
+        return result
     }
 
     // MARK: - Métadonnées et séries étendues (IW-UI-01-C02)

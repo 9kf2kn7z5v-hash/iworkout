@@ -10,3 +10,17 @@ public struct MetricSample: Codable, Hashable, Sendable {
         self.value = value
     }
 }
+
+
+/// Énergie active mesurée sur un intervalle HealthKit, en kilocalories.
+public struct EnergyInterval: Codable, Hashable, Sendable {
+    public let start: Date
+    public let end: Date
+    public let kilocalories: Double
+
+    public init(start: Date, end: Date, kilocalories: Double) {
+        self.start = start
+        self.end = end
+        self.kilocalories = kilocalories
+    }
+}

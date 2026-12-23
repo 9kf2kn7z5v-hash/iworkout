@@ -77,6 +77,43 @@ struct RunningMathTests {
         #expect(abs(active - 1000) < 0.001)
     }
 
+    @Test("Moitiés de distance avec pause avant le milieu")
+    func distance_halves_with_pause() {
+        let start = Date(timeIntervalSince1970: 0)
+        let sessionEnd = start.addingTimeInterval(620)
+        var session = RunningSession(id: UUID(), startDate: start, endDate: sessionEnd, sourceDevice: "test")
+        session.distanceMeters = 2000
+        session.pauses = [PauseInterval(start: start.addingTimeInterval(100), end: start.addingTimeInterval(120))]
+        let samples = [
+            MetricSample(timestamp: start, value: 0),
+            MetricSample(timestamp: start.addingTimeInterval(320), value: 1000),
+            MetricSample(timestamp: sessionEnd, value: 2000)
+        ]
+        let halves = RunningMath.distance_halves(session: session, samples: samples)
+        #expect(halves?.firstSeconds == 300)
+        #expect(halves?.secondSeconds == 300)
+        #expect(halves?.halfDistanceM == 1000)
+    }
+
+    @Test("Puissance : distribution pondérée et efforts continus")
+    func power_profile_intervals() {
+        let start = Date(timeIntervalSince1970: 0)
+        let samples = (0...4).map { i in
+            MetricSample(timestamp: start.addingTimeInterval(Double(i) * 10), value: i < 2 ? 200 : 300)
+        }
+        let end = start.addingTimeInterval(40)
+        let bins = PowerProfile.distribution(samples, start: start, end: end, pauses: [])
+        #expect(bins.map(\.watts) == [200, 300])
+        #expect(bins.map(\.seconds) == [20, 20])
+        let efforts = PowerProfile.best_efforts(samples, start: start, end: end, pauses: [], durations: [10, 30, 50])
+        #expect(efforts.map(\.seconds) == [10, 30])
+        #expect(efforts.first?.watts == 300)
+        #expect(abs((efforts.last?.watts ?? 0) - 8000.0 / 30) < 0.001)
+        let pause = PauseInterval(start: start.addingTimeInterval(15), end: start.addingTimeInterval(25))
+        let interrupted = PowerProfile.best_efforts(samples, start: start, end: end, pauses: [pause], durations: [20])
+        #expect(interrupted.isEmpty)
+    }
+
     @Test("Moyenne et médiane")
     func mean_median() {
         let values = [10.0, 20.0, 30.0]

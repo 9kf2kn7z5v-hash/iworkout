@@ -29,6 +29,7 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
     public var minHeartRate: Double?
     public var avgHeartRate: Double?
     public var maxHeartRate: Double?
+    public var activeEnergyIntervals: [EnergyInterval]? = nil
     public var activeEnergyKcal: Double?
     public var totalEnergyKcal: Double?
     /// Tracé GPS de l'activité (vide si aucune route n'a été enregistrée).

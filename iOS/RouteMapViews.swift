@@ -420,6 +420,7 @@ struct RoutePreview: View {
     let splits: [SessionSplit]
     @Binding var colorMode: TrackColorMode
     var windFromDegrees: Double? = nil
+    var compact = false
 
     @State private var showFullMap = false
 
@@ -429,14 +430,16 @@ struct RoutePreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             track_area
-            Picker("Coloration du parcours", selection: $colorMode) {
-                ForEach(TrackColorMode.allCases) { mode in
-                    Label(mode.label, systemImage: mode.symbol).tag(mode)
+            if !compact {
+                Picker("Coloration du parcours", selection: $colorMode) {
+                    ForEach(TrackColorMode.allCases) { mode in
+                        Label(mode.label, systemImage: mode.symbol).tag(mode)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("route-mini-picker")
+                if colorMode != .none { legend }
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("route-mini-picker")
-            if colorMode != .none { legend }
         }
     }
 
@@ -447,7 +450,10 @@ struct RoutePreview: View {
             if let region = GPSMath.bounding_region(points: points) {
                 Map(initialPosition: .region(region), interactionModes: []) {
                     MapPolyline(coordinates: points.map(\.coordinate))
-                        .stroke(Color(uiColor: RouteTrackStyle.base_color(mode: colorMode)), lineWidth: 3)
+                        .stroke(.white, lineWidth: 6)
+                    MapPolyline(coordinates: points.map(\.coordinate))
+                        .stroke(colorMode == .none && compact ? Color(red: 0.94, green: 0.35, blue: 0.22) :
+                                Color(uiColor: RouteTrackStyle.base_color(mode: colorMode)), lineWidth: 4)
                     ForEach(RouteTrackStyle.colored_segments(points: points, splits: splits, mode: colorMode)) { segment in
                         MapPolyline(coordinates: segment.coordinates)
                             .stroke(Color(uiColor: segment.color), lineWidth: 4)

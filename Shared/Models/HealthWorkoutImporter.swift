@@ -33,6 +33,7 @@ public enum HealthWorkoutImporter {
             session.avgHeartRate = workout.avgHeartRate
             session.maxHeartRate = workout.maxHeartRate
             session.minHeartRate = workout.minHeartRate
+            session.activeEnergyIntervals = workout.activeEnergyIntervals
             session.activeEnergyKcal = workout.activeEnergyKcal
             session.totalEnergyKcal = workout.totalEnergyKcal
             session.activityTypeName = workout.activityTypeName
@@ -193,6 +194,7 @@ public enum HealthWorkoutImporter {
     /// - v3 : dates/pauses réelles et métadonnées typées ; les données existantes
     ///   ne sont remplacées que lorsque la source fournit une valeur autoritaire.
     public static func apply_enrichment(workout: HealthWorkout, to session: inout RunningSession) {
+        if let intervals = workout.activeEnergyIntervals, !intervals.isEmpty { session.activeEnergyIntervals = intervals }
         if let total = workout.totalEnergyKcal { session.totalEnergyKcal = total }
         if let active = workout.activeEnergyKcal { session.activeEnergyKcal = active }
         if workout.recordedEndDate != nil {

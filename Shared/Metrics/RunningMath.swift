@@ -1,5 +1,118 @@
 import Foundation
 
+public extension RunningMath {
+    struct DistanceHalves: Sendable {
+        public let firstSeconds: Double
+        public let secondSeconds: Double
+        public let halfDistanceM: Double
+    }
+
+    /// Temps actifs de chaque moitié, à partir du franchissement mesuré du milieu.
+    static func distance_halves(session: RunningSession, samples: [MetricSample]) -> DistanceHalves? {
+        let half = session.distanceMeters / 2
+        guard half.isFinite, half > 0 else { return nil }
+        let ordered = samples.filter {
+            $0.value.isFinite && $0.value >= 0 && $0.timestamp >= session.startDate && $0.timestamp <= session.endDate
+        }.sorted { $0.timestamp < $1.timestamp }
+        guard ordered.count >= 2 else { return nil }
+        for index in 1..<ordered.count {
+            let a = ordered[index - 1], b = ordered[index]
+            guard a.value <= half, b.value >= half, b.value > a.value, b.timestamp > a.timestamp else { continue }
+            let fraction = (half - a.value) / (b.value - a.value)
+            let crossing = a.timestamp.addingTimeInterval(b.timestamp.timeIntervalSince(a.timestamp) * fraction)
+            let first = active_duration(start: session.startDate, end: crossing, pauses: session.pauses)
+            let second = active_duration(start: crossing, end: session.endDate, pauses: session.pauses)
+            guard first > 0, second > 0 else { return nil }
+            return DistanceHalves(firstSeconds: first, secondSeconds: second, halfDistanceM: half)
+        }
+        return nil
+    }
+}
+
+/// Distribution et meilleurs efforts continus calculés sur la puissance enregistrée.
+public enum PowerProfile {
+    public struct Bin: Identifiable, Sendable {
+        public let watts: Double
+        public let seconds: Double
+        public var id: Double { watts }
+    }
+    public struct Effort: Identifiable, Sendable {
+        public let seconds: Double
+        public let watts: Double
+        public var id: Double { seconds }
+    }
+    private struct Interval {
+        let start: Date
+        let end: Date
+        let watts: Double
+    }
+
+    private static func intervals(_ samples: [MetricSample], start: Date, end: Date, pauses: [PauseInterval]) -> [Interval] {
+        let sorted = samples.filter { $0.value.isFinite && $0.value >= 0 }.sorted { $0.timestamp < $1.timestamp }
+        guard sorted.count > 1, end > start else { return [] }
+        var result: [Interval] = []
+        for i in 0..<(sorted.count - 1) {
+            let a = sorted[i], b = sorted[i + 1]
+            let gap = b.timestamp.timeIntervalSince(a.timestamp)
+            guard gap > 0, gap <= 30 else { continue }
+            let lower = max(start, a.timestamp), upper = min(end, b.timestamp)
+            guard upper > lower else { continue }
+            for (lo, hi) in SplitCalculator.active_intervals(start: lower, end: upper, pauses: pauses) where hi > lo {
+                result.append(Interval(start: lo, end: hi, watts: a.value))
+            }
+        }
+        return result
+    }
+
+    public static func distribution(_ samples: [MetricSample], start: Date, end: Date, pauses: [PauseInterval]) -> [Bin] {
+        var bins: [Double: Double] = [:]
+        for interval in intervals(samples, start: start, end: end, pauses: pauses) {
+            let bin = floor(interval.watts / 25) * 25
+            bins[bin, default: 0] += interval.end.timeIntervalSince(interval.start)
+        }
+        return bins.keys.sorted().map { Bin(watts: $0, seconds: bins[$0] ?? 0) }
+    }
+
+    public static func best_efforts(_ samples: [MetricSample], start: Date, end: Date, pauses: [PauseInterval],
+                                    durations: [Double]) -> [Effort] {
+        var runs: [[Interval]] = []
+        for interval in intervals(samples, start: start, end: end, pauses: pauses) {
+            if let last = runs.last?.last, abs(last.end.timeIntervalSince(interval.start)) < 0.001 {
+                runs[runs.count - 1].append(interval)
+            } else {
+                runs.append([interval])
+            }
+        }
+        var best: [Double: Double] = [:]
+        for run in runs {
+            guard !run.isEmpty else { continue }
+            var times = [0.0], energy = [0.0]
+            for interval in run {
+                let seconds = interval.end.timeIntervalSince(interval.start)
+                times.append(times[times.count - 1] + seconds)
+                energy.append(energy[energy.count - 1] + seconds * interval.watts)
+            }
+            func integral(_ t: Double) -> Double {
+                var lo = 0, hi = times.count - 1
+                while lo + 1 < hi {
+                    let mid = (lo + hi) / 2
+                    if times[mid] <= t { lo = mid } else { hi = mid }
+                }
+                return energy[lo] + (t - times[lo]) * run[lo].watts
+            }
+            for duration in durations where duration.isFinite && duration > 0 && duration <= (times.last ?? 0) {
+                for boundary in times {
+                    for start in [boundary, boundary - duration] where start >= 0 && start + duration <= (times.last ?? 0) {
+                        let mean = (integral(start + duration) - integral(start)) / duration
+                        best[duration] = max(best[duration] ?? 0, mean)
+                    }
+                }
+            }
+        }
+        return best.keys.sorted().map { Effort(seconds: $0, watts: best[$0] ?? 0) }
+    }
+}
+
 /// Fonctions mathématiques pures du domaine course à pied.
 /// Toutes les formules sont documentées et unit-testées ; aucune dépendance système.
 public enum RunningMath {

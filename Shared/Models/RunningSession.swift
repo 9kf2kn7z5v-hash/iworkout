@@ -45,6 +45,7 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
     /// Vitesse maximale fiable en km/h (basée sur les vitesses système cohérentes avec le GPS).
     public var maxSpeedKmh: Double?
     /// Calories actives HealthKit, en kcal.
+    public var activeEnergyIntervals: [EnergyInterval]? = nil
     public var activeEnergyKcal: Double?
     /// Calories totales HealthKit (actives + basales), en kcal si disponibles.
     public var totalEnergyKcal: Double?
@@ -224,6 +225,7 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
         self.avgCadence = try container.decodeIfPresent(Double.self, forKey: .avgCadence)
         self.maxCadence = try container.decodeIfPresent(Double.self, forKey: .maxCadence)
         self.maxSpeedKmh = try container.decodeIfPresent(Double.self, forKey: .maxSpeedKmh)
+        self.activeEnergyIntervals = try container.decodeIfPresent([EnergyInterval].self, forKey: .activeEnergyIntervals)
         self.activeEnergyKcal = try container.decodeIfPresent(Double.self, forKey: .activeEnergyKcal)
         self.totalEnergyKcal = try container.decodeIfPresent(Double.self, forKey: .totalEnergyKcal)
         self.zoneSeconds = try container.decode([Int: TimeInterval].self, forKey: .zoneSeconds)

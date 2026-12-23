@@ -3,6 +3,170 @@ import Charts
 import UIKit
 import iWorkoutShared
 
+/// Tracé de séance avec repères de distance, moyenne et relief mesuré.
+enum HealthFitPlotStyle {
+    case heart, pace, speed, power, elevation, cloud
+
+    func ordinate(_ value: Double) -> Double {
+        self == .pace ? -value : value
+    }
+
+    var colors: [Color]? {
+        switch self {
+        case .heart: [.blue, .green, .yellow, .orange, .red]
+        case .pace, .speed: [.red, .orange, .yellow, .green]
+        default: nil
+        }
+    }
+}
+
+struct HealthFitPlot: View {
+    let segments: [MetricChartSegment]
+    let axis: MetricChartAxis
+    let total: Double
+    let style: HealthFitPlotStyle
+    let tint: Color
+    var average: Double? = nil
+    var elevation: [MetricChartPoint] = []
+    @Binding var selection: Double?
+    var scrubbing: Binding<Bool>? = nil
+    var height: CGFloat = 210
+
+    private var points: [MetricChartPoint] { segments.flatMap(\.points) }
+    private var domain: ClosedRange<Double> {
+        let values = points.map { style.ordinate($0.value) }.filter(\.isFinite)
+        let low = values.min() ?? 0
+        let high = values.max() ?? 1
+        switch style {
+        case .speed, .power:
+            return min(0, low)...max(1, high * 1.12)
+        case .pace:
+            return min(low * 2, low - 1)...max(high * 0.88, high + 1)
+        case .elevation:
+            return min(0, low * 1.1)...max(100, high * 1.12)
+        case .heart, .cloud:
+            let padding = max((high - low) * 0.07, max(abs(low) * 0.01, 0.1))
+            return (low - padding)...(max(low, high) + padding)
+        }
+    }
+
+    private var ticks: [Double] {
+        guard total.isFinite, total > 0 else { return [0] }
+        let target = total / 2.5
+        let candidates: [Double] = axis == .distance
+            ? [0.1, 0.2, 0.5, 1, 2, 4, 5, 10, 20, 40, 100, 200]
+            : [15, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 14400]
+        var step = candidates.min { abs(log($0 / target)) < abs(log($1 / target)) } ?? target
+        if axis == .distance {
+            let previous = floor(total / step) * step
+            if previous < total && total - previous < total * 0.23,
+               let alternative = candidates.filter({ $0 < step && total / $0 <= 4.5 }).last {
+                step = alternative
+            }
+        }
+        var result = [0.0]
+        var x = step
+        while x < total - step * 0.35 && result.count < 5 {
+            result.append(x)
+            x += step
+        }
+        result.append(total)
+        return result
+    }
+
+    private var selected: MetricChartPoint? {
+        guard let selection else { return nil }
+        return MetricChartSeries.display_point(selection, segments: segments, axis: axis, singletonTolerance: total * 0.02)
+    }
+
+    private func snap(_ x: Double) -> Double? {
+        guard let point = MetricChartSeries.display_point(x, segments: segments, axis: axis, singletonTolerance: total * 0.02) else { return nil }
+        return MetricChartSeries.x_value(point, axis: axis)
+    }
+
+    var body: some View {
+        Group {
+            if let scrubbing {
+                chart.paged_metric_chart($selection, isScrubbing: scrubbing, snap: snap)
+            } else {
+                chart.selectable_metric_chart($selection, snap: snap)
+            }
+        }
+        .frame(height: height)
+    }
+
+    private var chart: some View {
+        let range = domain
+        let altitudes = elevation.filter { $0.value.isFinite && MetricChartSeries.x_value($0, axis: axis) != nil }
+        let altMin = altitudes.map(\.value).min() ?? 0
+        let altMax = altitudes.map(\.value).max() ?? altMin
+        let span = range.upperBound - range.lowerBound
+        return Chart {
+            if style != .elevation {
+                ForEach(altitudes) { point in
+                    if let x = MetricChartSeries.x_value(point, axis: axis) {
+                        let fraction = altMax > altMin ? (point.value - altMin) / (altMax - altMin) : 0
+                        AreaMark(x: .value("Position", x), yStart: .value("Relief", range.lowerBound),
+                                 yEnd: .value("Relief", range.lowerBound + span * (0.025 + 0.09 * fraction)))
+                            .foregroundStyle(Color.secondary.opacity(0.18))
+                    }
+                }
+            }
+            if let average, average.isFinite {
+                RuleMark(y: .value("Moyenne", style.ordinate(average)))
+                    .foregroundStyle(Color.secondary.opacity(0.8))
+                    .lineStyle(StrokeStyle(lineWidth: 1.1, dash: [3, 3]))
+            }
+            ForEach(segments) { segment in
+                ForEach(segment.points) { point in
+                    if let x = MetricChartSeries.x_value(point, axis: axis) {
+                        let y = style.ordinate(point.value)
+                        if style == .cloud || segment.points.count == 1 {
+                            PointMark(x: .value("Position", x), y: .value("Valeur", y))
+                                .foregroundStyle(tint)
+                                .symbolSize(7)
+                        } else {
+                            if style == .elevation {
+                                AreaMark(x: .value("Position", x), yStart: .value("Valeur", range.lowerBound),
+                                         yEnd: .value("Valeur", y), series: .value("Zone", segment.id))
+                                    .foregroundStyle(tint.opacity(0.12))
+                            }
+                            LineMark(x: .value("Position", x), y: .value("Valeur", y), series: .value("Segment", segment.id))
+                                .foregroundStyle(style.colors.map {
+                                    AnyShapeStyle(LinearGradient(colors: $0, startPoint: .bottom, endPoint: .top))
+                                } ?? AnyShapeStyle(tint))
+                                .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                        }
+                    }
+                }
+            }
+            if let selected, let x = MetricChartSeries.x_value(selected, axis: axis) {
+                RuleMark(x: .value("Sélection", x)).foregroundStyle(Color.secondary)
+                PointMark(x: .value("Position", x), y: .value("Valeur", style.ordinate(selected.value)))
+                    .foregroundStyle(tint).symbolSize(36)
+            }
+        }
+        .chartLegend(.hidden)
+        .chartPlotStyle { $0.clipped() }
+        .chartXScale(domain: 0...max(0.01, total))
+        .chartYScale(domain: range)
+        .chartYAxis(.hidden)
+        .chartXAxis {
+            AxisMarks(values: ticks) { value in
+                AxisTick().foregroundStyle(Color.secondary.opacity(0.5))
+                if let x = value.as(Double.self) {
+                    AxisValueLabel(anchor: x == 0 ? .topLeading : (x == total ? .topTrailing : .top)) {
+                        Text(axis == .distance
+                             ? Formatters.number_string(x, decimals: x.rounded() == x ? 0 : 1) + " km"
+                             : Formatters.duration_string(seconds: x))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+}
+
 // IW-UI-01-C04 §3 : système de graphiques commun des métriques de course.
 // - LineMark : courbe, interrompue entre les segments (données absentes / pauses) ;
 // - RuleMark : curseur vertical ; PointMark : valeur au point sélectionné ;

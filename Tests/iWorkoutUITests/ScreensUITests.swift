@@ -524,27 +524,9 @@ final class ScreensUITests: XCTestCase {
         launch_demo("detail")
         Thread.sleep(forTimeInterval: 4.0)
         let mini = app.descendants(matching: .any).matching(identifier: "route-mini").firstMatch
-        // Le sélecteur précède la miniature dans la carte : les deux doivent
-        // être atteignables pour choisir le mode avant d'ouvrir le plein écran.
-        let miniPicker = app.segmentedControls.matching(identifier: "route-mini-picker").firstMatch
-        var attempts = 0
-        while !(mini.isHittable && miniPicker.isHittable) && attempts < 30 {
-            // Le sélecteur est masqué sous la barre de filtres : on descend.
-            if miniPicker.exists && miniPicker.frame.minY < 140 {
-                app.swipeDown()
-            } else if mini.exists && mini.frame.minY < 0 {
-                // Dépassement : la miniature est au-dessus de l'écran, on remonte.
-                app.swipeDown()
-            } else {
-                app.swipeUp()
-            }
-            Thread.sleep(forTimeInterval: 0.8)
-            attempts += 1
-        }
-        if mini.isHittable && miniPicker.isHittable {
-            // Mode choisi sur la miniature : il doit être CONSERVÉ à l'ouverture
-            // du plein écran (checklist §2).
-            tap_track_mode("Allure")
+        for _ in 0..<20 where !mini.isHittable { app.swipeUp() }
+        XCTAssertTrue(mini.waitForExistence(timeout: 10))
+        if mini.isHittable {
             mini.tap()
             let fullscreen = app.descendants(matching: .any).matching(identifier: "route-fullscreen").firstMatch
             let opened = fullscreen.waitForExistence(timeout: 15)
@@ -555,8 +537,8 @@ final class ScreensUITests: XCTestCase {
                 // La barre flottante plein écran porte un identifiant par bouton
                 // (le contenu du safeAreaInset n'est pas descendant de la carte) ;
                 // le trait « sélectionné » marque le mode actif.
-                let keptAllure = app.buttons.matching(identifier: "route-mode-pace").firstMatch.isSelected
-                XCTAssertTrue(keptAllure, "Mode non conservé à l'ouverture du plein écran")
+                tap_fullscreen_track_mode("Allure")
+                XCTAssertTrue(app.buttons.matching(identifier: "route-mode-pace").firstMatch.isSelected)
                 // Captures des trois modes de la barre flottante.
                 tap_fullscreen_track_mode("Parcours")
                 save_screenshot(named: "c04_map_mode_parcours")
@@ -957,6 +939,42 @@ final class ScreensUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["metric-selection-value"].firstMatch.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(pace.waitForExistence(timeout: 10))
+    }
+
+    func test_healthfit_detail_screens() {
+        launch_demo("detail")
+        let screens = [
+            ("overview-card-vitesse", "vitesse"),
+            ("overview-card-allure", "allure"),
+            ("overview-card-splits", "splits"),
+            ("overview-card-puissance", "puissance"),
+            ("overview-card-biomecanique", "dynamique"),
+            ("overview-card-altimetrie", "denivele"),
+            ("overview-card-fc", "coeur"),
+            ("overview-card-energie", "energie"),
+            ("overview-card-charge", "charge")
+        ]
+        for (identifier, name) in screens {
+            let button = app.buttons.matching(identifier: identifier).firstMatch
+            for _ in 0..<24 where !button.isHittable {
+                if button.exists && button.frame.maxY < 140 {
+                    app.swipeDown()
+                } else {
+                    app.swipeUp()
+                }
+            }
+            XCTAssertTrue(button.isHittable, "Fiche inaccessible : \(name)")
+            guard button.isHittable else { continue }
+            button.tap()
+            let back = app.navigationBars.buttons.firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 10))
+            save_screenshot(named: "detail_\(name)_haut")
+            for page in 1...2 {
+                app.swipeUp()
+                save_screenshot(named: "detail_\(name)_page_\(page)")
+            }
+            back.tap()
+        }
     }
 
     func test_preview_charts_keep_independent_selections() {
