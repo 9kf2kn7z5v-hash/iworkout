@@ -15,6 +15,15 @@ struct SettingsView: View {
                 heart_zones_section
                 training_section
                 health_section
+                Section {
+                    NavigationLink {
+                        StravaConnectionView()
+                    } label: {
+                        Label { Text("Connexion Strava") } icon: { StravaMark().frame(width: 20, height: 20) }
+                    }
+                } header: {
+                    Text("Services connectés")
+                }
                 sync_section
                 about_section
             }

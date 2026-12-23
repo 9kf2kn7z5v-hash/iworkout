@@ -216,9 +216,30 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
     }
 }
 
-struct StravaExportSheet: View {
-    let session: RunningSession
-    @Environment(\.dismiss) private var dismiss
+/// Marque Strava en deux chevrons.
+struct StravaMark: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            Path { p in
+                p.move(to: CGPoint(x: w * 0.39, y: h * 0.03))
+                p.addLines([CGPoint(x: w * 0.03, y: h * 0.66), CGPoint(x: w * 0.24, y: h * 0.66),
+                            CGPoint(x: w * 0.39, y: h * 0.39), CGPoint(x: w * 0.54, y: h * 0.66),
+                            CGPoint(x: w * 0.75, y: h * 0.66)])
+                p.closeSubpath()
+                p.move(to: CGPoint(x: w * 0.65, y: h * 0.53))
+                p.addLines([CGPoint(x: w * 0.82, y: h * 0.96), CGPoint(x: w, y: h * 0.53),
+                            CGPoint(x: w * 0.86, y: h * 0.53), CGPoint(x: w * 0.82, y: h * 0.68),
+                            CGPoint(x: w * 0.77, y: h * 0.53)])
+                p.closeSubpath()
+            }.fill(Color(red: 0.99, green: 0.30, blue: 0.02))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct StravaConnectionView: View {
     @State private var clientID = ""
     @State private var secret = ""
     @State private var connected = false
@@ -226,31 +247,51 @@ struct StravaExportSheet: View {
     @State private var message: String?
 
     var body: some View {
+        Form {
+            Section {
+                Label(connected ? "Compte connecté" : "Compte déconnecté", systemImage: connected ? "checkmark.circle.fill" : "person.crop.circle")
+                    .foregroundStyle(connected ? .green : .secondary)
+                TextField("Identifiant client", text: $clientID).keyboardType(.numberPad)
+                SecureField("Secret client", text: $secret)
+                Button(connected ? "Reconnecter Strava" : "Autoriser Strava") {
+                    busy = true
+                    Task {
+                        do {
+                            try StravaExportService.shared.configure(id: clientID.trimmingCharacters(in: .whitespacesAndNewlines), secret: secret)
+                            try await StravaExportService.shared.authorize()
+                            connected = true
+                            message = "Compte connecté."
+                        } catch { message = error.localizedDescription }
+                        busy = false
+                    }
+                }.disabled(busy || clientID.isEmpty || secret.isEmpty)
+                Link("Créer une application Strava", destination: URL(string: "https://www.strava.com/settings/api")!)
+                if let message { Text(message).font(.footnote) }
+            } footer: {
+                Text("Les identifiants sont conservés dans le trousseau. Configure le domaine de rappel localhost sur Strava.")
+            }
+        }
+        .navigationTitle("Strava")
+        .onAppear {
+            let config = StravaExportService.shared.configuration()
+            clientID = config.0
+            secret = config.1
+            connected = config.2
+        }
+    }
+}
+
+struct StravaExportSheet: View {
+    let session: RunningSession
+    @Environment(\.dismiss) private var dismiss
+    @State private var connected = false
+    @State private var busy = false
+    @State private var message: String?
+
+    var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Identifiant client", text: $clientID).keyboardType(.numberPad)
-                    SecureField("Secret client", text: $secret)
-                    Button(connected ? "Reconnecter Strava" : "Autoriser Strava") {
-                        busy = true
-                        Task {
-                            do {
-                                try StravaExportService.shared.configure(id: clientID.trimmingCharacters(in: .whitespacesAndNewlines), secret: secret)
-                                try await StravaExportService.shared.authorize()
-                                connected = true
-                                message = "Compte connecté."
-                            } catch { message = error.localizedDescription }
-                            busy = false
-                        }
-                    }
-                    .disabled(busy || clientID.isEmpty || secret.isEmpty)
-                    Link("Créer une application Strava", destination: URL(string: "https://www.strava.com/settings/api")!)
-                } header: {
-                    Text("Compte Strava")
-                } footer: {
-                    Text("Utilise les identifiants de ton application enregistrée sur Strava. Ils restent dans le trousseau de cet iPhone. Domaine de rappel à configurer sur Strava: localhost.")
-                }
-                Section {
+                if connected {
                     Button {
                         busy = true
                         Task {
@@ -260,18 +301,82 @@ struct StravaExportSheet: View {
                         }
                     } label: {
                         if busy { ProgressView() } else { Label("Envoyer cette séance", systemImage: "square.and.arrow.up") }
-                    }
-                    .disabled(!connected || busy)
-                    if let message { Text(message).font(.footnote) }
+                    }.disabled(busy)
                 }
+                NavigationLink("Connexion Strava") { StravaConnectionView() }
+                if let message { Text(message).font(.footnote) }
             }
             .navigationTitle("Exporter vers Strava")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
-            .onAppear {
-                let configuration = StravaExportService.shared.configuration()
-                clientID = configuration.0
-                secret = configuration.1
-                connected = configuration.2
+            .onAppear { connected = StravaExportService.shared.configuration().2 }
+        }
+    }
+}
+
+/// Aperçu vertical provisoire, prêt à être remplacé par le modèle graphique du coureur.
+struct InstagramStoryExportView: View {
+    let session: RunningSession
+    @Environment(\.dismiss) private var dismiss
+    @State private var rendered: UIImage?
+
+    private var story: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Image(systemName: "figure.run").font(.system(size: 30, weight: .bold))
+                Spacer()
+                Text("iWorkout").font(.system(size: 17, weight: .semibold))
+            }
+            Spacer()
+            Text(session.activityTypeName).font(.system(size: 24, weight: .semibold))
+            Text(Formatters.distance_string(meters: session.distanceMeters))
+                .font(.system(size: 47, weight: .bold, design: .rounded)).foregroundStyle(.cyan)
+            Text(session.startDate.formatted(date: .abbreviated, time: .omitted))
+                .font(.system(size: 15))
+            Divider().overlay(.white.opacity(0.5))
+            HStack(alignment: .top) {
+                VStack(alignment: .leading) {
+                    Text("Durée").font(.caption)
+                    Text(Formatters.duration_string(seconds: session.activeDuration)).font(.title3.bold())
+                }
+                Spacer()
+                VStack(alignment: .leading) {
+                    Text("Allure").font(.caption)
+                    Text(Formatters.pace_string(sec_per_km: session.avgPaceSecPerKm)).font(.title3.bold())
+                }
+            }
+            if let hr = session.avgHeartRate {
+                Text("\(Formatters.number_string(hr, decimals: 0)) bpm").font(.title3.bold())
+            }
+            Spacer()
+        }
+        .padding(28)
+        .frame(width: 360, height: 640)
+        .foregroundStyle(.white)
+        .background(LinearGradient(colors: [Color(red: 0.03, green: 0.08, blue: 0.16), Color(red: 0.08, green: 0.25, blue: 0.34)], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { geometry in
+                let scale = min((geometry.size.width - 32) / 360, (geometry.size.height - 70) / 640)
+                VStack(spacing: 12) {
+                    story.scaleEffect(scale, anchor: .topLeading)
+                        .frame(width: 360 * scale, height: 640 * scale, alignment: .topLeading)
+                    if let rendered {
+                        ShareLink(item: Image(uiImage: rendered), preview: SharePreview("Story iWorkout", image: Image(uiImage: rendered))) {
+                            Label("Partager la story", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .navigationTitle("Story Instagram")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .task {
+                let renderer = ImageRenderer(content: story)
+                renderer.scale = 3
+                rendered = renderer.uiImage
             }
         }
     }

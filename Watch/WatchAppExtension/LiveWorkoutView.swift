@@ -10,7 +10,6 @@ struct LiveWorkoutView: View {
     @State private var panel: WorkoutPanel = .metrics
     private var mapShown: Bool { panel == .map }
     @State private var addMedia = false
-    @State private var showNowPlaying = false
     @State private var confirmation: Confirmation?
     @State private var lastSplit: SessionSplit?
 
@@ -62,11 +61,10 @@ struct LiveWorkoutView: View {
                 })
             }
         }
-        .background(panel == .metrics || mapShown ? Color.black : Color.white)
-        .foregroundStyle(panel == .metrics || mapShown ? Color.white : Color.black)
-        .preferredColorScheme(panel == .metrics || mapShown ? .dark : .light)
+        .background(panel == .controls ? Color.white : Color.black)
+        .foregroundStyle(panel == .controls ? Color.black : Color.white)
+        .preferredColorScheme(panel == .controls ? .light : .dark)
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showNowPlaying) { NowPlayingView().ignoresSafeArea() }
         .sheet(isPresented: $addMedia) { MediaEntryView { title, kind in
             engine.record_media(title: title, kind: kind)
         } }
@@ -128,16 +126,8 @@ struct LiveWorkoutView: View {
     }
 
     private var music: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "music.note").font(.title2)
-            Button { showNowPlaying = true } label: {
-                Label("Lecture en cours", systemImage: "play.circle")
-            }
-            Button { addMedia = true } label: {
-                Label("Noter un média", systemImage: "bookmark")
-            }
-        }
-        .font(.system(size: 13, weight: .semibold))
+        NowPlayingView()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var zoneColor: Color {
@@ -351,46 +341,17 @@ struct LiveWorkoutView: View {
     }
 
     private var wind: some View {
-        let observation = session?.weather.first { $0.windFromDegrees?.isFinite == true }
-        let heading = live.headingReliable ? live.headingDegrees : nil
+        // Le premier relevé conserve les conditions de départ pendant toute la séance.
+        let observation = session?.weather.first { $0.windGustMs != nil }
+            ?? session?.weather.first { $0.windFromDegrees != nil }
+        let heading = live.isPaused ? nil : live.headingDegrees
         let relative = observation?.windFromDegrees.flatMap { from in
             heading.flatMap { WindRelativeMath.relative_from_degrees(wind_from: from, runner_heading: $0) }
         }
-        return VStack(spacing: 4) {
-            Text("Boussole").font(.headline)
-            ZStack {
-                Circle().stroke(.gray.opacity(0.5), lineWidth: 1)
-                ForEach(0..<36) { tick in
-                    Capsule().fill(tick % 9 == 0 ? Color.primary : Color.gray)
-                        .frame(width: 1, height: tick % 9 == 0 ? 8 : 4)
-                        .offset(y: -39)
-                        .rotationEffect(.degrees(Double(tick) * 10 - (heading ?? 0)))
-                }
-                ForEach(0..<4) { index in
-                    Text(["N", "E", "S", "O"][index]).font(.system(size: 9, weight: .bold))
-                        .offset(y: -29)
-                        .rotationEffect(.degrees(Double(index) * 90 - (heading ?? 0)))
-                }
-                Image(systemName: "location.north.fill").foregroundStyle(.green)
-                if let relative {
-                    Image(systemName: "arrow.down")
-                        .foregroundStyle(.cyan)
-                        .rotationEffect(.degrees(relative))
-                        .offset(y: -16)
-                }
-            }
-            .frame(width: 86, height: 86)
-            .animation(.linear(duration: 0.3), value: heading)
-            Text(heading.map { "\(Int($0.rounded()))°" } ?? "Cap indisponible")
-            if let relative {
-                Text(windDescription(relative))
-            } else { Text("Vent relatif indisponible") }
-            if let speed = observation?.windSpeedMs {
-                Label(number(WindMath.kmh(from_ms: speed), "km/h"), systemImage: "wind")
-            } else { Text("Météo indisponible") }
-        }
-        .font(.system(size: 12, weight: .medium))
-        .padding(.horizontal, 8)
+        return WorkoutCompassDial(heading: heading, windRelative: relative,
+                                  windDescription: relative.map(windDescription),
+                                  altitude: live.lastPosition.flatMap { $0.hasValidAltitude ? $0.altitude : nil },
+                                  gustKmh: observation?.windGustMs.map { WindMath.kmh(from_ms: $0) })
     }
 
     private func windDescription(_ degrees: Double) -> String {
@@ -416,11 +377,115 @@ struct LiveWorkoutView: View {
             Button(role: .destructive) { confirmation = .discard } label: {
                 Label("Abandonner", systemImage: "xmark")
             }
+            Button { addMedia = true } label: {
+                Label("Noter un média", systemImage: "bookmark")
+            }
         }
         .buttonStyle(.bordered)
         .foregroundStyle(.black)
         .font(.system(size: 14, weight: .semibold))
         .padding(.horizontal, 10)
+    }
+}
+
+/// Cadran fixe avec une rose tournante et une interpolation par le chemin angulaire le plus court.
+private struct WorkoutCompassDial: View {
+    let heading: Double?
+    let windRelative: Double?
+    let windDescription: String?
+    let altitude: Double?
+    let gustKmh: Double?
+    @State private var rotation = 0.0
+    @State private var previous: Double?
+
+    var body: some View {
+        GeometryReader { geometry in
+            let diameter = max(80, min(geometry.size.width - 12, geometry.size.height - 36))
+            VStack(spacing: 3) {
+                ZStack {
+                    Circle().fill(Color(white: 0.92))
+                    ZStack {
+                        Canvas { context, size in
+                            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                            for tick in 0..<180 {
+                                let angle = Double(tick) * .pi / 90
+                                let outer = diameter * 0.485
+                                let inner = diameter * (tick % 5 == 0 ? 0.43 : 0.457)
+                                var path = Path()
+                                path.move(to: CGPoint(x: center.x + sin(angle) * inner, y: center.y - cos(angle) * inner))
+                                path.addLine(to: CGPoint(x: center.x + sin(angle) * outer, y: center.y - cos(angle) * outer))
+                                context.stroke(path, with: .color(.orange), lineWidth: tick % 5 == 0 ? 1.4 : 0.7)
+                            }
+                        }
+                        .frame(width: diameter, height: diameter)
+                        ForEach(0..<12) { index in
+                            Text(index == 0 ? "N" : index == 3 ? "E" : index == 6 ? "S" : index == 9 ? "O" : "\(index * 30)")
+                                .font(.system(size: diameter * (index % 3 == 0 ? 0.105 : 0.067), weight: .bold, design: .rounded))
+                                .foregroundStyle(.black)
+                                .rotationEffect(.degrees(Double(index) * 30))
+                                .offset(x: sin(Double(index) * .pi / 6) * diameter * 0.375,
+                                        y: -cos(Double(index) * .pi / 6) * diameter * 0.375)
+                        }
+                    }
+                    .rotationEffect(.degrees(-rotation))
+                    Circle().fill(Color(white: 0.12)).frame(width: diameter * 0.65)
+                    Circle().fill(Color(white: 0.92)).frame(width: diameter * 0.54)
+                    if let heading {
+                        VStack(spacing: -2) {
+                            Text(cardinal(heading)).font(.system(size: diameter * 0.19, weight: .bold))
+                            Text("\(Int(heading.rounded()) % 360)°")
+                                .font(.system(size: diameter * 0.15, weight: .medium, design: .rounded))
+                        }.foregroundStyle(.black).monospacedDigit()
+                    } else {
+                        Text("—").foregroundStyle(.black)
+                    }
+                    if let windRelative {
+                        Circle().fill(.cyan)
+                            .frame(width: 7, height: 7)
+                            .offset(y: -diameter * 0.30)
+                            .rotationEffect(.degrees(windRelative + (heading ?? 0) - rotation))
+                    }
+                }
+                .frame(width: diameter, height: diameter)
+                .overlay(alignment: .top) {
+                    Image(systemName: "arrowtriangle.down.fill")
+                        .font(.system(size: 10)).foregroundStyle(.orange).offset(y: -5)
+                }
+                HStack(spacing: 5) {
+                    Text(altitude.map { "▲  \(Int($0.rounded())) m" } ?? "Altitude —")
+                        .font(.system(size: 12, weight: .semibold))
+                    if let windDescription {
+                        Text(windDescription).font(.system(size: 10, weight: .semibold)).foregroundStyle(.cyan)
+                    }
+                }
+                Text(gustKmh.map { "Rafales \(Int($0.rounded())) km/h" } ?? "Rafales —")
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(.white)
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .onAppear { updateHeading(heading) }
+        .onChange(of: heading) { _, value in updateHeading(value) }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func updateHeading(_ value: Double?) {
+        guard let value else { previous = nil; return }
+        guard let previous else {
+            rotation = value
+            self.previous = value
+            return
+        }
+        var delta = value - previous
+        if delta > 180 { delta -= 360 }
+        if delta < -180 { delta += 360 }
+        withAnimation(.linear(duration: 0.19)) { rotation += delta }
+        self.previous = value
+    }
+
+    private func cardinal(_ value: Double) -> String {
+        let names = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
+        return names[Int(((value + 22.5).truncatingRemainder(dividingBy: 360)) / 45) % 8]
     }
 }
 
@@ -468,8 +533,8 @@ private struct WorkoutFinishView: View {
                     if let weather = session.weather.last {
                         Label(Formatters.number_string(weather.temperatureCelsius, decimals: 0) + " °C",
                               systemImage: weather.symbolName)
-                        if let speed = weather.windSpeedMs {
-                            Label(Formatters.number_string(WindMath.kmh(from_ms: speed), decimals: 0) + " km/h", systemImage: "wind")
+                        if let speed = weather.windGustMs {
+                            Label("Rafales " + Formatters.number_string(WindMath.kmh(from_ms: speed), decimals: 0) + " km/h", systemImage: "wind")
                         }
                         Text(weather.observedAt.formatted(date: .omitted, time: .shortened))
                             .font(.caption2).foregroundStyle(.secondary)

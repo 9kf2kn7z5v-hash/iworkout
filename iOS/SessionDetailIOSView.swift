@@ -83,6 +83,7 @@ struct SessionDetailIOSView: View {
     @State private var exportURL: URL?
     @State private var showShareSheet = false
     @State private var showStrava = false
+    @State private var showStory = false
     @State private var trackColorMode: TrackColorMode = .none
     /// Filtre actif (§13) : « Tous » par défaut, un seul à la fois.
     @State private var activeFilter: DetailFilter = .all
@@ -166,6 +167,9 @@ struct SessionDetailIOSView: View {
             }
             .sheet(isPresented: $showStrava) {
                 StravaExportSheet(session: session)
+            }
+            .sheet(isPresented: $showStory) {
+                InstagramStoryExportView(session: session)
             }
             .onChange(of: chartAxis) {
                 // Le curseur porte une abscisse dans l'unité de l'ancien axe :
@@ -363,9 +367,15 @@ struct SessionDetailIOSView: View {
             Button {
                 showStrava = true
             } label: {
-                Label("Exporter vers Strava", systemImage: "figure.run")
+                StravaMark().frame(width: 20, height: 20)
+                    .accessibilityLabel("Exporter vers Strava")
             }
             .help("Exporter vers Strava")
+            Button { showStory = true } label: {
+                Image(systemName: "camera.viewfinder")
+                    .accessibilityLabel("Exporter en story Instagram")
+            }
+            .help("Exporter en story Instagram")
             Menu("Exporter", systemImage: "square.and.arrow.up") {
                 Button("GPX") { export_session(.gpx) }
                 Button("CSV") { export_session(.csv) }
@@ -563,6 +573,11 @@ struct MetricsCards: View {
     @State private var powerAxis: MetricChartAxis = .distance
     @State private var bioAxis: MetricChartAxis = .time
 
+    private var isWalking: Bool {
+        let name = session.activityTypeName.lowercased()
+        return name.contains("marche") || name.contains("walk")
+    }
+
     var body: some View {
         if detail_filter_visible(.performance, filter: filter) {
             PerformanceSection(session: session, analysis: analysis, unitSystem: unitSystem)
@@ -571,9 +586,11 @@ struct MetricsCards: View {
             CadenceCard(session: session, data: chartData, analysis: analysis, axis: $cadenceAxis, cursorX: $cursorX)
                 .id("card-cadence")
             .accessibilityIdentifier("card-cadence")
-            PowerCard(session: session, data: chartData, axis: $powerAxis, cursorX: $cursorX)
-                .id("card-puissance")
-            .accessibilityIdentifier("card-puissance")
+            if !isWalking || session.powerSamples.contains(where: { $0.value.isFinite && $0.value > 0 }) {
+                PowerCard(session: session, data: chartData, axis: $powerAxis, cursorX: $cursorX)
+                    .id("card-puissance")
+                    .accessibilityIdentifier("card-puissance")
+            }
         }
         if detail_filter_visible(.biomechanics, filter: filter) {
             BiomechanicsCard(session: session, data: chartData, analysis: analysis, unitSystem: unitSystem, axis: $bioAxis, cursorX: $cursorX)

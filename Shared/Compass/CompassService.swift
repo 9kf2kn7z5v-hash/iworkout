@@ -16,7 +16,7 @@ public final class CompassService {
 
     /// Initialise le service (2 Hz suffisent pour une flèche de cap lissée côté moteur).
     public init() {
-        manager.deviceMotionUpdateInterval = 0.5
+        manager.deviceMotionUpdateInterval = 0.2
     }
 
     public var is_running: Bool {
@@ -26,8 +26,12 @@ public final class CompassService {
     public func start() {
         if !isRunning {
             if manager.isDeviceMotionAvailable {
+                let frames = CMMotionManager.availableAttitudeReferenceFrames()
+                let frame: CMAttitudeReferenceFrame = frames.contains(.xTrueNorthZVertical)
+                    ? .xTrueNorthZVertical : .xMagneticNorthZVertical
+                guard frames.contains(frame) else { return }
                 manager.startDeviceMotionUpdates(
-                    using: .xMagneticNorthZVertical,
+                    using: frame,
                     to: OperationQueue.main
                 ) { [weak self] motion, _ in
                     Task { @MainActor in

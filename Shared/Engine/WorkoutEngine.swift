@@ -130,7 +130,7 @@ public final class WorkoutEngine: NSObject {
         sample.gpsPoints = points
         sample.heartRateSamples = heart
         sample.weather = [WeatherSnapshot(observedAt: start, fetchedAt: start, latitude: 46.16, longitude: -1.15,
-            temperatureCelsius: 12, apparentTemperatureCelsius: 10, windSpeedMs: 4, windFromDegrees: 240,
+            temperatureCelsius: 12, apparentTemperatureCelsius: 10, windSpeedMs: 4, windGustMs: 6.5, windFromDegrees: 240,
             conditionCode: "clear", symbolName: "sun.max", source: .recorded)]
         currentSession = sample
         var live = LiveMetrics()
