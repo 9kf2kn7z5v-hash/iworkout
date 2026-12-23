@@ -15,6 +15,14 @@ struct HomeView: View {
 
     private enum ProgressionPeriod: String, CaseIterable {
         case week = "Semaine", month = "Mois", year = "Année"
+
+        var summaryTitle: String {
+            switch self {
+            case .week: return "Cette semaine"
+            case .month: return "Ce mois-ci"
+            case .year: return "Cette année"
+            }
+        }
     }
 
     var body: some View {
@@ -208,13 +216,11 @@ struct HomeView: View {
         let now = Date()
         let start = progressionStart
         let buckets = progressionBuckets(sessions: model.statistics_sessions, start: start, now: now)
-        // statistics_sessions contient uniquement les activités de course dédupliquées.
-        let weekStart = week_start
-        let weekRuns = model.statistics_sessions.filter { $0.startDate >= weekStart && $0.startDate <= now }
-        let weekDistance = weekRuns.reduce(0.0) { $0 + $1.distanceMeters }
-        let weekDuration = weekRuns.reduce(0.0) { $0 + $1.activeDuration }
-        let vo2 = model.statistics_sessions.filter { $0.startDate >= start && $0.startDate <= now }
-            .compactMap { $0.vo2maxAtDate?.valueMlPerKgMin }.filter { $0.isFinite && $0 > 0 }
+        // statistics_sessions contient les courses dédupliquées de toutes les sources.
+        let runs = model.statistics_sessions.filter { $0.startDate >= start && $0.startDate <= now }
+        let distance = runs.reduce(0.0) { $0 + $1.distanceMeters }
+        let duration = runs.reduce(0.0) { $0 + $1.activeDuration }
+        let vo2 = runs.compactMap { $0.vo2maxAtDate?.valueMlPerKgMin }.filter { $0.isFinite && $0 > 0 }
         let average = vo2.isEmpty ? nil : vo2.reduce(0, +) / Double(vo2.count)
         let selected = buckets.first { $0.label == selectedBucket }
         return VStack(alignment: .leading, spacing: 12) {
@@ -228,16 +234,16 @@ struct HomeView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Cette semaine")
+                Text(progressionPeriod.summaryTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(IWTheme.textSecondary)
-                Text(distance_label(weekDistance))
+                Text(distance_label(distance))
                     .font(IWTheme.heroValue())
                     .foregroundStyle(IWTheme.metricDistance)
                     .monospacedDigit()
                 HStack(spacing: IWTheme.cardSpacing) {
-                    MetricCard(title: "Courses", value: "\(weekRuns.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
-                    MetricCard(title: "Temps de course", value: Formatters.duration_string(seconds: weekDuration), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
+                    MetricCard(title: "Courses", value: "\(runs.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
+                    MetricCard(title: "Temps de course", value: Formatters.duration_string(seconds: duration), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
                 }
             }
             Picker("Période", selection: $progressionPeriod) {

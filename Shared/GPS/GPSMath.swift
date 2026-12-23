@@ -5,6 +5,46 @@ import MapKit
 /// Calculs purs sur un tracé GPS.
 public enum GPSMath {
 
+    /// Les limites servent à détecter les ruptures du signal dans les parcours affichés.
+    public static func display_speed_limit(activityTypeName: String) -> Double {
+        let name = activityTypeName.lowercased()
+        if name.contains("marche") || name.contains("walk") { return 4.5 }
+        if name.contains("cycl") || name.contains("vélo") || name.contains("cycling") { return 30 }
+        if name.contains("course") || name.contains("run") { return 12 }
+        return 18
+    }
+
+    /// Conserve les portions mesurées et coupe les liaisons sans signal fiable.
+    /// Les coordonnées originales restent intactes dans la séance.
+    public static func display_segments(_ raw: [GPSSample], maxSpeed: Double) -> [[GPSSample]] {
+        let points = TrackSeries.normalized_points(raw).filter {
+            $0.horizontalAccuracy.isFinite && (0...50).contains($0.horizontalAccuracy)
+        }
+        guard points.count >= 2 else { return [] }
+        func connected(_ a: GPSSample, _ b: GPSSample) -> Bool {
+            let seconds = b.timestamp.timeIntervalSince(a.timestamp)
+            guard seconds > 0, seconds <= 30 else { return false }
+            let distance = RunningMath.haversine_meters(
+                from_lat: a.latitude, from_lon: a.longitude, to_lat: b.latitude, to_lon: b.longitude)
+            let uncertainty = min(15, max(5, max(a.horizontalAccuracy, b.horizontalAccuracy)))
+            return distance <= maxSpeed * seconds + uncertainty
+        }
+        var result: [[GPSSample]] = []
+        var current: [GPSSample] = []
+        for index in points.indices {
+            let point = points[index]
+            if let last = current.last, !connected(last, point) {
+                // Un point isolé peut faire un aller-retour aberrant entre deux bons relevés.
+                if index + 1 < points.count, connected(last, points[index + 1]) { continue }
+                if current.count >= 2 { result.append(current) }
+                current = []
+            }
+            current.append(point)
+        }
+        if current.count >= 2 { result.append(current) }
+        return result
+    }
+
     /// Longueur totale d'un tracé, en mètres (somme des distances entre points consécutifs).
     public static func track_length_meters(_ points: [GPSSample]) -> Double {
         TrackSeries.cumulative_distance_samples(from: points).last?.value ?? 0

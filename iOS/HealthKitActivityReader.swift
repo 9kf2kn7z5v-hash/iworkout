@@ -78,7 +78,41 @@ public final class HealthKitActivityReader {
             limit: nil
         )
         let workouts = try await descriptor.result(for: store)
-        return workouts.filter { Self.is_foreign_source($0) }.map { make_summary($0) }
+        var summaries = workouts.filter { Self.is_foreign_source($0) }.map { make_summary($0) }
+        if let earliest = summaries.map(\.endDate).min(), let latest = summaries.map(\.endDate).max() {
+            let window = VO2maxSelector.defaultWindowSeconds
+            let samples = await fetch_vo2max_samples(from: earliest.addingTimeInterval(-window), to: latest.addingTimeInterval(window))
+            for index in summaries.indices {
+                let reference = summaries[index].endDate
+                var lower = 0
+                var upper = samples.count
+                while lower < upper {
+                    let middle = (lower + upper) / 2
+                    if samples[middle].date < reference { lower = middle + 1 } else { upper = middle }
+                }
+                let candidates = [lower - 1, lower].filter { samples.indices.contains($0) }.map { samples[$0] }
+                if let sample = VO2maxSelector.select(samples: candidates, reference: reference) {
+                    summaries[index].vo2maxMlPerKgMin = sample.valueMlPerKgMin
+                    summaries[index].vo2maxSampleDate = sample.date
+                }
+            }
+        }
+        return summaries
+    }
+
+    private func fetch_vo2max_samples(from start: Date, to end: Date) async -> [VO2maxSelector.Sample] {
+        guard let type = HKQuantityType.quantityType(forIdentifier: .vo2Max) else { return [] }
+        let predicate = NSPredicate(format: "startDate >= %@ AND startDate <= %@", argumentArray: [start, end])
+        let descriptor = HKSampleQueryDescriptor<HKQuantitySample>(
+            predicates: [HKSamplePredicate.quantitySample(type: type, predicate: predicate)],
+            sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
+        )
+        guard let samples = try? await descriptor.result(for: store) else { return [] }
+        return samples.compactMap { sample in
+            guard let value = HealthKitSafeUnits.double_value(sample.quantity, in: Self.vo2max_unit),
+                  value.isFinite, value > 0 else { return nil }
+            return VO2maxSelector.Sample(date: sample.startDate, valueMlPerKgMin: value)
+        }
     }
 
     /// Ré-import d'une activité PRÉCISE par identifiant HealthKit (backfill des
@@ -99,6 +133,17 @@ public final class HealthKitActivityReader {
             // Activité non lisible : ne pas importer le résumé comme détail complet.
         }
         return nil
+    }
+
+    /// Lit uniquement le parcours pour la miniature d'une activité Santé.
+    public func fetch_route(uuid: String) async -> [GPSSample] {
+        guard HealthKitAuthorization.is_available(), let id = UUID(uuidString: uuid) else { return [] }
+        let descriptor = HKSampleQueryDescriptor<HKWorkout>(
+            predicates: [HKSamplePredicate.workout(HKQuery.predicateForObject(with: id))],
+            sortDescriptors: [], limit: 1
+        )
+        guard let workout = try? await descriptor.result(for: store).first else { return [] }
+        return await fetch_route_points(for: workout)
     }
 
     /// Résumé d'une activité pour la liste paginée : statistiques embarquées

@@ -73,8 +73,7 @@ private struct LegacyHealthWorkoutDetailView: View {
     @State private var archivedWeather: WeatherSnapshot?
     @State private var weather_loaded = false
 
-    /// Carte du parcours affichée en plein écran (déclenchée par un tap sur la miniature).
-    @State private var map_fullscreen = false
+    @State private var track_color_mode: TrackColorMode = .none
 
     /// Métrique sélectionnée : son détail s'affiche en bas de page (tap sur une cellule).
     @State private var selected_metric: MetricSelection?
@@ -163,9 +162,6 @@ private struct LegacyHealthWorkoutDetailView: View {
             .toolbar(.hidden, for: .tabBar)
             .task {
                 await load_full_details()
-            }
-            .fullScreenCover(isPresented: $map_fullscreen) {
-                fullscreen_map
             }
         }
     }
@@ -281,56 +277,10 @@ private struct LegacyHealthWorkoutDetailView: View {
 
     private var track_map: some View {
         SectionCard(title: "Parcours", systemImage: "map", tint: IWTheme.metricDistance) {
-            if let region = GPSMath.bounding_region(points: workout.routePoints) {
-                track_map_view(region: region)
-                    .frame(height: 210)
-                    .clipShape(RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
-                    .onTapGesture {
-                        map_fullscreen = true
-                    }
-            }
+            RoutePreview(points: workout.routePoints, splits: [], colorMode: $track_color_mode,
+                         activityTypeName: workout.activityTypeName, compact: true)
         }
     }
-
-    /// Carte du parcours, réutilisée en miniature et en plein écran.
-    private func track_map_view(region: MKCoordinateRegion) -> some View {
-        Map(initialPosition: .region(region)) {
-            MapPolyline(coordinates: workout.routePoints.map { $0.coordinate })
-                .stroke(IWTheme.metricDistance, lineWidth: 3)
-            if let first = workout.routePoints.first {
-                Marker("Départ", systemImage: "circle.fill", coordinate: first.coordinate)
-                    .tint(.green)
-            }
-            if let last = workout.routePoints.last {
-                Marker("Arrivée", systemImage: "flag.checkered", coordinate: last.coordinate)
-                    .tint(.red)
-            }
-        }
-    }
-
-    /// Carte en plein écran avec croix de fermeture en haut à droite.
-    private var fullscreen_map: some View {
-        ZStack(alignment: .topTrailing) {
-            if let region = GPSMath.bounding_region(points: workout.routePoints) {
-                track_map_view(region: region)
-            }
-            Button {
-                map_fullscreen = false
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(10)
-                    .background(.black.opacity(0.5), in: Circle())
-            }
-            .padding(.top, 66)
-            .padding(.trailing, 16)
-            .accessibilityLabel("Fermer la carte")
-        }
-        .ignoresSafeArea()
-    }
-
-    // MARK: - Météo historique (archive Open-Meteo, chargée à l'ouverture)
 
     private var weather_section: some View {
         SectionCard(title: "Météo (archive Open-Meteo)", systemImage: "cloud.sun", tint: IWTheme.accent) {

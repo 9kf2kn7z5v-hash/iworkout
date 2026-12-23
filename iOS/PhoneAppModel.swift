@@ -45,6 +45,19 @@ public final class PhoneAppModel: Observable {
     private var activities_generation = 0
     /// Détails complets des activités lus pour leur fiche (cache mémoire par identifiant).
     private var enrichedWorkouts: [String: HealthWorkout] = [:]
+    private var routePreviews: [String: [GPSSample]] = [:]
+    private var routePreviewTasks: [String: Task<[GPSSample], Never>] = [:]
+
+    public func route_preview(uuid: String) async -> [GPSSample] {
+        if let cached = routePreviews[uuid] { return cached }
+        if let task = routePreviewTasks[uuid] { return await task.value }
+        let task = Task { await activityReader.fetch_route(uuid: uuid) }
+        routePreviewTasks[uuid] = task
+        let points = await task.value
+        routePreviews[uuid] = points
+        routePreviewTasks[uuid] = nil
+        return points
+    }
 
     /// Entrées unifiées de l'historique (séances iWorkout + activités Santé),
     /// plus récentes d'abord.

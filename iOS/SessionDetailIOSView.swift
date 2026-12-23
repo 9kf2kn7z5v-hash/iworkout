@@ -532,7 +532,7 @@ struct CardioRouteCards: View {
         ) {
             if session.gpsPoints.count >= 2 {
                 RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode,
-                             windFromDegrees: session.weather.sorted { $0.observedAt < $1.observedAt }.compactMap(\.windFromDegrees).first)
+                             activityTypeName: session.activityTypeName, windFromDegrees: session.weather.sorted { $0.observedAt < $1.observedAt }.compactMap(\.windFromDegrees).first)
             } else {
                 UnavailableNote(message: "Aucun tracé GPS exploitable.", systemImage: "map")
             }
@@ -763,7 +763,7 @@ private struct HealthStyleSessionOverview: View {
             VStack(spacing: 10) {
                 if session.gpsPoints.count >= 2 {
                     RoutePreview(points: session.gpsPoints, splits: analysis.kilometerSplits, colorMode: $trackColorMode,
-                                 windFromDegrees: session.weather.sorted { $0.observedAt < $1.observedAt }.compactMap(\.windFromDegrees).first,
+                                 activityTypeName: session.activityTypeName, windFromDegrees: session.weather.sorted { $0.observedAt < $1.observedAt }.compactMap(\.windFromDegrees).first,
                                  compact: true)
                         .padding(.horizontal, 12)
                         .padding(.top, 12)

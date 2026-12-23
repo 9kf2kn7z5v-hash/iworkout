@@ -185,7 +185,9 @@ final class RouteThumbnailRenderer: @unchecked Sendable {
     func image(for points: [GPSSample], size: CGFloat, tint: UIColor, background: UIColor) -> UIImage? {
         var result: UIImage?
         if points.count >= 2 {
-            let key = "\(points.count)-\(Int(size))-\(color_key(tint))-\(color_key(background))" as NSString
+            var hasher = Hasher()
+            hasher.combine(points)
+            let key = "\(hasher.finalize())-\(Int(size))-\(color_key(tint))-\(color_key(background))" as NSString
             if let cached = cache.object(forKey: key) {
                 result = cached
             } else {

@@ -117,6 +117,7 @@ public enum HealthWorkoutImporter {
         }
         var result: [RunningSession] = []
         var ids: Set<UUID> = []
+        let summariesByID = Dictionary(summaries.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
         for session in local.sorted(by: {
             // Si une séance iWorkout et sa copie importée coexistent, iWorkout prime.
             let leftImported = $0.sourceDevice == sourceDevice
@@ -128,7 +129,13 @@ public enum HealthWorkoutImporter {
             guard !ids.contains(session.id), healthID.map({ !ids.contains($0) }) ?? true else { continue }
             ids.insert(session.id)
             if let healthID { ids.insert(healthID) }
-            result.append(session)
+            var enriched = session
+            if enriched.vo2maxAtDate == nil,
+               let summary = summariesByID[(session.healthKitUUID ?? session.id.uuidString).lowercased()],
+               let value = summary.vo2maxMlPerKgMin, let date = summary.vo2maxSampleDate {
+                enriched.vo2maxAtDate = VO2maxInfo(valueMlPerKgMin: value, sampleDate: date, source: "healthkit")
+            }
+            result.append(enriched)
         }
         for workout in summaries where isRun(workout.activityTypeName) {
             guard let id = UUID(uuidString: workout.id), ids.insert(id).inserted,
@@ -141,6 +148,9 @@ public enum HealthWorkoutImporter {
             summary.maxHeartRate = workout.maxHeartRate
             summary.minHeartRate = workout.minHeartRate
             summary.activeEnergyKcal = workout.activeEnergyKcal
+            if let value = workout.vo2maxMlPerKgMin, let date = workout.vo2maxSampleDate {
+                summary.vo2maxAtDate = VO2maxInfo(valueMlPerKgMin: value, sampleDate: date, source: "healthkit")
+            }
             summary.dataSource = "healthkit-summary"
             result.append(summary)
         }

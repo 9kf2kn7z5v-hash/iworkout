@@ -48,26 +48,26 @@ enum TrackColorMode: String, CaseIterable, Identifiable {
 final class RouteSnapshot: @unchecked Sendable {
     static let shared = RouteSnapshot()
 
-    private let cache = NSCache<NSString, UIImage>()
+    private final class SnapshotValue: @unchecked Sendable {
+        let snapshot: MKMapSnapshotter.Snapshot
+        init(_ snapshot: MKMapSnapshotter.Snapshot) { self.snapshot = snapshot }
+    }
+
+    private let cache = NSCache<NSString, MKMapSnapshotter.Snapshot>()
 
     /// Fond cartographique pour la région (nil si indisponible, ex. hors connexion).
-    func capture_image(region: MKCoordinateRegion, pixelSize: CGSize, scale: CGFloat) async -> UIImage? {
-        var result: UIImage?
+    func capture(region: MKCoordinateRegion, pixelSize: CGSize, scale: CGFloat) async -> MKMapSnapshotter.Snapshot? {
         let key = cache_key(region: region, pixelSize: pixelSize, scale: scale)
         if let cached = cache.object(forKey: key) {
-            result = cached
-        } else {
-            let image = await snapshot(region: region, pixelSize: pixelSize, scale: scale)
-            if let image {
-                result = image
-                cache.setObject(image, forKey: key)
-            }
+            return cached
         }
+        let result = await snapshot(region: region, pixelSize: pixelSize, scale: scale)
+        if let result { cache.setObject(result, forKey: key) }
         return result
     }
 
-    private func snapshot(region: MKCoordinateRegion, pixelSize: CGSize, scale: CGFloat) async -> UIImage? {
-        await withCheckedContinuation { continuation in
+    private func snapshot(region: MKCoordinateRegion, pixelSize: CGSize, scale: CGFloat) async -> MKMapSnapshotter.Snapshot? {
+        let value: SnapshotValue? = await withCheckedContinuation { continuation in
             let options = MKMapSnapshotter.Options()
             options.region = region
             options.size = pixelSize
@@ -75,13 +75,10 @@ final class RouteSnapshot: @unchecked Sendable {
             options.pointOfInterestFilter = .excludingAll
             let snapshotter = MKMapSnapshotter(options: options)
             snapshotter.start { response, error in
-                var image: UIImage?
-                if let response, error == nil {
-                    image = response.image
-                }
-                continuation.resume(returning: image)
+                continuation.resume(returning: error == nil ? response.map(SnapshotValue.init) : nil)
             }
         }
+        return value?.snapshot
     }
 
     private func cache_key(region: MKCoordinateRegion, pixelSize: CGSize, scale: CGFloat) -> NSString {
@@ -263,14 +260,14 @@ enum RouteComposite {
     static func render(
         background: UIImage?,
         backgroundColor: UIColor,
-        trackPoints: [CGPoint],
+        tracks: [[CGPoint]],
         segments: [RouteCompositeSegment],
         baseColor: UIColor,
         size: CGSize,
         scale: CGFloat
     ) -> UIImage? {
         var result: UIImage?
-        if trackPoints.count >= 2 {
+        if let first = tracks.first?.first, let last = tracks.last?.last {
             let format = UIGraphicsImageRendererFormat()
             format.scale = scale
             let renderer = UIGraphicsImageRenderer(size: size, format: format)
@@ -282,12 +279,14 @@ enum RouteComposite {
                     backgroundColor.setFill()
                     context.fill(CGRect(origin: .zero, size: size))
                 }
-                stroke_track(context.cgContext, points: trackPoints, color: baseColor, lineWidth: 3)
+                for track in tracks {
+                    stroke_track(context.cgContext, points: track, color: baseColor, lineWidth: 3)
+                }
                 for segment in segments {
                     stroke_track(context.cgContext, points: segment.points, color: segment.color, lineWidth: 4)
                 }
-                draw_dot(context.cgContext, center: trackPoints.first!, color: UIColor.systemGreen)
-                draw_dot(context.cgContext, center: trackPoints.last!, color: UIColor.systemRed)
+                draw_dot(context.cgContext, center: first, color: UIColor.systemGreen)
+                draw_dot(context.cgContext, center: last, color: UIColor.systemRed)
             }
         }
         return result
@@ -298,30 +297,6 @@ enum RouteComposite {
         let id: Int
         let points: [CGPoint]
         let color: UIColor
-    }
-
-    /// Projection des coordonnées dans la région rendue par le snapshot :
-    /// conversion Mercator normalisée sur la région, identique au cadrage MapKit.
-    /// La taille cible est celle du CANVAS DE RENDU (points, pas pixels).
-    static func project_in_region(coordinates: [CLLocationCoordinate2D], region: MKCoordinateRegion, canvasSize: CGSize) -> [CGPoint] {
-        var result: [CGPoint] = []
-        let center = region.center
-        let halfLat = region.span.latitudeDelta / 2.0
-        let halfLon = region.span.longitudeDelta / 2.0
-        let minLat = center.latitude - halfLat
-        let maxLat = center.latitude + halfLat
-        let minLon = center.longitude - halfLon
-        let maxLon = center.longitude + halfLon
-        let midLatRad = (center.latitude * .pi) / 180.0
-        let lonFactor = cos(midLatRad)
-        for coordinate in coordinates {
-            let xNorm = (coordinate.longitude * lonFactor - (minLon * lonFactor)) / ((maxLon - minLon) * lonFactor)
-            let yNorm = (coordinate.latitude - minLat) / (maxLat - minLat)
-            let x = CGFloat(xNorm) * canvasSize.width
-            let y = (1.0 - CGFloat(yNorm)) * canvasSize.height
-            result.append(CGPoint(x: x, y: y))
-        }
-        return result
     }
 
     /// Projection hors ligne (hors connexion) : normalisation équirectangulaire
@@ -419,6 +394,7 @@ struct RoutePreview: View {
     let points: [GPSSample]
     let splits: [SessionSplit]
     @Binding var colorMode: TrackColorMode
+    var activityTypeName = ""
     var windFromDegrees: Double? = nil
     var compact = false
 
@@ -426,6 +402,23 @@ struct RoutePreview: View {
 
     /// Hauteur imposée par le mandat (200–220 pt) et la charte (210 pt).
     private let mapHeight: CGFloat = 247
+
+    private let routeSegments: [[GPSSample]]
+
+    init(points: [GPSSample], splits: [SessionSplit], colorMode: Binding<TrackColorMode>,
+         activityTypeName: String = "", windFromDegrees: Double? = nil, compact: Bool = false) {
+        self.points = points
+        self.splits = splits
+        self._colorMode = colorMode
+        self.activityTypeName = activityTypeName
+        self.windFromDegrees = windFromDegrees
+        self.compact = compact
+        self.routeSegments = GPSMath.display_segments(points, maxSpeed: GPSMath.display_speed_limit(activityTypeName: activityTypeName))
+    }
+
+    private var coloredRouteSegments: [RouteTrackStyle.ColoredSegment] {
+        routeSegments.flatMap { RouteTrackStyle.colored_segments(points: $0, splits: splits, mode: colorMode) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -448,25 +441,25 @@ struct RoutePreview: View {
     private var track_area: some View {
         Group {
             if compact {
-                CompactRouteImage(points: points, splits: splits, mode: colorMode)
-            } else if let region = GPSMath.bounding_region(points: points) {
+                CompactRouteImage(points: points, splits: splits, mode: colorMode, activityTypeName: activityTypeName)
+            } else if let region = GPSMath.bounding_region(points: routeSegments.flatMap { $0 }) {
                 Map(initialPosition: .region(region), interactionModes: []) {
-                    MapPolyline(coordinates: points.map(\.coordinate))
-                        .stroke(.white, lineWidth: 6)
-                    MapPolyline(coordinates: points.map(\.coordinate))
-                        .stroke(colorMode == .none && compact ? Color(red: 0.94, green: 0.35, blue: 0.22) :
-                                Color(uiColor: RouteTrackStyle.base_color(mode: colorMode)), lineWidth: 4)
-                    ForEach(RouteTrackStyle.colored_segments(points: points, splits: splits, mode: colorMode)) { segment in
+                    ForEach(Array(routeSegments.enumerated()), id: \.offset) { _, track in
+                        MapPolyline(coordinates: track.map(\.coordinate)).stroke(.white, lineWidth: 6)
+                        MapPolyline(coordinates: track.map(\.coordinate))
+                            .stroke(Color(uiColor: RouteTrackStyle.base_color(mode: colorMode)), lineWidth: 4)
+                    }
+                    ForEach(Array(coloredRouteSegments.enumerated()), id: \.offset) { _, segment in
                         MapPolyline(coordinates: segment.coordinates)
                             .stroke(Color(uiColor: segment.color), lineWidth: 4)
                     }
-                    if let first = points.first {
+                    if let first = routeSegments.first?.first {
                         Annotation("Départ", coordinate: first.coordinate, anchor: .center) {
                             Circle().fill(.green).frame(width: 11, height: 11)
                                 .overlay(Circle().stroke(.white, lineWidth: 2))
                         }
                     }
-                    if let last = points.last {
+                    if let last = routeSegments.last?.last {
                         Annotation("Arrivée", coordinate: last.coordinate, anchor: .center) {
                             Circle().fill(.red).frame(width: 11, height: 11)
                                 .overlay(Circle().stroke(.white, lineWidth: 2))
@@ -492,7 +485,8 @@ struct RoutePreview: View {
             }
         }
         .fullScreenCover(isPresented: $showFullMap) {
-            FullscreenRouteMap(points: points, splits: splits, colorMode: $colorMode, windFromDegrees: windFromDegrees)
+            FullscreenRouteMap(points: points, splits: splits, colorMode: $colorMode,
+                               activityTypeName: activityTypeName, windFromDegrees: windFromDegrees)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("route-mini")
@@ -527,6 +521,7 @@ struct CompactRouteImage: View {
     let points: [GPSSample]
     let splits: [SessionSplit]
     let mode: TrackColorMode
+    var activityTypeName = ""
     @State private var image: UIImage?
 
     var body: some View {
@@ -541,24 +536,38 @@ struct CompactRouteImage: View {
             }
             .frame(width: size.width, height: size.height)
             .clipped()
-            .task(id: "\(Int(size.width))-\(Int(size.height))-\(points.count)-\(mode.rawValue)") {
-                guard size.width > 0, size.height > 0,
-                      let region = GPSMath.bounding_region(points: points) else { return }
-                let coordinates = points.map(\.coordinate)
-                let track = RouteComposite.project_in_region(coordinates: coordinates, region: region, canvasSize: size)
-                let segments = RouteTrackStyle.colored_segments(points: points, splits: splits, mode: mode).map { segment in
-                    RouteComposite.RouteCompositeSegment(id: segment.id,
-                        points: RouteComposite.project_in_region(coordinates: segment.coordinates, region: region, canvasSize: size),
-                        color: segment.color)
+            .task(id: "\(Int(size.width))-\(Int(size.height))-\(points.count)-\(points.first?.timestamp.timeIntervalSince1970 ?? 0)-\(points.last?.timestamp.timeIntervalSince1970 ?? 0)-\(activityTypeName)-\(mode.rawValue)") {
+                guard size.width > 0, size.height > 0 else { return }
+                let tracks = GPSMath.display_segments(points, maxSpeed: GPSMath.display_speed_limit(activityTypeName: activityTypeName))
+                let validPoints = tracks.flatMap { $0 }
+                guard let region = GPSMath.bounding_region(points: validPoints) else {
+                    image = nil
+                    return
                 }
                 let scale = UIScreen.main.scale
                 let base = mode == .none ? UIColor(red: 0.94, green: 0.35, blue: 0.22, alpha: 1) : RouteTrackStyle.base_color(mode: mode)
-                image = RouteComposite.render(background: nil, backgroundColor: .secondarySystemGroupedBackground,
-                    trackPoints: track, segments: segments, baseColor: base, size: size, scale: scale)
-                let background = await RouteSnapshot.shared.capture_image(region: region, pixelSize: size, scale: scale)
-                guard !Task.isCancelled, let background else { return }
-                image = RouteComposite.render(background: background, backgroundColor: .secondarySystemGroupedBackground,
-                    trackPoints: track, segments: segments, baseColor: base, size: size, scale: scale)
+                let colored = tracks.flatMap { RouteTrackStyle.colored_segments(points: $0, splits: splits, mode: mode) }
+                let snapshot = await RouteSnapshot.shared.capture(region: region, pixelSize: size, scale: scale)
+                guard !Task.isCancelled else { return }
+                let projected: [[CGPoint]]
+                let segments: [RouteComposite.RouteCompositeSegment]
+                if let snapshot {
+                    projected = tracks.map { $0.map { snapshot.point(for: $0.coordinate) } }
+                    segments = colored.enumerated().map { index, segment in
+                        RouteComposite.RouteCompositeSegment(id: index, points: segment.coordinates.map { snapshot.point(for: $0) }, color: segment.color)
+                    }
+                } else {
+                    let flat = RouteComposite.project_offline(points: validPoints, into: size)
+                    var offset = 0
+                    projected = tracks.map { track in
+                        defer { offset += track.count }
+                        return Array(flat[offset..<(offset + track.count)])
+                    }
+                    // Les miniatures de liste n'ont pas de coloration par métrique hors ligne.
+                    segments = []
+                }
+                image = RouteComposite.render(background: snapshot?.image, backgroundColor: .secondarySystemGroupedBackground,
+                    tracks: projected, segments: segments, baseColor: base, size: size, scale: scale)
             }
         }
     }
@@ -574,6 +583,7 @@ struct FullscreenRouteMap: View {
     let points: [GPSSample]
     let splits: [SessionSplit]
     @Binding var colorMode: TrackColorMode
+    private let routeSegments: [[GPSSample]]
 
     @Environment(\.dismiss) private var dismiss
     @Namespace private var mode_namespace
@@ -583,13 +593,15 @@ struct FullscreenRouteMap: View {
     @State private var cameraHeading = 0.0
     var windFromDegrees: Double? = nil
 
-    init(points: [GPSSample], splits: [SessionSplit], colorMode: Binding<TrackColorMode>, windFromDegrees: Double? = nil) {
+    init(points: [GPSSample], splits: [SessionSplit], colorMode: Binding<TrackColorMode>, activityTypeName: String = "", windFromDegrees: Double? = nil) {
+        let tracks = GPSMath.display_segments(points, maxSpeed: GPSMath.display_speed_limit(activityTypeName: activityTypeName))
+        self.routeSegments = tracks
         self.windFromDegrees = windFromDegrees
         self.points = points
         self.splits = splits
         self._colorMode = colorMode
         var initial: MapCameraPosition = .automatic
-        if let region = GPSMath.bounding_region(points: points) {
+        if let region = GPSMath.bounding_region(points: tracks.flatMap { $0 }) {
             initial = .region(region)
         }
         _position = State(initialValue: initial)
@@ -597,17 +609,19 @@ struct FullscreenRouteMap: View {
 
     var body: some View {
         Map(position: $position) {
-            MapPolyline(coordinates: base_coordinates)
-                .stroke(Color(uiColor: RouteTrackStyle.base_color(mode: colorMode)), lineWidth: 3)
-            ForEach(colored_segments, id: \.index) { segment in
+            ForEach(Array(routeSegments.enumerated()), id: \.offset) { _, track in
+                MapPolyline(coordinates: track.map(\.coordinate))
+                    .stroke(Color(uiColor: RouteTrackStyle.base_color(mode: colorMode)), lineWidth: 3)
+            }
+            ForEach(Array(colored_segments.enumerated()), id: \.offset) { _, segment in
                 MapPolyline(coordinates: segment.coordinates)
                     .stroke(Color(uiColor: segment.color), lineWidth: 4)
             }
-            if let first = points.first {
+            if let first = routeSegments.first?.first {
                 Marker("Départ", systemImage: "circle.fill", coordinate: first.coordinate)
                     .tint(.green)
             }
-            if let last = points.last {
+            if let last = routeSegments.last?.last {
                 Marker("Arrivée", systemImage: "flag.checkered", coordinate: last.coordinate)
                     .tint(.red)
             }
@@ -752,18 +766,12 @@ struct FullscreenRouteMap: View {
         }
     }
 
-    /// Géométrie de base : tous les points GPS, jamais modifiée.
-    private var base_coordinates: [CLLocationCoordinate2D] {
-        points.map { $0.coordinate }
-    }
-
     private var colored_segments: [RouteTrackStyle.ColoredSegment] {
-        RouteTrackStyle.colored_segments(points: points, splits: splits, mode: colorMode)
+        routeSegments.flatMap { RouteTrackStyle.colored_segments(points: $0, splits: splits, mode: colorMode) }
     }
 
-    /// Recentrage sur le parcours complet (région englobante).
     private func recenter() {
-        if let region = GPSMath.bounding_region(points: points) {
+        if let region = GPSMath.bounding_region(points: routeSegments.flatMap { $0 }) {
             position = .region(region)
         }
     }

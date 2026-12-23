@@ -261,11 +261,7 @@ struct ActivitiesView: View {
                     Text(source_label(entry))
                         .font(.caption)
                         .foregroundStyle(IWTheme.textSecondary)
-                    if let points = gps_points(entry), points.count >= 2 {
-                        CompactRouteImage(points: points, splits: [], mode: .none)
-                            .frame(height: 110)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
+                    ActivityRoutePreview(entry: entry, points: gps_points(entry) ?? [], activityTypeName: entry_activity_type(entry))
                 }
             .padding(IWTheme.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -320,6 +316,13 @@ struct ActivitiesView: View {
             }
         }
         .frame(width: 64, height: 64)
+    }
+
+    private func entry_activity_type(_ entry: HistoryEntry) -> String {
+        switch entry {
+        case .session(let session): return session.activityTypeName
+        case .healthWorkout(let workout): return workout.activityTypeName
+        }
     }
 
     private func gps_points(_ entry: HistoryEntry) -> [GPSSample]? {
@@ -450,3 +453,36 @@ struct ActivitiesView: View {
     return ActivitiesView().environment(model)
 }
 #endif
+
+/// Charge le parcours Santé à la demande lorsque le résumé ne le contient pas.
+private struct ActivityRoutePreview: View {
+    @Environment(PhoneAppModel.self) private var model
+    let entry: HistoryEntry
+    let points: [GPSSample]
+    let activityTypeName: String
+    @State private var fetched: [GPSSample] = []
+
+    private var healthID: String? {
+        switch entry {
+        case .healthWorkout(let workout): return workout.id
+        case .session(let session):
+            return session.sourceDevice == HealthWorkoutImporter.sourceDevice ? session.id.uuidString : nil
+        }
+    }
+
+    var body: some View {
+        let route = points.count >= 2 ? points : fetched
+        Group {
+            if route.count >= 2 {
+                CompactRouteImage(points: route, splits: [], mode: .none, activityTypeName: activityTypeName)
+                    .frame(height: 110)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .task(id: entry.id) {
+            if points.count < 2, let healthID {
+                fetched = await model.route_preview(uuid: healthID)
+            }
+        }
+    }
+}
