@@ -1409,7 +1409,7 @@ private struct RunningMetricDetail: View {
                             .foregroundStyle(Color.purple)
                     }
                     .chartXAxis {
-                        AxisMarks(values: efforts.map { log10($0.seconds) }) { value in
+                        AxisMarks(values: powerAxisTicks(efforts)) { value in
                             AxisValueLabel {
                                 if let x = value.as(Double.self) {
                                     let seconds = pow(10, x)
@@ -1433,6 +1433,16 @@ private struct RunningMetricDetail: View {
                 }
             }
         }
+    }
+
+    private func powerAxisTicks(_ efforts: [PowerProfile.Effort]) -> [Double] {
+        let positions = efforts.map { log10($0.seconds) }.sorted()
+        guard let last = positions.last else { return [] }
+        var result = [last]
+        for position in positions.dropLast().reversed() where result.last! - position >= 0.55 {
+            result.append(position)
+        }
+        return result.reversed()
     }
 
     private var heartAnalysis: some View {
