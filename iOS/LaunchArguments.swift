@@ -33,6 +33,13 @@ enum LaunchArguments {
         demo_screen() != nil
     }
 
+    static func demo_metric() -> String? {
+        guard is_demo_mode else { return nil }
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "--demo-metric"), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }
+
     /// Vrai si le jeu de séances de test doit être semé (`--demo-sessions seed`) :
     /// exclusivement pour la vérification visuelle sur simulateur ; l'app en
     /// production ne reçoit jamais cet argument.

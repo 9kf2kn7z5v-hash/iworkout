@@ -591,6 +591,10 @@ public final class PhoneAppModel: Observable {
         await recoveryService.preview_report(for: session)
     }
 
+    public func post_workout_heart_rate(for session: RunningSession, readOnly: Bool) async -> [MetricSample] {
+        await analysisService.post_workout_heart_rate(for: session, readOnly: readOnly)
+    }
+
     /// Un sidecar dont l'empreinte ne correspond plus à la séance courante est recalculé.
     public func analysis(for session: RunningSession) -> SessionAnalysis {
         var result = analysisService.load_analysis(for: session.id)

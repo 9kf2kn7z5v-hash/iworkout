@@ -11,6 +11,12 @@ struct HomeView: View {
     @Binding var selectedTab: Int
 
     @State private var path: [HistoryEntry] = []
+    @State private var progressionPeriod: ProgressionPeriod = .week
+    @State private var selectedBucket: String?
+
+    private enum ProgressionPeriod: String, CaseIterable {
+        case week = "Semaine", month = "Mois", year = "Année"
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -20,12 +26,12 @@ struct HomeView: View {
                     if let snapshot = model.liveSnapshot, snapshot.state != "ended" {
                         live_banner(snapshot)
                     }
-                    week_summary_card
+                    progression_card
+                    recent_sessions_card
                     if let last = model.sessions.first {
                         last_session_card(last)
                     }
-                    progression_card
-                    recent_sessions_card
+                    week_summary_card
                 }
                 .padding(.horizontal, IWTheme.marginH)
                 .padding(.vertical, IWTheme.cardPadding)
@@ -148,10 +154,10 @@ struct HomeView: View {
     /// Distance parcourue chaque jour sur les 7 derniers jours (jours complets).
     private var week_days: [(date: Date, meters: Double)] {
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
+        let today = week_start
         var result: [(date: Date, meters: Double)] = []
         for offset in 0..<7 {
-            let day = calendar.date(byAdding: .day, value: offset - 6, to: today) ?? today
+            let day = calendar.date(byAdding: .day, value: offset, to: today) ?? today
             let nextDay = calendar.date(byAdding: .day, value: 1, to: day) ?? day
             var meters = 0.0
             for session in model.statistics_sessions {
@@ -180,7 +186,8 @@ struct HomeView: View {
     private var week_start: Date {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        return calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        let daysSinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
+        return calendar.date(byAdding: .day, value: -daysSinceMonday, to: today) ?? today
     }
 
     private var week_session_count: Int {
@@ -353,16 +360,83 @@ struct HomeView: View {
 
     // MARK: - Progression (7 j / 28 j / annuelle)
 
-    private var progression_card: some View {
-        SectionCard(title: "Progression", systemImage: "chart.line.uptrend.xyaxis", tint: IWTheme.accent) {
-            VStack(spacing: 0) {
-                progression_row("7 jours", since: window_start(days: 7))
-                Divider().padding(.leading, 4)
-                progression_row("28 jours", since: window_start(days: 28))
-                Divider().padding(.leading, 4)
-                progression_row("Année en cours", since: window_start(year: true))
-            }
+    private struct ProgressBucket: Identifiable {
+        let date: Date
+        let label: String
+        let meters: Double
+        var id: Date { date }
+    }
+
+    private var progressionStart: Date {
+        let calendar = Calendar.current
+        switch progressionPeriod {
+        case .week: return week_start
+        case .month: return calendar.dateInterval(of: .month, for: Date())?.start ?? Date()
+        case .year: return calendar.dateInterval(of: .year, for: Date())?.start ?? Date()
         }
+    }
+
+    private var progressionBuckets: [ProgressBucket] {
+        let calendar = Calendar.current
+        let component: Calendar.Component = progressionPeriod == .year ? .month : .day
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "fr_FR")
+        format.dateFormat = progressionPeriod == .year ? "MMM" : progressionPeriod == .week ? "EEE" : "d"
+        var result: [ProgressBucket] = []
+        var date = progressionStart
+        let now = Date()
+        while date <= now, let next = calendar.date(byAdding: component, value: 1, to: date) {
+            let meters = model.statistics_sessions.filter { $0.startDate >= date && $0.startDate < next && $0.startDate <= now }
+                .reduce(0.0) { $0 + $1.distanceMeters }
+            result.append(ProgressBucket(date: date, label: format.string(from: date), meters: meters))
+            date = next
+        }
+        return result
+    }
+
+    private var progression_card: some View {
+        let buckets = progressionBuckets
+        let vo2 = model.statistics_sessions.filter { $0.startDate >= progressionStart && $0.startDate <= Date() }
+            .compactMap { $0.vo2maxAtDate?.valueMlPerKgMin }.filter { $0.isFinite && $0 > 0 }
+        let average = vo2.isEmpty ? nil : vo2.reduce(0, +) / Double(vo2.count)
+        let selected = buckets.first { $0.label == selectedBucket }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Progression", systemImage: "chart.line.uptrend.xyaxis")
+                    .font(IWTheme.sectionTitle()).foregroundStyle(IWTheme.textPrimary)
+                Spacer()
+                if let average {
+                    Text("VO₂ moy. \(Formatters.number_string(average, decimals: 1))")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.teal)
+                }
+            }
+            Picker("Période", selection: $progressionPeriod) {
+                ForEach(ProgressionPeriod.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented)
+            if let selected {
+                Text("\(selected.label) · \(distance_label(selected.meters))")
+                    .font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(IWTheme.metricDistance)
+            }
+            Chart {
+                ForEach(buckets) { bucket in
+                    BarMark(x: .value("Période", bucket.label), y: .value("Distance", bucket.meters / 1000))
+                        .foregroundStyle(selectedBucket == bucket.label ? IWTheme.accent : IWTheme.metricDistance)
+                        .cornerRadius(3)
+                }
+                if let selectedBucket {
+                    RuleMark(x: .value("Sélection", selectedBucket))
+                        .foregroundStyle(Color.secondary.opacity(0.6))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                }
+            }
+            .chartXScale(domain: buckets.map(\.label))
+            .chartXSelection(value: $selectedBucket)
+            .chartYAxis { AxisMarks(position: .trailing) }
+            .frame(height: 145)
+        }
+        .padding(IWTheme.cardPadding)
+        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
+        .onChange(of: progressionPeriod) { _, _ in selectedBucket = nil }
     }
 
     private func window_start(days: Int) -> Date {

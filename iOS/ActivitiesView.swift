@@ -200,8 +200,11 @@ struct ActivitiesView: View {
         let now = Date()
         switch filter {
         case .all: return nil
-        case .week: return calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))
-        case .month: return calendar.date(byAdding: .day, value: -30, to: calendar.startOfDay(for: now))
+        case .week:
+            let today = calendar.startOfDay(for: now)
+            let daysSinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
+            return calendar.date(byAdding: .day, value: -daysSinceMonday, to: today)
+        case .month: return calendar.dateInterval(of: .month, for: now)?.start
         case .year: return calendar.date(from: calendar.dateComponents([.year], from: now))
         }
     }
@@ -234,9 +237,10 @@ struct ActivitiesView: View {
     /// (pas de lineLimit sur les libellés).
     private func activity_card(_ entry: HistoryEntry) -> some View {
         NavigationLink(value: entry) {
-            HStack(spacing: IWTheme.cardSpacing) {
-                route_thumbnail(entry)
-                VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
+                    Text(Self.rowDateFormatter.string(from: entry.startDate))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(IWTheme.textSecondary)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(distance_hero_string(entry))
                             .font(IWTheme.cardValue())
@@ -253,18 +257,16 @@ struct ActivitiesView: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(IWTheme.textSecondary)
                     }
-                    Text(entry_title(entry))
-                        .font(IWTheme.labelMedium())
-                        .foregroundStyle(IWTheme.textSecondary)
-                    Text(Self.rowDateFormatter.string(from: entry.startDate))
-                        .font(IWTheme.label())
-                        .foregroundStyle(IWTheme.textSecondary)
                     metrics_line(entry)
                     Text(source_label(entry))
-                        .font(.system(size: 11))
-                        .foregroundStyle(IWTheme.textSecondary.opacity(0.75))
+                        .font(.caption)
+                        .foregroundStyle(IWTheme.textSecondary)
+                    if let points = gps_points(entry), points.count >= 2 {
+                        CompactRouteImage(points: points, splits: [], mode: .none)
+                            .frame(height: 110)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
                 }
-            }
             .padding(IWTheme.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
@@ -333,13 +335,15 @@ struct ActivitiesView: View {
     /// (seules les valeurs réellement disponibles ; la distance est en tête
     /// de carte). Icônes teintées, valeurs en texte principal 13 pt.
     private func metrics_line(_ entry: HistoryEntry) -> some View {
-        HStack(spacing: 12) {
-            Label(Formatters.duration_string(seconds: entry_duration(entry)), systemImage: "timer")
+        HStack(spacing: 6) {
+            Text(Formatters.duration_string(seconds: entry_duration(entry)))
             if let pace = entry_pace(entry) {
-                Label(Formatters.pace_string(sec_per_km: pace, unitSystem: model.settings.unitSystem), systemImage: "speedometer")
+                Text("·")
+                Text(Formatters.pace_string(sec_per_km: pace, unitSystem: model.settings.unitSystem))
             }
             if let heartRate = entry_heart_rate(entry) {
-                Label("\(Int(heartRate.rounded())) bpm", systemImage: "heart.fill")
+                Text("·")
+                Text("\(Int(heartRate.rounded())) bpm")
             }
         }
         .font(.system(size: 13, weight: .medium))

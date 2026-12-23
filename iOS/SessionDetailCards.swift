@@ -490,31 +490,26 @@ struct HeartRateZonesCard: View {
                 .font(IWTheme.label())
                 .monospacedDigit()
                 .foregroundStyle(IWTheme.textSecondary)
-            // Ligne 3 : barre horizontale colorée + pourcentage.
-            HStack(spacing: 8) {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(percent)
+                    .font(IWTheme.label().weight(.semibold))
+                    .monospacedDigit()
+                Text(Formatters.duration_string(seconds: seconds))
+                    .font(IWTheme.label())
+                    .monospacedDigit()
+                    .foregroundStyle(IWTheme.textPrimary)
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Rectangle()
-                            .fill(color.opacity(0.16))
+                            .fill(Color.secondary.opacity(0.18))
                         Rectangle()
                             .fill(color)
                             .frame(width: max(0, proxy.size.width * fraction))
                     }
                 }
-                .frame(height: 10)
+                .frame(height: 4)
                 .clipShape(Capsule())
-                Text(percent)
-                    .font(IWTheme.label())
-                    .monospacedDigit()
-                    .foregroundStyle(IWTheme.textSecondary)
-                    .frame(width: 42, alignment: .trailing)
             }
-            // Ligne 4 : durée exacte, alignée à droite.
-            Text(Formatters.duration_string(seconds: seconds))
-                .font(IWTheme.label())
-                .monospacedDigit()
-                .foregroundStyle(IWTheme.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 

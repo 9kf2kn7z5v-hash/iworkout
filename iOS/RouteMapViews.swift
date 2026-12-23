@@ -523,7 +523,7 @@ struct RoutePreview: View {
 
 /// Une image en cache évite de maintenir une carte interactive dans la liste
 /// pendant le défilement. La carte complète reste accessible au toucher.
-private struct CompactRouteImage: View {
+struct CompactRouteImage: View {
     let points: [GPSSample]
     let splits: [SessionSplit]
     let mode: TrackColorMode

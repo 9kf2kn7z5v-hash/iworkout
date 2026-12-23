@@ -77,6 +77,9 @@ struct SessionDetailIOSView: View {
     @State private var previewSeries: [WorkoutPreviewMetric: [MetricChartSegment]] = [:]
     @State private var requestedWeather = false
     @State private var cachedSpeedStats: ChartSeriesStats?
+    @State private var postWorkoutHeartRate: [MetricSample] = []
+    @State private var flatEquivalentMeters: Double?
+    @State private var openedDemoMetric = false
     @State private var exportURL: URL?
     @State private var showShareSheet = false
     @State private var trackColorMode: TrackColorMode = .none
@@ -98,7 +101,9 @@ struct SessionDetailIOSView: View {
                 if let analysis {
                     HealthStyleSessionOverview(
                         session: session, analysis: analysis, data: chart_data, previewSeries: previewSeries, speedStats: cachedSpeedStats,
-                        unitSystem: model.settings.unitSystem, trackColorMode: $trackColorMode
+                        unitSystem: model.settings.unitSystem, postWorkoutHeartRate: postWorkoutHeartRate,
+                        flatEquivalentMeters: flatEquivalentMeters,
+                        trackColorMode: $trackColorMode
                     ) { filter, anchor in
                         detailRoute = SessionMetricRoute(filter: filter, anchor: anchor)
                     }
@@ -127,6 +132,26 @@ struct SessionDetailIOSView: View {
                 if analysis == nil {
                     await load_analysis()
                     if readOnly && !LaunchArguments.is_demo_mode { refresh_recovery_task() }
+                }
+                if !LaunchArguments.is_demo_mode {
+                    postWorkoutHeartRate = await model.post_workout_heart_rate(for: session, readOnly: readOnly)
+                } else {
+                    postWorkoutHeartRate = (0...24).map { index in
+                        MetricSample(timestamp: session.endDate.addingTimeInterval(Double(index) * 5),
+                                     value: 95 + 73 * exp(-Double(index) / 7))
+                    }
+                    if !openedDemoMetric, let metric = LaunchArguments.demo_metric() {
+                        let routes: [String: SessionMetricRoute] = [
+                            "dynamics": .init(filter: .biomechanics, anchor: "card-biomecanique"),
+                            "heart": .init(filter: .cardio, anchor: "card-fc"),
+                            "energy": .init(filter: .summary, anchor: "card-energie"),
+                            "zones": .init(filter: .cardio, anchor: "card-zones")
+                        ]
+                        if let route = routes[metric] {
+                            openedDemoMetric = true
+                            detailRoute = route
+                        }
+                    }
                 }
             }
             .task {
@@ -233,13 +258,16 @@ struct SessionDetailIOSView: View {
             let series = WorkoutPreviewMetric.prepare(session: source, data: data)
             let speed = PaceSpeedSeries.resolve(session: source, metric: .speed,
                 kmLookup: KMLookup(series: data.distanceSeries), sessionStart: source.startDate).stats
-            return (data, series, speed)
+            let flat = TrackSeries.grade_adjusted_pace_sec_per_km(from: source.gpsPoints)
+                .flatMap { $0 > 0 ? source.activeDuration / $0 * 1000 : nil }
+            return (data, series, speed, flat)
         }.value
         guard !Task.isCancelled else { return }
-        let (data, series, speed) = prepared
+        let (data, series, speed, flat) = prepared
         chartData = data
         previewSeries = series
         cachedSpeedStats = speed
+        flatEquivalentMeters = flat
         analysis = computed
         if !data.hasDistanceSamples {
             chartAxis = .time
@@ -623,6 +651,8 @@ private struct HealthStyleSessionOverview: View {
     let previewSeries: [WorkoutPreviewMetric: [MetricChartSegment]]
     let speedStats: ChartSeriesStats?
     let unitSystem: UnitSystem
+    let postWorkoutHeartRate: [MetricSample]
+    let flatEquivalentMeters: Double?
     @Binding var trackColorMode: TrackColorMode
     let open: (DetailFilter, String?) -> Void
 
@@ -631,20 +661,32 @@ private struct HealthStyleSessionOverview: View {
         return "\(Formatters.number_string(value, decimals: decimals)) \(unit)"
     }
 
-    private func group(_ title: String, icon: String, color: Color, filter: DetailFilter,
+    @ViewBuilder private func group(_ title: String, icon: String, color: Color, filter: DetailFilter,
                        anchor: String?, rows: [(String, String)]) -> some View {
-        Button {
-            open(filter, anchor)
-        } label: {
+        if let anchor {
+            Button { open(filter, anchor) } label: {
+                groupContent(title, icon: icon, color: color, rows: rows, hasDetail: true)
+            }
+            .buttonStyle(IWCardPressStyle())
+            .accessibilityIdentifier("overview-\(anchor)")
+        } else {
+            groupContent(title, icon: icon, color: color, rows: rows, hasDetail: false)
+        }
+    }
+
+    private func groupContent(_ title: String, icon: String, color: Color,
+                              rows: [(String, String)], hasDetail: Bool) -> some View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Label(title, systemImage: icon)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(color)
                     Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(IWTheme.textSecondary)
+                    if hasDetail {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(IWTheme.textSecondary)
+                    }
                 }
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -663,9 +705,6 @@ private struct HealthStyleSessionOverview: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())
-        }
-        .buttonStyle(IWCardPressStyle())
-        .accessibilityIdentifier("overview-\(anchor ?? filter.rawValue)")
     }
 
 
@@ -691,12 +730,20 @@ private struct HealthStyleSessionOverview: View {
                 Text(Formatters.distance_string(meters: session.distanceMeters))
                     .font(.title2.bold().monospacedDigit()).foregroundStyle(IWTheme.textPrimary)
                 Spacer()
-                if let effortZone {
-                    Label("Z\(effortZone.index) · \(effortZone.name)", systemImage: "heart.fill")
+                HStack(spacing: 6) {
+                    if let effortZone {
+                        Label("Z\(effortZone.index) · \(effortZone.name)", systemImage: "heart.fill")
                         .font(.caption.weight(.semibold)).foregroundStyle(IWTheme.metricHeartRate)
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(IWTheme.metricHeartRate.opacity(0.1), in: Capsule())
                         .accessibilityLabel("Zone de fréquence cardiaque moyenne : \(effortZone.name)")
+                    }
+                    if let vo2 = session.vo2maxAtDate?.valueMlPerKgMin {
+                        Label("VO₂ \(Formatters.number_string(vo2, decimals: 1))", systemImage: "lungs.fill")
+                            .font(.caption.weight(.semibold)).foregroundStyle(.teal)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(Color.teal.opacity(0.1), in: Capsule())
+                    }
                 }
             }
         }
@@ -708,9 +755,7 @@ private struct HealthStyleSessionOverview: View {
     }
 
     private var zoneColors: [Color] { IWTheme.zoneColors }
-    private var zones: [HeartRateZone] {
-        session.heartRateZones.zones.filter { (session.zoneSeconds[$0.index] ?? 0) > 0 }
-    }
+    private var zones: [HeartRateZone] { session.heartRateZones.zones.sorted { $0.index > $1.index } }
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 14) {
@@ -751,7 +796,10 @@ private struct HealthStyleSessionOverview: View {
                 ("Temps total", Formatters.duration_string(seconds: session.totalDuration))
             ])
             group("Distance", icon: "point.topleft.down.to.point.bottomright.curvepath", color: IWTheme.metricDistance,
-                  filter: .summary, anchor: nil, rows: [("Distance", Formatters.distance_string(meters: session.distanceMeters))])
+                  filter: .summary, anchor: nil, rows: [
+                    ("Distance", Formatters.distance_string(meters: session.distanceMeters)),
+                    ("Équivalent plat", flatEquivalent)
+                  ])
             group("Vitesse", icon: "speedometer", color: IWTheme.metricPace, filter: .performance,
                   anchor: "card-vitesse", rows: [
                     ("Vitesse minimale", Formatters.speed_string(kmh: speedStats?.min, unitSystem: unitSystem)),
@@ -777,7 +825,10 @@ private struct HealthStyleSessionOverview: View {
                     ("Pas", number(session.totalSteps, "")),
                     ("Longueur des foulées", number(data.strideLengthStats.map { $0.mean * 100 }, "cm", 0)),
                     ("Oscillation verticale", number(data.verticalOscillationCmStats?.mean, "cm", 1)),
-                    ("Contact au sol", number(data.groundContactMsStats?.mean, "ms"))
+                    ("Contact au sol", number(data.groundContactMsStats?.mean, "ms")),
+                    ("Temps de vol estimé", number(flightTimeMs, "ms", 1)),
+                    ("Rapport vertical estimé", number(verticalRatio, "%", 1)),
+                    ("Ratio de vol estimé", number(flightRatio, "%", 1))
                   ])
             group("Dénivelé", icon: "mountain.2", color: IWTheme.metricElevation, filter: .elevation,
                   anchor: "card-altimetrie", rows: [
@@ -788,10 +839,14 @@ private struct HealthStyleSessionOverview: View {
                   ])
             group("Cœur", icon: "heart.fill", color: IWTheme.metricHeartRate, filter: .cardio,
                   anchor: "card-fc", rows: [
+                    ("FC minimale", number(session.minHeartRate ?? data.heartRateStats?.min, "bpm")),
                     ("FC moyenne", number(session.avgHeartRate, "bpm")),
                     ("FC maximale", number(session.maxHeartRate, "bpm")),
                     ("VO₂ max", number(session.vo2maxAtDate?.valueMlPerKgMin, "mL/(kg·min)", 1))
                   ])
+            if !postWorkoutHeartRate.isEmpty {
+                recoveryHeartCard
+            }
             zone_overview
             group("Énergie", icon: "flame.fill", color: IWTheme.metricPace, filter: .summary,
                   anchor: "card-energie", rows: [
@@ -800,6 +855,18 @@ private struct HealthStyleSessionOverview: View {
                     ("Par kilomètre", number(energy_per_km, "kcal/km", 1)),
                     ("Par minute", number(session.activeEnergyKcal.flatMap { session.activeDuration > 0 ? $0 * 60 / session.activeDuration : nil }, "kcal/min", 1))
                   ])
+            if let intervals = session.activeEnergyIntervals, !intervals.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Énergie en activité").font(.subheadline.weight(.semibold))
+                    EnergyHistoryPlot(intervals: intervals.sorted { $0.start < $1.start },
+                                      start: session.startDate, end: session.endDate, cumulative: false)
+                    Text("Énergie en activité cumulée").font(.subheadline.weight(.semibold))
+                    Text(number(session.activeEnergyKcal, "kcal")).font(.title3.bold()).foregroundStyle(.red)
+                    EnergyHistoryPlot(intervals: intervals.sorted { $0.start < $1.start },
+                                      start: session.startDate, end: session.endDate, cumulative: true)
+                }
+                .padding(16).background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+            }
             group("Charge d’entraînement", icon: "chart.bar.xaxis", color: IWTheme.metricHeartRate,
                   filter: .cardio, anchor: "card-charge", rows: [
                     ("TRIMP", number(analysis.trimp?.totalTrimp, "")),
@@ -855,10 +922,9 @@ private struct HealthStyleSessionOverview: View {
         let averages = (0..<6).map { index in RunningMath.mean(history.compactMap { $0[index] }) }
         return VStack(alignment: .leading, spacing: 10) {
             Text("Profil de l’effort").font(.subheadline.weight(.semibold)).foregroundStyle(.teal)
-            if current.allSatisfy({ $0 != nil }) {
-                EffortRadarPlot(values: current.compactMap { $0 }, averages: averages)
-            } else {
-                Text("Profil incomplet pour cette séance.").font(.caption).foregroundStyle(.secondary)
+            EffortRadarPlot(values: current, averages: averages)
+            if current.contains(where: { $0 == nil }) {
+                Text("Les axes sans mesure restent vides.").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(16)
@@ -868,6 +934,59 @@ private struct HealthStyleSessionOverview: View {
 
     private func profile_values(_ item: RunningSession, elevation: Double?) -> [Double?] {
         [item.avgSpeedKmh, item.avgPower, item.avgHeartRate, elevation, item.distanceMeters / 1000, item.activeDuration / 60]
+    }
+
+    private var flightTimeMs: Double? {
+        guard let cadence = session.avgCadence, cadence > 0,
+              let contact = data.groundContactMsStats?.mean else { return nil }
+        let value = 60_000 / cadence - contact
+        return value >= 0 ? value : nil
+    }
+
+    private var flatEquivalent: String {
+        guard let flatEquivalentMeters else { return "—" }
+        return Formatters.distance_string(meters: flatEquivalentMeters)
+    }
+
+    private var recoveryHeartCard: some View {
+        let samples = postWorkoutHeartRate
+        let end = session.endDate
+        let baseline = session.endHeartRate ?? session.heartRateSamples.last?.value
+        func delta(at seconds: Double) -> Double? {
+            guard let baseline, let nearest = samples.min(by: {
+                abs($0.timestamp.timeIntervalSince(end) - seconds) < abs($1.timestamp.timeIntervalSince(end) - seconds)
+            }), abs(nearest.timestamp.timeIntervalSince(end) - seconds) <= 15 else { return nil }
+            return nearest.value - baseline
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Fréquence cardiaque après exercice").font(.subheadline.weight(.semibold)).foregroundStyle(.red)
+            DetailRow(title: "Fin de l’exercice", value: number(baseline, "bpm"))
+            DetailRow(title: "Après 1 min", value: number(delta(at: 60), "bpm"))
+            DetailRow(title: "Après 2 min", value: number(delta(at: 120), "bpm"))
+            Chart(samples, id: \.timestamp) { sample in
+                PointMark(x: .value("Temps", sample.timestamp.timeIntervalSince(end)),
+                          y: .value("FC", sample.value))
+                    .foregroundStyle(.red).symbolSize(16)
+            }
+            .chartXScale(domain: 0...120)
+            .chartXAxis {
+                AxisMarks(values: [0.0, 60.0, 120.0]) { value in
+                    AxisValueLabel { if let seconds = value.as(Double.self) { Text("+\(Int(seconds / 60)) min") } }
+                    AxisGridLine()
+                }
+            }
+            .chartYAxis(.hidden).frame(height: 130)
+        }
+        .padding(16).background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+    private var verticalRatio: Double? {
+        guard let oscillation = data.verticalOscillationCmStats?.mean,
+              let length = data.strideLengthStats?.mean, length > 0 else { return nil }
+        return oscillation / (length * 100) * 100
+    }
+    private var flightRatio: Double? {
+        guard let flightTimeMs, let cadence = session.avgCadence, cadence > 0 else { return nil }
+        return flightTimeMs / (60_000 / cadence) * 100
     }
 
     private var weather_preview: some View {
@@ -1016,8 +1135,8 @@ private struct HealthStyleSessionOverview: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(IWTheme.metricHeartRate)
             }.buttonStyle(.plain)
-            if !zones.isEmpty {
-                Chart(zones, id: \.index) { zone in
+            if zones.contains(where: { (session.zoneSeconds[$0.index] ?? 0) > 0 }) {
+                Chart(zones.filter { (session.zoneSeconds[$0.index] ?? 0) > 0 }, id: \.index) { zone in
                     SectorMark(angle: .value("Durée", session.zoneSeconds[zone.index] ?? 0),
                                innerRadius: .ratio(0.64), angularInset: 2)
                         .foregroundStyle(zoneColors[min(4, max(0, zone.index - 1))])
@@ -1030,21 +1149,21 @@ private struct HealthStyleSessionOverview: View {
                     let fraction = classified > 0 ? min(1, max(0, seconds / classified)) : 0
                     let color = zoneColors[min(4, max(0, zone.index - 1))]
                     VStack(alignment: .leading, spacing: 5) {
-                        HStack {
+                        HStack(alignment: .top) {
                             Text("Z\(zone.index) · \(zone.name)").foregroundStyle(color)
                             Spacer()
-                            Text(Formatters.duration_string(seconds: seconds)).monospacedDigit()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(Formatters.number_string(fraction * 100, decimals: 0) + " %")
+                                    .fontWeight(.semibold)
+                                Text(Formatters.duration_string(seconds: seconds))
+                            }.monospacedDigit()
                         }.font(.caption)
-                        HStack {
-                            GeometryReader { proxy in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(color.opacity(0.16))
-                                    Capsule().fill(color).frame(width: proxy.size.width * fraction)
-                                }
-                            }.frame(height: 10)
-                            Text(Formatters.number_string(fraction * 100, decimals: 0) + " %")
-                                .font(.caption.monospacedDigit()).frame(width: 42, alignment: .trailing)
-                        }
+                        GeometryReader { proxy in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.secondary.opacity(0.18))
+                                Capsule().fill(color).frame(width: proxy.size.width * fraction)
+                            }
+                        }.frame(height: 4)
                     }
                 }
             } else {
@@ -1514,10 +1633,6 @@ private struct RunningMetricDetail: View {
     private func dynamicsPlot(_ title: String, points: [MetricChartPoint], stats: ChartSeriesStats?, unit: String, color: Color) -> some View {
         HealthFitPanel(rounded: true) {
             Text(title).font(.title3.bold())
-            HStack {
-                VStack { Text(number(stats?.mean, unit, unit == "cm" ? 1 : 0)).foregroundStyle(color).font(.title3.bold()); Text("Moyenne").font(.caption) }.frame(maxWidth: .infinity)
-                VStack { Text(number(stats?.max, unit, unit == "cm" ? 1 : 0)).foregroundStyle(color).font(.title3.bold()); Text("Maximum").font(.caption) }.frame(maxWidth: .infinity)
-            }
             if points.isEmpty {
                 Text("Série non disponible.").font(.caption).foregroundStyle(.secondary)
             } else {
@@ -1748,9 +1863,10 @@ private struct EnergyHeartPlot: View {
 }
 
 private struct EffortRadarPlot: View {
-    let values: [Double]
+    let values: [Double?]
     let averages: [Double?]
     private let labels = ["Vitesse moy.", "Puissance moy.", "FC moy.", "Dénivelé positif", "Distance", "Durée"]
+    private let colors: [Color] = [.blue, .purple, .red, .green, .indigo, .orange]
 
     private func position(_ index: Int, radius: CGFloat, center: CGPoint) -> CGPoint {
         let angle = Double(index) * .pi / 3 - .pi / 2
@@ -1768,7 +1884,7 @@ private struct EffortRadarPlot: View {
         GeometryReader { geo in
             let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
             let radius = min(geo.size.width * 0.29, geo.size.height * 0.34)
-            let scale = (0..<6).map { i in max(0.001, max(values[i], averages[i] ?? 0) * 1.15) }
+            let scale = (0..<6).map { i in max(0.001, max(values[i] ?? 0, averages[i] ?? 0) * 1.15) }
             ZStack {
                 ForEach(1...4, id: \.self) { ring in
                     polygon((0..<6).map { position($0, radius: radius * CGFloat(ring) / 4, center: center) })
@@ -1778,17 +1894,28 @@ private struct EffortRadarPlot: View {
                     Path { p in p.move(to: center); p.addLine(to: position(index, radius: radius, center: center)) }
                         .stroke(Color.secondary.opacity(0.25), lineWidth: 0.7)
                 }
-                let actual = (0..<6).map { position($0, radius: radius * CGFloat(max(0, values[$0]) / scale[$0]), center: center) }
-                polygon(actual).fill(Color.teal.opacity(0.35))
-                polygon(actual).stroke(Color.teal, lineWidth: 1.5)
+                let actual = (0..<6).map { index -> CGPoint? in
+                    guard let value = values[index] else { return nil }
+                    return position(index, radius: radius * CGFloat(max(0, value) / scale[index]), center: center)
+                }
+                if actual.allSatisfy({ $0 != nil }) {
+                    polygon(actual.compactMap { $0 }).fill(Color.teal.opacity(0.35))
+                }
+                ForEach(0..<6, id: \.self) { index in
+                    if let point = actual[index], let next = actual[(index + 1) % 6] {
+                        Path { p in p.move(to: point); p.addLine(to: next) }
+                            .stroke(Color.teal, lineWidth: 1.5)
+                    }
+                }
                 if averages.allSatisfy({ $0 != nil }) {
                     let baseline = (0..<6).map { position($0, radius: radius * CGFloat(max(0, averages[$0] ?? 0) / scale[$0]), center: center) }
                     polygon(baseline).stroke(Color.orange, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                 }
                 ForEach(0..<6, id: \.self) { index in
                     let point = position(index, radius: radius + 24, center: center)
-                    Text(labels[index]).font(.caption2.weight(.semibold)).foregroundStyle(.teal)
-                        .position(point)
+                    Text(labels[index]).font(.caption2.weight(.semibold)).foregroundStyle(colors[index])
+                        .fixedSize()
+                        .position(x: min(max(44, point.x), max(44, geo.size.width - 44)), y: point.y)
                 }
             }
         }.frame(height: 220)
@@ -1940,7 +2067,17 @@ private struct HeartRateDensityPlot: View {
         let density = self.density
         let lower = Double(density.first?.id ?? 0)
         let upper = Double(density.last?.id ?? 1)
-        Chart {
+        VStack(spacing: 4) {
+            HStack {
+                ForEach(zones.zones.sorted { $0.index < $1.index }.filter {
+                    $0.upperBoundBpm >= lower && $0.upperBoundBpm <= upper
+                }, id: \.index) { zone in
+                    Text("Z\(zone.index)").font(.caption.weight(.semibold))
+                        .foregroundStyle(IWTheme.zoneColors[min(4, max(0, zone.index - 1))])
+                    Spacer(minLength: 2)
+                }
+            }
+            Chart {
             ForEach(density) { point in
                 AreaMark(x: .value("FC", point.id), y: .value("Densité", point.value))
                     .foregroundStyle(LinearGradient(colors: [.green.opacity(0.3), .yellow.opacity(0.4), .red.opacity(0.35)], startPoint: .leading, endPoint: .trailing))
@@ -1952,7 +2089,6 @@ private struct HeartRateDensityPlot: View {
                    zone.upperBoundBpm >= Double(low), zone.upperBoundBpm <= Double(high) {
                     RuleMark(x: .value("Zone", zone.upperBoundBpm))
                         .foregroundStyle(IWTheme.zoneColors[min(4, max(0, zone.index - 1))].opacity(0.7))
-                        .annotation(position: .top) { Text("Z\(zone.index)").font(.caption2) }
                 }
             }
         }
@@ -1964,6 +2100,7 @@ private struct HeartRateDensityPlot: View {
             }
         }
         .chartYAxis(.hidden).chartXAxisLabel("Fréquence cardiaque (bpm)").frame(height: 180)
+        }
     }
 }
 

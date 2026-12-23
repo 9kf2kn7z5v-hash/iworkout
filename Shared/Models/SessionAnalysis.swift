@@ -33,6 +33,8 @@ public struct SessionAnalysis: Codable, Hashable, Sendable {
     public var dataQuality: DataQualityReport?
     /// Récupération (nuit suivante) : remplie côté iPhone après synchronisation.
     public var recovery: RecoveryReport?
+    /// Mesures cardiaques HealthKit des deux minutes suivant la séance.
+    public var postWorkoutHeartRate: [MetricSample]?
     /// Série de distance effective (enregistrée ou dérivée du tracé GPS).
     public var distanceSamples: [MetricSample]
     /// Provenance de `distanceSamples` (jamais une estimation silencieuse).
@@ -57,6 +59,7 @@ public struct SessionAnalysis: Codable, Hashable, Sendable {
         self.wind = nil
         self.dataQuality = nil
         self.recovery = nil
+        self.postWorkoutHeartRate = nil
         self.distanceSamples = []
         self.distanceSeriesSource = .none
         self.sourceFingerprint = nil
@@ -110,6 +113,7 @@ public struct SessionAnalysis: Codable, Hashable, Sendable {
         self.wind = try container.decodeIfPresent(WindReport.self, forKey: .wind)
         self.dataQuality = try container.decodeIfPresent(DataQualityReport.self, forKey: .dataQuality)
         self.recovery = try container.decodeIfPresent(RecoveryReport.self, forKey: .recovery)
+        self.postWorkoutHeartRate = try container.decodeIfPresent([MetricSample].self, forKey: .postWorkoutHeartRate)
         self.distanceSamples = try container.decodeIfPresent([MetricSample].self, forKey: .distanceSamples) ?? []
         self.distanceSeriesSource = try container.decodeIfPresent(DistanceSeriesSource.self, forKey: .distanceSeriesSource) ?? .none
         self.sourceFingerprint = try container.decodeIfPresent(String.self, forKey: .sourceFingerprint)

@@ -371,6 +371,18 @@ public enum DemoSessionSeeder {
         session.maxCadence = 172
         session.minCadence = 164
         session.activeEnergyKcal = seriesTotalMeters / 1000.0 * 60.0
+        if let total = session.activeEnergyKcal, duration > 0 {
+            let count = max(1, Int(duration / 10))
+            let weights = (0..<count).map { index in
+                1.0 + 0.12 * sin(Double(index) * 0.39) + 0.06 * cos(Double(index) * 0.87)
+            }
+            let weightSum = weights.reduce(0, +)
+            session.activeEnergyIntervals = (0..<count).map { index in
+                let a = start.addingTimeInterval(duration * Double(index) / Double(count))
+                let b = start.addingTimeInterval(duration * Double(index + 1) / Double(count))
+                return EnergyInterval(start: a, end: b, kilocalories: total * weights[index] / weightSum)
+            }
+        }
         session.zoneSeconds = zone_seconds(from: heartRate)
         session.heartRateZones = HeartRateZones(zones: zones)
         // Météo portée par les métadonnées de la source (pas d'observation locale).

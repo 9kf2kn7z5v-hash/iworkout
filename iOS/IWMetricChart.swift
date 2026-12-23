@@ -3,6 +3,16 @@ import Charts
 import UIKit
 import iWorkoutShared
 
+private func workoutTimeTick(_ seconds: Double) -> String {
+    let minutes = Int(seconds.rounded()) / 60
+    let remainder = Int(seconds.rounded()) % 60
+    if seconds >= 3600 {
+        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(String(format: "%02d", minutes % 60))"
+    }
+    if minutes > 0 { return remainder == 0 ? "\(minutes) min" : "\(minutes) min \(remainder) s" }
+    return "\(remainder) s"
+}
+
 /// Tracé de séance avec repères de distance, moyenne et relief mesuré.
 enum HealthFitPlotStyle: Sendable {
     case heart, pace, speed, power, elevation, cloud
@@ -208,7 +218,7 @@ struct HealthFitPlot: View {
                     ForEach(ticks, id: \.self) { tick in
                         let label = axis == .distance
                             ? Formatters.number_string(tick, decimals: tick.rounded() == tick ? 0 : 1) + " km"
-                            : Formatters.duration_string(seconds: tick)
+                            : workoutTimeTick(tick)
                         Text(label).font(.caption).foregroundStyle(.secondary)
                             .fixedSize()
                             .position(x: min(max(25, total > 0 ? tick / total * width : 25), max(25, width - 25)), y: 11)
@@ -472,7 +482,7 @@ struct IWMetricChart: View {
                 result = Formatters.distance_string(meters: raw * 1000.0)
             }
         } else {
-            result = Formatters.duration_string(seconds: raw)
+            result = workoutTimeTick(raw)
         }
         return result
     }

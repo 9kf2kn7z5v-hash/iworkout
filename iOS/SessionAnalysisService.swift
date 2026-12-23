@@ -38,6 +38,7 @@ public final class SessionAnalysisService {
             var result = SessionAnalysisCalculator.compute(session: session, parameters: parameters)
             if !readOnly {
                 result.sourceFingerprint = SessionAnalysis.fingerprint(of: session)
+                result.postWorkoutHeartRate = previous?.postWorkoutHeartRate
                 if let recovery = previous?.recovery,
                    [recovery.night, recovery.previousNightDetail?.report].compactMap({ $0 }).allSatisfy({ $0.trace.formulaVersion == SleepRecoveryMath.formulaVersion }) {
                     result.recovery = recovery
@@ -61,6 +62,7 @@ public final class SessionAnalysisService {
         // Empreinte de la séance source : détecte au chargement toute séance
         // modifiée après le calcul (re-seed démo, enrichissement d'import).
         analysis.sourceFingerprint = SessionAnalysis.fingerprint(of: session)
+        analysis.postWorkoutHeartRate = analysisStore.load(sessionID: session.id)?.postWorkoutHeartRate
         if let previous = analysisStore.load(sessionID: session.id), let recovery = previous.recovery,
            [recovery.night, recovery.previousNightDetail?.report].compactMap({ $0 }).allSatisfy({ $0.trace.formulaVersion == SleepRecoveryMath.formulaVersion }) {
             analysis.recovery = recovery
@@ -99,5 +101,21 @@ public final class SessionAnalysisService {
             mutable.computedAt = Date()
             try? analysisStore.save(mutable)
         }
+    }
+
+    public func post_workout_heart_rate(for session: RunningSession, readOnly: Bool) async -> [MetricSample] {
+        if let cached = analysisStore.load(sessionID: session.id)?.postWorkoutHeartRate, !cached.isEmpty {
+            return cached
+        }
+        guard session.endDate.addingTimeInterval(120) <= Date() else { return [] }
+        let samples = await HealthKitRecoveryReader().fetch_heart_rate_samples(
+            start: session.endDate, end: session.endDate.addingTimeInterval(120))
+        let valid = samples.filter { $0.value.isFinite && (30...240).contains($0.value) }
+            .sorted { $0.timestamp < $1.timestamp }
+        if !readOnly, !valid.isEmpty, var analysis = analysisStore.load(sessionID: session.id) {
+            analysis.postWorkoutHeartRate = valid
+            try? analysisStore.save(analysis)
+        }
+        return valid
     }
 }
