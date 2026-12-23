@@ -2,8 +2,7 @@ import SwiftUI
 import Charts
 import iWorkoutShared
 
-/// Écran d'accueil (IW-UI-01) : synthèse de la semaine, dernière course,
-/// progression (7 j / 28 j / annuelle), séances récentes et bandeau live
+/// Écran d'accueil : progression, séances récentes et bandeau live
 /// quand une séance est en cours sur la montre.
 struct HomeView: View {
     @Environment(PhoneAppModel.self) private var model
@@ -28,10 +27,6 @@ struct HomeView: View {
                     }
                     progression_card
                     recent_sessions_card
-                    if let last = model.sessions.first {
-                        last_session_card(last)
-                    }
-                    week_summary_card
                 }
                 .padding(.horizontal, IWTheme.marginH)
                 .padding(.vertical, IWTheme.cardPadding)
@@ -88,7 +83,7 @@ struct HomeView: View {
                     Text(title)
                         .font(IWTheme.labelMedium())
                         .foregroundStyle(IWTheme.textPrimary)
-                    Text("\(Formatters.duration_string(seconds: snapshot.elapsedActiveSeconds)) · \(distance_string(snapshot.distanceMeters)) · suivi depuis l'Apple Watch")
+                    Text("\(Formatters.duration_string(seconds: snapshot.elapsedActiveSeconds)) · \(distance_label(snapshot.distanceMeters)) · suivi depuis l'Apple Watch")
                         .font(IWTheme.label())
                         .monospacedDigit()
                         .foregroundStyle(IWTheme.textSecondary)
@@ -129,208 +124,11 @@ struct HomeView: View {
         return IWTheme.metricHeartRate
     }
 
-    // MARK: - Synthèse de la semaine (7 derniers jours)
-
-    private var week_summary_card: some View {
-        SectionCard(title: "Cette semaine", systemImage: "calendar", tint: IWTheme.metricDistance) {
-            VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(week_distance_string)
-                        .font(IWTheme.heroValue())
-                        .foregroundStyle(IWTheme.metricDistance)
-                    Text("de distance")
-                        .font(IWTheme.label())
-                        .foregroundStyle(IWTheme.textSecondary)
-                }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: IWTheme.cardSpacing), GridItem(.flexible(), spacing: IWTheme.cardSpacing)], spacing: IWTheme.cardSpacing) {
-                    MetricCard(title: "Courses", value: "\(week_session_count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
-                    MetricCard(title: "Temps actif", value: Formatters.duration_string(seconds: week_active_seconds), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
-                }
-                daily_distance_chart
-            }
-        }
-    }
-
-    /// Distance parcourue chaque jour sur les 7 derniers jours (jours complets).
-    private var week_days: [(date: Date, meters: Double)] {
-        let calendar = Calendar.current
-        let today = week_start
-        var result: [(date: Date, meters: Double)] = []
-        for offset in 0..<7 {
-            let day = calendar.date(byAdding: .day, value: offset, to: today) ?? today
-            let nextDay = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-            var meters = 0.0
-            for session in model.statistics_sessions {
-                if session.startDate >= day && session.startDate < nextDay {
-                    meters += session.distanceMeters
-                }
-            }
-            result.append((day, meters))
-        }
-        return result
-    }
-
-    private var week_total_meters: Double {
-        week_days.reduce(0.0) { total, entry in
-            total + entry.meters
-        }
-    }
-
-    private var week_distance_string: String {
-        if model.settings.unitSystem == .imperial {
-            return Formatters.distance_string_imperial(meters: week_total_meters)
-        }
-        return Formatters.distance_string(meters: week_total_meters)
-    }
-
     private var week_start: Date {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         let daysSinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
         return calendar.date(byAdding: .day, value: -daysSinceMonday, to: today) ?? today
-    }
-
-    private var week_session_count: Int {
-        var count = 0
-        for session in model.statistics_sessions {
-            if session.startDate >= week_start && session.startDate <= Date() {
-                count += 1
-            }
-        }
-        return count
-    }
-
-    private var week_active_seconds: TimeInterval {
-        var total: TimeInterval = 0
-        for session in model.statistics_sessions {
-            if session.startDate >= week_start && session.startDate <= Date() {
-                total += session.activeDuration
-            }
-        }
-        return total
-    }
-
-    /// Barres de distance par jour (7 derniers jours), jour courant en accent.
-    private var daily_distance_chart: some View {
-        Chart(week_days, id: \.date) { entry in
-            BarMark(
-                x: .value("Jour", Self.dayLabelFormatter.string(from: entry.date)),
-                y: .value("Distance", entry.meters / 1000.0)
-            )
-            .foregroundStyle(bar_color(for: entry.date))
-            .cornerRadius(4)
-        }
-        .selectable_category_metric_chart(week_days.map {
-            ChartCategoryValue(label: Self.dayLabelFormatter.string(from: $0.date), value: $0.meters / 1000)
-        }) { Formatters.number_string($0, decimals: 2) + " km" }
-        .chartXAxis {
-            AxisMarks { _ in
-                AxisValueLabel()
-                    .font(.system(size: 10))
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .trailing) { _ in
-                AxisGridLine().foregroundStyle(IWTheme.separator)
-                AxisValueLabel()
-                    .font(.system(size: 10))
-            }
-        }
-        .frame(height: 110)
-    }
-
-    private static let dayLabelFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "EEE"
-        return formatter
-    }()
-
-    /// Couleur de la barre : jour courant en accent, autres jours estompés.
-    private func bar_color(for date: Date) -> Color {
-        if Calendar.current.isDateInToday(date) {
-            return IWTheme.metricDistance
-        }
-        return IWTheme.metricDistance.opacity(0.35)
-    }
-
-    // MARK: - Dernière course
-
-    private func last_session_card(_ session: RunningSession) -> some View {
-        NavigationLink(value: HistoryEntry.session(session)) {
-            VStack(alignment: .leading, spacing: IWTheme.cardPadding) {
-                HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
-                    route_preview_or_placeholder(session)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(last_session_title(session))
-                            .font(IWTheme.labelMedium())
-                            .foregroundStyle(IWTheme.textPrimary)
-                            .lineLimit(1)
-                        Text(Self.sessionDateFormatter.string(from: session.startDate))
-                            .font(IWTheme.label())
-                            .foregroundStyle(IWTheme.textSecondary)
-                        if session.isInterrupted {
-                            Label("Séance récupérée", systemImage: "exclamationmark.triangle")
-                                .font(.system(size: 11))
-                                .foregroundStyle(IWTheme.metricPace)
-                        }
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(IWTheme.textSecondary)
-                }
-                // Grille équilibrée 2 × 2 (IW-UI-01-C01) : distance | durée /
-                // allure | FC moyenne, en cellules plates sans fond arrondi imbriqué.
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: IWTheme.cardSpacing), GridItem(.flexible(), spacing: IWTheme.cardSpacing)], spacing: IWTheme.cardSpacing) {
-                    last_session_cell("Distance", value: session_distance_string(session), systemImage: "map", tint: IWTheme.metricDistance)
-                    last_session_cell("Durée", value: Formatters.duration_string(seconds: session.activeDuration), systemImage: "timer", tint: IWTheme.accent)
-                    last_session_cell("Allure moy.", value: Formatters.pace_string(sec_per_km: session.avgPaceSecPerKm, unitSystem: model.settings.unitSystem), systemImage: "speedometer", tint: IWTheme.metricPace)
-                    last_session_cell("FC moyenne", value: bpm_string(session.avgHeartRate), systemImage: "heart.fill", tint: IWTheme.metricHeartRate)
-                }
-            }
-            .padding(IWTheme.cardPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
-        }
-        .buttonStyle(IWCardPressStyle())
-    }
-
-    /// Cellule plate du résumé (distance, durée, allure, FC) : icône teintée,
-    /// libellé secondaire et valeur 22 pt — sans carte imbriquée.
-    private func last_session_cell(_ title: String, value: String, systemImage: String, tint: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: systemImage)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(tint)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(IWTheme.label())
-                    .foregroundStyle(IWTheme.textSecondary)
-                Text(value)
-                    .font(IWTheme.secondaryValue())
-                    .foregroundStyle(IWTheme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Titre de la dernière course : nom donné, sinon libellé générique.
-    private func last_session_title(_ session: RunningSession) -> String {
-        var title = "Dernière course"
-        if let name = session.name {
-            title = name
-        }
-        return title
-    }
-
-    private func session_distance_string(_ session: RunningSession) -> String {
-        if model.settings.unitSystem == .imperial {
-            return Formatters.distance_string_imperial(meters: session.distanceMeters)
-        }
-        return Formatters.distance_string(meters: session.distanceMeters)
     }
 
     /// Miniature du tracé réel ; pastille d'icône si aucun point GPS.
@@ -376,27 +174,46 @@ struct HomeView: View {
         }
     }
 
-    private var progressionBuckets: [ProgressBucket] {
+    private static let progressionFormatters: [ProgressionPeriod: DateFormatter] = {
+        var result: [ProgressionPeriod: DateFormatter] = [:]
+        for period in ProgressionPeriod.allCases {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "fr_FR")
+            formatter.dateFormat = period == .year ? "MMM" : period == .week ? "EEE" : "d"
+            result[period] = formatter
+        }
+        return result
+    }()
+
+    private func progressionBuckets(sessions: [RunningSession], start: Date, now: Date) -> [ProgressBucket] {
         let calendar = Calendar.current
         let component: Calendar.Component = progressionPeriod == .year ? .month : .day
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "fr_FR")
-        format.dateFormat = progressionPeriod == .year ? "MMM" : progressionPeriod == .week ? "EEE" : "d"
+        let format = Self.progressionFormatters[progressionPeriod]
+        var distanceByPeriod: [Date: Double] = [:]
+        for session in sessions where session.startDate >= start && session.startDate <= now {
+            if let date = calendar.dateInterval(of: component, for: session.startDate)?.start {
+                distanceByPeriod[date, default: 0] += session.distanceMeters
+            }
+        }
         var result: [ProgressBucket] = []
-        var date = progressionStart
-        let now = Date()
+        var date = start
         while date <= now, let next = calendar.date(byAdding: component, value: 1, to: date) {
-            let meters = model.statistics_sessions.filter { $0.startDate >= date && $0.startDate < next && $0.startDate <= now }
-                .reduce(0.0) { $0 + $1.distanceMeters }
-            result.append(ProgressBucket(date: date, label: format.string(from: date), meters: meters))
+            result.append(ProgressBucket(date: date, label: format?.string(from: date) ?? "", meters: distanceByPeriod[date] ?? 0))
             date = next
         }
         return result
     }
 
     private var progression_card: some View {
-        let buckets = progressionBuckets
-        let vo2 = model.statistics_sessions.filter { $0.startDate >= progressionStart && $0.startDate <= Date() }
+        let now = Date()
+        let start = progressionStart
+        let buckets = progressionBuckets(sessions: model.statistics_sessions, start: start, now: now)
+        // statistics_sessions contient uniquement les activités de course dédupliquées.
+        let weekStart = week_start
+        let weekRuns = model.statistics_sessions.filter { $0.startDate >= weekStart && $0.startDate <= now }
+        let weekDistance = weekRuns.reduce(0.0) { $0 + $1.distanceMeters }
+        let weekDuration = weekRuns.reduce(0.0) { $0 + $1.activeDuration }
+        let vo2 = model.statistics_sessions.filter { $0.startDate >= start && $0.startDate <= now }
             .compactMap { $0.vo2maxAtDate?.valueMlPerKgMin }.filter { $0.isFinite && $0 > 0 }
         let average = vo2.isEmpty ? nil : vo2.reduce(0, +) / Double(vo2.count)
         let selected = buckets.first { $0.label == selectedBucket }
@@ -410,13 +227,36 @@ struct HomeView: View {
                         .font(.subheadline.weight(.semibold)).foregroundStyle(.teal)
                 }
             }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Cette semaine")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(IWTheme.textSecondary)
+                Text(distance_label(weekDistance))
+                    .font(IWTheme.heroValue())
+                    .foregroundStyle(IWTheme.metricDistance)
+                    .monospacedDigit()
+                HStack(spacing: IWTheme.cardSpacing) {
+                    MetricCard(title: "Courses", value: "\(weekRuns.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
+                    MetricCard(title: "Temps de course", value: Formatters.duration_string(seconds: weekDuration), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
+                }
+            }
             Picker("Période", selection: $progressionPeriod) {
                 ForEach(ProgressionPeriod.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented)
-            if let selected {
-                Text("\(selected.label) · \(distance_label(selected.meters))")
-                    .font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(IWTheme.metricDistance)
+            ZStack(alignment: .leading) {
+                Text("Sélection")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .hidden()
+                    .accessibilityHidden(true)
+                if let selected {
+                    Text("\(selected.label) · \(distance_label(selected.meters))")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(IWTheme.metricDistance)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Chart {
                 ForEach(buckets) { bucket in
                     BarMark(x: .value("Période", bucket.label), y: .value("Distance", bucket.meters / 1000))
@@ -437,62 +277,6 @@ struct HomeView: View {
         .padding(IWTheme.cardPadding)
         .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
         .onChange(of: progressionPeriod) { _, _ in selectedBucket = nil }
-    }
-
-    private func window_start(days: Int) -> Date {
-        let calendar = Calendar.current
-        return calendar.date(byAdding: .day, value: -(days - 1), to: calendar.startOfDay(for: Date())) ?? Date()
-    }
-
-    private func window_start(year: Bool) -> Date {
-        let calendar = Calendar.current
-        let now = Date()
-        return calendar.date(from: calendar.dateComponents([.year], from: now)) ?? now
-    }
-
-    private func progression_row(_ title: String, since: Date) -> some View {
-        let meters = total_meters(since: since)
-        let count = session_count(since: since)
-        var sessionsLabel = "\(count) séance"
-        if count > 1 {
-            sessionsLabel = "\(count) séances"
-        }
-        return HStack(spacing: IWTheme.cardSpacing) {
-            Text(title)
-                .font(IWTheme.labelMedium())
-                .foregroundStyle(IWTheme.textPrimary)
-                .frame(width: 110, alignment: .leading)
-            Text(distance_label(meters))
-                .font(IWTheme.secondaryValue())
-                .monospacedDigit()
-                .foregroundStyle(IWTheme.metricDistance)
-            Spacer()
-            Text(sessionsLabel)
-                .font(IWTheme.label())
-                .monospacedDigit()
-                .foregroundStyle(IWTheme.textSecondary)
-        }
-        .padding(.vertical, 8)
-    }
-
-    private func total_meters(since: Date) -> Double {
-        var total = 0.0
-        for session in model.statistics_sessions {
-            if session.startDate >= since && session.startDate <= Date() {
-                total += session.distanceMeters
-            }
-        }
-        return total
-    }
-
-    private func session_count(since: Date) -> Int {
-        var count = 0
-        for session in model.statistics_sessions {
-            if session.startDate >= since && session.startDate <= Date() {
-                count += 1
-            }
-        }
-        return count
     }
 
     private func distance_label(_ meters: Double) -> String {
@@ -548,7 +332,7 @@ struct HomeView: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(session_distance_string(session))
+                Text(distance_label(session.distanceMeters))
                     .font(IWTheme.labelMedium())
                     .monospacedDigit()
                     .foregroundStyle(IWTheme.textPrimary)
@@ -572,25 +356,4 @@ struct HomeView: View {
 
     // MARK: - Formats locaux
 
-    private func bpm_string(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Int(value.rounded())) bpm"
-        }
-        return result
-    }
-
-    private func distance_string(_ meters: Double) -> String {
-        if model.settings.unitSystem == .imperial {
-            return Formatters.distance_string_imperial(meters: meters)
-        }
-        return Formatters.distance_string(meters: meters)
-    }
 }
-
-#if CAN_PREVIEW
-#Preview {
-    let model = PhoneAppModel()
-    return HomeView(selectedTab: .constant(0)).environment(model)
-}
-#endif
