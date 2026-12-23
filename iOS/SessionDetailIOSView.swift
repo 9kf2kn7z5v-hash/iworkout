@@ -1183,6 +1183,8 @@ private struct RunningMetricDetail: View {
     @State private var loadPeriod = "30J"
     @State private var loadPoints: [TrainingLoadPoint] = []
     @State private var selectedLoad: Date?
+    @State private var powerBins: [PowerProfile.Bin] = []
+    @State private var powerEfforts: [PowerProfile.Effort] = []
     let kind: Kind
     let session: RunningSession
     let analysis: SessionAnalysis
@@ -1298,6 +1300,20 @@ private struct RunningMetricDetail: View {
             }
         }
         .onAppear { if !data.hasDistanceSamples { axis = .time } }
+        .task {
+            guard kind == .power else { return }
+            let source = session
+            let profile = await Task.detached(priority: .userInitiated) {
+                let bins = PowerProfile.distribution(source.powerSamples, start: source.startDate, end: source.endDate, pauses: source.pauses)
+                let efforts = PowerProfile.best_efforts(source.powerSamples, start: source.startDate, end: source.endDate,
+                                                       pauses: source.pauses, durations: [1, 15, 60, 300, 600, 1200, 1800, 2700])
+                return (bins, efforts)
+            }.value
+            if !Task.isCancelled {
+                powerBins = profile.0
+                powerEfforts = profile.1
+            }
+        }
     }
 
     private var primaryPlot: some View {
@@ -1374,7 +1390,7 @@ private struct RunningMetricDetail: View {
 
     private var powerAnalysis: some View {
         Group {
-            let bins = PowerProfile.distribution(session.powerSamples, start: session.startDate, end: session.endDate, pauses: session.pauses)
+            let bins = powerBins
             if !bins.isEmpty {
                 HealthFitPanel {
                     Text("Distribution de la puissance").font(.title3.bold())
@@ -1384,8 +1400,7 @@ private struct RunningMetricDetail: View {
                     }.chartYAxisLabel("min").chartXAxisLabel("W").frame(height: 180)
                 }
             }
-            let efforts = PowerProfile.best_efforts(session.powerSamples, start: session.startDate, end: session.endDate,
-                                                      pauses: session.pauses, durations: [1, 15, 60, 300, 600, 1200, 1800, 2700])
+            let efforts = powerEfforts
             if !efforts.isEmpty {
                 HealthFitPanel {
                     Text("Courbe de puissance").font(.title3.bold())
