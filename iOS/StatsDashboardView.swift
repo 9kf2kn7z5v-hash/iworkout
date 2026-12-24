@@ -22,6 +22,7 @@ struct StatsDashboardView: View {
     @State private var period: Period = .week
     /// Calculées hors du rendu initial (splits + TRIMP de toutes les séances).
     @State private var extendedStats: FleetExtendedStats?
+    @State private var trainingLoadTrend: TrainingLoadTrend?
 
     private struct CalculationKey: Hashable {
         let revision: Int
@@ -76,10 +77,15 @@ struct StatsDashboardView: View {
         let settings = model.settings
         let now = Date()
         let task = Task.detached(priority: .userInitiated) {
-            FleetExtendedStatsCalculator.compute(sessions: sessions, settings: settings, now: now)
+            let fleet = FleetExtendedStatsCalculator.compute(sessions: sessions, settings: settings, now: now)
+            let load = TrainingLoadTrend.compute(sessions: sessions, settings: settings, endingAt: now)
+            return (fleet, load)
         }
         let computed = await task.value
-        if !Task.isCancelled { extendedStats = computed }
+        if !Task.isCancelled {
+            extendedStats = computed.0
+            trainingLoadTrend = computed.1
+        }
     }
 
     // MARK: - Filtre de période
@@ -510,6 +516,33 @@ struct StatsDashboardView: View {
                 Text("TRIMP : estimation de charge (Banister). Ratio aigu/chronique = (TRIMP 7 j / 7) ÷ (TRIMP 28 j / 28) : indicateur d'interprétation, jamais un diagnostic de risque de blessure.")
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
+                if let trend = trainingLoadTrend, trend.points.count > 1 {
+                    Chart {
+                        ForEach(trend.points) { point in
+                            LineMark(x: .value("Date", point.date), y: .value("EMA TRIMP 7 j", point.acute))
+                                .foregroundStyle(IWTheme.metricPower)
+                                .lineStyle(StrokeStyle(lineWidth: 2))
+                            LineMark(x: .value("Date", point.date), y: .value("EMA TRIMP 42 j", point.chronic))
+                                .foregroundStyle(IWTheme.metricHeartRate)
+                                .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 3]))
+                        }
+                    }
+                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { _ in AxisValueLabel().font(.system(size: 10)) } }
+                    .chartYAxis { AxisMarks(position: .trailing) { _ in AxisGridLine().foregroundStyle(IWTheme.separator); AxisValueLabel().font(.system(size: 10)) } }
+                    .frame(height: 150)
+                    HStack(spacing: 14) {
+                        Label("EMA 7 j", systemImage: "line.diagonal").foregroundStyle(IWTheme.metricPower)
+                        Label("EMA 42 j", systemImage: "line.diagonal").foregroundStyle(IWTheme.metricHeartRate)
+                    }
+                    .font(IWTheme.label())
+                    if trend.completeDays < trend.totalDays {
+                        UnavailableNote(message: "Historique partiel : TRIMP inexploitable pour certaines journées; la courbe sous-estime alors la charge observée.", systemImage: "exclamationmark.triangle")
+                    } else {
+                        Text("Lissage exponentiel du TRIMP quotidien, constantes 7 et 42 jours. Une journée sans course vaut zéro.")
+                            .font(IWTheme.label())
+                            .foregroundStyle(IWTheme.textSecondary)
+                    }
+                }
             } else {
                 ProgressView()
             }

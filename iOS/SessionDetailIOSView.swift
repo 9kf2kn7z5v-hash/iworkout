@@ -1260,8 +1260,10 @@ private struct SessionMetricDetailScreen: View {
                     } else if route.anchor == "card-energie" {
                         WorkoutEnergyDetail(session: session)
                             .id("card-energie")
-                    } else if route.filter == .summary {
+                    } else if route.filter == .summary || route.filter == .all {
                         SummaryCard(session: session, unitSystem: unitSystem, analysis: analysis)
+                            .id("card-summary")
+                            .accessibilityIdentifier("card-summary")
                     }
                     if route.anchor != "card-energie" {
                     CardioRouteCards(
