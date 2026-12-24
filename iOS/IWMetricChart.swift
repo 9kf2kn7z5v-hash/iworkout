@@ -215,15 +215,18 @@ struct HealthFitPlot: View {
                         }
                     }
                     Color.clear.contentShape(Rectangle())
-                        // Le scroll garde le geste jusqu’à 0,1 s. Un maintien
-                        // active ensuite la lecture et le balayage horizontal.
+                        .gesture(DragGesture(minimumDistance: scrubbing == nil ? 0 : 10000)
+                            .onChanged { select($0.location.x, width: width) })
                         .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x, width: width) })
-                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.1, maximumDistance: 10)
+                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
                             .sequenced(before: DragGesture(minimumDistance: 0))
                             .onChanged { phase in
-                                if case .second(true, let drag?) = phase { select(drag.location.x, width: width) }
-                            })
-
+                                guard scrubbing != nil else { return }
+                                if case .second(true, let drag?) = phase {
+                                    scrubbing?.wrappedValue = true
+                                    select(drag.location.x, width: width)
+                                }
+                            }.onEnded { _ in scrubbing?.wrappedValue = false })
                 }
                 .frame(height: plotHeight)
                 .clipped()
@@ -578,21 +581,13 @@ private struct DateMetricInteraction: ViewModifier {
                                 .position(x: min(max(x, 38), max(38, plot.width - 38)), y: 12)
                         }
                         Color.clear.contentShape(Rectangle())
-                            .simultaneousGesture(SpatialTapGesture().onEnded { event in
+                            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
                                 guard let date = proxy.value(atX: min(max(0, event.location.x), plot.width), as: Date.self),
-                                      let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }) else { return }
+                                      let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }),
+                                      nearest.timestamp != selected?.timestamp else { return }
                                 selected = nearest
                                 ChartSelectionFeedback.shared.changed()
                             })
-                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.1, maximumDistance: 10)
-                                .sequenced(before: DragGesture(minimumDistance: 0))
-                                .onChanged { phase in
-                                    guard case .second(true, let drag?) = phase,
-                                          let date = proxy.value(atX: min(max(0, drag.location.x), plot.width), as: Date.self),
-                                          let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }) else { return }
-                                    selected = nearest
-                                })
-
                     }
                     .frame(width: plot.width, height: plot.height)
                     .position(x: plot.midX, y: plot.midY)
@@ -626,21 +621,12 @@ private struct CategoryMetricInteraction: ViewModifier {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         }
                         Color.clear.contentShape(Rectangle())
-                            .simultaneousGesture(SpatialTapGesture().onEnded { event in
+                            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
                                 guard let label = proxy.value(atX: min(max(0, event.location.x), plot.width), as: String.self),
-                                      values.contains(where: { $0.label == label }) else { return }
+                                      label != selected, values.contains(where: { $0.label == label }) else { return }
                                 selected = label
                                 ChartSelectionFeedback.shared.changed()
                             })
-                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.1, maximumDistance: 10)
-                                .sequenced(before: DragGesture(minimumDistance: 0))
-                                .onChanged { phase in
-                                    guard case .second(true, let drag?) = phase,
-                                          let label = proxy.value(atX: min(max(0, drag.location.x), plot.width), as: String.self),
-                                          values.contains(where: { $0.label == label }) else { return }
-                                    selected = label
-                                })
-
                     }
                     .frame(width: plot.width, height: plot.height)
                     .position(x: plot.midX, y: plot.midY)
@@ -663,7 +649,8 @@ extension View {
 }
 
 extension View {
-    /// Le geste est réservé au scroll pendant les 0,1 premières secondes.
+    /// Un glissement immédiat reste disponible pour la pagination. Le maintien
+    /// sur le tracé permet ensuite de parcourir les mesures.
     func paged_metric_chart(_ selection: Binding<Double?>, isScrubbing: Binding<Bool>,
                             snap: @escaping (Double) -> Double?) -> some View {
         chartOverlay { proxy in
@@ -680,11 +667,17 @@ extension View {
                     Color.clear
                         .contentShape(Rectangle())
                         .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x) })
-                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.1, maximumDistance: 10)
-                            .sequenced(before: DragGesture(minimumDistance: 0))
-                            .onChanged { phase in
-                                if case .second(true, let drag?) = phase { select(drag.location.x) }
-                            })
+                        .simultaneousGesture(
+                            LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
+                                .sequenced(before: DragGesture(minimumDistance: 0))
+                                .onChanged { phase in
+                                    if case .second(true, let drag?) = phase {
+                                        isScrubbing.wrappedValue = true
+                                        select(drag.location.x)
+                                    }
+                                }
+                                .onEnded { _ in isScrubbing.wrappedValue = false }
+                        )
                         .frame(width: plot.width, height: plot.height)
                         .position(x: plot.midX, y: plot.midY)
                 }
@@ -700,23 +693,17 @@ extension View {
                     let plot = geometry[anchor]
                     Color.clear
                         .contentShape(Rectangle())
-                        .simultaneousGesture(SpatialTapGesture().onEnded { event in
-                            let x = min(max(0, event.location.x), plot.width)
-                            if let raw = proxy.value(atX: x, as: Double.self), let value = snap(raw), value != selection.wrappedValue {
-                                selection.wrappedValue = value
-                                ChartSelectionFeedback.shared.changed()
-                            }
-                        })
-                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.1, maximumDistance: 10)
-                            .sequenced(before: DragGesture(minimumDistance: 0))
-                            .onChanged { phase in
-                                guard case .second(true, let drag?) = phase else { return }
-                                let x = min(max(0, drag.location.x), plot.width)
-                                if let raw = proxy.value(atX: x, as: Double.self), let value = snap(raw), value != selection.wrappedValue {
-                                    selection.wrappedValue = value
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { event in
+                                    let x = min(max(0, event.location.x), plot.width)
+                                    if let raw = proxy.value(atX: x, as: Double.self),
+                                       let value = snap(raw), value != selection.wrappedValue {
+                                        selection.wrappedValue = value
+                                        ChartSelectionFeedback.shared.changed()
+                                    }
                                 }
-                            })
-
+                        )
                         .frame(width: plot.width, height: plot.height)
                         .position(x: plot.midX, y: plot.midY)
                 }

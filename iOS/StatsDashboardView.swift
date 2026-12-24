@@ -22,7 +22,6 @@ struct StatsDashboardView: View {
     @State private var period: Period = .week
     /// Calculées hors du rendu initial (splits + TRIMP de toutes les séances).
     @State private var extendedStats: FleetExtendedStats?
-    @State private var trainingLoadTrend: TrainingLoadTrend?
 
     private struct CalculationKey: Hashable {
         let revision: Int
@@ -77,15 +76,10 @@ struct StatsDashboardView: View {
         let settings = model.settings
         let now = Date()
         let task = Task.detached(priority: .userInitiated) {
-            let fleet = FleetExtendedStatsCalculator.compute(sessions: sessions, settings: settings, now: now)
-            let load = TrainingLoadTrend.compute(sessions: sessions, settings: settings, endingAt: now)
-            return (fleet, load)
+            FleetExtendedStatsCalculator.compute(sessions: sessions, settings: settings, now: now)
         }
         let computed = await task.value
-        if !Task.isCancelled {
-            extendedStats = computed.0
-            trainingLoadTrend = computed.1
-        }
+        if !Task.isCancelled { extendedStats = computed }
     }
 
     // MARK: - Filtre de période
@@ -223,10 +217,6 @@ struct StatsDashboardView: View {
             var monthsBack = 23
             if period == .year {
                 monthsBack = 11
-            } else if period == .all, let earliest = period_sessions.map(\.startDate).min() {
-                let currentMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: Date())) ?? Date()
-                let earliestMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: earliest)) ?? earliest
-                monthsBack = max(0, calendar.dateComponents([.month], from: earliestMonth, to: currentMonth).month ?? 0)
             }
             for offset in stride(from: monthsBack, through: 0, by: 1) {
                 let month = calendar.date(byAdding: .month, value: -offset, to: calendar.startOfDay(for: Date())) ?? Date()
@@ -380,7 +370,7 @@ struct StatsDashboardView: View {
 
     private var pace_trend_chart: some View {
         Group {
-            if !pace_trend_points.isEmpty {
+            if pace_trend_points.count >= 2 {
                 Chart(pace_trend_points) { point in
                     LineMark(
                         x: .value("Date", point.date),
@@ -421,7 +411,7 @@ struct StatsDashboardView: View {
 
     private var heart_rate_trend_chart: some View {
         Group {
-            if !heart_rate_trend_points.isEmpty {
+            if heart_rate_trend_points.count >= 2 {
                 Chart(heart_rate_trend_points) { point in
                     LineMark(
                         x: .value("Date", point.date),
@@ -480,22 +470,6 @@ struct StatsDashboardView: View {
                         .font(IWTheme.label())
                         .foregroundStyle(IWTheme.textSecondary)
                 }
-                let predictions = RacePrediction.estimate(from: stats.bestStandardTimes)
-                if !predictions.isEmpty {
-                    Text("Projections de course · modèle de Riegel")
-                        .font(IWTheme.labelMedium())
-                        .foregroundStyle(IWTheme.textPrimary)
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: IWTheme.cardSpacing), GridItem(.flexible(), spacing: IWTheme.cardSpacing)], spacing: IWTheme.cardSpacing) {
-                        ForEach(predictions) { prediction in
-                            MetricCard(title: prediction_title(prediction),
-                                       value: Formatters.duration_string(seconds: prediction.seconds),
-                                       systemImage: "figure.run", tint: IWTheme.metricPace, size: .secondary)
-                        }
-                    }
-                    Text("Estimation issue d’un record interpolé sur la distance de référence indiquée; le modèle ne tient pas compte de l’endurance spécifique, du parcours, de la météo ni de la préparation.")
-                        .font(IWTheme.label())
-                        .foregroundStyle(IWTheme.textSecondary)
-                }
             } else {
                 ProgressView()
             }
@@ -514,22 +488,6 @@ struct StatsDashboardView: View {
             return "Meilleur temps \(Int((meters / 1000).rounded())) km"
         }
         return "Meilleur temps \(Int(meters.rounded())) m"
-    }
-
-    private func prediction_title(_ prediction: RacePrediction.Estimate) -> String {
-        var result = "Projection"
-        if prediction.targetMeters == 5000 { result = "Projection 5 km" }
-        if prediction.targetMeters == 10000 { result = "Projection 10 km" }
-        if prediction.targetMeters == 21097.5 { result = "Projection semi" }
-        if prediction.targetMeters == 42195 { result = "Projection marathon" }
-        result += " · réf. \(reference_distance_title(prediction.sourceMeters))"
-        return result
-    }
-
-    private func reference_distance_title(_ meters: Double) -> String {
-        var result = "\(Int((meters / 1000).rounded())) km"
-        if abs(meters - 21097.5) < 1 { result = "semi" }
-        return result
     }
 
     // MARK: - Charge et régularité (fenêtres 7/28 jours)
@@ -552,33 +510,6 @@ struct StatsDashboardView: View {
                 Text("TRIMP : estimation de charge (Banister). Ratio aigu/chronique = (TRIMP 7 j / 7) ÷ (TRIMP 28 j / 28) : indicateur d'interprétation, jamais un diagnostic de risque de blessure.")
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
-                if let trend = trainingLoadTrend, trend.points.count > 1 {
-                    Chart {
-                        ForEach(trend.points) { point in
-                            LineMark(x: .value("Date", point.date), y: .value("EMA TRIMP 7 j", point.acute))
-                                .foregroundStyle(IWTheme.metricPower)
-                                .lineStyle(StrokeStyle(lineWidth: 2))
-                            LineMark(x: .value("Date", point.date), y: .value("EMA TRIMP 42 j", point.chronic))
-                                .foregroundStyle(IWTheme.metricHeartRate)
-                                .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 3]))
-                        }
-                    }
-                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) { _ in AxisValueLabel().font(.system(size: 10)) } }
-                    .chartYAxis { AxisMarks(position: .trailing) { _ in AxisGridLine().foregroundStyle(IWTheme.separator); AxisValueLabel().font(.system(size: 10)) } }
-                    .frame(height: 150)
-                    HStack(spacing: 14) {
-                        Label("EMA 7 j", systemImage: "line.diagonal").foregroundStyle(IWTheme.metricPower)
-                        Label("EMA 42 j", systemImage: "line.diagonal").foregroundStyle(IWTheme.metricHeartRate)
-                    }
-                    .font(IWTheme.label())
-                    if trend.completeDays < trend.totalDays {
-                        UnavailableNote(message: "Historique partiel : TRIMP inexploitable pour certaines journées; la courbe sous-estime alors la charge observée.", systemImage: "exclamationmark.triangle")
-                    } else {
-                        Text("Lissage exponentiel du TRIMP quotidien, constantes 7 et 42 jours. Une journée sans course vaut zéro.")
-                            .font(IWTheme.label())
-                            .foregroundStyle(IWTheme.textSecondary)
-                    }
-                }
             } else {
                 ProgressView()
             }

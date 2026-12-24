@@ -214,6 +214,7 @@
 		C7BE0360C0815C3B70F8C2FE /* PaceSpeedSeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6452EB815DFE3B27A9D8C321 /* PaceSpeedSeries.swift */; };
 		CA3CBEC3283861B5FF01E800 /* RunningSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66B61520D2B0B7ADC4B6BF75 /* RunningSession.swift */; };
 		CAADBE7DE252CD02F28ACBE7 /* SyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB2FEE0A22D029FBBC5996A /* SyncCoordinator.swift */; };
+		CBDA512C88A5F231B03F8519 /* TrendsDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D27FB4547E96DD77DDB3E1E2 /* TrendsDashboardView.swift */; };
 		CCAABC7107E1065F7B9376CC /* HealthKitSafeUnitsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7B9BF20843724F00B9B2EF /* HealthKitSafeUnitsTests.swift */; };
 		CE929BB4E9CE3D00431D8740 /* SessionStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C665AC3094819A2683486BE6 /* SessionStoreTests.swift */; };
 		D15AC4C547B545C0D1E078FB /* SessionAnalysisCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAF22A7B214B65328FE262DB /* SessionAnalysisCalculator.swift */; };
@@ -494,6 +495,7 @@
 		CD6FBDF64FF6708E57C5085F /* HistoryCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCacheStore.swift; sourceTree = "<group>"; };
 		CFC870961D6A96F500FEEB3B /* WeatherSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherSnapshot.swift; sourceTree = "<group>"; };
 		D18B4AC32DDB119E92653F50 /* SerializationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerializationTests.swift; sourceTree = "<group>"; };
+		D27FB4547E96DD77DDB3E1E2 /* TrendsDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendsDashboardView.swift; sourceTree = "<group>"; };
 		D5C83304BEBF53D810B680EF /* HeartRateZones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateZones.swift; sourceTree = "<group>"; };
 		D7B8B24C11264CDE0C8D04DC /* DemoSessionSeeding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoSessionSeeding.swift; sourceTree = "<group>"; };
 		D7FB1855786F1300F4F7B0AB /* SessionAnalysisSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionAnalysisSections.swift; sourceTree = "<group>"; };
@@ -684,6 +686,7 @@
 				5DC1816AD5FC9A9B863FBA62 /* SettingsView.swift */,
 				391A411CAAC2289D04114FA8 /* StatsDashboardView.swift */,
 				B83D92870653A4B818942ECE /* StravaExport.swift */,
+				D27FB4547E96DD77DDB3E1E2 /* TrendsDashboardView.swift */,
 			);
 			path = iOS;
 			sourceTree = "<group>";
@@ -1257,6 +1260,7 @@
 				4138FE40CF2A2A4346C5FD36 /* SettingsView.swift in Sources */,
 				926FBB2BA2A3FFAEC126A993 /* StatsDashboardView.swift in Sources */,
 				03A6F7645233BB608A3733C2 /* StravaExport.swift in Sources */,
+				CBDA512C88A5F231B03F8519 /* TrendsDashboardView.swift in Sources */,
 				D806DD91BEA07A4F41C427F1 /* iWorkoutApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
