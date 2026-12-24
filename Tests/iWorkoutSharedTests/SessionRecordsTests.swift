@@ -25,6 +25,14 @@ struct SessionRecordsTests {
         }
     }
 
+    @Test("Résumé HealthKit sans série : conserve un temps 15 km complet et proche")
+    func whole_activity_standard_record_fallback() {
+        let times = SessionRecords.standard_times(distanceSamples: [], totalDistanceMeters: 15_010, wholeActivitySeconds: 4_500)
+        #expect(times.count == 1)
+        #expect(times.first?.distanceMeters == 15_000)
+        #expect(times.first?.seconds == 4_500)
+    }
+
     @Test("Record glissant : une portion rapide après le départ doit gagner")
     func fastest_contiguous_interval() {
         let start = Date(timeIntervalSince1970: 0)

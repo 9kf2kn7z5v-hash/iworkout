@@ -223,6 +223,10 @@ struct StatsDashboardView: View {
             var monthsBack = 23
             if period == .year {
                 monthsBack = 11
+            } else if period == .all, let earliest = period_sessions.map(\.startDate).min() {
+                let currentMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: Date())) ?? Date()
+                let earliestMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: earliest)) ?? earliest
+                monthsBack = max(0, calendar.dateComponents([.month], from: earliestMonth, to: currentMonth).month ?? 0)
             }
             for offset in stride(from: monthsBack, through: 0, by: 1) {
                 let month = calendar.date(byAdding: .month, value: -offset, to: calendar.startOfDay(for: Date())) ?? Date()
@@ -376,7 +380,7 @@ struct StatsDashboardView: View {
 
     private var pace_trend_chart: some View {
         Group {
-            if pace_trend_points.count >= 2 {
+            if !pace_trend_points.isEmpty {
                 Chart(pace_trend_points) { point in
                     LineMark(
                         x: .value("Date", point.date),
@@ -417,7 +421,7 @@ struct StatsDashboardView: View {
 
     private var heart_rate_trend_chart: some View {
         Group {
-            if heart_rate_trend_points.count >= 2 {
+            if !heart_rate_trend_points.isEmpty {
                 Chart(heart_rate_trend_points) { point in
                     LineMark(
                         x: .value("Date", point.date),

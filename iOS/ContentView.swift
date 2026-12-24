@@ -1,8 +1,7 @@
 import SwiftUI
 import iWorkoutShared
 
-/// Racine de l'application compagnon (IW-UI-01) : quatre onglets —
-/// Accueil, Activités, Statistiques, Réglages. Chaque onglet possède sa
+/// Racine de l'application compagnon (IW-UI-01). Chaque onglet possède sa
 /// propre NavigationStack ; l'accent suit la charte.
 struct ContentView: View {
     /// Écran de vérification demandé au lancement (nil en usage normal).
@@ -23,7 +22,7 @@ struct ContentView: View {
             return 1
         }
         if screen == .settings {
-            return 3
+            return 4
         }
         return 0
     }
@@ -45,11 +44,16 @@ struct ContentView: View {
                     Label("Statistiques", systemImage: "chart.bar.xaxis")
                 }
                 .tag(2)
+            WorkoutPlannerView()
+                .tabItem {
+                    Label("Entraînement", systemImage: "list.clipboard.fill")
+                }
+                .tag(3)
             SettingsView()
                 .tabItem {
                     Label("Réglages", systemImage: "gearshape")
                 }
-                .tag(3)
+                .tag(4)
         }
         .tint(IWTheme.accent)
     }

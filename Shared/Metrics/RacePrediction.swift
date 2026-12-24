@@ -19,6 +19,10 @@ public enum RacePrediction {
         let targets: [Double] = [5000, 10000, 21097.5, 42195]
         var result: [Estimate] = []
         for target in targets {
+            // Une performance déjà observée sur la distance cible est plus
+            // pertinente qu’une extrapolation depuis une distance plus courte.
+            let hasActualResult = records.contains { $0.distanceMeters == target && !$0.isInterpolated && $0.seconds.isFinite && $0.seconds > 0 }
+            if hasActualResult { continue }
             let sources = valid.filter { $0.distanceMeters < target && target / $0.distanceMeters <= 4 }
             if let source = sources.last {
                 let seconds = source.seconds * pow(target / source.distanceMeters, 1.06)

@@ -110,7 +110,8 @@ struct SessionDetailIOSView: View {
                         detailRoute = SessionMetricRoute(filter: filter, anchor: anchor)
                     }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity)
+                    SessionPreparingOverview(session: session, unitSystem: model.settings.unitSystem,
+                                             hasPreparedCharts: chartData != nil)
                 }
             }
             .padding(.horizontal, IWTheme.marginH)
@@ -260,6 +261,14 @@ struct SessionDetailIOSView: View {
 
     private func load_analysis() async {
         let source = session
+        // Les métriques enregistrées sont prêtes immédiatement; afficher le
+        // résumé et les graphiques de base pendant que l’analyse dérivée tourne.
+        let initialData = await Task.detached(priority: .userInitiated) {
+            SessionChartData.build(session: source, analysis: nil)
+        }.value
+        guard !Task.isCancelled else { return }
+        chartData = initialData
+        await Task.yield()
         let computed = await model.analysis_for_display(for: source, readOnly: readOnly)
         let prepared = await Task.detached(priority: .userInitiated) {
             let data = SessionChartData.build(session: source, analysis: computed)
@@ -460,6 +469,60 @@ struct SessionDetailIOSView: View {
         formatter.dateFormat = "d MMM yyyy · HH:mm"
         return formatter
     }()
+}
+
+/// Premier rendu rapide du détail; les sections calculées remplacent ce résumé
+/// dès que le sidecar d’analyse est prêt.
+private struct SessionPreparingOverview: View {
+    let session: RunningSession
+    let unitSystem: UnitSystem
+    let hasPreparedCharts: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
+            SectionCard(title: "Résumé", systemImage: "figure.run", tint: IWTheme.accent) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: IWTheme.cardSpacing) {
+                    quick_metric("Distance", distance_value, "map", IWTheme.metricDistance)
+                    quick_metric("Durée", Formatters.duration_string(seconds: session.activeDuration), "timer", IWTheme.accent)
+                    quick_metric("Allure", Formatters.pace_string(sec_per_km: session.avgPaceSecPerKm, unitSystem: unitSystem), "speedometer", IWTheme.metricPace)
+                    quick_metric("Fréquence cardiaque", bpm_value(session.avgHeartRate), "heart.fill", IWTheme.metricHeartRate)
+                    quick_metric("Puissance", watts_value(session.avgPower), "bolt.fill", IWTheme.metricPower)
+                    quick_metric("Cadence", cadence_value, "metronome", IWTheme.metricCadence)
+                }
+            }
+            SectionCard(title: hasPreparedCharts ? "Analyse en cours" : "Préparation des données", systemImage: "chart.xyaxis.line", tint: IWTheme.metricPower) {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(hasPreparedCharts ? "Les mesures brutes sont chargées; calcul des splits, tendances et récupération…" : "Chargement des séries de la séance…")
+                        .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                }
+            }
+        }
+    }
+
+    private var distance_value: String {
+        unitSystem == .imperial ? Formatters.distance_string_imperial(meters: session.distanceMeters) : Formatters.distance_string(meters: session.distanceMeters)
+    }
+
+    private var cadence_value: String {
+        session.avgCadence.map { Formatters.number_string($0, decimals: 0) + " pas/min" } ?? "—"
+    }
+
+    private func bpm_value(_ value: Double?) -> String {
+        value.map { Formatters.number_string($0, decimals: 0) + " bpm" } ?? "—"
+    }
+
+    private func watts_value(_ value: Double?) -> String {
+        value.map { Formatters.number_string($0, decimals: 0) + " W" } ?? "—"
+    }
+
+    private func quick_metric(_ title: String, _ value: String, _ icon: String, _ tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Label(title, systemImage: icon).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+            Text(value).font(IWTheme.cardValue()).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
 // MARK: - Groupes de cartes (IW-STABILITY-01)

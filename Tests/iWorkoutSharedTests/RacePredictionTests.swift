@@ -36,4 +36,13 @@ final class RacePredictionTests: XCTestCase {
         ]
         XCTAssertTrue(RacePrediction.estimate(from: records).isEmpty)
     }
+
+    func test_actual_target_record_is_not_overridden_by_a_slower_projection() {
+        let records = [
+            SessionRecords.StandardTime(distanceMeters: 10000, seconds: 3000, isInterpolated: false),
+            SessionRecords.StandardTime(distanceMeters: 21097.5, seconds: 5940, isInterpolated: false)
+        ]
+        let estimates = RacePrediction.estimate(from: records)
+        XCTAssertFalse(estimates.contains { $0.targetMeters == 21097.5 })
+    }
 }

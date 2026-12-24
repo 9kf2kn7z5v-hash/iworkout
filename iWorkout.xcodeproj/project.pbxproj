@@ -139,6 +139,7 @@
 		8551A50F4B8EA0D502B7F6E5 /* GPSMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = C60A16E5E38A2CAA1C529921 /* GPSMath.swift */; };
 		856EBF2072C9D1B7DB16A373 /* SessionAnalysisStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22F9C7C4BC6F77E36803A523 /* SessionAnalysisStore.swift */; };
 		85B51FE838D453966CDCDFB8 /* PhoneAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66A6F217695BB7BE52AEBF33 /* PhoneAppModel.swift */; };
+		8C5ACF4274091BF8ADC205A2 /* WorkoutPlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B56B4AD739A3BAC153B25B4D /* WorkoutPlannerView.swift */; };
 		8CA85239F6A7DA9732226F5E /* GPSSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = 539206B5171C914B93B46E83 /* GPSSample.swift */; };
 		8F402B2A0E27247F9CCD0780 /* BatteryMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AE11DCA22C6617B701E4A25 /* BatteryMath.swift */; };
 		8F8E9DF4ABBA26CCB7CB2892 /* GPSQualityAssessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E96E7E57A6E96F18FF5D104 /* GPSQualityAssessor.swift */; };
@@ -471,6 +472,7 @@
 		B1BF1DB95B63E1CE81C73ADA /* IWTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IWTheme.swift; sourceTree = "<group>"; };
 		B3DBF85201AD16E872AACEAC /* iWorkoutUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = iWorkoutUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B43A0FB1EEFE5047DA2581F5 /* HealthKitWorkoutService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitWorkoutService.swift; sourceTree = "<group>"; };
+		B56B4AD739A3BAC153B25B4D /* WorkoutPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutPlannerView.swift; sourceTree = "<group>"; };
 		B83D92870653A4B818942ECE /* StravaExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StravaExport.swift; sourceTree = "<group>"; };
 		BA88E91B0B9381F5C7E3BA7A /* WeatherPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherPresentation.swift; sourceTree = "<group>"; };
 		BAF22A7B214B65328FE262DB /* SessionAnalysisCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionAnalysisCalculator.swift; sourceTree = "<group>"; };
@@ -684,6 +686,7 @@
 				5DC1816AD5FC9A9B863FBA62 /* SettingsView.swift */,
 				391A411CAAC2289D04114FA8 /* StatsDashboardView.swift */,
 				B83D92870653A4B818942ECE /* StravaExport.swift */,
+				B56B4AD739A3BAC153B25B4D /* WorkoutPlannerView.swift */,
 			);
 			path = iOS;
 			sourceTree = "<group>";
@@ -1257,6 +1260,7 @@
 				4138FE40CF2A2A4346C5FD36 /* SettingsView.swift in Sources */,
 				926FBB2BA2A3FFAEC126A993 /* StatsDashboardView.swift in Sources */,
 				03A6F7645233BB608A3733C2 /* StravaExport.swift in Sources */,
+				8C5ACF4274091BF8ADC205A2 /* WorkoutPlannerView.swift in Sources */,
 				D806DD91BEA07A4F41C427F1 /* iWorkoutApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

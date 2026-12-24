@@ -129,7 +129,8 @@ public enum FleetExtendedStatsCalculator {
             // Records aux distances standards (temps minimum par distance).
             let standardTimes = SessionRecords.standard_times(
                 distanceSamples: distance.samples,
-                totalDistanceMeters: session.distanceMeters
+                totalDistanceMeters: session.distanceMeters,
+                wholeActivitySeconds: session.activeDuration
             )
             for time in standardTimes {
                 if let current = bestTimesByDistance[time.distanceMeters] {

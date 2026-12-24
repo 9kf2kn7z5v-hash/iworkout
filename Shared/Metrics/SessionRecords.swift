@@ -9,7 +9,7 @@ public enum SessionRecords {
     /// Distances standards pour lesquelles un temps est calculé par interpolation
     /// (IW-UI-01-C04 §11 : ajout du mile et du 3 km ; jamais au-delà de la
     /// distance totale réelle de la séance — plafonné par l'appelant).
-    public static let standardDistancesMeters: [Double] = [400, 800, 1000, 1609.344, 3000, 5000, 10000, 21097.5]
+    public static let standardDistancesMeters: [Double] = [400, 800, 1000, 1609.344, 3000, 5000, 10000, 15000, 21097.5]
 
     /// Meilleur temps écoulé sur une distance standard, interpolé sur la série cumulée.
     /// Approximation : la distance GPS/système n'est pas une mesure de piste homologuée.
@@ -114,7 +114,11 @@ public enum SessionRecords {
     /// Meilleurs temps écoulés sur une fenêtre contiguë de distance standard.
     /// `totalDistanceMeters` doit être plafonné à la distance totale HealthKit :
     /// une distance standard n'est jamais rapportée au-delà de la distance réelle.
-    public static func standard_times(distanceSamples: [MetricSample], totalDistanceMeters: Double) -> [StandardTime] {
+    public static func standard_times(
+        distanceSamples: [MetricSample],
+        totalDistanceMeters: Double,
+        wholeActivitySeconds: TimeInterval? = nil
+    ) -> [StandardTime] {
         var result: [StandardTime] = []
         let series = normalized_distance_series(distanceSamples)
         if series.count >= 2 {
@@ -124,6 +128,18 @@ public enum SessionRecords {
                         let time = StandardTime(distanceMeters: distance, seconds: seconds, isInterpolated: true)
                         result.append(time)
                     }
+                }
+            }
+        } else if let wholeActivitySeconds,
+                  wholeActivitySeconds.isFinite, wholeActivitySeconds > 0,
+                  totalDistanceMeters.isFinite, totalDistanceMeters > 0 {
+            // Repli transparent pour les résumés HealthKit sans série temporelle :
+            // n’assimile la durée totale à un record que si la distance totale est
+            // pratiquement celle d’une distance standard (écart ≤ 0,2 %).
+            for distance in standardDistancesMeters {
+                let tolerance = max(20, distance * 0.002)
+                if abs(totalDistanceMeters - distance) <= tolerance {
+                    result.append(StandardTime(distanceMeters: distance, seconds: wholeActivitySeconds, isInterpolated: true))
                 }
             }
         }

@@ -215,8 +215,9 @@ struct HealthFitPlot: View {
                         }
                     }
                     Color.clear.contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: scrubbing == nil ? 0 : 10000)
-                            .onChanged { select($0.location.x, width: width) })
+                        // Le glissement immédiat entrait en compétition avec le
+                        // ScrollView parent. Les taps lisent un point; le maintien
+                        // active le scrubbing continu sans capturer un swipe vertical.
                         .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x, width: width) })
                         .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
                             .sequenced(before: DragGesture(minimumDistance: 0))
@@ -581,13 +582,22 @@ private struct DateMetricInteraction: ViewModifier {
                                 .position(x: min(max(x, 38), max(38, plot.width - 38)), y: 12)
                         }
                         Color.clear.contentShape(Rectangle())
-                            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
+                            .simultaneousGesture(SpatialTapGesture().onEnded { event in
                                 guard let date = proxy.value(atX: min(max(0, event.location.x), plot.width), as: Date.self),
-                                      let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }),
-                                      nearest.timestamp != selected?.timestamp else { return }
+                                      let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }) else { return }
                                 selected = nearest
                                 ChartSelectionFeedback.shared.changed()
                             })
+                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
+                                .sequenced(before: DragGesture(minimumDistance: 0))
+                                .onChanged { phase in
+                                    guard case .second(true, let drag?) = phase,
+                                          let date = proxy.value(atX: min(max(0, drag.location.x), plot.width), as: Date.self),
+                                          let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }),
+                                          nearest.timestamp != selected?.timestamp else { return }
+                                    selected = nearest
+                                    ChartSelectionFeedback.shared.changed()
+                                })
                     }
                     .frame(width: plot.width, height: plot.height)
                     .position(x: plot.midX, y: plot.midY)
@@ -621,12 +631,21 @@ private struct CategoryMetricInteraction: ViewModifier {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         }
                         Color.clear.contentShape(Rectangle())
-                            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
+                            .simultaneousGesture(SpatialTapGesture().onEnded { event in
                                 guard let label = proxy.value(atX: min(max(0, event.location.x), plot.width), as: String.self),
-                                      label != selected, values.contains(where: { $0.label == label }) else { return }
+                                      values.contains(where: { $0.label == label }) else { return }
                                 selected = label
                                 ChartSelectionFeedback.shared.changed()
                             })
+                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
+                                .sequenced(before: DragGesture(minimumDistance: 0))
+                                .onChanged { phase in
+                                    guard case .second(true, let drag?) = phase,
+                                          let label = proxy.value(atX: min(max(0, drag.location.x), plot.width), as: String.self),
+                                          label != selected, values.contains(where: { $0.label == label }) else { return }
+                                    selected = label
+                                    ChartSelectionFeedback.shared.changed()
+                                })
                     }
                     .frame(width: plot.width, height: plot.height)
                     .position(x: plot.midX, y: plot.midY)
@@ -693,17 +712,23 @@ extension View {
                     let plot = geometry[anchor]
                     Color.clear
                         .contentShape(Rectangle())
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 0)
-                                .onChanged { event in
-                                    let x = min(max(0, event.location.x), plot.width)
-                                    if let raw = proxy.value(atX: x, as: Double.self),
-                                       let value = snap(raw), value != selection.wrappedValue {
-                                        selection.wrappedValue = value
-                                        ChartSelectionFeedback.shared.changed()
-                                    }
+                        .simultaneousGesture(SpatialTapGesture().onEnded { event in
+                            let x = min(max(0, event.location.x), plot.width)
+                            if let raw = proxy.value(atX: x, as: Double.self), let value = snap(raw), value != selection.wrappedValue {
+                                selection.wrappedValue = value
+                                ChartSelectionFeedback.shared.changed()
+                            }
+                        })
+                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
+                            .sequenced(before: DragGesture(minimumDistance: 0))
+                            .onChanged { phase in
+                                guard case .second(true, let drag?) = phase else { return }
+                                let x = min(max(0, drag.location.x), plot.width)
+                                if let raw = proxy.value(atX: x, as: Double.self), let value = snap(raw), value != selection.wrappedValue {
+                                    selection.wrappedValue = value
+                                    ChartSelectionFeedback.shared.changed()
                                 }
-                        )
+                            })
                         .frame(width: plot.width, height: plot.height)
                         .position(x: plot.midX, y: plot.midY)
                 }
