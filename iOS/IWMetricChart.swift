@@ -219,6 +219,10 @@ struct HealthFitPlot: View {
                         // ScrollView parent. Les taps lisent un point; le maintien
                         // active le scrubbing continu sans capturer un swipe vertical.
                         .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x, width: width) })
+                        .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            select(value.location.x, width: width)
+                        })
 
                 }
                 .frame(height: plotHeight)
@@ -580,6 +584,12 @@ private struct DateMetricInteraction: ViewModifier {
                                 selected = nearest
                                 ChartSelectionFeedback.shared.changed()
                             })
+                            .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { event in
+                                guard abs(event.translation.width) > abs(event.translation.height),
+                                      let date = proxy.value(atX: min(max(0, event.location.x), plot.width), as: Date.self),
+                                      let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }) else { return }
+                                selected = nearest
+                            })
 
                     }
                     .frame(width: plot.width, height: plot.height)
@@ -619,6 +629,12 @@ private struct CategoryMetricInteraction: ViewModifier {
                                       values.contains(where: { $0.label == label }) else { return }
                                 selected = label
                                 ChartSelectionFeedback.shared.changed()
+                            })
+                            .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { event in
+                                guard abs(event.translation.width) > abs(event.translation.height),
+                                      let label = proxy.value(atX: min(max(0, event.location.x), plot.width), as: String.self),
+                                      values.contains(where: { $0.label == label }) else { return }
+                                selected = label
                             })
 
                     }
@@ -661,6 +677,10 @@ extension View {
                     Color.clear
                         .contentShape(Rectangle())
                         .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x) })
+                        .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { event in
+                            guard abs(event.translation.width) > abs(event.translation.height) else { return }
+                            select(event.location.x)
+                        })
                         .frame(width: plot.width, height: plot.height)
                         .position(x: plot.midX, y: plot.midY)
                 }
@@ -681,6 +701,13 @@ extension View {
                             if let raw = proxy.value(atX: x, as: Double.self), let value = snap(raw), value != selection.wrappedValue {
                                 selection.wrappedValue = value
                                 ChartSelectionFeedback.shared.changed()
+                            }
+                        })
+                        .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { event in
+                            guard abs(event.translation.width) > abs(event.translation.height) else { return }
+                            let x = min(max(0, event.location.x), plot.width)
+                            if let raw = proxy.value(atX: x, as: Double.self), let value = snap(raw), value != selection.wrappedValue {
+                                selection.wrappedValue = value
                             }
                         })
 

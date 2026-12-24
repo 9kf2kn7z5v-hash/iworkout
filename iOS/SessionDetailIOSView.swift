@@ -73,6 +73,7 @@ struct SessionDetailIOSView: View {
     }
 
     @State private var analysis: SessionAnalysis?
+    @State private var analysisReady = false
     @State private var chartData: SessionChartData?
     @State private var previewSeries: [WorkoutPreviewMetric: [MetricChartSegment]] = [:]
     @State private var requestedWeather = false
@@ -100,6 +101,14 @@ struct SessionDetailIOSView: View {
         // NavigationStack de l'onglet parent).
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if chartData != nil && !analysisReady {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Les mesures sont affichées · analyse complémentaire en cours")
+                            .font(.caption).foregroundStyle(IWTheme.textSecondary)
+                    }
+                    .padding(.horizontal, 4)
+                }
                 if let analysis {
                     HealthStyleSessionOverview(
                         session: session, analysis: analysis, data: chart_data, previewSeries: previewSeries, speedStats: cachedSpeedStats,
@@ -118,7 +127,7 @@ struct SessionDetailIOSView: View {
             .padding(.vertical, IWTheme.cardPadding)
         }
             .navigationDestination(item: $detailRoute) { route in
-                if let analysis {
+                if let analysis, analysisReady {
                     SessionMetricDetailScreen(
                         route: route, session: session, analysis: analysis, data: chart_data,
                         unitSystem: model.settings.unitSystem, trackColorMode: $trackColorMode,
@@ -268,6 +277,9 @@ struct SessionDetailIOSView: View {
         }.value
         guard !Task.isCancelled else { return }
         chartData = initialData
+        // Publie tout de suite la vue complète avec les métriques directement
+        // enregistrées. Les résultats dérivés remplaceront ces valeurs neutres.
+        analysis = SessionAnalysis(sessionId: source.id)
         await Task.yield()
         let computed = await model.analysis_for_display(for: source, readOnly: readOnly)
         let prepared = await Task.detached(priority: .userInitiated) {
@@ -286,6 +298,7 @@ struct SessionDetailIOSView: View {
         cachedSpeedStats = speed
         flatEquivalentMeters = flat
         analysis = computed
+        analysisReady = true
         if !data.hasDistanceSamples {
             chartAxis = .time
         }
