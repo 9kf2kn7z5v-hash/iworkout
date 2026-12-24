@@ -22,7 +22,7 @@ struct ContentView: View {
             return 1
         }
         if screen == .settings {
-            return 4
+            return 3
         }
         return 0
     }
@@ -44,16 +44,11 @@ struct ContentView: View {
                     Label("Statistiques", systemImage: "chart.bar.xaxis")
                 }
                 .tag(2)
-            WorkoutPlannerView()
-                .tabItem {
-                    Label("Entraînement", systemImage: "list.clipboard.fill")
-                }
-                .tag(3)
             SettingsView()
                 .tabItem {
                     Label("Réglages", systemImage: "gearshape")
                 }
-                .tag(4)
+                .tag(3)
         }
         .tint(IWTheme.accent)
     }

@@ -219,15 +219,7 @@ struct HealthFitPlot: View {
                         // ScrollView parent. Les taps lisent un point; le maintien
                         // active le scrubbing continu sans capturer un swipe vertical.
                         .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x, width: width) })
-                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
-                            .sequenced(before: DragGesture(minimumDistance: 0))
-                            .onChanged { phase in
-                                guard scrubbing != nil else { return }
-                                if case .second(true, let drag?) = phase {
-                                    scrubbing?.wrappedValue = true
-                                    select(drag.location.x, width: width)
-                                }
-                            }.onEnded { _ in scrubbing?.wrappedValue = false })
+
                 }
                 .frame(height: plotHeight)
                 .clipped()
@@ -588,16 +580,7 @@ private struct DateMetricInteraction: ViewModifier {
                                 selected = nearest
                                 ChartSelectionFeedback.shared.changed()
                             })
-                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
-                                .sequenced(before: DragGesture(minimumDistance: 0))
-                                .onChanged { phase in
-                                    guard case .second(true, let drag?) = phase,
-                                          let date = proxy.value(atX: min(max(0, drag.location.x), plot.width), as: Date.self),
-                                          let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }),
-                                          nearest.timestamp != selected?.timestamp else { return }
-                                    selected = nearest
-                                    ChartSelectionFeedback.shared.changed()
-                                })
+
                     }
                     .frame(width: plot.width, height: plot.height)
                     .position(x: plot.midX, y: plot.midY)
@@ -637,15 +620,7 @@ private struct CategoryMetricInteraction: ViewModifier {
                                 selected = label
                                 ChartSelectionFeedback.shared.changed()
                             })
-                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
-                                .sequenced(before: DragGesture(minimumDistance: 0))
-                                .onChanged { phase in
-                                    guard case .second(true, let drag?) = phase,
-                                          let label = proxy.value(atX: min(max(0, drag.location.x), plot.width), as: String.self),
-                                          label != selected, values.contains(where: { $0.label == label }) else { return }
-                                    selected = label
-                                    ChartSelectionFeedback.shared.changed()
-                                })
+
                     }
                     .frame(width: plot.width, height: plot.height)
                     .position(x: plot.midX, y: plot.midY)
@@ -686,17 +661,6 @@ extension View {
                     Color.clear
                         .contentShape(Rectangle())
                         .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x) })
-                        .simultaneousGesture(
-                            LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
-                                .sequenced(before: DragGesture(minimumDistance: 0))
-                                .onChanged { phase in
-                                    if case .second(true, let drag?) = phase {
-                                        isScrubbing.wrappedValue = true
-                                        select(drag.location.x)
-                                    }
-                                }
-                                .onEnded { _ in isScrubbing.wrappedValue = false }
-                        )
                         .frame(width: plot.width, height: plot.height)
                         .position(x: plot.midX, y: plot.midY)
                 }
@@ -719,16 +683,7 @@ extension View {
                                 ChartSelectionFeedback.shared.changed()
                             }
                         })
-                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
-                            .sequenced(before: DragGesture(minimumDistance: 0))
-                            .onChanged { phase in
-                                guard case .second(true, let drag?) = phase else { return }
-                                let x = min(max(0, drag.location.x), plot.width)
-                                if let raw = proxy.value(atX: x, as: Double.self), let value = snap(raw), value != selection.wrappedValue {
-                                    selection.wrappedValue = value
-                                    ChartSelectionFeedback.shared.changed()
-                                }
-                            })
+
                         .frame(width: plot.width, height: plot.height)
                         .position(x: plot.midX, y: plot.midY)
                 }
