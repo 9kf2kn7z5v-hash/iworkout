@@ -476,6 +476,22 @@ struct StatsDashboardView: View {
                         .font(IWTheme.label())
                         .foregroundStyle(IWTheme.textSecondary)
                 }
+                let predictions = RacePrediction.estimate(from: stats.bestStandardTimes)
+                if !predictions.isEmpty {
+                    Text("Projections de course · modèle de Riegel")
+                        .font(IWTheme.labelMedium())
+                        .foregroundStyle(IWTheme.textPrimary)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: IWTheme.cardSpacing), GridItem(.flexible(), spacing: IWTheme.cardSpacing)], spacing: IWTheme.cardSpacing) {
+                        ForEach(predictions) { prediction in
+                            MetricCard(title: prediction_title(prediction),
+                                       value: Formatters.duration_string(seconds: prediction.seconds),
+                                       systemImage: "figure.run", tint: IWTheme.metricPace, size: .secondary)
+                        }
+                    }
+                    Text("Estimation issue d’un record interpolé sur la distance de référence indiquée; le modèle ne tient pas compte de l’endurance spécifique, du parcours, de la météo ni de la préparation.")
+                        .font(IWTheme.label())
+                        .foregroundStyle(IWTheme.textSecondary)
+                }
             } else {
                 ProgressView()
             }
@@ -494,6 +510,22 @@ struct StatsDashboardView: View {
             return "Meilleur temps \(Int((meters / 1000).rounded())) km"
         }
         return "Meilleur temps \(Int(meters.rounded())) m"
+    }
+
+    private func prediction_title(_ prediction: RacePrediction.Estimate) -> String {
+        var result = "Projection"
+        if prediction.targetMeters == 5000 { result = "Projection 5 km" }
+        if prediction.targetMeters == 10000 { result = "Projection 10 km" }
+        if prediction.targetMeters == 21097.5 { result = "Projection semi" }
+        if prediction.targetMeters == 42195 { result = "Projection marathon" }
+        result += " · réf. \(reference_distance_title(prediction.sourceMeters))"
+        return result
+    }
+
+    private func reference_distance_title(_ meters: Double) -> String {
+        var result = "\(Int((meters / 1000).rounded())) km"
+        if abs(meters - 21097.5) < 1 { result = "semi" }
+        return result
     }
 
     // MARK: - Charge et régularité (fenêtres 7/28 jours)
