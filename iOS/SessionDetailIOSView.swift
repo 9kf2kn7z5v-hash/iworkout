@@ -1024,19 +1024,22 @@ private struct HealthStyleSessionOverview: View {
                     .foregroundStyle(IWTheme.accent)
             }.buttonStyle(.plain)
             if let weather = session.weather.last {
-                HStack(spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
                     Image(systemName: weather.symbolName)
-                        .font(.largeTitle).symbolRenderingMode(.multicolor)
-                    Text(number(weather.temperatureCelsius, "°C"))
-                        .font(.title.bold().monospacedDigit())
+                        .font(.title2).symbolRenderingMode(.multicolor)
+                    Text("Observation").font(.subheadline.weight(.medium))
                     Spacer()
                     Text(weather.observedAt.formatted(date: .omitted, time: .shortened))
-                        .font(.caption).foregroundStyle(IWTheme.textSecondary)
+                        .font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
+                }
+                HStack(alignment: .top, spacing: 16) {
+                    weather_tile("Ressenti", icon: "thermometer", value: number(weather.apparentTemperatureCelsius, "°C"))
+                    weather_tile("Rafales", icon: "wind.circle", value: weather.windGustMs.map { number($0 * 3.6, "km/h") })
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: 12) {
+                    weather_tile("Température", icon: "thermometer", value: number(weather.temperatureCelsius, "°C"))
                     weather_tile("Humidité", icon: "humidity", value: weather.humidity.map { number($0 * 100, "%") })
                     weather_tile("Vent", icon: "wind", value: weather.windSpeedMs.map { number($0 * 3.6, "km/h") })
-                    weather_tile("Rafales", icon: "wind.circle", value: weather.windGustMs.map { number($0 * 3.6, "km/h") })
                     weather_tile("Pression", icon: "gauge.medium", value: weather.pressureHpa.map { number($0, "hPa") })
                     weather_tile("Pluie", icon: "cloud.rain", value: weather.precipitationIntensityMmH.map { number($0, "mm/h", 1) })
                     weather_tile("UV", icon: "sun.max", value: weather.uvIndex.map { number($0, "") })
@@ -1338,6 +1341,7 @@ private struct RunningMetricDetail: View {
     @State private var loadPoints: [TrainingLoadPoint] = []
     @State private var selectedLoad: Date?
     @State private var powerBins: [PowerProfile.Bin] = []
+    @State private var selectedPowerBin: Double?
     @State private var powerEfforts: [PowerProfile.Effort] = []
     @State private var points: [MetricChartPoint] = []
     @State private var plotSegments: [MetricChartSegment] = []
@@ -1513,10 +1517,7 @@ private struct RunningMetricDetail: View {
                               elevation: plotElevation,
                               selection: $cursor, height: 245)
                     .accessibilityIdentifier("detail-metric-chart")
-                if let selected {
-                    Text(formatted(selected.value)).font(.caption.monospacedDigit()).foregroundStyle(kind.color)
-                        .accessibilityIdentifier("metric-selection-value")
-                }
+                ChartSelectionReadout(value: selected.map { formatted($0.value) }, tint: kind.color, identifier: "metric-selection-value")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1559,10 +1560,23 @@ private struct RunningMetricDetail: View {
             if !bins.isEmpty {
                 HealthFitPanel {
                     Text("Distribution de la puissance").font(.title3.bold())
-                    Chart(bins) { bin in
-                        BarMark(x: .value("Puissance", bin.watts), y: .value("Durée", bin.seconds / 60), width: .fixed(7))
-                            .foregroundStyle(Color.purple)
-                    }.chartYAxisLabel("min").chartXAxisLabel("W").frame(height: 180)
+                    Chart {
+                        ForEach(bins) { bin in
+                            BarMark(x: .value("Puissance", bin.watts), y: .value("Durée", bin.seconds / 60), width: .fixed(7))
+                                .foregroundStyle(bin.watts == selectedPowerBin ? Color.pink : Color.purple)
+                        }
+                        if let selectedPowerBin {
+                            RuleMark(x: .value("Sélection", selectedPowerBin))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .chartYAxisLabel("min").chartXAxisLabel("W").frame(height: 180)
+                    .selectable_metric_chart(Binding(get: { selectedPowerBin }, set: { selectedPowerBin = $0 })) { x in
+                        bins.min { abs($0.watts - x) < abs($1.watts - x) }?.watts
+                    }
+                    ChartSelectionReadout(value: bins.first(where: { $0.watts == selectedPowerBin }).map {
+                        number($0.watts, "W") + " · " + Formatters.duration_string(seconds: $0.seconds)
+                    }, tint: .purple)
                 }
             }
             let efforts = powerEfforts
@@ -1704,12 +1718,12 @@ private struct RunningMetricDetail: View {
     }
 
     private var energy: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 18) {
             let intervals = (session.activeEnergyIntervals ?? []).filter {
                 $0.kilocalories.isFinite && $0.kilocalories >= 0 && $0.end >= $0.start
             }.sorted { $0.start < $1.start }
             if !intervals.isEmpty {
-                HealthFitPanel {
+                HealthFitPanel(rounded: true) {
                     Text("Énergie en activité").font(.title3.bold())
                     HStack {
                         stat("Moyenne", number(session.activeEnergyKcal.flatMap { session.activeDuration > 0 ? $0 * 60 / session.activeDuration : nil }, "kcal/min", 1))
@@ -1720,13 +1734,13 @@ private struct RunningMetricDetail: View {
                     }
                     EnergyHistoryPlot(intervals: intervals, start: session.startDate, end: session.endDate, cumulative: false)
                 }
-                HealthFitPanel {
+                HealthFitPanel(rounded: true) {
                     Text("Énergie en activité cumulée").font(.title3.bold())
                     stat("Énergie totale", number(session.activeEnergyKcal, "kcal"))
                     EnergyHistoryPlot(intervals: intervals, start: session.startDate, end: session.endDate, cumulative: true)
                 }
             }
-            HealthFitPanel {
+            HealthFitPanel(rounded: true) {
                 Text("Énergie").font(.title3.bold())
                 DetailRow(title: "Énergie active", value: number(session.activeEnergyKcal, "kcal", 1))
                 DetailRow(title: "Énergie totale", value: number(session.totalEnergyKcal, "kcal", 1))
@@ -2238,10 +2252,7 @@ struct GPSAccuracyDistribution: View {
                 .chartXSelection(value: $selection)
                 .chartYAxis(.hidden)
                 .frame(height: 155)
-                if let selection {
-                    Text("Précision sélectionnée : \(Formatters.number_string(selection, decimals: 2)) m")
-                        .font(.caption.monospacedDigit())
-                }
+                ChartSelectionReadout(value: selection.map { "Précision : \(Formatters.number_string($0, decimals: 2)) m" })
                 Text("Précision horizontale (m) · \(count) points · plus faible = meilleure")
                     .font(.caption).foregroundStyle(IWTheme.textSecondary)
             } else {
@@ -2565,12 +2576,7 @@ private struct WorkoutPreviewChart: View {
                               elevation: preparedElevation,
                               selection: $selection, scrubbing: $isScrubbing, height: chartHeight)
                     .accessibilityIdentifier("preview-chart-\(metric.rawValue)")
-                if let selected {
-                    Text(format(selected.value)).font(.caption.monospacedDigit()).foregroundStyle(metric.tint)
-                        .accessibilityIdentifier("preview-selection-\(metric.rawValue)")
-                } else {
-                    Text(" ").font(.caption).accessibilityHidden(true)
-                }
+                ChartSelectionReadout(value: selected.map { format($0.value) }, tint: metric.tint, identifier: "preview-selection-\(metric.rawValue)")
             }
         }
         .padding(.top, 8)
@@ -2691,10 +2697,9 @@ private struct WorkoutSplitsPreview: View {
                     Label("Comparaison de puissance", systemImage: "bolt.fill")
                         .font(.caption).foregroundStyle(IWTheme.metricPower)
                 }
-                if let selected {
-                    Text("Km \(selected.index) · \(Formatters.pace_string(sec_per_km: selected.paceSecPerKm, unitSystem: unitSystem)) · \(selected.avgPowerW.map { Formatters.number_string($0, decimals: 0) + " W" } ?? "—")")
-                        .font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
-                }
+                ChartSelectionReadout(value: selected.map {
+                    "Km \($0.index) · \(Formatters.pace_string(sec_per_km: $0.paceSecPerKm, unitSystem: unitSystem)) · \($0.avgPowerW.map { Formatters.number_string($0, decimals: 0) + " W" } ?? "—")"
+                })
             } else {
                 Text("Splits indisponibles").font(.caption).foregroundStyle(IWTheme.textSecondary)
             }

@@ -58,7 +58,7 @@ struct SettingsView: View {
             Button {
                 recalculate_zones_task()
             } label: {
-                Label("Recalculer depuis l'âge Santé", systemImage: "arrow.clockwise")
+                Label("Recalculer avec les zones Apple", systemImage: "arrow.clockwise")
                     .foregroundStyle(IWTheme.accent)
             }
             // Position du tableau (0-based) : zone.index est 1-based et ne sert qu'à l'affichage.
@@ -68,7 +68,7 @@ struct SettingsView: View {
         } header: {
             Text("Zones cardiaques")
         } footer: {
-            Text(age_footer_text + " Bornes supérieures en bpm, strictement croissantes ; les changements sont envoyés à la montre.")
+            Text((model.zoneRecalculationMessage ?? "Les zones Apple sont lues depuis Santé lorsqu’elles sont disponibles.") + " Les changements sont envoyés à la montre.")
         }
     }
 

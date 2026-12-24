@@ -43,6 +43,36 @@ public final class HealthKitReader {
         return result
     }
 
+    /// Configuration cardiaque préférée par Santé, y compris les réglages personnalisés.
+    public func preferred_heart_rate_zones() async -> HeartRateZones? {
+        guard HealthKitAuthorization.is_available() else { return nil }
+        if #available(iOS 27.0, *),
+           let heartRate = HKQuantityType.quantityType(forIdentifier: .heartRate),
+           let configuration = try? await store.preferredWorkoutZoneConfiguration(for: heartRate) {
+            let ordered = configuration.zones.sorted { $0.index < $1.index }
+            guard ordered.count == 5 else { return nil }
+            let names = ["Récupération", "Endurance", "Aérobie", "Seuil", "Maximal"]
+            let unit = HKUnit.count().unitDivided(by: .minute())
+            var zones: [HeartRateZone] = []
+            for (position, zone) in ordered.enumerated() {
+                // Les limites de HealthKit sont des seuils. La dernière zone reste ouverte.
+                let upper: Double
+                if position == 4 {
+                    upper = 250
+                } else {
+                    guard let maximum = zone.maximum,
+                          let value = HealthKitSafeUnits.double_value(maximum, in: unit),
+                          value.isFinite, value > 0 else { return nil }
+                    upper = value.nextDown
+                }
+                if let previous = zones.last, upper <= previous.upperBoundBpm { return nil }
+                zones.append(HeartRateZone(index: position + 1, name: names[position], upperBoundBpm: upper))
+            }
+            return HeartRateZones(zones: zones)
+        }
+        return nil
+    }
+
     /// Date de naissance déclarée dans l'app Santé (nil si absente ou refusée).
     public func fetch_date_of_birth() async -> Date? {
         var result: Date?

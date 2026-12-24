@@ -83,6 +83,8 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        StravaOAuthClientID: $(STRAVA_CLIENT_ID)
+        StravaTokenBrokerURL: $(STRAVA_TOKEN_BROKER_URL)
         CFBundleURLTypes:
           - CFBundleURLName: fr.belmokhtar.iworkout.strava
             CFBundleURLSchemes:

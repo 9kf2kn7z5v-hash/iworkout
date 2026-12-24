@@ -24,6 +24,10 @@
 	<string>iWorkout enregistre vos séances de course dans l'app Santé.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>iWorkout utilise votre position pour tracer votre course.</string>
+	<key>StravaOAuthClientID</key>
+	<string>$(STRAVA_CLIENT_ID)</string>
+	<key>StravaTokenBrokerURL</key>
+	<string>$(STRAVA_TOKEN_BROKER_URL)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

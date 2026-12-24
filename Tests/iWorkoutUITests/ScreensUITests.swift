@@ -1025,4 +1025,36 @@ final class ScreensUITests: XCTestCase {
     }
 
 
+    func test_story_gallery_templates() {
+        launch_demo("detail")
+        let story = app.buttons["Exporter en story Instagram"]
+        XCTAssertTrue(story.waitForExistence(timeout: 12))
+        story.tap()
+        let share = app.buttons["story-share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 10))
+        let gallery = app.scrollViews.firstMatch
+        XCTAssertTrue(gallery.waitForExistence(timeout: 5))
+        for index in 0..<10 {
+            let template = app.buttons["story-template-\(index)"]
+            func centerIsVisible() -> Bool {
+                template.exists && gallery.frame.insetBy(dx: 20, dy: 0).contains(
+                    CGPoint(x: template.frame.midX, y: template.frame.midY))
+            }
+            for _ in 0..<8 where !centerIsVisible() {
+                let start = gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+                let end = gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
+                start.press(forDuration: 0.05, thenDragTo: end)
+            }
+            XCTAssertTrue(centerIsVisible(), "Modèle \(index) inaccessible")
+            template.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(share.waitForExistence(timeout: 10))
+            if index == 3 || index == 8 {
+                let attachment = XCTAttachment(screenshot: app.screenshot())
+                attachment.name = "Story modèle \(index)"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+        }
+    }
+
 }

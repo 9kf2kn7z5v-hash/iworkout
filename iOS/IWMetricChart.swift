@@ -151,6 +151,23 @@ private struct PlotCanvas: View, Equatable {
     }
 }
 
+/// Hauteur stable pour la lecture d’une mesure, même avant le premier toucher.
+struct ChartSelectionReadout: View {
+    let value: String?
+    var tint: Color = .secondary
+    var identifier = "metric-selection-readout"
+
+    var body: some View {
+        Text(value ?? "Touchez le graphique pour lire une valeur")
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(value == nil ? Color.secondary : tint)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+            .accessibilityIdentifier(value == nil ? "metric-selection-placeholder" : identifier)
+    }
+}
+
 struct HealthFitPlot: View {
     let segments: [MetricChartSegment]
     let axis: MetricChartAxis
@@ -505,22 +522,11 @@ struct IWMetricChart: View {
     }
 
     /// Lecture sous le graphique : abscisse sélectionnée + valeur f(x).
-    @ViewBuilder
     private var selection_readout: some View {
-        if let selected = selected_point, let displaySelectionX = MetricChartSeries.x_value(selected, axis: axis) {
-            HStack(spacing: 8) {
-                Text(x_readout_label(displaySelectionX))
-                Text(formatValue(selected.value))
-                    .foregroundStyle(tint)
-                    .accessibilityIdentifier("metric-selection-value")
-                Spacer()
-            }
-            .font(IWTheme.label())
-            .monospacedDigit()
-            .foregroundStyle(IWTheme.textSecondary)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("metric-selection-readout")
+        let value = selected_point.flatMap { point in
+            MetricChartSeries.x_value(point, axis: axis).map { x_readout_label($0) + " · " + formatValue(point.value) }
         }
+        return ChartSelectionReadout(value: value, tint: tint, identifier: "metric-selection-value")
     }
 
     private func x_readout_label(_ x: Double) -> String {

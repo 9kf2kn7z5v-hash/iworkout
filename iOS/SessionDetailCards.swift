@@ -864,12 +864,12 @@ struct ElevationCard: View {
                     }
                     if !elevation.profile.isEmpty {
                         elevation_profile(elevation)
-                        if let selectedKm, let point = elevation.profile.min(by: {
-                            abs($0.distanceAlongTrackM / 1000 - selectedKm) < abs($1.distanceAlongTrackM / 1000 - selectedKm)
-                        }) {
-                            Text("\(Formatters.number_string(point.distanceAlongTrackM / 1000, decimals: 2)) km · \(Formatters.number_string(point.elevationM, decimals: 2)) m")
-                                .font(.caption.monospacedDigit()).foregroundStyle(IWTheme.metricElevation)
+                        let point = selectedKm.flatMap { km in
+                            elevation.profile.min { abs($0.distanceAlongTrackM / 1000 - km) < abs($1.distanceAlongTrackM / 1000 - km) }
                         }
+                        ChartSelectionReadout(value: point.map {
+                            "\(Formatters.number_string($0.distanceAlongTrackM / 1000, decimals: 2)) km · \(Formatters.number_string($0.elevationM, decimals: 2)) m"
+                        }, tint: IWTheme.metricElevation)
                     } else {
                         UnavailableNote(message: "Profil indisponible (aucune altitude GPS exploitable).", systemImage: "mountain.2")
                     }
@@ -1065,31 +1065,22 @@ struct WeatherCard: View {
     }
 
     private func weather_block(_ weather: WeatherSnapshot, index: Int) -> some View {
-        let now = Date()
-        let ageLabel = WeatherPresentation.age_label(fetched_at: weather.fetchedAt, now: now)
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: weather.symbolName)
-                    .font(.title2)
-                    .foregroundStyle(.yellow)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(Formatters.number_string(weather.temperatureCelsius, decimals: 0))°C")
-                        .font(IWTheme.cardValue())
-                        .monospacedDigit()
-                        .foregroundStyle(IWTheme.textPrimary)
-                    Text("ressenti \(Formatters.number_string(weather.apparentTemperatureCelsius, decimals: 0))°C")
-                        .font(IWTheme.label())
-                        .foregroundStyle(IWTheme.textSecondary)
-                }
+            HStack(alignment: .firstTextBaseline) {
+                Label("Observation", systemImage: weather.symbolName)
+                    .font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textPrimary)
                 Spacer()
-                Text(ageLabel)
-                    .font(IWTheme.label())
-                    .foregroundStyle(IWTheme.textSecondary)
+                Text(weather.observedAt.formatted(date: .omitted, time: .shortened))
+                    .font(IWTheme.label()).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+            }
+            HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
+                weather_column("Ressenti", value: "\(Formatters.number_string(weather.apparentTemperatureCelsius, decimals: 0))°C", icon: "thermometer")
+                weather_column("Rafales", value: gust_string(weather.windGustMs), icon: "wind.circle")
             }
             HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
                 weather_column("Humidité", value: humidity_string(weather.humidity), icon: "humidity")
+                weather_column("Température", value: "\(Formatters.number_string(weather.temperatureCelsius, decimals: 0))°C", icon: "thermometer")
                 weather_column("Vent", value: wind_string(weather.windSpeedMs), icon: "wind")
-                weather_column("Rafales", value: gust_string(weather.windGustMs), icon: "wind.circle")
             }
             HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
                 weather_column("Direction", value: direction_string(weather.windFromDegrees), icon: "location.north")
@@ -1155,7 +1146,7 @@ struct WeatherCard: View {
 
     private func gust_string(_ windGustMs: Double?) -> String {
         var result = "--"
-        if let windGustMs, windGustMs > 0 {
+        if let windGustMs, windGustMs >= 0 {
             result = "\(Formatters.number_string(WindMath.kmh(from_ms: windGustMs), decimals: 0)) km/h"
         }
         return result
@@ -1666,16 +1657,9 @@ struct HypnogramChart: View {
                 }
             }
             .frame(height: 14)
-            if let selected, let selectedDate {
-                HStack {
-                    Circle().fill(Stage(selected.stageName).color).frame(width: 8, height: 8)
-                    Text(Stage(selected.stageName).label)
-                    Spacer()
-                    Text(selectedDate.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute()))
-                }
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(IWTheme.textSecondary)
-            }
+            ChartSelectionReadout(value: selected.flatMap { stage in
+                selectedDate.map { "\(Stage(stage.stageName).label) · \($0.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute()))" }
+            })
         }
     }
 

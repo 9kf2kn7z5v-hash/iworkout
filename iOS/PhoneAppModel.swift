@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import iWorkoutShared
 
 /// État de l'application compagnon : séances synchronisées, paramètres
@@ -21,6 +22,7 @@ public final class PhoneAppModel: Observable {
     private(set) var vo2maxMlPerKgMin: Double?
     /// Âge déclaré dans l'app Santé (nil = indisponible), base du calcul des zones.
     private(set) var healthAgeYears: Int?
+    private(set) var zoneRecalculationMessage: String?
     /// Activités importées de l'app Santé (sources autres que cette application),
     /// accumulées page par page par la pagination de l'onglet Activités.
     private(set) var healthWorkouts: [HealthWorkout] = []
@@ -81,6 +83,7 @@ public final class PhoneAppModel: Observable {
         return true
     }
 
+    private var mapPrewarmTask: Task<Void, Never>?
     private let store: SessionStore
     private let sync: SyncCoordinator
     private let healthKitReader: HealthKitReader
@@ -128,7 +131,7 @@ public final class PhoneAppModel: Observable {
             await refresh_vo2max()
             await refresh_health_workouts()
             await refresh_statistics_catalog()
-            if settings.heartRateZones == .defaults {
+            if !UserDefaults.standard.bool(forKey: "appleHeartRateZonesAppliedV1") {
                 await recalculate_zones_from_health()
             }
             await import_health_workouts()
@@ -425,6 +428,25 @@ public final class PhoneAppModel: Observable {
     public func refresh_sessions() {
         sessions = store.load_all()
         rebuild_statistics_sessions()
+        warm_recent_map_previews()
+    }
+
+    /// Prépare les fonds des miniatures récentes sans bloquer la synchronisation.
+    private func warm_recent_map_previews() {
+        mapPrewarmTask?.cancel()
+        let recent = Array(sessions.filter { $0.gpsPoints.count >= 2 }.prefix(3))
+        guard !recent.isEmpty else { return }
+        let size = CGSize(width: UIScreen.main.bounds.width - 2 * (IWTheme.marginH + IWTheme.cardPadding), height: 110)
+        let scale = UIScreen.main.scale
+        mapPrewarmTask = Task { @MainActor in
+            for session in recent {
+                guard !Task.isCancelled else { break }
+                let tracks = GPSMath.display_segments(session.gpsPoints, maxSpeed: GPSMath.display_speed_limit(activityTypeName: session.activityTypeName))
+                if let region = GPSMath.bounding_region(points: tracks.flatMap({ $0 })) {
+                    _ = await RouteSnapshot.shared.capture(region: region, pixelSize: size, scale: scale)
+                }
+            }
+        }
     }
 
     private func rebuild_statistics_sessions() {
@@ -473,14 +495,33 @@ public final class PhoneAppModel: Observable {
         do {
             try await HealthKitAuthorization.request_access()
             if let birthDate = await healthKitReader.fetch_date_of_birth() {
-                let age = Self.age_in_years(from: birthDate)
-                healthAgeYears = age
-                var newSettings = settings
-                newSettings.heartRateZones = HeartRateZones.calculated_zones(age_years: age)
-                save_settings(newSettings)
+                healthAgeYears = Self.age_in_years(from: birthDate)
             }
+            guard let zones = await healthKitReader.preferred_heart_rate_zones() else {
+                zoneRecalculationMessage = "Zones Apple indisponibles. Vérifiez la version de watchOS et les autorisations Santé."
+                return
+            }
+            var newSettings = settings
+            newSettings.heartRateZones = zones
+            save_settings(newSettings)
+            var failures = 0
+            for var session in sessions {
+                session.heartRateZones = zones
+                session.zoneSeconds = ZoneCalculator.accumulate_zone_seconds(
+                    heart_rate_samples: session.heartRateSamples, zones: zones,
+                    end: session.endDate, start: session.startDate, pauses: session.pauses)
+                session.revision += 1
+                do { try store.save(session) } catch { failures += 1 }
+            }
+            refresh_sessions()
+            if failures == 0 {
+                UserDefaults.standard.set(true, forKey: "appleHeartRateZonesAppliedV1")
+            }
+            zoneRecalculationMessage = failures == 0
+                ? "Zones de Santé appliquées aux séances."
+                : "Certaines séances n’ont pas pu être enregistrées."
         } catch {
-            // Refus ou HealthKit indisponible : les zones actuelles sont conservées.
+            zoneRecalculationMessage = "Accès à Santé indisponible."
         }
     }
 

@@ -54,6 +54,9 @@ final class RouteSnapshot: @unchecked Sendable {
     }
 
     private let cache = NSCache<NSString, MKMapSnapshotter.Snapshot>()
+    private var inFlight: [String: Task<SnapshotValue?, Never>] = [:]
+
+    private init() { cache.countLimit = 100 }
 
     /// Fond cartographique pour la région (nil si indisponible, ex. hors connexion).
     func capture(region: MKCoordinateRegion, pixelSize: CGSize, scale: CGFloat) async -> MKMapSnapshotter.Snapshot? {
@@ -61,9 +64,16 @@ final class RouteSnapshot: @unchecked Sendable {
         if let cached = cache.object(forKey: key) {
             return cached
         }
-        let result = await snapshot(region: region, pixelSize: pixelSize, scale: scale)
-        if let result { cache.setObject(result, forKey: key) }
-        return result
+        let identifier = key as String
+        if let task = inFlight[identifier] { return await task.value?.snapshot }
+        let task = Task { @MainActor in
+            await self.snapshot(region: region, pixelSize: pixelSize, scale: scale).map(SnapshotValue.init)
+        }
+        inFlight[identifier] = task
+        let result = await task.value
+        inFlight[identifier] = nil
+        if let result { cache.setObject(result.snapshot, forKey: key) }
+        return result?.snapshot
     }
 
     private func snapshot(region: MKCoordinateRegion, pixelSize: CGSize, scale: CGFloat) async -> MKMapSnapshotter.Snapshot? {
@@ -378,7 +388,7 @@ private struct MapWindIndicator: View {
         HStack(spacing: 5) {
             Image(systemName: "arrow.up")
                 .font(.system(size: 16, weight: .semibold))
-                .rotationEffect(.degrees(WindMath.normalized_degrees(fromDegrees - cameraHeading)))
+                .rotationEffect(.degrees(WindMath.normalized_degrees(WindMath.travel_direction(from_degrees: fromDegrees) - cameraHeading)))
             Text("Vent de \(WindMath.cardinal_name(fromDegrees))")
                 .font(.caption.weight(.semibold))
         }
@@ -386,7 +396,7 @@ private struct MapWindIndicator: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(.regularMaterial, in: Capsule())
-        .accessibilityLabel("Vent venant de \(WindMath.cardinal_name(fromDegrees))")
+        .accessibilityLabel("Vent venant de \(WindMath.cardinal_name(fromDegrees)), soufflant vers \(WindMath.cardinal_name(WindMath.travel_direction(from_degrees: fromDegrees)))")
     }
 }
 
@@ -547,6 +557,15 @@ struct CompactRouteImage: View {
                 let scale = UIScreen.main.scale
                 let base = mode == .none ? UIColor(red: 0.94, green: 0.35, blue: 0.22, alpha: 1) : RouteTrackStyle.base_color(mode: mode)
                 let colored = tracks.flatMap { RouteTrackStyle.colored_segments(points: $0, splits: splits, mode: mode) }
+                // Afficher immédiatement le tracé pendant le chargement du fond de carte.
+                let flat = RouteComposite.project_offline(points: validPoints, into: size)
+                var offset = 0
+                let offlineTracks = tracks.map { track in
+                    defer { offset += track.count }
+                    return Array(flat[offset..<(offset + track.count)])
+                }
+                image = RouteComposite.render(background: nil, backgroundColor: .secondarySystemGroupedBackground,
+                    tracks: offlineTracks, segments: [], baseColor: base, size: size, scale: scale)
                 let snapshot = await RouteSnapshot.shared.capture(region: region, pixelSize: size, scale: scale)
                 guard !Task.isCancelled else { return }
                 let projected: [[CGPoint]]

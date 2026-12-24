@@ -36,7 +36,7 @@ public struct HeartRateZones: Codable, Hashable, Sendable {
         ])
     }
 
-    /// Estimation de la FC max avec la formule utilisée par les apps Santé/Fitness d'Apple :
+    /// Estimation historique de la FC max, indépendante de la configuration Santé :
     /// 208 − 0,7 × âge sous 40 ans, 208 − 0,9 × âge à partir de 40 ans.
     public static func estimated_max_heart_rate_bpm(age_years: Int) -> Double {
         var coefficient: Double
@@ -60,7 +60,7 @@ public struct HeartRateZones: Codable, Hashable, Sendable {
         return HeartRateZones(zones: zones)
     }
 
-    /// Les cinq zones calculées depuis un âge (formule Apple ci-dessus).
+    /// Les cinq zones estimées depuis un âge.
     public static func calculated_zones(age_years: Int) -> HeartRateZones {
         let maxHr = estimated_max_heart_rate_bpm(age_years: age_years)
         return calculated_zones(max_heart_rate_bpm: maxHr)
