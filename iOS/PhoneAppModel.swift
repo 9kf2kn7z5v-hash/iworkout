@@ -250,6 +250,17 @@ public final class PhoneAppModel: Observable {
         await ensure_activities_first_page()
     }
 
+    /// Charge l’historique Santé complet pour alimenter les comparaisons longues des tendances.
+    public func load_all_activity_history() async {
+        await ensure_activities_first_page()
+        while activities_has_more && !activities_load_failed {
+            let before = activities_cursor
+            activities_visible_limit += Self.activityPageLimit
+            await load_activity_page(loadAll: true)
+            if before == activities_cursor { break }
+        }
+    }
+
     // MARK: - Pagination des activités Santé (onglet Activités)
 
     /// Charge la première page (les 30 activités les plus récentes) si elle ne
@@ -312,7 +323,7 @@ public final class PhoneAppModel: Observable {
     /// Lit une page (première ou suivante selon le curseur) et l'applique à la
     /// liste accumulée. Une lecture en vol invalidée par une réinitialisation
     /// (génération changée) est jetée sans toucher à l'état.
-    private func load_activity_page() async {
+    private func load_activity_page(loadAll: Bool = false) async {
         let generation = activities_generation
         activities_is_loading = true
         activities_load_failed = false
@@ -330,7 +341,7 @@ public final class PhoneAppModel: Observable {
                 let page = try await activityReader.fetch_activity_page(before: activities_cursor, limit: Self.activityPageLimit)
                 guard generation == activities_generation else { return }
                 apply_activity_page(page)
-                if !activities_has_more || eligible_history_entries.count >= activities_visible_limit { break }
+                if !activities_has_more || (!loadAll && eligible_history_entries.count >= activities_visible_limit) { break }
             }
         } catch {
             // Le curseur et les pages déjà reçues sont conservés pour une

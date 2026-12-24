@@ -35,7 +35,7 @@ struct TrendsDashboardView: View {
                     section_title("Puissance de course à pied")
                     critical_power_card
                     NavigationLink {
-                        TwelveMonthTrendsView(months: monthlyDistance)
+                        SportTrendsDetailView(sessions: sessions, workouts: model.healthWorkouts)
                     } label: {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
@@ -57,7 +57,10 @@ struct TrendsDashboardView: View {
             }
             .screen_background()
             .navigationTitle("Tendances")
-            .task { await model.refresh_statistics_catalog() }
+            .task {
+                await model.refresh_statistics_catalog()
+                await model.load_all_activity_history()
+            }
             .task(id: model.statistics_revision) {
                 let source = sessions
                 let settings = model.settings
@@ -188,34 +191,190 @@ struct TrendsDashboardView: View {
     private func distance(_ meters: Double) -> String { Formatters.distance_string(meters: meters) }
 }
 
-private struct TwelveMonthTrendsView: View {
-    let months: [(date: Date, meters: Double)]
+private struct TrendWorkout: Sendable {
+    let sport: String
+    let date: Date
+    let duration: Double
+    let distance: Double?
+}
+
+private struct TrendBar: Identifiable {
+    let bucket: String
+    let series: String
+    let value: Double
+    var id: String { bucket + "|" + series }
+}
+
+private struct SportTrendsDetailView: View {
+    enum Period: String, CaseIterable, Identifiable {
+        case week = "Semaine", month = "Mois", year = "Année", rolling = "12 mois"
+        var id: String { rawValue }
+    }
+
+    let sessions: [RunningSession]
+    let workouts: [HealthWorkout]
+    @State private var period: Period = .year
+    @State private var selectedBucket: String?
+
+    private var activities: [TrendWorkout] {
+        var known = Set<String>()
+        var result: [TrendWorkout] = []
+        for session in sessions {
+            if let healthID = session.healthKitUUID { known.insert(healthID) }
+            if session.sourceDevice == HealthWorkoutImporter.sourceDevice { known.insert(session.id.uuidString) }
+            result.append(TrendWorkout(sport: session.activityTypeName, date: session.startDate,
+                                       duration: session.activeDuration, distance: session.distanceMeters > 0 ? session.distanceMeters : nil))
+        }
+        for workout in workouts where !known.contains(workout.id) {
+            result.append(TrendWorkout(sport: workout.activityTypeName, date: workout.startDate,
+                                       duration: workout.duration, distance: workout.distanceMeters))
+        }
+        return result
+    }
+
+    private var sports: [String] {
+        Array(Set(activities.map(\.sport))).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                ForEach(Array(months.enumerated()), id: \.offset) { index, item in
-                    SectionCard(title: "Course à pied", systemImage: "figure.run", tint: IWTheme.accent) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(Formatters.distance_string(meters: months.reduce(0) { $0 + $1.meters }))
-                                .font(.title2.bold()).foregroundStyle(.secondary)
-                            Spacer()
-                            Text(Formatters.distance_string(meters: item.meters))
-                                .font(.title2.bold()).foregroundStyle(IWTheme.accent)
-                            Text(item.date, format: .dateTime.month(.wide)).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Chart(Array(months.enumerated()), id: \.offset) { position, month in
-                            BarMark(x: .value("Mois", position), y: .value("Distance", month.meters / 1000))
-                                .foregroundStyle(position == index ? IWTheme.accent : IWTheme.textSecondary.opacity(0.65))
-                                .cornerRadius(5)
-                        }
-                        .chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 140)
-                    }
+            VStack(alignment: .leading, spacing: 16) {
+                Picker("Période", selection: $period) {
+                    ForEach(Period.allCases) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
+                Text(period_subtitle).font(.subheadline).foregroundStyle(.secondary)
+                if sports.isEmpty {
+                    ContentUnavailableView("Aucune activité chargée", systemImage: "figure.run",
+                                           description: Text("L’historique Santé est encore en cours de chargement ou ne contient pas de séances."))
+                } else {
+                    ForEach(sports, id: \.self) { sport in sport_card(sport) }
                 }
             }
             .padding(IWTheme.cardPadding)
         }
         .screen_background()
-        .navigationTitle("12 derniers mois")
+        .navigationTitle(period == .rolling ? "12 derniers mois" : period.rawValue)
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: period) { selectedBucket = nil }
+    }
+
+    private var period_subtitle: String {
+        let calendar = Calendar.current
+        let now = Date()
+        switch period {
+        case .week: return "Cette semaine et la semaine précédente"
+        case .month: return "Ce mois et le mois précédent"
+        case .year: return "Depuis janvier · année en cours et année précédente"
+        case .rolling:
+            let month = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
+            return "12 mois jusqu’à ce mois-ci · comparaison avec les 12 mois précédents"
+        }
+    }
+
+    @ViewBuilder private func sport_card(_ sport: String) -> some View {
+        let values = bars(for: sport)
+        let hasDistance = activities.contains { $0.sport == sport && ($0.distance ?? 0) > 0 }
+        let unit = hasDistance ? "km" : "h"
+        let selected = selectedBucket.flatMap { bucket in values.first { $0.bucket == bucket } }
+        SectionCard(title: sport, systemImage: icon(for: sport), tint: IWTheme.accent) {
+            HStack(alignment: .firstTextBaseline, spacing: 20) {
+                metric_block(selected?.value ?? values.filter { $0.series == comparisonNames.1 }.reduce(0) { $0 + $1.value },
+                             selected?.bucket ?? comparisonNames.1, unit)
+                Spacer()
+                metric_block(values.filter { $0.series == comparisonNames.0 }.reduce(0) { $0 + $1.value }, comparisonNames.0, unit, accent: true)
+            }
+            Chart(values) { bar in
+                BarMark(x: .value("Période", bar.bucket), y: .value(unit, bar.value), width: .ratio(0.7))
+                    .position(by: .value("Année", bar.series))
+                    .foregroundStyle(by: .value("Année", bar.series))
+                    .cornerRadius(4)
+            }
+            .chartForegroundStyleScale([comparisonNames.0: IWTheme.accent, comparisonNames.1: IWTheme.textSecondary.opacity(0.65)])
+            .chartLegend(position: .bottom)
+            .chartXSelection(value: $selectedBucket)
+            .chartXAxis { AxisMarks(values: .automatic) { AxisValueLabel().font(.caption2) } }
+            .chartYAxis { AxisMarks(position: .leading, values: .automatic) { AxisGridLine(); AxisValueLabel().font(.caption2) } }
+            .frame(height: 190)
+        }
+    }
+
+    private var comparisonNames: (String, String) {
+        switch period {
+        case .week: ("Cette semaine", "Semaine précédente")
+        case .month: ("Ce mois", "Mois précédent")
+        case .year: (String(Calendar.current.component(.year, from: Date())), String(Calendar.current.component(.year, from: Date()) - 1))
+        case .rolling: ("12 derniers mois", "12 mois précédents")
+        }
+    }
+
+    private func bars(for sport: String) -> [TrendBar] {
+        let calendar = Calendar.current
+        let now = Date()
+        let all = activities.filter { $0.sport == sport }
+        let hasDistance = all.contains { ($0.distance ?? 0) > 0 }
+        func metric(_ item: TrendWorkout) -> Double { hasDistance ? (item.distance ?? 0) / 1000 : item.duration / 3600 }
+        var result: [TrendBar] = []
+        switch period {
+        case .week, .month:
+            let days = period == .week ? 7 : 31
+            let start: Date
+            let previousStart: Date
+            if period == .week {
+                start = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? calendar.startOfDay(for: now)
+                previousStart = calendar.date(byAdding: .day, value: -7, to: start) ?? start
+            } else {
+                start = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
+                previousStart = calendar.date(byAdding: .month, value: -1, to: start) ?? start
+            }
+            let labels = period == .week ? (0..<7).map { offset in
+                calendar.date(byAdding: .day, value: offset, to: start).map { $0.formatted(.dateTime.weekday(.narrow)) } ?? "\(offset+1)"
+            } : (1...31).map(String.init)
+            for i in 0..<days {
+                let currentDay = calendar.date(byAdding: .day, value: i, to: start) ?? start
+                let previousDay = calendar.date(byAdding: .day, value: i, to: previousStart) ?? previousStart
+                let nextCurrent = calendar.date(byAdding: .day, value: 1, to: currentDay) ?? currentDay
+                let nextPrevious = calendar.date(byAdding: .day, value: 1, to: previousDay) ?? previousDay
+                result.append(TrendBar(bucket: labels[i], series: comparisonNames.0,
+                                       value: all.filter { $0.date >= currentDay && $0.date < nextCurrent }.reduce(0) { $0 + metric($1) }))
+                result.append(TrendBar(bucket: labels[i], series: comparisonNames.1,
+                                       value: all.filter { $0.date >= previousDay && $0.date < nextPrevious }.reduce(0) { $0 + metric($1) }))
+            }
+        case .year, .rolling:
+            let monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
+            let currentYear = calendar.component(.year, from: now)
+            for index in 0..<12 {
+                let currentDate = period == .year
+                    ? calendar.date(from: DateComponents(year: currentYear, month: index + 1, day: 1))!
+                    : calendar.date(byAdding: .month, value: index - 11, to: monthStart)!
+                let previousDate = period == .year
+                    ? calendar.date(from: DateComponents(year: currentYear - 1, month: index + 1, day: 1))!
+                    : calendar.date(byAdding: .year, value: -1, to: currentDate)!
+                let nextCurrent = calendar.date(byAdding: .month, value: 1, to: currentDate)!
+                let nextPrevious = calendar.date(byAdding: .month, value: 1, to: previousDate)!
+                let label = currentDate.formatted(.dateTime.month(.narrow))
+                result.append(TrendBar(bucket: label, series: comparisonNames.0,
+                    value: all.filter { $0.date >= currentDate && $0.date < nextCurrent }.reduce(0) { $0 + metric($1) }))
+                result.append(TrendBar(bucket: label, series: comparisonNames.1,
+                    value: all.filter { $0.date >= previousDate && $0.date < nextPrevious }.reduce(0) { $0 + metric($1) }))
+            }
+        }
+        return result
+    }
+
+    private func metric_block(_ value: Double, _ title: String, _ unit: String, accent: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(Formatters.number_string(value, decimals: value >= 100 ? 0 : 1) + " " + unit)
+                .font(.title2.bold()).foregroundStyle(accent ? IWTheme.accent : .secondary)
+            Text(title).font(.caption).foregroundStyle(accent ? IWTheme.accent : .secondary).lineLimit(1)
+        }
+    }
+
+    private func icon(for sport: String) -> String {
+        let value = sport.lowercased()
+        if value.contains("marche") { return "figure.walk" }
+        if value.contains("vélo") || value.contains("velo") || value.contains("cycl") { return "figure.outdoor.cycle" }
+        if value.contains("renforcement") || value.contains("muscul") { return "dumbbell.fill" }
+        if value.contains("natation") || value.contains("nage") { return "figure.pool.swim" }
+        return "figure.run"
     }
 }
