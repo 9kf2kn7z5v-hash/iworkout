@@ -7,6 +7,11 @@ import iWorkoutShared
 struct iWorkoutApp: App {
     /// État partagé de l'application : séances, paramètres, VO2max, synchronisation.
     private let model = PhoneAppModel()
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        if !LaunchArguments.is_demo_mode { model.connect_watch() }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -23,6 +28,7 @@ struct iWorkoutApp: App {
                     // factice (jamais en production — argument absent au lancement
                     // normal, et ce code n'est compilé que dans les builds Debug).
                     #if DEBUG
+                    ScrollProbe.start_if_requested()
                     if LaunchArguments.demo_screen() == .live {
                         model.seed_demo_live_snapshot()
                     }
@@ -36,23 +42,36 @@ struct iWorkoutApp: App {
                         model.start_sync()
                     }
                 }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { model.resume() }
+                    if phase == .background { model.save_caches() }
+                }
         }
+    }
+
+    @ViewBuilder
+    private var screens: some View {
+        #if DEBUG
+        if let page = LaunchArguments.value("--demo-page") { DemoPages(name: page) } else { ContentView(demoScreen: LaunchArguments.demo_screen()) }
+        #else
+        ContentView(demoScreen: LaunchArguments.demo_screen())
+        #endif
     }
 
     /// Racine de l'app ; l'apparence forcée des captures n'existe qu'en Debug.
     @ViewBuilder
     private var root_view: some View {
-        let base = ContentView(demoScreen: LaunchArguments.demo_screen())
+        let base = screens
+            .onAppear { AppLook.shared.apply_appearance() }
+            .workoutQuickAccess()
             .environment(model)
         #if DEBUG
-        // Mode vérification : apparence forcée pour les captures (clair/sombre).
-        let styled = base.preferredColorScheme(LaunchArguments.demo_appearance())
         // Mode vérification : textes dynamiques agrandis (XXXL) pour la capture ;
         // le réglage système n'est pas pilotable en simulateur headless.
         if LaunchArguments.demo_large_text() {
-            styled.dynamicTypeSize(.xxxLarge)
+            base.dynamicTypeSize(.xxxLarge)
         } else {
-            styled
+            base
         }
         #else
         base

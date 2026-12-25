@@ -2,551 +2,276 @@ import SwiftUI
 import Charts
 import iWorkoutShared
 
-/// Tableau de bord statistiques (IW-UI-01) : sélecteur de période
-/// (semaine/mois/année/tout), graphiques distance et durée, évolution des
-/// allures et de la FC, VO2max HealthKit, records et charge/régularité.
-/// Seules les métriques réellement calculées sont affichées.
+/// Statistiques : synthèse, volume et évolution sur la période choisie, records,
+/// charge et repères. Une valeur absente est nommée, jamais remplacée par « -- ».
 struct StatsDashboardView: View {
     @Environment(PhoneAppModel.self) private var model
+    @State private var period = LaunchArguments.value("--demo-period").flatMap(Period.init) ?? .week
 
-    /// Période analysée par les agrégats et graphiques.
     enum Period: String, CaseIterable, Identifiable {
-        case week = "Semaine"
-        case month = "Mois"
-        case year = "Année"
-        case all = "Tout"
-
+        case week = "Semaine", month = "Mois", year = "Année", all = "Tout"
         var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .week: "7 derniers jours"
+            case .month: "Un mois glissant"
+            case .year: "Depuis le 1er janvier"
+            case .all: "Tout l’historique"
+            }
+        }
+
+        func start(_ now: Date, _ calendar: Calendar) -> Date? {
+            let today = calendar.startOfDay(for: now)
+            switch self {
+            case .week: return calendar.date(byAdding: .day, value: -6, to: today)
+            case .month: return calendar.date(byAdding: .month, value: -1, to: today)
+            case .year: return calendar.dateInterval(of: .year, for: now)?.start
+            case .all: return nil
+            }
+        }
+        var daily: Bool { self == .week || self == .month }
     }
 
-    @State private var period: Period = .week
-    /// Calculées hors du rendu initial (splits + TRIMP de toutes les séances).
-    @State private var extendedStats: FleetExtendedStats?
+    /// Valeurs de la période, calculées une seule fois par affichage.
+    private struct Figures {
+        let stats: FleetStats
+        let distance: [PeriodBar]
+        let hours: [PeriodBar]
+        let pace: [DatedValue]
+        /// Courses trop courtes ou à l'allure impossible : écartées du graphique d'allure.
+        let unusualPaces: Int
+        let heart: [DatedValue]
+        let range: ClosedRange<Date>
 
-    private struct CalculationKey: Hashable {
-        let revision: Int
-        let settings: AppSettings
+        init(_ sessions: [RunningSession], period: Period, units: UnitText, now: Date = Date(), calendar: Calendar = .current) {
+            let start = period.start(now, calendar)
+            let used = sessions.filter { $0.startDate <= now && $0.startDate >= start ?? .distantPast }
+            stats = FleetStatsCalculator.compute(sessions: used)
+            let first = start ?? used.map(\.startDate).min() ?? now
+            range = min(first, now)...now
+            let buckets = used.isEmpty ? [] : RunVolume.buckets(used, from: first, until: now, daily: period.daily)
+            distance = buckets.map { PeriodBar(date: $0.id, value: units.length($0.meters)) }
+            hours = buckets.map { PeriodBar(date: $0.id, value: $0.seconds / 3_600) }
+            let ordered = used.sorted { $0.startDate < $1.startDate }
+            // Une seule séance arrêtée après 50 m, à 90 min/km, écrasait toutes les autres.
+            let paces = ordered.compactMap { run in run.avgPaceSecPerKm.flatMap { $0.isFinite && $0 > 0 ? (run, $0) : nil } }
+            let usual = paces.filter { $0.0.distanceMeters >= 400 && (120...1_200).contains($0.1) }
+            pace = usual.map { DatedValue(id: $0.0.id, date: $0.0.startDate, value: units.pace($0.1)) }
+            unusualPaces = paces.count - usual.count
+            heart = ordered.compactMap { run in run.avgHeartRate.map { DatedValue(id: run.id, date: run.startDate, value: $0) } }
+        }
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                // Ordre imposé (IW-UI-01-C01) : période, synthèse, graphiques de
-                // progression, records, charge, puis indicateurs physiologiques.
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
-                    period_picker
-                    if !model.statistics_catalog_loaded || model.statistics_catalog_failed {
-                        Text(model.statistics_catalog_failed ? "Santé indisponible : résultats partiels ou dernière lecture." : "Chargement de l’historique Santé…")
-                            .font(IWTheme.label())
-                            .foregroundStyle(IWTheme.textSecondary)
+                    Picker("Période", selection: $period) {
+                        ForEach(Period.allCases) { Text($0.rawValue).tag($0) }
                     }
-                    summary_card
-                    distance_duration_cards
-                    trend_card
-                    records_card
-                    load_card
-                    physiology_card
+                    .pickerStyle(.segmented)
+                    if model.statistics_catalog_failed {
+                        LoadFailureNote(message: "Santé est indisponible : seules les dernières séances lues sont comptées.") {
+                            Task { await model.refresh_statistics_catalog() }
+                        }
+                    }
+                    let figures = Figures(model.statistics_sessions, period: period, units: model.units)
+                    summary(figures)
+                    volume(figures)
+                    trends(figures)
+                    RunningRecordsDashboard()
+                    longest
+                    load
+                    physiology
                 }
                 .padding(.horizontal, IWTheme.marginH)
                 .padding(.vertical, IWTheme.cardPadding)
             }
             .screen_background()
             .navigationTitle("Statistiques")
+            .refreshable { await model.refresh_statistics_catalog() }
             .task { await model.refresh_statistics_catalog() }
-            .task(id: CalculationKey(revision: model.statistics_revision, settings: model.settings)) {
-                await compute_extended_stats()
+        }
+    }
+
+    private var isReading: Bool { !model.statistics_catalog_loaded && !model.statistics_catalog_failed }
+
+    // MARK: - Synthèse
+
+    private func summary(_ figures: Figures) -> some View {
+        let stats = figures.stats, units = model.units
+        return SectionCard(title: period.title, systemImage: "gauge.with.dots.needle.50percent", tint: IWTheme.accent) {
+            if stats.sessionCount == 0 {
+                if isReading { RowsSkeleton(rows: 3, label: "Lecture de l’historique") }
+                else { UnavailableNote(message: "Aucune course sur cette période.", systemImage: "figure.run", unlock: "choisir une période plus longue, ou enregistrer une sortie.") }
+            } else {
+                LazyVGrid(columns: guidedColumns, spacing: IWTheme.cardSpacing) {
+                    MetricCard(title: "Distance", value: units.distance(stats.totalDistanceMeters), systemImage: "map", tint: IWTheme.metricDistance)
+                    MetricCard(title: "Temps actif", value: Formatters.duration_string(seconds: stats.totalActiveSeconds), systemImage: "timer", tint: IWTheme.accent)
+                    MetricCard(title: "Courses", value: "\(stats.sessionCount)", systemImage: "figure.run", tint: IWTheme.accent)
+                    if let pace = stats.overallAvgPaceSecPerKm {
+                        MetricCard(title: "Allure moyenne", value: units.paceText(units.pace(pace)), systemImage: "speedometer", tint: IWTheme.metricPace)
+                    }
+                    MetricCard(title: "Plus longue course", value: units.distance(stats.longestDistanceMeters), systemImage: "ruler", tint: IWTheme.metricElevation)
+                    if let heart = stats.avgHeartRateBpm {
+                        MetricCard(title: "FC moyenne", value: "\(Int(heart.rounded())) bpm", systemImage: "heart.fill", tint: IWTheme.metricHeartRate)
+                    }
+                    if let energy = stats.totalCaloriesKcal {
+                        MetricCard(title: "Calories actives", value: "\(units.number(energy)) kcal", systemImage: "flame.fill", tint: IWTheme.metricPace)
+                    }
+                }
+                let missing = [stats.avgHeartRateBpm == nil ? "fréquence cardiaque" : nil, stats.totalCaloriesKcal == nil ? "calories" : nil].compactMap { $0 }
+                if !missing.isEmpty {
+                    Text("Sans \(missing.joined(separator: " ni ")) sur cette période.").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                }
             }
         }
     }
 
-    // MARK: - Sélecteur de période
+    // MARK: - Volume
 
-    /// Sélecteur de période en tête d'écran (défile avec le contenu).
-    private var period_picker: some View {
-        Picker("Période", selection: $period) {
-            ForEach(Period.allCases) { option in
-                Text(option.rawValue).tag(option)
+    @ViewBuilder private func volume(_ figures: Figures) -> some View {
+        let unit: Calendar.Component = period.daily ? .day : .month, name = period.daily ? "jour" : "mois"
+        SectionCard(title: "Distance par \(name)", systemImage: "map", tint: IWTheme.metricDistance) {
+            ChartStateView(phase: isReading && figures.distance.isEmpty ? .loading : .ready, isEmpty: !figures.distance.contains { $0.value > 0 }, height: 180,
+                           emptyMessage: "Aucune distance mesurée sur cette période.", systemImage: "chart.bar.xaxis") {
+                PeriodBarChart(bars: figures.distance, unit: unit, tint: IWTheme.metricDistance, format: { "\(model.units.number($0, 1)) \(model.units.lengthUnit)" },
+                               identifier: "stats-distance", currentIsPartial: !period.daily)
             }
         }
-        .pickerStyle(.segmented)
-    }
-
-    private func compute_extended_stats() async {
-        let sessions = model.statistics_sessions
-        let settings = model.settings
-        let now = Date()
-        let task = Task.detached(priority: .userInitiated) {
-            FleetExtendedStatsCalculator.compute(sessions: sessions, settings: settings, now: now)
-        }
-        let computed = await task.value
-        if !Task.isCancelled { extendedStats = computed }
-    }
-
-    // MARK: - Filtre de période
-
-    private var period_start: Date? {
-        let calendar = Calendar.current
-        switch period {
-        case .all:
-            return nil
-        case .week:
-            return calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: Date()))
-        case .month:
-            return calendar.date(byAdding: .month, value: -1, to: calendar.startOfDay(for: Date()))
-        case .year:
-            return calendar.date(from: calendar.dateComponents([.year], from: Date()))
-        }
-    }
-
-    private var period_sessions: [RunningSession] {
-        guard let start = period_start else {
-            return model.statistics_sessions.filter { $0.startDate <= Date() }
-        }
-        var result: [RunningSession] = []
-        for session in model.statistics_sessions {
-            if session.startDate >= start && session.startDate <= Date() {
-                result.append(session)
+        SectionCard(title: "Durée par \(name)", systemImage: "timer", tint: IWTheme.accent) {
+            ChartStateView(phase: isReading && figures.hours.isEmpty ? .loading : .ready, isEmpty: !figures.hours.contains { $0.value > 0 }, height: 180,
+                           emptyMessage: "Aucune course sur cette période.", systemImage: "timer") {
+                PeriodBarChart(bars: figures.hours, unit: unit, tint: IWTheme.accent, format: { Formatters.duration_string(seconds: $0 * 3_600) },
+                               identifier: "stats-duration", currentIsPartial: !period.daily)
             }
+        }
+    }
+
+    // MARK: - Évolution
+
+    @ViewBuilder private func trends(_ figures: Figures) -> some View {
+        SectionCard(title: "Allure moyenne par course", systemImage: "speedometer", tint: IWTheme.metricPace) {
+            ChartStateView(phase: isReading && figures.pace.isEmpty ? .loading : .ready, isEmpty: figures.pace.count < 2, height: 170,
+                           emptyMessage: "Moins de deux courses avec allure sur cette période.", unlock: "choisir une période plus longue.", systemImage: "speedometer") {
+                TrendPlot(values: figures.pace, average: TrendPlot.average(figures.pace), tint: IWTheme.metricPace, format: model.units.paceText,
+                          tick: model.units.paceText, reversed: true, period: figures.range, identifier: "pace-trend-chart")
+            }
+            if figures.unusualPaces > 0 {
+                Text("\(figures.unusualPaces == 1 ? "1 course n’est pas montrée" : "\(figures.unusualPaces) courses ne sont pas montrées") : moins de 400 m, ou allure hors de 2 à 20 min/km.")
+                    .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+            }
+        }
+        SectionCard(title: "FC moyenne par course", systemImage: "heart.fill", tint: IWTheme.metricHeartRate) {
+            ChartStateView(phase: isReading && figures.heart.isEmpty ? .loading : .ready, isEmpty: figures.heart.count < 2, height: 170,
+                           emptyMessage: "Moins de deux courses avec fréquence cardiaque sur cette période.", unlock: "choisir une période plus longue, ou courir avec la montre au poignet.", systemImage: "heart.slash") {
+                TrendPlot(values: figures.heart, average: TrendPlot.average(figures.heart), tint: IWTheme.metricHeartRate, format: { "\(Int($0.rounded())) bpm" },
+                          period: figures.range, identifier: "heart-trend-chart")
+            }
+        }
+    }
+
+    // MARK: - Sorties remarquables
+
+    private struct Highlight: Identifiable {
+        let id: String
+        let value: String
+        let session: RunningSession
+    }
+
+    private var highlights: [Highlight] {
+        let runs = model.statistics_sessions, units = model.units
+        var result: [Highlight] = []
+        if let run = runs.max(by: { $0.distanceMeters < $1.distanceMeters }) {
+            result.append(Highlight(id: "Plus longue distance", value: units.distance(run.distanceMeters), session: run))
+        }
+        if let run = runs.max(by: { $0.activeDuration < $1.activeDuration }) {
+            result.append(Highlight(id: "Plus longue durée", value: Formatters.duration_string(seconds: run.activeDuration), session: run))
+        }
+        if let run = model.digests.runs.max(by: { ($0.ascent ?? 0) < ($1.ascent ?? 0) }), let ascent = run.ascent, ascent > 0,
+           let session = runs.first(where: { $0.id == run.id }) {
+            result.append(Highlight(id: "Plus fort dénivelé", value: units.height(ascent), session: session))
         }
         return result
     }
 
-    private var period_label: String {
-        period.rawValue
+    private var longest: some View {
+        let rows = highlights
+        return SectionCard(title: "Sorties remarquables", systemImage: "rosette", tint: IWTheme.metricPace) {
+            if rows.isEmpty {
+                if isReading { RowsSkeleton(rows: 2, label: "Lecture de l’historique") }
+                else { UnavailableNote(message: "Aucune course enregistrée.", systemImage: "figure.run") }
+            }
+            ForEach(rows) { row in
+                NavigationLink { SessionDetailIOSView(session: row.session) } label: {
+                    RunningResultRow(title: row.id, value: row.value,
+                                     caption: row.session.startDate.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))))
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
-    // MARK: - Indicateurs physiologiques (mesures réelles uniquement)
+    // MARK: - Charge et repères
 
-    /// Dernier bloc de l'écran : le VO2max n'est jamais une grande carte en tête,
-    /// et son indisponibilité (mesure HealthKit requise) reste compacte.
-    private var physiology_card: some View {
-        SectionCard(title: "Indicateurs physiologiques", systemImage: "lungs.fill", tint: IWTheme.metricPower) {
+    private var load: some View {
+        AthleteCard(title: "Charge et régularité", systemImage: "scalemass", tint: IWTheme.metricPower, guide: .load, identifier: "stats-load") {
+            LoadPage()
+        } content: {
+            AthleteState(rows: 4, label: "Calcul de la charge") { athlete in
+                let load = athlete.runLoad, units = model.units
+                if let week = load.window(7), let month = load.window(28), month.sessions > 0 {
+                    row("7 jours", week)
+                    Divider()
+                    row("28 jours", month)
+                    Divider()
+                    if let ratio = load.ratio {
+                        LabeledContent("Fatigue / fond", value: units.number(ratio, 2)).font(.subheadline)
+                    }
+                    LabeledContent("Semaines avec course, sur 8", value: "\(activeWeeks(load))").font(.subheadline)
+                } else {
+                    UnavailableNote(message: "Aucune course sur les 28 derniers jours.", systemImage: "calendar", unlock: "reprendre avec une sortie facile.")
+                }
+            }
+        }
+    }
+
+    private func row(_ title: String, _ window: TrainingLoad.Window) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title).font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(window.load.map { "charge \(model.units.number($0))" } ?? "sans charge cardiaque").font(.subheadline).monospacedDigit()
+            }
+            .foregroundStyle(IWTheme.textPrimary)
+            Text("\(window.sessions) course\(window.sessions > 1 ? "s" : "") · \(model.units.distance(window.meters)) · \(Formatters.duration_string(seconds: window.seconds))\(window.estimated > 0 ? " · en partie estimée" : "")")
+                .font(IWTheme.label()).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func activeWeeks(_ load: TrainingLoad) -> Int {
+        let days = load.days.suffix(56).map(\.sessions)
+        return stride(from: 0, to: days.count, by: 7).filter { index in days[index..<min(days.count, index + 7)].contains { $0 > 0 } }.count
+    }
+
+    private var physiology: some View {
+        AthleteCard(title: "Indicateurs physiologiques", systemImage: "lungs.fill", tint: IWTheme.metricPower, identifier: "stats-physiology") {
+            LevelPage()
+        } content: {
+            AthleteState(rows: 3, label: "Estimation du niveau") { athlete in
+                LevelSummary(athlete: athlete, height: 110)
+            }
             if let value = model.vo2maxMlPerKgMin {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(Formatters.number_string(value, decimals: 1))
-                        .font(IWTheme.heroValue())
-                        .foregroundStyle(IWTheme.metricPower)
-                    Text("mL/min/kg")
-                        .font(IWTheme.label())
-                        .foregroundStyle(IWTheme.textSecondary)
+                HStack {
+                    Text("VO₂max Apple, dernière valeur de Santé").font(.subheadline)
+                    Spacer()
+                    Text(model.units.number(value, 1)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    GuideButton(guide: .appleVO2, value: model.units.number(value, 1))
                 }
-                Text("Dernière mesure réelle de l'app Santé.")
-                    .font(IWTheme.label())
-                    .foregroundStyle(IWTheme.textSecondary)
-            } else {
-                UnavailableNote(message: "Non disponible : une mesure HealthKit est nécessaire.", systemImage: "lungs")
             }
         }
-    }
-
-    // MARK: - Agrégats de la période
-
-    private var summary_card: some View {
-        let stats = FleetStatsCalculator.compute(sessions: period_sessions)
-        return SectionCard(title: "Synthèse · \(period_label)", systemImage: "gauge.with.dots.needle.50percent", tint: IWTheme.accent) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: IWTheme.cardSpacing), GridItem(.flexible(), spacing: IWTheme.cardSpacing)], spacing: IWTheme.cardSpacing) {
-                MetricCard(title: "Séances", value: "\(stats.sessionCount)", systemImage: "figure.run", tint: IWTheme.accent)
-                MetricCard(title: "Distance totale", value: distance_label(stats.totalDistanceMeters), systemImage: "map", tint: IWTheme.metricDistance)
-                MetricCard(title: "Temps actif total", value: Formatters.duration_string(seconds: stats.totalActiveSeconds), systemImage: "timer", tint: IWTheme.accent)
-                MetricCard(title: "Allure globale", value: Formatters.pace_string(sec_per_km: stats.overallAvgPaceSecPerKm, unitSystem: model.settings.unitSystem), systemImage: "speedometer", tint: IWTheme.metricPace)
-                MetricCard(title: "Plus longue séance", value: distance_label(stats.longestDistanceMeters), systemImage: "ruler", tint: IWTheme.metricElevation)
-                MetricCard(title: "FC moyenne", value: bpm_string(stats.avgHeartRateBpm), systemImage: "heart.fill", tint: IWTheme.metricHeartRate)
-                MetricCard(title: "Calories actives", value: kcal_string(stats.totalCaloriesKcal), systemImage: "flame.fill", tint: IWTheme.metricPace)
-            }
-        }
-    }
-
-    // MARK: - Graphiques distance et durée
-
-    private var distance_duration_cards: some View {
-        VStack(spacing: IWTheme.cardSpacing) {
-            SectionCard(title: "Distance par \(bucket_label)", systemImage: "map", tint: IWTheme.metricDistance) {
-                distance_chart
-            }
-            SectionCard(title: "Durée par \(bucket_label)", systemImage: "timer", tint: IWTheme.accent) {
-                duration_chart
-            }
-        }
-    }
-
-    /// Granularité des barres : jour pour semaine/mois, mois sinon.
-    private var uses_day_buckets: Bool {
-        if period == .week || period == .month {
-            return true
-        }
-        return false
-    }
-
-    private var bucket_label: String {
-        if uses_day_buckets {
-            return "jour"
-        }
-        return "mois"
-    }
-
-    private struct Bucket: Identifiable {
-        let id: Date
-        let label: String
-        let meters: Double
-        let seconds: TimeInterval
-    }
-
-    private var buckets: [Bucket] {
-        let calendar = Calendar.current
-        var result: [Bucket] = []
-        if uses_day_buckets {
-            let today = calendar.startOfDay(for: Date())
-            var daysBack = 30
-            if period == .week {
-                daysBack = 6
-            }
-            for offset in stride(from: daysBack, through: 0, by: 1) {
-                let day = calendar.date(byAdding: .day, value: -offset, to: today) ?? today
-                let nextDay = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-                var meters = 0.0
-                var seconds: TimeInterval = 0
-                for session in period_sessions {
-                    if session.startDate >= day && session.startDate < nextDay {
-                        meters += session.distanceMeters
-                        seconds += session.activeDuration
-                    }
-                }
-                result.append(Bucket(id: day, label: Self.bucketDayFormatter.string(from: day), meters: meters, seconds: seconds))
-            }
-        } else {
-            var monthsBack = 23
-            if period == .year {
-                monthsBack = 11
-            }
-            for offset in stride(from: monthsBack, through: 0, by: 1) {
-                let month = calendar.date(byAdding: .month, value: -offset, to: calendar.startOfDay(for: Date())) ?? Date()
-                let nextMonth = calendar.date(byAdding: .month, value: 1, to: month) ?? month
-                var meters = 0.0
-                var seconds: TimeInterval = 0
-                for session in period_sessions {
-                    if session.startDate >= month && session.startDate < nextMonth {
-                        meters += session.distanceMeters
-                        seconds += session.activeDuration
-                    }
-                }
-                result.append(Bucket(id: month, label: Self.bucketMonthFormatter.string(from: month), meters: meters, seconds: seconds))
-            }
-        }
-        return result
-    }
-
-    private static let bucketDayFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "d/M"
-        return formatter
-    }()
-
-    private static let bucketMonthFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "MMM"
-        return formatter
-    }()
-
-    /// Le message vide ne s'affiche que si la période n'a réellement aucune
-    /// séance : même source (`period_sessions`) que la synthèse, donc plus
-    /// jamais d'incohérence entre les deux.
-    private var has_period_sessions: Bool {
-        !period_sessions.isEmpty
-    }
-
-    private var distance_chart: some View {
-        Group {
-            if has_period_sessions {
-                Chart(buckets) { bucket in
-                    BarMark(
-                        x: .value("Période", bucket.label),
-                        y: .value("Distance", bucket.meters / 1000.0)
-                    )
-                    .foregroundStyle(IWTheme.metricDistance)
-                    .cornerRadius(4)
-                }
-                .selectable_category_metric_chart(buckets.map { ChartCategoryValue(label: $0.label, value: $0.meters / 1000) }) { Formatters.number_string($0, decimals: 2) + " km" }
-                .chartXAxis {
-                    AxisMarks { _ in
-                        AxisValueLabel()
-                            .font(.system(size: 10))
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks(position: .trailing) { _ in
-                        AxisGridLine().foregroundStyle(IWTheme.separator)
-                        AxisValueLabel()
-                            .font(.system(size: 10))
-                    }
-                }
-                .chartYAxisLabel("km", position: .topTrailing)
-                .frame(height: 160)
-            } else {
-                UnavailableNote(message: "Aucune séance sur cette période.", systemImage: "chart.bar.xaxis")
-            }
-        }
-    }
-
-    private var duration_chart: some View {
-        Group {
-            if has_period_sessions {
-                Chart(buckets) { bucket in
-                    BarMark(
-                        x: .value("Période", bucket.label),
-                        y: .value("Durée", bucket.seconds / 3600.0)
-                    )
-                    .foregroundStyle(IWTheme.accent)
-                    .cornerRadius(4)
-                }
-                .selectable_category_metric_chart(buckets.map { ChartCategoryValue(label: $0.label, value: $0.seconds / 3600) }) { Formatters.number_string($0, decimals: 2) + " h" }
-                .chartXAxis {
-                    AxisMarks { _ in
-                        AxisValueLabel()
-                            .font(.system(size: 10))
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks(position: .trailing) { _ in
-                        AxisGridLine().foregroundStyle(IWTheme.separator)
-                        AxisValueLabel()
-                            .font(.system(size: 10))
-                    }
-                }
-                .chartYAxisLabel("h", position: .topTrailing)
-                .frame(height: 160)
-            } else {
-                UnavailableNote(message: "Aucune séance sur cette période.", systemImage: "timer")
-            }
-        }
-    }
-
-    // MARK: - Évolution allures et FC
-
-    private var trend_card: some View {
-        SectionCard(title: "Évolution (allure et FC moyennes)", systemImage: "chart.line.flattrend.xyaxis", tint: IWTheme.metricHeartRate) {
-            VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
-                pace_trend_chart
-                heart_rate_trend_chart
-            }
-        }
-    }
-
-    private struct TrendPoint: Identifiable {
-        let id: UUID
-        let date: Date
-        let value: Double
-    }
-
-    private var pace_trend_points: [TrendPoint] {
-        var result: [TrendPoint] = []
-        for session in period_sessions {
-            if let pace = session.avgPaceSecPerKm, pace > 0 {
-                result.append(TrendPoint(id: session.id, date: session.startDate, value: pace_displayed_value(pace)))
-            }
-        }
-        return result.sorted { $0.date < $1.date }
-    }
-
-    /// Allure tracée dans l'unité du système d'unités (s/km métrique, s/mi impérial).
-    private func pace_displayed_value(_ secPerKm: Double) -> Double {
-        var result = secPerKm
-        if model.settings.unitSystem == .imperial {
-            result = UnitConversion.sec_per_mile(from_sec_per_km: secPerKm)
-        }
-        return result
-    }
-
-    private var heart_rate_trend_points: [TrendPoint] {
-        var result: [TrendPoint] = []
-        for session in period_sessions {
-            if let heartRate = session.avgHeartRate {
-                result.append(TrendPoint(id: session.id, date: session.startDate, value: heartRate))
-            }
-        }
-        return result.sorted { $0.date < $1.date }
-    }
-
-    private var pace_trend_chart: some View {
-        Group {
-            if pace_trend_points.count >= 2 {
-                Chart(pace_trend_points) { point in
-                    LineMark(
-                        x: .value("Date", point.date),
-                        y: .value("Allure", point.value)
-                    )
-                    .foregroundStyle(IWTheme.metricPace)
-                    .interpolationMethod(.monotone)
-                    PointMark(
-                        x: .value("Date", point.date),
-                        y: .value("Allure", point.value)
-                    )
-                    .foregroundStyle(IWTheme.metricPace)
-                    .symbolSize(7)
-                }
-                // Axe inversé (le plus rapide en haut), graduations en min:s/km (ou /mi).
-                .selectable_date_metric_chart(pace_trend_points.map { MetricSample(timestamp: $0.date, value: $0.value) }) { Formatters.pace_string(sec_per_km: $0, unitSystem: model.settings.unitSystem) }
-                .chartYScale(domain: .automatic(includesZero: false, reversed: true))
-                .chartXAxis {
-                    AxisMarks(format: .dateTime.day().month())
-                }
-                .chartYAxis {
-                    AxisMarks(position: .trailing) { value in
-                        AxisGridLine().foregroundStyle(IWTheme.separator)
-                        AxisValueLabel {
-                            if let raw = value.as(Double.self) {
-                                Text(Formatters.pace_tick_string(secondsPerUnit: raw, unitSystem: model.settings.unitSystem))
-                                    .font(.system(size: 10))
-                            }
-                        }
-                    }
-                }
-                .frame(height: 140)
-            } else {
-                UnavailableNote(message: "Au moins deux séances avec allure sont nécessaires.", systemImage: "speedometer")
-            }
-        }
-    }
-
-    private var heart_rate_trend_chart: some View {
-        Group {
-            if heart_rate_trend_points.count >= 2 {
-                Chart(heart_rate_trend_points) { point in
-                    LineMark(
-                        x: .value("Date", point.date),
-                        y: .value("bpm", point.value)
-                    )
-                    .foregroundStyle(IWTheme.metricHeartRate)
-                    .interpolationMethod(.monotone)
-                    PointMark(
-                        x: .value("Date", point.date),
-                        y: .value("bpm", point.value)
-                    )
-                    .foregroundStyle(IWTheme.metricHeartRate)
-                    .symbolSize(7)
-                }
-                // Domaine sans zéro forcé : les variations de FC restent lisibles.
-                .selectable_date_metric_chart(heart_rate_trend_points.map { MetricSample(timestamp: $0.date, value: $0.value) }) { Formatters.number_string($0, decimals: 0) + " bpm" }
-                .chartYScale(domain: .automatic(includesZero: false))
-                .chartXAxis {
-                    AxisMarks(format: .dateTime.day().month())
-                }
-                .chartYAxis {
-                    AxisMarks(position: .trailing) { value in
-                        AxisGridLine().foregroundStyle(IWTheme.separator)
-                        AxisValueLabel {
-                            if let raw = value.as(Double.self) {
-                                Text("\(Int(raw.rounded()))")
-                                    .font(.system(size: 10))
-                            }
-                        }
-                    }
-                }
-                .chartYAxisLabel("bpm", position: .topTrailing)
-                .frame(height: 140)
-            } else {
-                UnavailableNote(message: "Au moins deux séances avec fréquence cardiaque sont nécessaires.", systemImage: "heart.fill")
-            }
-        }
-    }
-
-    // MARK: - Records (toutes périodes)
-
-    private var records_card: some View {
-        SectionCard(title: "Records", systemImage: "trophy.fill", tint: IWTheme.metricPace) {
-            if let stats = extendedStats {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: IWTheme.cardSpacing), GridItem(.flexible(), spacing: IWTheme.cardSpacing)], spacing: IWTheme.cardSpacing) {
-                    MetricCard(title: "Plus grande distance", value: distance_label(stats.longestDistanceMeters), systemImage: "map", tint: IWTheme.metricDistance, size: .secondary)
-                    MetricCard(title: "Plus longue durée", value: Formatters.duration_string(seconds: stats.longestDurationSeconds), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
-                    MetricCard(title: "Vitesse moyenne max", value: Formatters.speed_string(kmh: stats.maxAvgSpeedKmh, unitSystem: model.settings.unitSystem), systemImage: "speedometer", tint: IWTheme.metricPace, size: .secondary)
-                    MetricCard(title: "Meilleur kilomètre", value: best_kilometer_string(stats), systemImage: "flag.checkered", tint: IWTheme.metricHeartRate, size: .secondary)
-                    ForEach(stats.bestStandardTimes, id: \.distanceMeters) { time in
-                        MetricCard(title: standard_time_title(time.distanceMeters), value: Formatters.duration_string(seconds: time.seconds), systemImage: "stopwatch", tint: IWTheme.accent, size: .secondary)
-                    }
-                }
-                if !stats.bestStandardTimes.isEmpty {
-                    Text("Temps standards interpolés (courses détaillées) sur la distance système : non homologués.")
-                        .font(IWTheme.label())
-                        .foregroundStyle(IWTheme.textSecondary)
-                }
-            } else {
-                ProgressView()
-            }
-        }
-    }
-
-    private func best_kilometer_string(_ stats: FleetExtendedStats) -> String {
-        if let pace = stats.bestKilometerPaceSecPerKm {
-            return Formatters.pace_string(sec_per_km: pace, unitSystem: model.settings.unitSystem)
-        }
-        return "--"
-    }
-
-    private func standard_time_title(_ meters: Double) -> String {
-        if meters >= 1000 {
-            return "Meilleur temps \(Int((meters / 1000).rounded())) km"
-        }
-        return "Meilleur temps \(Int(meters.rounded())) m"
-    }
-
-    // MARK: - Charge et régularité (fenêtres 7/28 jours)
-
-    private var load_card: some View {
-        SectionCard(title: "Charge et régularité", systemImage: "scalemass", tint: IWTheme.metricPower) {
-            if let stats = extendedStats {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: IWTheme.cardSpacing), GridItem(.flexible(), spacing: IWTheme.cardSpacing)], spacing: IWTheme.cardSpacing) {
-                    MetricCard(title: "Séances 7 j", value: "\(stats.sessionCount7Days)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
-                    MetricCard(title: "Distance 7 j", value: distance_label(stats.distance7DaysMeters), systemImage: "map", tint: IWTheme.metricDistance, size: .secondary)
-                    MetricCard(title: "Allure moy. 7 j", value: Formatters.pace_string(sec_per_km: stats.avgPace7DaysSecPerKm, unitSystem: model.settings.unitSystem), systemImage: "speedometer", tint: IWTheme.metricPace, size: .secondary)
-                    MetricCard(title: "TRIMP 7 j", value: trimp_string(stats.trimp7Days), systemImage: "gauge.with.dots.needle.67percent", tint: IWTheme.metricPower, size: .secondary)
-                    MetricCard(title: "Séances 28 j", value: "\(stats.sessionCount28Days)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
-                    MetricCard(title: "Distance 28 j", value: distance_label(stats.distance28DaysMeters), systemImage: "map", tint: IWTheme.metricDistance, size: .secondary)
-                    MetricCard(title: "Allure moy. 28 j", value: Formatters.pace_string(sec_per_km: stats.avgPace28DaysSecPerKm, unitSystem: model.settings.unitSystem), systemImage: "speedometer", tint: IWTheme.metricPace, size: .secondary)
-                    MetricCard(title: "TRIMP 28 j", value: trimp_string(stats.trimp28Days), systemImage: "gauge.with.dots.needle.50percent", tint: IWTheme.metricPower, size: .secondary)
-                    MetricCard(title: "Ratio aigu/chronique", value: ratio_string(stats.acuteChronicRatio), systemImage: "divide", tint: IWTheme.metricCadence, size: .secondary)
-                    MetricCard(title: "Semaines actives (8 sem.)", value: "\(stats.activeWeeksLast8Weeks)", systemImage: "calendar", tint: IWTheme.metricElevation, size: .secondary)
-                }
-                Text("TRIMP : estimation de charge (Banister). Ratio aigu/chronique = (TRIMP 7 j / 7) ÷ (TRIMP 28 j / 28) : indicateur d'interprétation, jamais un diagnostic de risque de blessure.")
-                    .font(IWTheme.label())
-                    .foregroundStyle(IWTheme.textSecondary)
-            } else {
-                ProgressView()
-            }
-        }
-    }
-
-    // MARK: - Formats locaux
-
-    private func distance_label(_ meters: Double) -> String {
-        if model.settings.unitSystem == .imperial {
-            return Formatters.distance_string_imperial(meters: meters)
-        }
-        return Formatters.distance_string(meters: meters)
-    }
-
-    private func bpm_string(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Int(value.rounded())) bpm"
-        }
-        return result
-    }
-
-    private func kcal_string(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Formatters.number_string(value, decimals: 0)) kcal"
-        }
-        return result
-    }
-
-    private func trimp_string(_ value: Double?) -> String {
-        Formatters.number_string(value, decimals: 0)
-    }
-
-    private func ratio_string(_ value: Double?) -> String {
-        Formatters.number_string(value, decimals: 2)
     }
 }
 

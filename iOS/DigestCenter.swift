@@ -1,0 +1,227 @@
+import Foundation
+import Observation
+import UIKit
+import iWorkoutShared
+
+/// Empreintes de l'historique : chaque séance est analysée une seule fois, hors de
+/// l'interface, puis conservée. Records, statistiques, tendances, projections et
+/// observations lisent tous cette même source.
+///
+/// Les empreintes déjà en cache sont publiées aussitôt ; les séances manquantes sont
+/// traitées des plus récentes aux plus anciennes, deux ou trois à la fois. Une
+/// interruption ne fait perdre que la séance en cours.
+///
+/// Une actualisation ne recommence jamais la passe en cours : elle la complète. Une séance que
+/// Santé ne fournit pas entière est retentée de plus en plus rarement, pas à chaque ouverture.
+@MainActor
+@Observable
+final class DigestCenter {
+    /// Empreintes connues, de la plus récente à la plus ancienne, tous sports confondus.
+    private(set) var digests: [SessionDigest] = []
+    private(set) var phase: LoadPhase = .loading
+    /// Séances traitées et à traiter dans la passe en cours.
+    private(set) var done = 0
+    private(set) var total = 0
+    /// Séances dont la lecture a échoué. Elles seront retentées.
+    private(set) var unreadable = 0
+    /// Change à chaque publication : clé des calculs qui en dépendent.
+    private(set) var revision = 0
+    /// Charge, repères physiologiques et projections tirés des empreintes publiées.
+    /// Nil jusqu'au premier calcul.
+    private(set) var athlete: AthleteSnapshot?
+
+    var isWorking: Bool { total > 0 && done < total }
+    /// Vraie préparation, à montrer. Une ou deux séances récentes se complètent en silence.
+    var isPreparing: Bool { isWorking && total >= Self.visiblePass }
+    private static let visiblePass = 6
+    var runs: [SessionDigest] { digests.filter(\.isRun) }
+
+    @ObservationIgnored private let store: DigestStore
+    @ObservationIgnored private let sessions: SessionStore
+    @ObservationIgnored private let reader: HealthKitActivityReader
+    @ObservationIgnored private var catalog: [RunningSession] = []
+    @ObservationIgnored private var catalogIsComplete = false
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var known: [UUID: SessionDigest] = [:]
+    @ObservationIgnored private var published = Date.distantPast
+    @ObservationIgnored private var settings = AppSettings()
+    @ObservationIgnored private var wellness: [WellnessDay] = []
+    @ObservationIgnored private var synthesis: Task<Void, Never>?
+    @ObservationIgnored private var synthesisRequested = false
+    /// Le dernier calcul portait sur un historique entièrement analysé.
+    @ObservationIgnored private var settled = false
+    /// Le catalogue a changé pendant la passe : elle se termine proprement puis se complète.
+    @ObservationIgnored private var catalogChanged = false
+
+    init(sessions: SessionStore, reader: HealthKitActivityReader, store: DigestStore = DigestStore()) {
+        self.sessions = sessions
+        self.reader = reader
+        self.store = store
+    }
+
+    /// Remplace le catalogue suivi. `complete` : l'historique Santé a bien été lu, les
+    /// empreintes des séances disparues peuvent être retirées du cache.
+    func refresh(catalog: [RunningSession], complete: Bool) {
+        self.catalog = catalog
+        catalogIsComplete = complete
+        if task == nil { start() } else { catalogChanged = true }
+    }
+
+    /// Les réglages cardiaques changent charge et repères, pas les empreintes.
+    func use(_ settings: AppSettings) {
+        guard settings != self.settings else { return }
+        self.settings = settings
+        synthesize()
+    }
+
+    func use(_ wellness: [WellnessDay]) {
+        guard wellness != self.wellness else { return }
+        self.wellness = wellness
+        synthesize()
+    }
+
+    /// Un seul calcul à la fois ; les demandes reçues entre-temps en déclenchent un dernier.
+    private func synthesize() {
+        guard phase == .ready else { return }
+        guard synthesis == nil else { synthesisRequested = true; return }
+        let source = digests, settings = self.settings, wellness = self.wellness, complete = !isPreparing
+        synthesis = Task { [weak self] in
+            let value = await Task.detached(priority: .userInitiated) {
+                AthleteSnapshot(source, settings: settings, wellness: wellness, complete: complete)
+            }.value
+            guard let self else { return }
+            self.athlete = value
+            self.settled = complete
+            self.synthesis = nil
+            if self.synthesisRequested {
+                self.synthesisRequested = false
+                self.synthesize()
+            }
+        }
+    }
+
+    /// Reprend une passe interrompue ou en erreur.
+    func resume() {
+        guard task == nil, !catalog.isEmpty, unreadable > 0 || isWorking else { return }
+        start()
+    }
+
+    private func start() {
+        guard task == nil else { return }
+        task = Task(priority: .utility) { [weak self] in
+            repeat {
+                self?.catalogChanged = false
+                await self?.run()
+            } while self?.catalogChanged == true
+            self?.finish()
+        }
+    }
+
+    private func finish() {
+        task = nil
+        total = 0
+        done = 0
+        publish()
+    }
+
+    private struct Job: Sendable {
+        let session: RunningSession
+        let stamp: String
+    }
+
+    private func run() async {
+        let journal = try? await SessionJournalStore.shared.load()
+        let source = catalog, complete = catalogIsComplete, store = self.store
+        let plan = await Task.detached(priority: .userInitiated) { () -> (valid: [UUID: SessionDigest], jobs: [Job], postponed: Int) in
+            let entries = await store.entries(), waiting = await store.waiting()
+            var postponed = 0
+            var valid: [UUID: SessionDigest] = [:]
+            var jobs: [Job] = []
+            for summary in source {
+                let session = journal?.annotated(summary) ?? summary
+                let stamp = DigestStore.stamp(session)
+                if let entry = entries[session.id] {
+                    valid[session.id] = entry.digest
+                    if DigestStore.isCurrent(entry, stamp: stamp) { continue }
+                }
+                if waiting[session.id] == stamp { postponed += 1; continue }
+                jobs.append(Job(session: session, stamp: stamp))
+            }
+            jobs.sort { $0.session.startDate > $1.session.startDate }
+            return (valid, jobs, postponed)
+        }.value
+        known = plan.valid
+        unreadable = plan.postponed
+        // Une passe prolongée garde son avancement : le compteur ne repart pas de zéro.
+        total = plan.jobs.isEmpty ? done : done + plan.jobs.count
+        phase = .ready
+        publish()
+        if complete { await store.keep(Set(source.map(\.id))) }
+
+        var next = plan.jobs.makeIterator()
+        var locked = false
+        await withTaskGroup(of: (Job, SessionDigest?, Bool).self) { group in
+            func add() {
+                guard let job = next.next() else { return }
+                group.addTask(priority: .utility) { [sessions, reader] in
+                    let result = await Self.digest(job.session, sessions: sessions, reader: reader)
+                    return (job, result.digest, result.provisional)
+                }
+            }
+            for _ in 0..<3 { add() }
+            for await (job, digest, provisional) in group {
+                done += 1
+                if let digest {
+                    known[digest.id] = digest
+                    await store.set(digest, stamp: job.stamp, provisional: provisional)
+                    if done % 10 == 0 { await store.flush() }
+                    if isPreparing { publish(paced: true) }
+                } else {
+                    unreadable += 1
+                    // iPhone verrouillé : Santé est illisible, la passe reprendra au retour. Sinon c'est
+                    // cette séance qui ne se lit pas : elle attendra, sans bloquer les suivantes.
+                    if !UIApplication.shared.isProtectedDataAvailable { locked = true; group.cancelAll(); break }
+                    await store.fail(job.session.id, stamp: job.stamp)
+                }
+                // Catalogue modifié : les lectures en cours s'achèvent, le reste est replanifié.
+                if !catalogChanged { add() }
+            }
+        }
+        await store.flush()
+        if locked { catalogChanged = false }
+    }
+
+    /// Ne publie que ce qui a changé : une actualisation sans nouveauté ne relance aucun calcul.
+    private func publish(paced: Bool = false) {
+        guard !paced || Date().timeIntervalSince(published) > 1.5 else { return }
+        published = Date()
+        let fresh = known.values.sorted { $0.start == $1.start ? $0.id.uuidString < $1.id.uuidString : $0.start > $1.start }
+        if fresh != digests {
+            digests = fresh
+            revision += 1
+            synthesize()
+        } else if athlete == nil || (!isPreparing && !settled) { synthesize() }
+    }
+
+    /// Empreinte d'une séance enregistrée ou relue dans Santé. Nil si elle est illisible.
+    private nonisolated static func digest(_ summary: RunningSession, sessions: SessionStore,
+                                           reader: HealthKitActivityReader) async -> (digest: SessionDigest?, provisional: Bool) {
+        let digest: SessionDigest?
+        var provisional = false
+        if summary.dataSource == "healthkit-summary" {
+            guard let reading = try? await reader.read_workout(uuid: summary.id.uuidString), reading.failed.isEmpty, reading.isComplete else {
+                return (nil, false)
+            }
+            provisional = Date().timeIntervalSince(summary.endDate) < DigestStore.settlingDelay
+            var session = HealthWorkoutImporter.display_session(from: reading.workout, zones: summary.heartRateZones)
+            session.intent = summary.intent
+            digest = SessionDigest.make(session, indoor: reading.workout.isIndoor, weather: sessions.load_weather(for: summary.id))
+        } else {
+            guard var session = sessions.load(id: summary.id) else { return (nil, false) }
+            session.intent = summary.intent
+            digest = SessionDigest.make(session, weather: sessions.load_weather(for: summary.id))
+        }
+        // Un calcul interrompu serait incomplet : il n'est pas conservé.
+        return (Task.isCancelled ? nil : digest, provisional)
+    }
+}

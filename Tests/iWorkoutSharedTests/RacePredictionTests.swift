@@ -10,14 +10,11 @@ final class RacePredictionTests: XCTestCase {
         let result = RacePrediction.estimate(from: records)
         let tenK = result.first { $0.targetMeters == 10000 }
         let half = result.first { $0.targetMeters == 21097.5 }
-        XCTAssertNotNil(tenK)
+        XCTAssertNil(tenK, "Un segment interpolé reste une performance déjà courue.")
         XCTAssertNotNil(half)
-        if let tenK {
-            XCTAssertEqual(tenK.seconds, 1500 * pow(2, 1.06), accuracy: 0.001)
-            XCTAssertEqual(tenK.sourceMeters, 5000)
-        }
         if let half {
             XCTAssertEqual(half.sourceMeters, 10000)
+            XCTAssertEqual(half.seconds, 3150 * pow(21097.5 / 10000, 1.06), accuracy: 0.001)
         }
         XCTAssertEqual(result.last?.targetMeters, 21097.5)
     }

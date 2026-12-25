@@ -75,10 +75,10 @@ public struct SessionChartData: Sendable {
     /// La série de distance suit l'analyse (enregistrée ou dérivée du tracé GPS pour
     /// les séances antérieures au schéma v2) ; sans analyse, la série brute de la séance.
     public static func build(session: RunningSession, analysis: SessionAnalysis?) -> SessionChartData {
-        var distanceSeries = session.distanceSamples
-        if let analysis {
-            distanceSeries = analysis.distanceSamples
-        }
+        build(session: session, distanceSeries: analysis?.distanceSamples ?? session.distanceSamples)
+    }
+
+    public static func build(session: RunningSession, distanceSeries: [MetricSample]) -> SessionChartData {
         let kmLookup = KMLookup(series: distanceSeries)
         let elevations = session.gpsPoints.filter(\.hasValidAltitude).map { $0.altitude }
         let paceSeries = effective_pace_series(session)

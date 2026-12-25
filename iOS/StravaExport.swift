@@ -90,7 +90,7 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
             URLQueryItem(name: "state", value: state)
         ]
         let callback: URL = try await withCheckedThrowingContinuation { continuation in
-            let session = ASWebAuthenticationSession(url: url.url!, callbackURLScheme: "iworkout-strava") { [weak self] callback, error in
+            let session = ASWebAuthenticationSession(url: url.url!, callbackURLScheme: "iworkout-strava") { @Sendable [weak self] callback, error in
                 Task { @MainActor in
                     self?.authSession = nil
                     if let callback { continuation.resume(returning: callback) }
@@ -263,7 +263,7 @@ struct StravaConnectionView: View {
     @State private var message: String?
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Label(connected ? "Compte connecté" : "Compte déconnecté", systemImage: connected ? "checkmark.circle.fill" : "person.crop.circle")
                     .foregroundStyle(connected ? .green : .secondary)
@@ -301,7 +301,7 @@ struct StravaExportSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 if connected {
                     Button {
                         busy = true
@@ -320,84 +320,6 @@ struct StravaExportSheet: View {
             .navigationTitle("Exporter vers Strava")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .onAppear { connected = StravaExportService.shared.isConnected }
-        }
-    }
-}
-
-/// Galerie des modèles et export de la composition sélectionnée en 1080 × 1920.
-struct InstagramStoryExportView: View {
-    let session: RunningSession
-    @Environment(\.dismiss) private var dismiss
-    @State private var selected: StoryTemplate = .classic
-    @State private var rendered: UIImage?
-    @State private var renderedTemplate: StoryTemplate?
-
-    var body: some View {
-        NavigationStack {
-            GeometryReader { geometry in
-                let available = max(80, geometry.size.height - 185)
-                let scale = min(max(1, geometry.size.width - 32) / 1080, available / 1920)
-                VStack(spacing: 10) {
-                    InstagramStoryArtwork(session: session, template: selected)
-                        .scaleEffect(scale, anchor: .topLeading)
-                        .frame(width: 1080 * scale, height: 1920 * scale, alignment: .topLeading)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .frame(maxWidth: .infinity)
-                    ScrollView(.horizontal) {
-                        LazyHStack(spacing: 12) {
-                            ForEach(StoryTemplate.allCases) { template in
-                                Button {
-                                    selected = template
-                                } label: {
-                                    VStack(spacing: 4) {
-                                        InstagramStoryArtwork(session: session, template: template)
-                                            .scaleEffect(0.06, anchor: .topLeading)
-                                            .frame(width: 64.8, height: 115.2, alignment: .topLeading)
-                                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                                            .overlay {
-                                                RoundedRectangle(cornerRadius: 6)
-                                                    .strokeBorder(selected == template ? Color.accentColor : .clear, lineWidth: 3)
-                                            }
-                                        Text(template.name).font(.caption2).lineLimit(1)
-                                    }
-                                    .frame(width: 82)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("story-template-\(template.rawValue)")
-                                .accessibilityAddTraits(selected == template ? .isSelected : [])
-                            }
-                        }.padding(.horizontal, 16)
-                    }.scrollIndicators(.hidden)
-                    if let rendered, renderedTemplate == selected {
-                        ShareLink(item: Image(uiImage: rendered),
-                                  preview: SharePreview("Story iWorkout", image: Image(uiImage: rendered))) {
-                            Label("Partager la story", systemImage: "square.and.arrow.up")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("story-share")
-                    } else {
-                        ProgressView().frame(height: 34)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .navigationTitle("Story Instagram")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
-            .task(id: selected) {
-                let template = selected
-                rendered = nil
-                renderedTemplate = nil
-                await Task.yield()
-                guard !Task.isCancelled else { return }
-                let renderer = ImageRenderer(content: InstagramStoryArtwork(session: session, template: template))
-                renderer.scale = 1
-                renderer.proposedSize = ProposedViewSize(width: 1080, height: 1920)
-                let image = renderer.uiImage
-                guard !Task.isCancelled, selected == template else { return }
-                rendered = image
-                renderedTemplate = template
-            }
         }
     }
 }

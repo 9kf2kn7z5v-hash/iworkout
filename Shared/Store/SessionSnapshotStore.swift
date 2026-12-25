@@ -1,38 +1,33 @@
 import Foundation
 
-/// Snapshot périodique de la séance en cours.
-/// Permet de ne jamais perdre une séance après un crash ou une interruption système :
-/// au démarrage de l'app, un snapshot présent propose « récupérer » ou « abandonner ».
+/// Copie de la séance en cours, relue après un arrêt brutal de l'app.
+/// Toutes les opérations passent par la même file, dans l'ordre : une écriture en retard
+/// ne peut pas faire réapparaître une séance déjà terminée.
 public enum SessionSnapshotStore {
+    private static let queue = DispatchQueue(label: "iworkout.snapshot", qos: .utility)
 
-    private static func file_url() -> URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        let directory = base.appendingPathComponent("iWorkout", isDirectory: true)
-            .appendingPathComponent("sessions", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent(".in-progress.json")
+    private static var file: URL {
+        StorageLocation.support.appendingPathComponent("iWorkout/sessions/.in-progress.json")
     }
 
-    /// Sauvegarde le snapshot courant (écriture atomique).
-    public static func save(_ session: RunningSession) throws {
-        let fileURL = file_url()
-        let data = try JSONEncoder().encode(session)
-        try data.write(to: fileURL, options: .atomic)
+    private static func write(_ session: RunningSession) throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(session).write(to: file, options: .atomic)
     }
 
-    /// Charge le snapshot s'il existe (nil sinon).
-    public static func load() -> RunningSession? {
-        let fileURL = file_url()
-        var result: RunningSession?
-        if let data = try? Data(contentsOf: fileURL) {
-            result = try? JSONDecoder().decode(RunningSession.self, from: data)
+    /// Écrit avant de rendre la main : pause, fin, passage en arrière-plan.
+    public static func save(_ session: RunningSession) throws { try queue.sync { try write(session) } }
+
+    /// Écrit sans bloquer l'affichage ; `completion` reçoit l'erreur éventuelle.
+    public static func save(_ session: RunningSession, completion: @escaping @Sendable (Error?) -> Void) {
+        queue.async {
+            do { try write(session); completion(nil) } catch { completion(error) }
         }
-        return result
     }
 
-    /// Supprime le snapshot (après finalisation ou abandon).
-    public static func remove() {
-        try? FileManager.default.removeItem(at: file_url())
+    public static func load() -> RunningSession? {
+        queue.sync { (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(RunningSession.self, from: $0) } }
     }
+
+    public static func remove() { queue.sync { try? FileManager.default.removeItem(at: file) } }
 }

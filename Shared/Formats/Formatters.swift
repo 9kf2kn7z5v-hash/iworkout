@@ -62,6 +62,11 @@ public enum Formatters {
         return "\(decimal_string(kilometers, decimals: 1)) km"
     }
 
+    /// Distance dans l'unité choisie par l'utilisateur.
+    public static func distance_string(meters: Double, unitSystem: UnitSystem) -> String {
+        unitSystem == .imperial ? distance_string_imperial(meters: meters) : distance_string(meters: meters)
+    }
+
     /// Vitesse en "X,X km/h" (ou mph en impérial). Renvoie "--" si valeur absente.
     /// La vitesse est une distance par durée, distincte de l'allure (durée par distance).
     public static func speed_string(kmh: Double?, unitSystem: UnitSystem = .metric) -> String {
@@ -105,4 +110,9 @@ public enum Formatters {
     public static func decimal_export(_ value: Double, decimals: Int) -> String {
         String(format: "%.\(decimals)f", value)
     }
+}
+
+/// « 1 séance », « 3 séances ».
+public enum Plural {
+    public static func text(_ count: Int, _ word: String) -> String { "\(count) \(word)\(abs(count) > 1 ? "s" : "")" }
 }

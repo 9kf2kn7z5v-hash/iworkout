@@ -13,7 +13,8 @@ import CryptoKit
 /// une empreinte de la séance source : toute modification de la séance (re-seed démo,
 /// enrichissement d'une séance importée) invalide le sidecar au premier accès.
 public struct SessionAnalysis: Codable, Hashable, Sendable {
-    public static let currentVersion = 10
+    /// v12 : empreinte calculée sur les valeurs brutes, sans encoder toute la séance.
+    public static let currentVersion = 13
 
     public let sessionId: UUID
     public var version: Int
@@ -42,6 +43,7 @@ public struct SessionAnalysis: Codable, Hashable, Sendable {
     /// Empreinte (SHA-256) de la séance source au calcul : un sidecar dont
     /// l'empreinte ne correspond plus à la séance est recalculé au premier accès.
     public var sourceFingerprint: String?
+    public var parameters: SessionAnalysisCalculator.Parameters? = nil
 
     public init(sessionId: UUID) {
         self.sessionId = sessionId
@@ -65,23 +67,28 @@ public struct SessionAnalysis: Codable, Hashable, Sendable {
         self.sourceFingerprint = nil
     }
 
-    /// Empreinte de la séance : hachage SHA-256 de l'encodage JSON complet de la
-    /// séance (clés triées pour une stabilité indépendante de l'ordre des dictionnaires).
+    /// Empreinte de la séance : SHA-256 des agrégats et des valeurs brutes de chaque série.
+    /// Les séries sont lues en octets : plusieurs heures de mesures prennent quelques
+    /// millisecondes, là où leur encodage JSON prenait autant de temps que l'analyse.
     public static func fingerprint(of session: RunningSession) -> String {
+        var hasher = SHA256()
+        var header = session
+        header.clear_series()
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        var data = Data()
-        do {
-            data = try encoder.encode(session)
-        } catch {
-            data = Data()
+        if let data = try? encoder.encode(header) { hasher.update(data: data) }
+        func add(_ data: Data) {
+            withUnsafeBytes(of: data.count) { hasher.update(bufferPointer: $0) }
+            hasher.update(data: data)
         }
-        let digest = SHA256.hash(data: data)
-        var hex = ""
-        for byte in digest {
-            hex += String(format: "%02x", byte)
+        for series in [session.heartRateSamples, session.powerSamples, session.cadenceSamples, session.paceSamples,
+                       session.distanceSamples, session.stepCountSamples, session.strideLengthSamples,
+                       session.groundContactTimeMsSamples, session.verticalOscillationCmSamples, session.runningSpeedSamples] {
+            add(PackedSeries.pack(series))
         }
-        return hex
+        add(PackedSeries.pack(session.gpsPoints))
+        add(PackedSeries.pack(session.activeEnergyIntervals ?? []))
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     /// Vrai si l'analyse a été calculée sur l'état actuel de la séance source ;
@@ -116,6 +123,7 @@ public struct SessionAnalysis: Codable, Hashable, Sendable {
         self.postWorkoutHeartRate = try container.decodeIfPresent([MetricSample].self, forKey: .postWorkoutHeartRate)
         self.distanceSamples = try container.decodeIfPresent([MetricSample].self, forKey: .distanceSamples) ?? []
         self.distanceSeriesSource = try container.decodeIfPresent(DistanceSeriesSource.self, forKey: .distanceSeriesSource) ?? .none
+        self.parameters = try container.decodeIfPresent(SessionAnalysisCalculator.Parameters.self, forKey: .parameters)
         self.sourceFingerprint = try container.decodeIfPresent(String.self, forKey: .sourceFingerprint)
     }
 }

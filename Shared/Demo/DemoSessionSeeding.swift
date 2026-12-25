@@ -38,10 +38,27 @@ public enum DemoSessionSeeder {
     /// Sème le jeu de test si le mode vérification et l'argument sont présents
     /// (les conditions sont transmises par l'app : lecture des arguments de
     /// lancement isolée de ce module).
-    public static func seed_if_requested(demoMode: Bool, sessionsSeed: Bool, store: SessionStore) {
-        if demoMode && sessionsSeed {
+    /// Refusé hors du dossier de vérification : le semis remplace tout le magasin.
+    public static func seed_if_requested(demoMode: Bool, sessionsSeed: Bool, history: Bool = false, store: SessionStore) {
+        guard demoMode, StorageLocation.isIsolated else { return }
+        store.forget_deletions()
+        if history {
+            seed_history(store: store)
+        } else if sessionsSeed {
             seed(store: store)
         }
+    }
+
+    /// Historique simulé de quinze mois ; régénéré une fois par jour au plus.
+    private static func seed_history(store: SessionStore) {
+        let marker = StorageLocation.support.appendingPathComponent("history-v1-\(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970)")
+        guard !FileManager.default.fileExists(atPath: marker.path) else { return }
+        for session in store.load_all() { store.delete(id: session.id) }
+        let sessions = DemoTrainingHistory.sessions()
+        DispatchQueue.concurrentPerform(iterations: sessions.count) { index in
+            try? store.save(sessions[index])
+        }
+        try? Data().write(to: marker)
     }
 
     /// Remplace le contenu du magasin par le jeu de séances de test.
@@ -278,17 +295,10 @@ public enum DemoSessionSeeder {
         session.watchBatteryEnd = BatteryReading(percent: 51, isCharging: false, timestamp: end)
         session.phoneBatteryStart = BatteryReading(percent: 92, isCharging: false, timestamp: start)
         session.phoneBatteryEnd = BatteryReading(percent: 78, isCharging: false, timestamp: end)
-        session.mediaEvents = [MediaEvent(
-            observedAt: start.addingTimeInterval(600),
-            endedAt: start.addingTimeInterval(1800),
-            title: "Titre de test",
-            artist: "Artiste de test",
-            album: "Album de test",
-            mediaKind: "music",
-            playState: "stopped",
-            source: "nowplaying",
-            reliabilityNote: "centre Now Playing"
-        )]
+        session.mediaEvents = [(300.0, 540.0, "Titre A", "Artiste A", "music"), (540, 760, "Titre B", "Artiste B", "music"), (900, 2_100, nil, nil, "unknown")].map {
+            MediaEvent(observedAt: start + $0.0, endedAt: start + $0.1, title: $0.2, artist: $0.3, album: nil, mediaKind: $0.4, playState: "playing",
+                       source: ($0.2 == nil ? NowPlaying.Source.otherOnPhone : .music).rawValue, reliabilityNote: "Écoute simulée.")
+        }
         session.gpsQuality = GPSQualityReport(
             validPointCount: points.count,
             rejectedPointCount: 4,

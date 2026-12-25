@@ -5,14 +5,14 @@ import Foundation
 /// Formule documentée (par intervalle entre deux échantillons de FC consécutifs) :
 ///   HRR = (FC − FC_repos) / (FC_max − FC_repos)
 ///   Homme  : TRIMP_i = durée_min × HRR × 0.64 × exp(1.92 × HRR)
-///   Femme  : TRIMP_i = durée_min × HRR × 0.60 × exp(1.67 × HRR)
+///   Femme  : TRIMP_i = durée_min × HRR × 0.86 × exp(1.67 × HRR)
 /// Le TRIMP total est la somme des contributions ; il est pondéré par la durée réelle
 /// de chaque intervalle (jamais une simple FC moyenne).
 ///
 /// C'est une ESTIMATION de charge, pas une valeur médicale.
 public enum TrimpCalculator {
 
-    public static let formulaVersion = 2
+    public static let formulaVersion = 3
 
     /// Sexe utilisé pour la constante de la formule de Banister.
     public enum Gender: String, Codable, CaseIterable, Sendable {
@@ -190,7 +190,7 @@ public enum TrimpCalculator {
                 coefficientA = 0.64
                 coefficientB = 1.92
             } else {
-                coefficientA = 0.60
+                coefficientA = 0.86
                 coefficientB = 1.67
             }
             result = minutes * boundedHrr * coefficientA * exp(coefficientB * boundedHrr)

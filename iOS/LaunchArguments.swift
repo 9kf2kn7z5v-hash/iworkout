@@ -10,6 +10,7 @@ enum DemoScreen: String {
     case activities
     case detail
     case stats
+    case trends
     case settings
     case live
 }
@@ -33,12 +34,15 @@ enum LaunchArguments {
         demo_screen() != nil
     }
 
-    static func demo_metric() -> String? {
+    /// Valeur suivant un argument de vérification.
+    static func value(_ name: String) -> String? {
         guard is_demo_mode else { return nil }
         let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "--demo-metric"), index + 1 < arguments.count else { return nil }
+        guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
         return arguments[index + 1]
     }
+
+    static func demo_metric() -> String? { value("--demo-metric") }
 
     /// Vrai si le jeu de séances de test doit être semé (`--demo-sessions seed`) :
     /// exclusivement pour la vérification visuelle sur simulateur ; l'app en
@@ -47,6 +51,15 @@ enum LaunchArguments {
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "--demo-sessions"), index + 1 < arguments.count {
             return arguments[index + 1] == "seed"
+        }
+        return false
+    }
+
+    /// Historique simulé de quinze mois (`--demo-sessions history`), Debug uniquement.
+    static func demo_sessions_history() -> Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "--demo-sessions"), index + 1 < arguments.count {
+            return arguments[index + 1] == "history"
         }
         return false
     }
@@ -61,22 +74,6 @@ enum LaunchArguments {
         var result = false
         if arguments.contains("--demo-large-text") {
             result = true
-        }
-        return result
-    }
-
-    /// Apparence forcée en mode vérification (`--demo-appearance dark|light`) :
-    /// permet de capturer les deux modes sans dépendre du réglage système du
-    /// simulateur (indisponible en headless). Absente au lancement normal.
-    static func demo_appearance() -> ColorScheme? {
-        let arguments = ProcessInfo.processInfo.arguments
-        var result: ColorScheme?
-        if let index = arguments.firstIndex(of: "--demo-appearance"), index + 1 < arguments.count {
-            if arguments[index + 1] == "dark" {
-                result = .dark
-            } else if arguments[index + 1] == "light" {
-                result = .light
-            }
         }
         return result
     }

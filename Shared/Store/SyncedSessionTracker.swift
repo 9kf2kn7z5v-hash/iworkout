@@ -12,8 +12,7 @@ public struct SyncedSessionTracker: Sendable {
         if let directory {
             self.fileURL = directory.appendingPathComponent("synced-sessions.json")
         } else {
-            let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? FileManager.default.temporaryDirectory
+            let base = StorageLocation.support
             self.fileURL = base.appendingPathComponent("iWorkout", isDirectory: true)
                 .appendingPathComponent("synced-sessions.json")
         }

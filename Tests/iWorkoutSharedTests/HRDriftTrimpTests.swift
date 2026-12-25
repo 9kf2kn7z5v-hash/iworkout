@@ -151,13 +151,14 @@ struct TrimpCalculatorTests {
         #expect(abs(contribution - expected) < 0.0001, "contribution obtenue : \(contribution)")
     }
 
-    @Test("Formule de Banister (femme) : constantes 0.60 / 1.67")
+    @Test("Formule de Banister (femme) : constantes 0.86 / 1.67")
     func banister_formula_female() {
         let male = TrimpCalculator.banister_contribution(minutes: 1, hrr: 0.5, gender: .male)
         let female = TrimpCalculator.banister_contribution(minutes: 1, hrr: 0.5, gender: .female)
-        let expectedFemale = 1.0 * 0.5 * 0.60 * exp(1.67 * 0.5)
+        let expectedFemale = 1.0 * 0.5 * 0.86 * exp(1.67 * 0.5)
         #expect(abs(female - expectedFemale) < 0.0001)
-        #expect(male > female, "à HRR égal, la constante homme donne plus de charge")
+        // Coefficients publiés pour les femmes (Banister 1991), repris par PMC13630662.
+        #expect(abs(male - 0.5 * 0.64 * exp(1.92 * 0.5)) < 0.0001)
     }
 
     @Test("HRR ≤ 0 ou durée nulle → contribution nulle")

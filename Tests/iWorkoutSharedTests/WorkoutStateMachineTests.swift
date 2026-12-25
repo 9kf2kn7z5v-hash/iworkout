@@ -58,22 +58,13 @@ struct WorkoutStateMachineTests {
     }
 }
 
-@Suite("Gestes de la séance sur la montre")
-struct WorkoutPanelTests {
-    @Test("Balayages horizontaux et verticaux")
-    func swipes() {
-        #expect(WorkoutPanel.metrics.horizontal_swipe(width: -80, height: 5) == .music)
-        #expect(WorkoutPanel.metrics.horizontal_swipe(width: 80, height: 5) == .controls)
-        #expect(WorkoutPanel.controls.horizontal_swipe(width: -80, height: 5) == .metrics)
-        #expect(WorkoutPanel.music.horizontal_swipe(width: 80, height: 5) == .metrics)
-        #expect(WorkoutPanel.metrics.horizontal_swipe(width: 20, height: 80) == .metrics)
-        #expect(WorkoutPanel.metrics.horizontal_swipe(width: 20, height: 0) == .metrics)
-    }
-
-    @Test("Double toucher entre métriques et carte")
-    func double_tap() {
-        #expect(WorkoutPanel.metrics.double_tap() == .map)
-        #expect(WorkoutPanel.map.double_tap() == .metrics)
-        #expect(WorkoutPanel.controls.double_tap() == .controls)
+@Suite("Cap de la boussole")
+struct CompassHeadingTests {
+    @Test("Nord vrai d’abord, nord magnétique sinon, rien si la mesure n’est pas valide")
+    func source() {
+        #expect(HeadingTracker.degrees(true: 177, magnetic: 175, accuracy: 10) == 177)
+        #expect(HeadingTracker.degrees(true: -1, magnetic: 175, accuracy: 10) == 175)
+        #expect(HeadingTracker.degrees(true: 177, magnetic: 175, accuracy: -1) == nil)
+        #expect(HeadingTracker.degrees(true: 360, magnetic: 0, accuracy: 5) == 0)
     }
 }

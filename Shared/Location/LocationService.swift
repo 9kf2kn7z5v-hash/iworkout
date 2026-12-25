@@ -32,6 +32,11 @@ public final class LocationService: NSObject, CLLocationManagerDelegate {
         isRunning
     }
 
+    /// Pose la question avant le départ, pas pendant les premières secondes de course.
+    public func request_permission() {
+        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+    }
+
     /// Demande l'autorisation si nécessaire, puis démarre la localisation (fond comprise).
     public func start() {
         if !isRunning {

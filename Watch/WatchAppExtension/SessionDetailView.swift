@@ -22,6 +22,7 @@ struct SessionDetailView: View {
     private struct DetailRevision: Equatable {
         let entryID: String
         let loadedID: String?
+        let isFull: Bool
         let analysisDate: Date?
         let enrichmentDate: Date?
         let weatherDate: Date?
@@ -30,7 +31,7 @@ struct SessionDetailView: View {
 
     private var revision: DetailRevision {
         let matches = detail.currentEntryID == entry.id
-        return DetailRevision(entryID: entry.id, loadedID: detail.currentEntryID,
+        return DetailRevision(entryID: entry.id, loadedID: detail.currentEntryID, isFull: matches && detail.session != nil,
             analysisDate: matches ? detail.analysis?.computedAt : nil,
             enrichmentDate: matches ? detail.enrichment?.enrichedAt : nil,
             weatherDate: matches ? detail.weather?.fetchedAt : nil,
@@ -75,11 +76,11 @@ struct SessionDetailView: View {
         let origin = matches ? detail.weatherOrigin : nil
         let vo2max = matches ? detail.vo2max : nil
         let zones = detail.zones
-        let currentEntry = entry
+        let currentEntry = entry, full = matches ? detail.session : nil
         let facts = await Task.detached(priority: .userInitiated) {
             switch currentEntry {
-            case .session(let session):
-                return SessionDetailPresenter.facts(session: session, analysis: analysis,
+            case .session(let summary):
+                return SessionDetailPresenter.facts(session: full ?? summary, analysis: analysis,
                     weather: weather, weatherOrigin: origin, vo2maxFallback: vo2max)
             case .healthWorkout(let workout):
                 return SessionDetailPresenter.facts(workout: workout, enrichment: enrichment,
@@ -272,7 +273,7 @@ struct SessionDetailView: View {
         }
         var result = "—"
         if zoneCount > 0 {
-            result = "\(Int(zoneCount)) zone(s)"
+            result = Plural.text(Int(zoneCount), "zone")
         }
         return result
     }
@@ -482,7 +483,7 @@ struct SessionDetailView: View {
         DetailSectionCard(title: "Météo", systemImage: "cloud.sun.fill") {
             if let weather = facts.weather {
                 HStack(spacing: 6) {
-                    Image(systemName: weather.symbolName)
+                    Image(systemName: weather.displaySymbol)
                         .font(.title3)
                         .foregroundStyle(.yellow)
                     Text("\(dash(Formatters.number_string(weather.temperatureCelsius, decimals: 0)))°C")

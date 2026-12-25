@@ -6,7 +6,7 @@ import Foundation
 public enum SessionAnalysisCalculator {
 
     /// Paramètres nécessaires au calcul (issus des réglages utilisateur).
-    public struct Parameters: Sendable {
+    public struct Parameters: Sendable, Hashable, Codable {
         public let restingHeartRateBpm: Double
         public let maxHeartRateBpm: Double
         public let trimpGender: TrimpCalculator.Gender
@@ -21,6 +21,7 @@ public enum SessionAnalysisCalculator {
     /// Calcule l'analyse complète d'une séance (hors récupération, gérée côté iPhone).
     public static func compute(session: RunningSession, parameters: Parameters) -> SessionAnalysis {
         var analysis = SessionAnalysis(sessionId: session.id)
+        analysis.parameters = parameters
         analysis.sourceFingerprint = SessionAnalysis.fingerprint(of: session)
         // Série de distance effective : enregistrée, ou dérivée du tracé GPS pour les
         // séances antérieures au schéma v2 (provenance portée par l'analyse).
@@ -58,7 +59,8 @@ public enum SessionAnalysisCalculator {
         analysis.performance = SessionRecords.compute(
             kilometerSplits: analysis.kilometerSplits,
             distanceSamples: distance.samples,
-            totalDistanceMeters: standardTimeCapMeters
+            totalDistanceMeters: standardTimeCapMeters,
+            wholeActivitySeconds: session.endDate.timeIntervalSince(session.startDate)
         )
 
         // Dérive cardiaque / découplage aérobie.

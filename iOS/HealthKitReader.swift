@@ -4,8 +4,7 @@ import iWorkoutShared
 
 /// Lecture des données Santé depuis HealthKit (iPhone uniquement).
 /// Aucune valeur n'est inventée : sans mesure, le résultat est nil.
-@MainActor
-public final class HealthKitReader {
+public final class HealthKitReader: Sendable {
 
     private let store = HKHealthStore()
 

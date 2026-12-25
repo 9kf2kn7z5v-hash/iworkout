@@ -69,4 +69,21 @@ struct AnalysisVersionTests {
         analysis.version = SessionAnalysis.currentVersion - 1
         #expect(!analysis.is_current(for: session))
     }
+
+    /// Chaque série et chaque agrégat doivent compter, quelle que soit leur position.
+    @Test func every_series_changes_the_fingerprint() {
+        let session = DigestFixture.sessions[10]
+        let reference = SessionAnalysis.fingerprint(of: session)
+        var edits: [RunningSession] = []
+        func edit(_ change: (inout RunningSession) -> Void) { var copy = session; change(&copy); edits.append(copy) }
+        edit { $0.heartRateSamples[$0.heartRateSamples.count / 2] = MetricSample(timestamp: $0.heartRateSamples[$0.heartRateSamples.count / 2].timestamp, value: 99) }
+        edit { $0.powerSamples.removeLast() }
+        edit { $0.gpsPoints.removeFirst() }
+        edit { swap(&$0.powerSamples, &$0.cadenceSamples) }
+        edit { $0.distanceMeters += 1 }
+        edit { $0.revision += 1 }
+        edit { $0.activeEnergyIntervals = [EnergyInterval(start: $0.startDate, end: $0.endDate, kilocalories: 1)] }
+        #expect(Set(edits.map { SessionAnalysis.fingerprint(of: $0) } + [reference]).count == edits.count + 1)
+        #expect(SessionAnalysis.fingerprint(of: session) == reference)
+    }
 }

@@ -1,0 +1,78 @@
+# Comparatif produit pour iWorkout
+
+Relevé documentaire du 24 décembre 2026. Chaque lien renvoie au manuel ou à la fiche de la fonction citée. La compatibilité varie selon les capteurs, le modèle et la région. La présence d’une fonction dans un manuel ne valide pas son comportement sur l’appareil de l’utilisateur.
+
+Le projet de départ est la révision b1ad060. La colonne « Livraison » décrit le périmètre du code. Les vérifications et les limites matérielles sont suivies séparément dans SUIVI-IWORKOUT.md.
+
+| Référence et fonction | Avant | Livraison et faisabilité | Complexité | Priorité |
+|---|---|---|---|---|
+| [Garmin Forerunner 265, 570 et 965 · PacePro](https://support.garmin.com/en-CA/?faq=svpm2I38YB2sU5CiqFXyfA&identifier=886725&tab=topics) | Absent | Plan au kilomètre, stratégie progressive ou par pente. Le calcul du relief requiert les altitudes. | Haute | P1 |
+| [Forerunner 970 · économie de course](https://www8.garmin.com/manuals/webhelp/GUID-025D75CF-3445-49E1-8D81-1AA74AB4E00F/EN-US/GUID-6E986507-83A1-4051-9F28-EB79400940A5.html) | Absent | Les mètres par battement donnent un indicateur différent. La dépense d’oxygène par unité de distance demande un protocole dédié. | Haute | P3 |
+| [Forerunner 970 · tolérance de course](https://www8.garmin.com/manuals/webhelp/GUID-025D75CF-3445-49E1-8D81-1AA74AB4E00F/EN-GB/GUID-C83A37F8-1ECE-4FDD-A852-03764F1ECCFF.html) | Charge cardiaque | Lissage et historique de charge. La contrainte mécanique et la tolérance individuelle restent à valider. | Haute | P3 |
+| [fēnix 8 · aptitude en côte](https://www8.garmin.com/manuals/webhelp/GUID-EECCAC99-90D6-4AB1-9A3A-EC433D3365E2/EN-GB/GUID-A805A45B-D4A6-468B-A2E4-77325B876F52.html) | Altitude et dénivelé | Allures et temps par pente. Les tendances de force et d’endurance en côte restent à étalonner. | Moyenne | P2 |
+| [fēnix 8 · disponibilité pour l’entraînement](https://www8.garmin.com/manuals/webhelp/GUID-EECCAC99-90D6-4AB1-9A3A-EC433D3365E2/EN-US/GUID-C21BE0C8-A08E-4DA1-B6C6-2E0E2DDDB372.html) | Sommeil | VFC, tendances nocturnes et historique. Aucun seuil d’aptitude médicale. | Haute | P2 |
+| [Enduro 3 · Virtual Partner](https://www8.garmin.com/manuals/webhelp/GUID-7AD1A592-9044-4D84-9688-7B5209F85BFF/EN-US/GUID-80AA39BE-7DDD-4CEE-B7DA-7F679286EA1A.html) | Absent | Cible chronométrique et comparaison au parcours précédent. Le tracé se transfère à la montre. | Haute | P1 |
+| [epix Pro · estimation de course](https://www8.garmin.com/manuals/webhelp/GUID-E5C62F3F-DCE3-4197-8CA5-E419B2A55D12/EN-GB/GUID-31B2458A-859A-4A34-AB83-224E4A29387A.html) | Calcul isolé | Références datées, distances courues, pondération de récence et exposant personnel si données suffisantes. | Haute | P1 |
+| [Garmin Connect et Garmin Coach · plans adaptatifs](https://support.garmin.com/en-PH/?faq=IkvWNeIoSd48GIYCjkhlo7&productID=125677&tab=topics) | Absent | Objectif daté, recalcul sur historique et modèle d’entraînement modifiable. L’utilisateur valide les changements. | Haute | P2 |
+| [Firstbeat · effet d’entraînement](https://content.firstbeat.com/en/firstbeat-sports-training-effect) | TRIMP | Conserver les zones et la charge documentée. Une estimation EPOC nécessite une validation indépendante. | Haute | P3 |
+| [COROS APEX 2 et 4, PACE et VERTIX · cartes](https://support.coros.com/hc/en-us/articles/4405711354900-Downloading-Maps-to-Your-COROS-Watch) | Aperçu de sortie | Un tracé et ses instructions restent stockés localement. Le fond de carte Plans dépend de sa disponibilité. | Haute | P2 |
+| [COROS EvoLab · prédiction par distance](https://support.coros.com/hc/en-us/articles/18693067484180-EvoLab) | Calcul isolé | Comparer les estimations aux efforts de même distance. Fenêtre iWorkout de 90 jours avec sources affichées. | Moyenne | P1 |
+| [COROS Training Hub · calendrier](https://support.coros.com/hc/en-us/articles/4412176269844-COROS-Training-Hub-Manual) | Absent | Modèles, séries imbriquées, agenda, analyse prévu/réalisé. | Haute | P1 |
+| [COROS · test de niveau en course](https://support.coros.com/hc/en-us/articles/36183438217364-Running-Fitness-Test) | Absent | Repères de vitesse et puissance critiques. Un test dédié au seuil lactique doit être validé avant publication. | Haute | P3 |
+| [COROS · charge et orientations d’entraînement](https://support.coros.com/hc/en-us/articles/25082295795604-Fitness-Metrics) | Partiel | Temps par zone et évolution TRIMP selon les mesures de fréquence cardiaque exploitables. | Moyenne | P2 |
+| [COROS · épreuves hybrides](https://support.coros.com/hc/en-us/articles/47120813938452-Hybrid-Fitness) | Absent | Piste produit pour les enchaînements course et ateliers. Les blocs actuels ciblent la course. | Haute | P3 |
+| [Apple Watch et Ultra · course contre soi et allure cible](https://support.apple.com/en-euro/guide/watch/apd73a43493f/watchos) | Absent | Profil de temps cumulé, avance, écart en mètres et allure pour terminer dans les temps. | Haute | P1 |
+| [Apple WorkoutKit · envoi vers Exercice](https://developer.apple.com/documentation/workoutkit) | Absent | Conversion des objectifs et alertes compatibles, vérification du calendrier, maintien local des variantes incompatibles. | Haute | P1 |
+| [Apple Santé · temps de contact au sol](https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/runninggroundcontacttime?changes=_1) | Présent | Filtrer les mesures non positives et comparer les tiers de la sortie. | Moyenne | P2 |
+| [Apple Plans · itinéraires piétons](https://developer.apple.com/documentation/mapkit/mkdirections) | Absent | Étapes manuelles et calcul en ligne. Contrôler le chemin proposé avant le départ. | Moyenne | P1 |
+| [Polar Vantage V3 · Running Index](https://support.polar.com/e_manuals/vantage-v3/polar-vantage-v3-user-manual-english/running-index.htm?Highlight=Running+index) | Absent | Comparaison d’allure à fréquence cardiaque et distance voisines, avec taille d’échantillon. | Moyenne | P2 |
+| [Polar Flow · Training Load Pro](https://support.polar.com/e_manuals/vantage-v3/polar-vantage-v3-user-manual-english/training-load-pro.htm) | TRIMP | Charge cardiaque et ressenti conservés séparément. Comparaison des fenêtres de 7 à 90 jours. | Moyenne | P2 |
+| [Suunto Race · montées à venir](https://cms-prod.suunto.com/sports/News-Articles-container-page/suuntos-climb-guidance-prepares-you-for-the-terrain-ahead/) | Absent | Profil altimétrique consultable sur parcours renseigné. La classification de toutes les ascensions est partielle. | Moyenne | P2 |
+| [Suunto Vertical 2 · navigation](https://www.suunto.com/en-us/Support/Product-support/suunto_vertical-2/suunto_vertical-2/navigation/routes/) | Carte de la trace | Tracé cible, balises et écart à la route. Pas de téléchargement autonome de cartes régionales. | Haute | P2 |
+| [Strava · allure ajustée à la pente](https://support.strava.com/en-us/articles/15402117-what-is-grade-adjusted-pace-gap-on-strava) | Calcul GPS | Indiquer la provenance GPS et séparer l’équivalent plat de l’allure mesurée. | Moyenne | P2 |
+| [Strava · segments](https://support.strava.com/en-us/articles/15402007-how-do-i-find-segments-on-the-strava-website) | Records partiels | Détection du meilleur intervalle continu et parcours proches. Aucun classement public. | Haute | P2 |
+| [TrainingPeaks · CTL](https://help.trainingpeaks.com/hc/en-us/articles/204071884-Fitness-CTL) | Lissage TRIMP | Moyennes exponentielles sur TRIMP, unités conservées. Les séries TSS et TRIMP ne sont pas interchangeables. | Moyenne | P2 |
+| [TrainingPeaks · TSB](https://help.trainingpeaks.com/hc/en-us/articles/204071764-Form-TSB) | Écart brut | Afficher les deux charges et leur écart avec indication des jours incomplets. | Faible | P2 |
+| [Runalyze · préparation au marathon](https://runalyze.com/help/article/marathon-shape) | Absent | Séparer le record du potentiel. L’endurance spécifique des sorties longues reste un facteur à calibrer. | Haute | P2 |
+| [WorkOutDoors · cartes, alertes et écrans personnalisés](https://apps.apple.com/us/app/workoutdoors/id1241909999) | Écrans fixes | Itinéraires et alertes de tracé, visibilité des blocs du tableau de bord. Personnalisation des pages de la montre à étendre. | Haute | P2 |
+| [HealthFit · tendances et synchronisation](https://apps.apple.com/us/app/healthfit/id1202650514?at=10l4UI&ct=apps&partnerId=11) | Partiel | Analyse locale, indicateurs de couverture, versions séparées et export sélectif. | Moyenne | P1 |
+| [Athlytic · récupération](https://athlyticapp.helpscoutdocs.com/article/13-getting-started) | Sommeil et VFC | Référence individuelle, chiffres descriptifs et exclusion des nuits sans mesures. | Moyenne | P2 |
+| [Bevel · charge et calendrier](https://apps.apple.com/iq/app/bevel-ai-health-coach/id6456176249) | Partiel | Calendrier et charge de course. Entraînement musculaire à traiter séparément. | Haute | P3 |
+| [Gentler Streak · trajectoire d’activité](https://apps.apple.com/us/app/gentler-streak-workout-tracker/id1576857102) | Tendance de charge | Volumes, comparaison de semaines et objectifs de volume sans prescription de repos. | Moyenne | P2 |
+| [WHOOP · récupération](https://www.whoop.com/us/en/thelocker/how-does-whoop-recovery-work-101/) | Récupération nocturne | Comparer les observations personnelles, sans tenter de reproduire un score propriétaire. | Haute | P3 |
+| [Oura · facteurs de préparation](https://support.ouraring.com/hc/en-us/articles/360057791533-Readiness-Contributors) | Sommeil et VFC | Afficher les nuits et jours réellement mesurés. Pas d’imputation quand il manque une nuit. | Moyenne | P2 |
+| [Stryd · puissance critique](https://help.stryd.com/en/articles/6879345-critical-power-definition) | Efforts en watts | Droite travail–temps sur trois durées. Refuser les régressions incohérentes et les puissances non mesurées. | Haute | P2 |
+| [Intervals.icu · planification et suivi](https://www.intervals.icu/) | Historique | Bilans, calendrier et comparaison des efforts. Les connexions à des plateformes tierces restent hors de ce module. | Moyenne | P2 |
+
+## Mise à jour du 25 décembre 2026
+
+Recherche complétée sur les gammes et services qui manquaient. Les informations viennent des pages et manuels officiels liés, consultés par extraits ; les manuels n'ont pas été lus en entier. « Fait » signifie présent dans le code et vu dans le simulateur, pas validé en course réelle.
+
+| Fonction chez les concurrents | Références | iWorkout aujourd'hui | Décision |
+|---|---|---|---|
+| Montées à venir pendant la course | [Garmin epix Pro · ClimbPro](https://www8.garmin.com/manuals/webhelp/GUID-E5C62F3F-DCE3-4197-8CA5-E419B2A55D12/EN-US/GUID-E03FFCFD-15AD-401E-A15D-715629C6DBF0.html), [Enduro 3](https://www8.garmin.com/manuals/webhelp/GUID-7AD1A592-9044-4D84-9688-7B5209F85BFF/EN-US/Enduro_3_OM_EN-US.pdf), [COROS · alertes de côte, mars 2026](https://support.coros.com/hc/en-us/articles/47305529232148-March-2026-Feature-Update-Highlights) | Fait : prochaine montée, distance au sommet et dénivelé restant, sur iPhone et montre. Pas d'alerte sonore dédiée. | Alerte de côte à ajouter avec la montre |
+| Bilan de chaque côte après la course | [Polar Vantage V3 · Hill Splitter](https://support.polar.com/e_manuals/vantage-v3/polar-vantage-v3-user-manual-english/introduction.htm) | Fait : montées détectées, allure ajustée, vitesse ascensionnelle | Aucune suite |
+| Score de côte | [fēnix 8 · Hill Score](https://www8.garmin.com/manuals/webhelp/GUID-EECCAC99-90D6-4AB1-9A3A-EC433D3365E2/EN-US/GUID-A805A45B-D4A6-468B-A2E4-77325B876F52.html) | Mesures de terrain, sans note | Formule non publique : pas de copie |
+| Préparation du jour | [fēnix 8 · Training Readiness](https://www8.garmin.com/manuals/webhelp/GUID-EECCAC99-90D6-4AB1-9A3A-EC433D3365E2/EN-US/GUID-C21BE0C8-A08E-4DA1-B6C6-2E0E2DDDB372.html), [Polar · Nightly Recharge](https://support.polar.com/e_manuals/vantage-v3/polar-vantage-v3-user-manual-english/introduction.htm) | Fait : état du jour et énergie restante, calcul expliqué à l'écran | Aucune suite |
+| Plan d'entraînement qui s'adapte chaque jour | [Garmin Run Coach](https://www.garmin.com/en-US/garmin-technology/garmin-coach/garmin-run-coach/), [Strava · Instant Workouts](https://press.strava.com/articles/strava-launches-new-instant-workouts-feature-worldwide-to-provide) | Séances structurées, modèles, calendrier et objectifs. Aucun plan généré automatiquement | **Premier manque réel** |
+| Temps prévu selon le parcours et la météo du jour | [Garmin · fonctions de course](https://www.garmin.com/en-US/blog/fitness/free-race-day-features-on-your-garmin-running-smartwatch/) | Fait pour le relief. Vent décrit portion par portion, sans effet chiffré sur le temps. Chaleur non prise en compte | Deuxième manque |
+| Endurance restante pendant la course | [Suunto Race 2 · versions du logiciel](https://www.suunto.com/Support/Software-updates/Release-notes/suunto-race-2-software-updates/) | Fait : réserve d'effort estimée | À confronter à de vraies courses longues |
+| Rappels pour boire et manger | [Polar · FuelWise](https://support.polar.com/e_manuals/street-x/polar-street-x-user-manual-english/introduction.htm) | Besoins affichés avant le départ. Aucun rappel pendant la course | À ajouter avec la montre |
+| Dessin de parcours avec relief et revêtement | [Strava · recherche de parcours](https://press.strava.com/articles/strava-makes-route-discovery-easier-with-improved-intuitive-search-expanded-route-inventory-turn-by-turn-audio-coming-soon) | Fait : étapes, itinéraire à pied, boucles par distance, durée ou relief. Revêtement indisponible dans Plans | Revêtement seulement avec une source fiable |
+| Courir contre son dernier ou son meilleur passage | [Apple · Course contre soi et allure](https://support.apple.com/guide/watch/run-with-apple-watch-apd73a43493f/watchos) | Fait, avec écart du dernier kilomètre et effort nécessaire | Aucune suite |
+| Encouragements parlés | [Apple · Workout Buddy](https://support.apple.com/guide/watch/use-workout-buddy-apd65c7938e6/watchos) | Voix pour les étapes d'une séance guidée | Annonces d'écart au partenaire, avec la montre |
+| Correction de la VO₂max selon chaleur et altitude | [Garmin fēnix 7 · Training Status](https://www8.garmin.com/manuals-apac/webhelp/fenix7series/EN-SG/GUID-6F726699-0535-4A66-8F51-84A31CE81CD5-8601.html), [Firstbeat · méthode VO₂max](https://assets.firstbeat.com/firstbeat/uploads/2017/06/white_paper_VO2max_30.6.2017.pdf) | Niveau estimé sans correction de chaleur | Troisième manque |
+| Monotonie et contrainte d'entraînement | [Runalyze · formule publiée](https://blog.runalyze.com/allgemein-en/new-formula-for-monotony/) | Fait | Formule publique, peu coûteuse |
+| Forme marathon selon le volume | [Runalyze · autres distances](https://blog.runalyze.com/features/new-marathon-shape-for-other-distances/) | Fait autrement : volume et plus longue sortie dans la projection, limites affichées | Aucune suite |
+
+### Ce qu'iWorkout fait et que ces pages ne mettent pas en avant
+
+- Chaque estimation indique sa source, sa confiance et les données utilisées.
+- L'activité d'origine reste intacte : découpe, fusion et corrections créent des versions réversibles.
+- Les calculs se font sur l'iPhone. Seules la météo, le relief et l'itinéraire interrogent un service, à la demande ou pour la météo d'une séance.
+
+### Ordre conseillé
+
+1. Plan d'entraînement adaptatif, construit sur la charge, la récupération et l'objectif déjà calculés.
+2. Effet de la chaleur et du vent sur le temps prévu, avec une source scientifique publiée.
+3. Alertes de côte, rappels de boisson et annonces vocales, quand le travail reprendra sur la montre.

@@ -1,0 +1,119 @@
+import SwiftUI
+import iWorkoutShared
+
+struct WorkoutTools: View {
+    let session: RunningSession?
+    var body: some View {
+        ThemedList {
+            if let session {
+                Section("Séance du " + session.startDate.formatted(date: .abbreviated, time: .shortened)) {
+                    NavigationLink { SessionEditorView(session: session) } label: {
+                        Label("Modifier, copier ou fusionner", systemImage: "scissors")
+                    }.accessibilityIdentifier("session-editor")
+                    NavigationLink { EditedSessionsLibrary(sourceID: session.id) } label: {
+                        Label("Versions de cette activité", systemImage: "doc.on.doc")
+                    }
+                }
+            }
+            Section("Préparer") {
+                NavigationLink { TrainingPlannerView(session: session) } label: {
+                    Label(session == nil ? "Entraînements et calendrier" : "Réutiliser ou comparer la séance", systemImage: "calendar.badge.clock")
+                }.accessibilityIdentifier("training-planner")
+                NavigationLink { RouteWorkshop(session: session) } label: {
+                    Label(session == nil ? "Parcours et chrono" : "Reprendre le parcours et courir contre moi", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                }.accessibilityIdentifier("route-workshop")
+            }
+            Section("Suivre") {
+                NavigationLink { JournalView(session: session) } label: {
+                    Label(session == nil ? "Journal et chaussures" : "Annoter cette activité", systemImage: "book.closed")
+                }.accessibilityIdentifier("journal")
+                NavigationLink {
+                    if let session { SessionComparisonView(initial: [session.id]) } else { SessionComparisonView() }
+                } label: {
+                    Label(session == nil ? "Comparer des séances" : "Comparer à d’autres séances", systemImage: "arrow.left.arrow.right")
+                }.accessibilityIdentifier("session-comparison")
+                if session == nil {
+                    NavigationLink { EditedSessionsLibrary() } label: {
+                        Label("Mes versions", systemImage: "doc.on.doc")
+                    }.accessibilityIdentifier("edited-library")
+                    Text("Ouvre une activité puis touche le bouton d’outils pour la découper, supprimer les arrêts ou fusionner plusieurs sorties.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle(session == nil ? "Mes outils" : "Outils de séance")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct LiveCourseCard: View {
+    let plan: CoursePlan
+    let snapshot: LiveSessionSnapshot
+    @Environment(PhoneAppModel.self) private var model
+    @State private var log = PartnerLog()
+    @State private var profile: CourseProfile?
+    private var position: CoursePin? {
+        guard let lat = snapshot.latitude, let lon = snapshot.longitude else { return nil }
+        return CoursePin(lat,lon)
+    }
+    var body: some View {
+        let p = plan.progress(distance: snapshot.distanceMeters,elapsed: snapshot.elapsedActiveSeconds,location: position)
+        let unit = model.settings.unitSystem
+        SectionCard(title: plan.title, systemImage: "figure.run", tint: IWTheme.accent) {
+            if (p.deviation ?? 0) > 50 {
+                Label("Hors tracé · \(Int(p.deviation ?? 0)) m",systemImage: "location.slash").foregroundStyle(.orange)
+                Text("Comparaison basée sur la distance parcourue.").font(.caption)
+            } else if let cue = p.nextCue { Label(cue, systemImage: "arrow.triangle.turn.up.right.diamond") }
+            let lead = p.leadSeconds >= 0
+            let time = Formatters.duration_string(seconds: abs(p.leadSeconds))
+            Text((lead ? "Avance de " : "Retard de ") + time + " · \(Int(abs(p.leadMeters))) m")
+                .font(.headline).foregroundStyle(lead ? Color.green : Color.orange)
+            ProgressView(value: p.along, total: plan.total)
+            LabeledContent("Distance restante", value: unit == .imperial ? Formatters.distance_string_imperial(meters: p.remaining) : Formatters.distance_string(meters: p.remaining))
+            if let recent = log.lastKilometer {
+                LabeledContent("Dernier kilomètre", value: (recent >= 0 ? "+" : "−") + "\(Int(abs(recent).rounded())) s")
+            }
+            if let effort = PartnerEffort(plan, progress: p, elapsed: snapshot.elapsedActiveSeconds, profile: profile) {
+                LabeledContent("Effort nécessaire", value: effort.level.rawValue)
+            }
+            if let climb = profile?.nextClimb(after: p.along) {
+                Label(climb.started ? "Sommet dans \(model.units.distance(climb.toSummit)), encore +\(model.units.height(climb.remainingGain))"
+                      : "Montée dans \(model.units.distance(climb.distance)) : +\(model.units.height(climb.climb.gain)) à \(model.units.number(climb.climb.grade * 100, 1)) %", systemImage: "mountain.2")
+            }
+            LabeledContent("Allure cible", value: Formatters.pace_string(sec_per_km: p.targetPace,unitSystem: unit))
+            if let required = p.requiredPace {
+                LabeledContent("Pour finir à temps", value: Formatters.pace_string(sec_per_km: required,unitSystem: unit))
+            }
+            if let projected = p.projection {
+                LabeledContent("Projection à allure moyenne", value: Formatters.duration_string(seconds: projected))
+                if !snapshot.isPaused {
+                    LabeledContent("Arrivée estimée", value: snapshot.timestamp.addingTimeInterval(max(0,projected - snapshot.elapsedActiveSeconds)).formatted(date: .omitted,time: .shortened))
+                }
+            }
+            if !plan.pins.isEmpty {
+                CourseLiveMap(plan: plan, position: position, elapsed: snapshot.elapsedActiveSeconds)
+            }
+        }
+        .onChange(of: snapshot.timestamp, initial: true) { log.add(along: p.along, lead: p.leadSeconds) }
+        .onChange(of: snapshot.sessionID) { log = PartnerLog() }
+        .task(id: plan) {
+            log = PartnerLog()
+            let source = plan
+            profile = await Task.detached { CourseProfile(source) }.value
+        }
+    }
+}
+
+import MapKit
+private struct CourseLiveMap: View {
+    let plan: CoursePlan
+    let position: CoursePin?
+    let elapsed: Double
+    var body: some View {
+        Map(interactionModes: []) {
+            MapPolyline(coordinates: plan.pins.map(\.coordinate)).stroke(.blue,lineWidth: 3)
+            if let partner = plan.coordinate(at: plan.position(at: elapsed)) { Marker("Partenaire", coordinate: partner).tint(.orange) }
+            if let position, position.valid { Marker("Moi", coordinate: position.coordinate).tint(.green) }
+        }.frame(height: 230).clipShape(.rect(cornerRadius: 12))
+    }
+}

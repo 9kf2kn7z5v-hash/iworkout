@@ -22,7 +22,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "4"
     DEVELOPMENT_LANGUAGE: fr
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
@@ -62,7 +62,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
 
   # Application iOS compagnon (consultation, graphiques, statistiques, réglages).
-  # Embarque l'app watch (iWorkoutWatchApp) dans PlugIns/ pour qu'elle apparaisse
+  # Embarque l'app watch (iWorkoutWatchApp) dans Watch/ pour qu'elle apparaisse
   # dans la liste des apps installables de l'app Watch sur l'iPhone.
   iWorkout:
     postBuildScripts:
@@ -75,6 +75,7 @@ targets:
     platform: iOS
     sources:
       - path: iOS
+      - path: Widgets/RunLiveAttributes.swift
     info:
       path: iOS/Info.plist
       # Justifications HealthKit affichées par le système lors des demandes d'accès.
@@ -83,17 +84,27 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSupportsLiveActivities: true
+        # Animations jusqu'à 120 images/s sur les iPhone Pro.
+        CADisableMinimumFrameDurationOnPhone: true
         StravaOAuthClientID: $(STRAVA_CLIENT_ID)
         StravaTokenBrokerURL: $(STRAVA_TOKEN_BROKER_URL)
         CFBundleURLTypes:
           - CFBundleURLName: fr.belmokhtar.iworkout.strava
             CFBundleURLSchemes:
               - iworkout-strava
-        NSHealthShareUsageDescription: "iWorkout lit votre VO2max et vos mesures de santé pour personnaliser vos séances."
-        NSHealthUpdateUsageDescription: "iWorkout enregistre vos séances de course dans l'app Santé."
+          - CFBundleURLName: fr.belmokhtar.iworkout.tools
+            CFBundleURLSchemes:
+              - iworkout-action
+        NSHealthShareUsageDescription: "iWorkout lit ta VO2max et tes mesures de santé pour personnaliser tes séances."
+        NSHealthUpdateUsageDescription: "iWorkout enregistre tes séances de course dans l'app Santé."
         # Justification localisation (la montre demande via l'iPhone compagnon ;
         # sans cette clé la demande d'autorisation échoue immédiatement).
-        NSLocationWhenInUseUsageDescription: "iWorkout utilise votre position pour tracer votre course."
+        NSLocationWhenInUseUsageDescription: "iWorkout utilise ta position pour tracer ta course."
+        # « Enregistrer l’image » dans le menu de partage d’une story.
+        # Titre joué par l’app Musique pendant une séance.
+        NSAppleMusicUsageDescription: "iWorkout note les titres écoutés pendant tes séances pour les comparer à ton allure."
+        NSPhotoLibraryAddUsageDescription: "iWorkout enregistre dans Photos les images et les vidéos que tu choisis de garder."
     entitlements:
       path: iOS/iWorkout.entitlements
       # Santé : lecture cardio / VO2max / distance (disponible sur team personnelle gratuite).
@@ -102,21 +113,24 @@ targets:
     dependencies:
       - target: iWorkoutShared_iOS
         embed: true
-      # App watch embarquée (déjà signée par sa propre cible : pas de re-signature).
-      # Embarquement natif dans PlugINS/ (spec 13) : exigence des installateurs
-      # Xcode 26+ ; remplace le patch post-génération de scripts/patch-watch-integration.py
-      # (bug XcodeGen #1613 : la phase par défaut visait encore Watch/, spec 16).
+      - target: iWorkoutWidgets
+        embed: true
+        codeSign: false
+      # App watch embarquée dans Watch/, l'emplacement standard d'Apple : c'est là que l'iPhone
+      # cherche l'app de la montre. Déjà signée par sa propre cible.
       - target: iWorkoutWatchApp
         embed: true
         codeSign: false
         copy:
-          destination: plugins
-          subpath: ""
+          destination: productsDirectory
+          subpath: "$(CONTENTS_FOLDER_PATH)/Watch"
     settings:
       base:
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout
         PRODUCT_NAME: iWorkout
+        # Icônes au choix (Réglages) : tous les catalogues AppIcon-… sont embarqués.
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         # ID de provisioning réel de la team personnelle (OU du certificat) ;
@@ -131,7 +145,7 @@ targets:
   # lié — « Multiple commands produce » — et le type watchkit2-extension a été
   # retiré d'Xcode 27). Le bundle s'appelle donc iWorkout.app (type application
   # générique) ; l'installateur watchOS l'accepte car il contient l'exécutable,
-  # et l'app Watch sur l'iPhone le détecte via PlugIns/.
+  # et l'app Watch sur l'iPhone le détecte dans Watch/.
   iWorkoutWatchApp:
     type: application
     platform: watchOS
@@ -149,23 +163,32 @@ targets:
       path: Watch/WatchApp/Info.plist
       # Association de la montre à l'app iPhone compagnon (requis sur appareil physique).
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKCompanionAppBundleIdentifier: fr.belmokhtar.iworkout
         # Marqueur d'app watchOS single-target moderne (équivalent du template
         # Xcode ; vérifié sur un bundle compagnon fonctionnel buildé avec le
         # même Xcode 27). NB : WKWatchKitApp marquerait un conteneur legacy
         # WatchKit, refusé par l'installateur (erreur 133 « WatchKit 1.0 »).
         WKApplication: true
+        # App autonome : elle s'installe, reste installée et fonctionne sans l'app iPhone.
+        # Sans cette clé, watchOS la traite comme une dépendance et peut la retirer.
+        WKRunsIndependentlyOfCompanionApp: true
         # Justifications HealthKit affichées par le système lors des demandes d'accès
         # (l'app enregistre les séances de course dans l'app Santé).
-        NSHealthShareUsageDescription: "iWorkout lit votre VO2max et vos mesures de santé pour personnaliser vos séances."
-        NSHealthUpdateUsageDescription: "iWorkout enregistre vos séances de course dans l'app Santé."
+        NSHealthShareUsageDescription: "iWorkout lit ta VO2max et tes mesures de santé pour personnaliser tes séances."
+        NSHealthUpdateUsageDescription: "iWorkout enregistre tes séances de course dans l'app Santé."
         # Justification localisation : sans cette clé, requestWhenInUseAuthorization()
         # échoue immédiatement (doc Apple) et le tracé GPS d'une séance est vide.
-        NSLocationWhenInUseUsageDescription: "iWorkout utilise votre position pour tracer votre course."
+        NSLocationWhenInUseUsageDescription: "iWorkout utilise ta position pour tracer ta course."
         # Mode arrière-plan « location » : requis pour allowsBackgroundLocationUpdates
         # (tracé GPS continu pendant la séance, montre en arrière-plan).
+        # « audio » : vibrations et annonces d'une séance guidée, écran éteint.
         UIBackgroundModes:
           - location
+          - audio
+        WKBackgroundModes:
+          - workout-processing
     entitlements:
       path: Watch/WatchApp/iWorkoutWatchApp.entitlements
       # Santé : enregistrement de la séance sur la montre (disponible sur team personnelle gratuite).
@@ -174,6 +197,9 @@ targets:
     dependencies:
       - target: iWorkoutShared_watchOS
         embed: true
+      - target: iWorkoutComplications
+        embed: true
+        codeSign: false
     settings:
       base:
         # Bundle ID neuf : l'ancien (watchkit-app) est enregistré comme app ID
@@ -183,8 +209,6 @@ targets:
         PRODUCT_NAME: iWorkout
         # Alignement sur le template officiel Xcode 27 (cible watch single-target).
         SKIP_INSTALL: YES
-        # Le bundle est déplacé dans Watch/ APRÈS build (scripts/
-        # post-process-ios-app.py) : c'est ce layout que l'app Watch détecte.
         CODE_SIGN_STYLE: Automatic
         # ID de provisioning réel de la team personnelle (OU du certificat) ;
         # 372VSQDP67 est l'ID affiché dans Xcode mais le build le refuse.
@@ -198,6 +222,54 @@ targets:
         # Sans déclaration explicite, le GUI Xcode traite la cible comme iOS
         # et refuse les destinations montre (« platform doesn't match »).
         SUPPORTED_PLATFORMS: "watchos watchsimulator"
+
+  # Extensions autonomes. Les complications ne lisent pas les données Santé.
+  # Le suivi en direct iOS reçoit uniquement le contenu transmis par ActivityKit.
+  iWorkoutWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets/Kit
+      - Widgets/RunLiveAttributes.swift
+    info:
+      path: Widgets/iOS-Info.plist
+      properties:
+        CFBundleDisplayName: iWorkout
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.widgets
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: "33UUY9GC43"
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  iWorkoutComplications:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - Widgets/Kit
+    info:
+      path: Widgets/watchOS-Info.plist
+      properties:
+        CFBundleDisplayName: iWorkout
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.watchapp.complications
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: "33UUY9GC43"
+        SUPPORTED_PLATFORMS: "watchos watchsimulator"
+        TARGETED_DEVICE_FAMILY: "4"
 
   # Tests d'interface (iPhone) : navigation sans intervention manuelle vers
   # chaque écran principal + captures de vérification visuelle (IW-UI-01).

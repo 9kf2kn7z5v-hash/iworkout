@@ -4,7 +4,7 @@ import HealthKit
 import WatchKit
 import Network
 import WatchConnectivity
-import MediaPlayer
+import AVFAudio
 
 /// Moteur de séance : machine à états indépendante des vues SwiftUI.
 /// Orchestre HealthKit (cardio, calories, puissance, pas), le chronométrage actif,
@@ -69,13 +69,25 @@ public final class WorkoutEngine: NSObject {
     // Connectivité et médias (schéma v2) : échantillonnage raisonné pendant la séance.
     private var connectivityMonitor = ConnectivityMonitor()
     private var connectivityTask: Task<Void, Never>?
-    private var mediaTask: Task<Void, Never>?
-    /// Signature du média observé courant (titre|artiste) pour détecter les changements.
-    private var lastMediaSignature: String?
+    private var mediaRecorder = MediaRecorder()
+    private var phoneMedia: (media: NowPlaying?, date: Date)?
     // Dénivelé positif incrémental (même deadband 2 m qu'ElevationAnalyzer).
     private var elevationReferenceMeters: Double?
     private var lastAltitudeAt: Date?
     private var accumulatedElevationGainMeters: Double = 0
+    /// Séance structurée en cours. Elle avance dans le moteur, écran éteint compris.
+    public private(set) var guided: GuidedRun?
+    /// Cap lissé, à part des autres mesures : il change plusieurs fois par seconde
+    /// et ne doit redessiner que la boussole.
+    public private(set) var heading = HeadingReading(headingDegrees: nil, isReliable: false)
+    /// Direction montrée sur les pages de mesures : déplacement en avançant, boussole à l'arrêt.
+    public private(set) var direction = HeadingReading(headingDegrees: nil, isReliable: false)
+    private var travelHeading = TravelHeading()
+    public private(set) var sport = WorkoutSport.run
+    /// Tapis ou musculation : ni GPS, ni boussole, ni météo.
+    public var isIndoor: Bool { !sport.isOutdoor }
+    /// Programme choisi avant le départ.
+    public var selectedProgram: WatchPrograms.Item?
 
     public init(
         settings: AppSettings,
@@ -116,19 +128,21 @@ public final class WorkoutEngine: NSObject {
         sample.distanceMeters = 4200
         sample.activeDuration = 1200
         var points: [GPSSample] = []
-        var heart: [MetricSample] = []
+        var heart: [MetricSample] = [], power: [MetricSample] = []
         for index in 0..<120 {
             let i = Double(index)
             let date = start.addingTimeInterval(i * 10.0)
             let latitude: Double = 46.160 + i * 0.00015
             let longitude: Double = -1.153 + sin(i / 18.0) * 0.004
-            let altitude: Double = 8.0 + sin(i / 12.0) * 3.0
+            let altitude: Double = 14.0 + sin(i / 12.0) * 6.0
             points.append(GPSSample(timestamp: date, latitude: latitude, longitude: longitude,
                                     altitude: altitude, horizontalAccuracy: 5, speedMs: 3.5))
             heart.append(MetricSample(timestamp: date, value: 150.0 + sin(i / 9.0) * 8.0))
+            power.append(MetricSample(timestamp: date, value: 240.0 + sin(i / 5.0) * 18.0 + cos(i / 2.0) * 7.0))
         }
         sample.gpsPoints = points
         sample.heartRateSamples = heart
+        sample.powerSamples = power
         sample.weather = [WeatherSnapshot(observedAt: start, fetchedAt: start, latitude: 46.16, longitude: -1.15,
             temperatureCelsius: 12, apparentTemperatureCelsius: 10, windSpeedMs: 4, windGustMs: 6.5, windFromDegrees: 240,
             conditionCode: "clear", symbolName: "sun.max", source: .recorded)]
@@ -145,10 +159,36 @@ public final class WorkoutEngine: NSObject {
         live.activeEnergyKcal = 260
         live.elevationGainMeters = 12
         live.lastPosition = sample.gpsPoints.last
-        live.headingDegrees = 75
-        live.headingReliable = true
+        heading = HeadingReading(headingDegrees: 177, isReliable: true)
+        direction = heading
+        let arguments = ProcessInfo.processInfo.arguments
+        sport = arguments.contains("--indoor") ? .treadmill : arguments.contains("--walk") ? .walk : arguments.contains("--strength") ? .strength : .run
+        sample.activityTypeName = sport.activityName
+        if sport == .walk {
+            live.distanceMeters = 1_830; live.avgPaceSecPerKm = 656; live.currentPaceSecPerKm = 641; live.heartRateBpm = 104; live.zoneIndex = 1; live.activeEnergyKcal = 96
+        } else if sport == .strength {
+            live.distanceMeters = 0; live.avgPaceSecPerKm = nil; live.currentPaceSecPerKm = nil; live.heartRateBpm = 132; live.zoneIndex = 2; live.activeEnergyKcal = 148
+        }
+        currentSession = sample
+        if isIndoor { sample.gpsPoints = []; sample.weather = []; live.lastPosition = nil; currentSession = sample }
+        if ProcessInfo.processInfo.arguments.contains("guide"),
+           let program = TrainingProgram.templates.first,
+           var run = GuidedRun(program, zones: .defaults) {
+            // Vingt minutes d'échauffement, l'accélération, puis 150 m de la première répétition.
+            _ = run.update(.init(seconds: 1_200, meters: 3_300))
+            _ = run.update(.init(seconds: 1_500, meters: 4_300))
+            live.elapsedActiveSeconds = 1_538
+            live.distanceMeters = 4_450
+            live.currentPaceSecPerKm = 231
+            _ = run.update(.init(seconds: 1_538, meters: 4_450, pace: 231))
+            guided = run
+        }
+        accumulatedActiveSeconds = live.elapsedActiveSeconds
+        lastResumeDate = now
+        inActiveSegment = true
+        live.isPaused = ProcessInfo.processInfo.arguments.contains("--paused")
         liveMetrics = live
-        state = .running
+        state = live.isPaused ? .paused : .running
     }
     #endif
 
@@ -172,10 +212,17 @@ public final class WorkoutEngine: NSObject {
 
     // MARK: - Démarrage / pause / reprise / arrêt
 
-    /// Démarre une nouvelle course en extérieur (autorisation HealthKit incluse).
+    /// Demande les accès manquants à l'ouverture : le départ n'est plus interrompu.
+    public func request_permissions() async {
+        try? await HealthKitAuthorization.request_access()
+        locationService.request_permission()
+    }
+
+    /// Démarre une séance (autorisation HealthKit incluse).
     /// Toute erreur (refus, échec de la session système) est portée par `state`.
-    public func start_session() async {
+    public func start_session(_ sport: WorkoutSport = .run) async {
         if state == .idle {
+            self.sport = sport
             set_state(.preparing)
             pendingStartBatches = []
             do {
@@ -200,7 +247,7 @@ public final class WorkoutEngine: NSObject {
                     self.handle_session_failure(message: message)
                 }
                 workoutService = service
-                let actualStart = try await service.start()
+                let actualStart = try await service.start(sport)
                 configure_new_session(at: actualStart)
                 let buffered = pendingStartBatches.sorted { $0.date < $1.date }
                 pendingStartBatches = []
@@ -228,13 +275,17 @@ public final class WorkoutEngine: NSObject {
         lastPowerAt = nil
         basalEnergyKcal = nil
         lastDistancePoint = nil
-        lastMediaSignature = nil
+        mediaRecorder = MediaRecorder()
+        phoneMedia = nil
         elevationReferenceMeters = nil
         lastAltitudeAt = nil
         accumulatedElevationGainMeters = 0
         paceTracker.reset()
         gpsFilter.reset()
         headingTracker.reset()
+        heading = HeadingReading(headingDegrees: nil, isReliable: false)
+        travelHeading = TravelHeading()
+        direction = heading
         lastWeatherFetch = nil
         lastWeatherAttempt = nil
 
@@ -244,21 +295,30 @@ public final class WorkoutEngine: NSObject {
 
         var newSession = RunningSession(id: UUID(), startDate: now, endDate: now, sourceDevice: Self.source_device_name)
         newSession.heartRateZones = settings.heartRateZones
+        newSession.activityTypeName = sport.activityName
+        if isIndoor { newSession.locationTypeName = "Intérieur" }
         newSession.appVersion = app_version_string()
         newSession.deviceInfo = make_device_info()
         newSession.watchBatteryStart = read_watch_battery(at: now)
         newSession.distanceSamples = [MetricSample(timestamp: now, value: 0)]
+        guided = !sport.isRun ? nil : selectedProgram.flatMap {
+            GuidedRun($0.program, zones: $0.zones, eventID: $0.date == nil ? nil : $0.id)
+        }
+        selectedProgram = nil
+        newSession.guided = guided
         currentSession = newSession
         _ = cadenceTracker.ingest_distance(0, at: now)
         _ = cadenceTracker.ingest_steps(0, at: now)
         liveMetrics = LiveMetrics()
         set_state(.running)
+        if let guided { play([.step(0)], in: guided) }
         start_background_tasks()
-        locationService.start()
-        compassService.start()
-        start_weather_task()
+        if !isIndoor {
+            locationService.start()
+            compassService.start()
+            start_weather_task()
+        }
         start_connectivity_task()
-        start_media_task()
         save_snapshot_now()
     }
 
@@ -273,8 +333,8 @@ public final class WorkoutEngine: NSObject {
     private func enter_pause(at now: Date) {
         close_active_segment(at: now)
         if pausedSince == nil { pausedSince = now }
+        // La boussole reste active : à l'arrêt, elle sert encore à s'orienter.
         locationService.stop()
-        compassService.stop()
         cadenceTracker.reset()
         paceTracker.reset()
         liveMetrics.currentPaceSecPerKm = nil
@@ -308,8 +368,7 @@ public final class WorkoutEngine: NSObject {
         liveMetrics.cadenceSpm = nil
         lastResumeDate = now
         inActiveSegment = true
-        locationService.start()
-        compassService.start()
+        if !isIndoor { locationService.start() }
         liveMetrics.isPaused = false
         set_state(.running)
         save_snapshot_now()
@@ -374,6 +433,7 @@ public final class WorkoutEngine: NSObject {
             SessionSnapshotStore.remove()
         }
         currentSession = nil
+        guided = nil
         liveMetrics = LiveMetrics()
         hasPendingSnapshot = SessionSnapshotStore.load() != nil
         set_state(.interrupted)
@@ -389,9 +449,9 @@ public final class WorkoutEngine: NSObject {
 
     // MARK: - Historique et paramètres
 
-    /// Toutes les séances persistées, plus récentes d'abord (écran historique).
+    /// Résumés des séances persistées, plus récentes d'abord (écran historique).
     public func load_sessions() -> [RunningSession] {
-        store.load_all()
+        store.load_summaries()
     }
 
     /// Applique des paramètres reçus de l'iPhone (zones cardiaques en particulier).
@@ -406,9 +466,12 @@ public final class WorkoutEngine: NSObject {
         syncedTracker.mark_acked(id)
     }
 
+    /// Vrai si l'iPhone a confirmé la réception de la séance.
+    public func is_session_acked(_ id: UUID) -> Bool { syncedTracker.is_acked(id) }
+
     /// Identifiants locaux protégés du trim : les séances non encore chez l'iPhone.
     private func protected_session_ids() -> Set<UUID> {
-        let localIDs = Set(store.load_all().map { $0.id })
+        let localIDs = Set(store.manifest().map(\.id))
         return localIDs.subtracting(syncedTracker.acked_ids())
     }
 
@@ -531,12 +594,17 @@ public final class WorkoutEngine: NSObject {
 
     /// Cap brut reçu du service boussole : lissage + fiabilité publiés dans les métriques.
     private func handle_heading(at time: Date, degrees: Double) {
-        if state == .running {
-            headingTracker.feed(headingDegrees: degrees, at: time)
-            let reading = headingTracker.reading(now: time)
-            liveMetrics.headingDegrees = reading.headingDegrees
-            liveMetrics.headingReliable = reading.isReliable
-        }
+        guard state.is_active else { return }
+        headingTracker.feed(headingDegrees: degrees, at: time)
+        heading = headingTracker.reading(now: time)
+        update_direction(at: time)
+    }
+
+    /// Une séance en pause n'avance pas : seule la boussole compte.
+    private func update_direction(at time: Date) {
+        let travel = state == .running ? WindRelativeMath.recent_runner_heading(points: currentSession?.gpsPoints ?? [], now: time) : nil
+        travelHeading.update(travel: travel, compass: heading, now: time)
+        if direction != travelHeading.reading { direction = travelHeading.reading }
     }
 
     /// Boucle météo : récupère une observation toutes les `weatherRefreshMinutes`,
@@ -602,7 +670,10 @@ public final class WorkoutEngine: NSObject {
         }
     }
 
-    private func ingest_samples(_ batch: HKSampleBatch) {
+    private func ingest_samples(_ source: HKSampleBatch) {
+        var batch = source
+        // Les allers-retours entre deux machines ne sont pas un parcours.
+        if !sport.hasDistance { batch.distanceMeters = nil; batch.stepCount = nil }
         let now = batch.date
         if let heartRate = batch.heartRateBpm, heartRate.isFinite, heartRate > 0 {
             let time = batch.heartRateDate ?? now
@@ -745,13 +816,17 @@ public final class WorkoutEngine: NSObject {
             }
         }
         snapshotTask = Task { [weak self] in
+            var beat = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
-                if let self {
-                    if self.state.is_active {
-                        self.save_snapshot_now()
-                        self.publish_live_snapshot()
-                    }
+                guard let self, !Task.isCancelled else { return }
+                guard self.state.is_active else { continue }
+                beat += 1
+                self.observe_media()
+                self.publish_live_snapshot()
+                // Toute la séance est réécrite : moins souvent, et sans bloquer l'affichage.
+                if beat % 3 == 0, let copy = self.session_copy() {
+                    SessionSnapshotStore.save(copy) { _ in }
                 }
             }
         }
@@ -763,7 +838,6 @@ public final class WorkoutEngine: NSObject {
         snapshotTask?.cancel()
         snapshotTask = nil
         stop_connectivity_task()
-        stop_media_task()
     }
 
     // MARK: - Connectivité et médias (schéma v2)
@@ -833,124 +907,21 @@ public final class WorkoutEngine: NSObject {
         }
     }
 
-    /// Ajoute un repère saisi par le coureur lorsque le lecteur ne partage pas ses métadonnées.
-    public func record_media(title: String, kind: String) {
-        guard state == .running || state == .paused, var session = currentSession,
-              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        let now = Date()
-        close_open_media_event(&session, at: now)
-        session.mediaEvents.append(MediaEvent(
-            observedAt: now, endedAt: nil, title: title, artist: nil, album: nil,
-            mediaKind: kind, playState: "bookmarked", source: "manual",
-            reliabilityNote: "Repère ajouté par le coureur."
-        ))
-        currentSession = session
-        lastMediaSignature = nil
-        save_snapshot_now()
+    // MARK: - Médias
+
+    /// Réponse de l'iPhone à un instantané : le titre joué par son app Musique, ou un son sans titre.
+    public func receive_media(_ media: NowPlaying?) {
+        phoneMedia = (media, Date())
+        observe_media()
     }
 
-    /// Polling du centre Now Playing toutes les 15 s : seuls les médias réellement
-    /// observés sont conservés (la lecture des autres apps n'est pas exposée sur iOS/watchOS).
-    private func start_media_task() {
-        mediaTask?.cancel()
-        mediaTask = Task { [weak self] in
-            while !Task.isCancelled {
-                if let self { self.poll_media(now: Date()) }
-                try? await Task.sleep(for: .seconds(3))
-            }
-        }
-    }
-
-    private func stop_media_task() {
-        mediaTask?.cancel()
-        mediaTask = nil
-    }
-
-    /// Observe l'info Now Playing courante : un changement ferme l'événement précédent
-    /// et en ouvre un nouveau ; l'absence d'info ferme l'événement encore ouvert.
-    private func poll_media(now: Date) {
-        if state == .running || state == .paused {
-            if var session = currentSession {
-                let info = MPNowPlayingInfoCenter.default().nowPlayingInfo
-                if let info {
-                    let title = info[MPMediaItemPropertyTitle] as? String
-                    let artist = info[MPMediaItemPropertyArtist] as? String
-                    let album = info[MPMediaItemPropertyAlbumTitle] as? String
-                    let signature = [title ?? "", artist ?? ""].joined(separator: "|")
-                    if let title, !title.isEmpty, signature != lastMediaSignature {
-                        close_open_media_event(&session, at: now)
-                        let event = MediaEvent(
-                            observedAt: now,
-                            endedAt: nil,
-                            title: title,
-                            artist: artist,
-                            album: album,
-                            mediaKind: media_kind(from: info),
-                            playState: "observed",
-                            source: "mpnowplaying-center",
-                            reliabilityNote: "Centre Now Playing de l'app ; lecture des autres apps non exposée."
-                        )
-                        session.mediaEvents.append(event)
-                        lastMediaSignature = signature
-                    }
-                } else {
-                    // Plus d'info Now Playing : on ferme l'événement encore ouvert.
-                    if session.mediaEvents.last?.source != "manual", !session.mediaEvents.isEmpty {
-                        close_open_media_event(&session, at: now)
-                        lastMediaSignature = nil
-                    }
-                }
-                currentSession = session
-            }
-        }
-    }
-
-    /// Ferme l'événement média ouvert (le dernier de la liste) à l'instant donné.
-    private func close_open_media_event(_ session: inout RunningSession, at date: Date) {
-        if !session.mediaEvents.isEmpty {
-            var events = session.mediaEvents
-            let lastIndex = events.count - 1
-            if events[lastIndex].endedAt == nil {
-                events[lastIndex] = MediaEvent(
-                    observedAt: events[lastIndex].observedAt,
-                    endedAt: date,
-                    title: events[lastIndex].title,
-                    artist: events[lastIndex].artist,
-                    album: events[lastIndex].album,
-                    mediaKind: events[lastIndex].mediaKind,
-                    playState: events[lastIndex].playState,
-                    source: events[lastIndex].source,
-                    reliabilityNote: events[lastIndex].reliabilityNote
-                )
-                session.mediaEvents = events
-            }
-        }
-    }
-
-    /// Nature du média déduite du type réellement présent dans l'info (sinon "unknown").
-    /// Deux jeux de clés possibles selon qui a posé l'info Now Playing.
-    private func media_kind(from info: [String: Any]) -> String {
-        var result = "unknown"
-        var rawType: NSNumber?
-        if let fromItem = info[MPMediaItemPropertyMediaType] as? NSNumber {
-            rawType = fromItem
-        }
-        if rawType == nil {
-            if let fromNowPlaying = info[MPNowPlayingInfoPropertyMediaType] as? NSNumber {
-                rawType = fromNowPlaying
-            }
-        }
-        if let rawType {
-            let typeValue = rawType.uintValue
-            if typeValue & MPMediaType.podcast.rawValue != 0 {
-                result = "podcast"
-            } else if typeValue & MPMediaType.music.rawValue != 0 {
-                result = "music"
-            } else if typeValue & MPMediaType.audioBook.rawValue != 0 {
-                result = "audiobook"
-            }
-        }
-        return result
+    private func observe_media(now: Date = Date()) {
+        guard state == .running || state == .paused, currentSession != nil else { return }
+        var media: NowPlaying?
+        if let phoneMedia, now.timeIntervalSince(phoneMedia.date) <= MediaRecorder.freshness { media = phoneMedia.media }
+        // Musique jouée par la montre elle-même : watchOS dit qu'un son est joué, jamais lequel.
+        if media == nil, AVAudioSession.sharedInstance().isOtherAudioPlaying { media = NowPlaying(source: .otherOnWatch) }
+        mediaRecorder.observe(media, at: now, in: &currentSession!.mediaEvents)
     }
 
     // MARK: - Métadonnées appareil et batterie
@@ -1002,6 +973,7 @@ public final class WorkoutEngine: NSObject {
     private func tick() {
         let now = Date()
         refresh_live_metrics(at: now)
+        update_direction(at: now)
         liveMetrics.elapsedActiveSeconds = active_elapsed(now: now)
         liveMetrics.avgPaceSecPerKm = RunningMath.pace_sec_per_km(
             active_seconds: liveMetrics.elapsedActiveSeconds,
@@ -1019,26 +991,78 @@ public final class WorkoutEngine: NSObject {
             }
             currentSession = session
         }
+        if state == .running { advance_guided { $0.update($1) } }
+    }
+
+    // MARK: - Séance structurée
+
+    public var guided_reading: GuidedRun.Reading {
+        GuidedRun.Reading(seconds: liveMetrics.elapsedActiveSeconds, meters: liveMetrics.distanceMeters,
+                          calories: liveMetrics.activeEnergyKcal ?? 0, ascent: liveMetrics.elevationGainMeters ?? 0,
+                          heartRate: liveMetrics.heartRateBpm, pace: liveMetrics.currentPaceSecPerKm,
+                          power: liveMetrics.powerWatts, cadence: liveMetrics.cadenceSpm)
+    }
+
+    /// Étape suivante demandée par le coureur.
+    public func skip_guided_step() {
+        guard state == .running || state == .paused else { return }
+        advance_guided { $0.skip($1) }
+    }
+
+    /// Quitte le programme et garde les étapes déjà courues.
+    public func leave_guided() {
+        guard var run = guided else { return }
+        run.stop(guided_reading)
+        currentSession?.guided = run
+        guided = nil
+    }
+
+    private func advance_guided(_ change: (inout GuidedRun, GuidedRun.Reading) -> [GuidedRun.Event]) {
+        guard var run = guided else { return }
+        let events = change(&run, guided_reading)
+        guard run != guided else { return }
+        guided = run
+        currentSession?.guided = run
+        play(events, in: run)
+    }
+
+    private func play(_ events: [GuidedRun.Event], in run: GuidedRun) {
+        let device = WKInterfaceDevice.current()
+        for event in events {
+            switch event {
+            case .step: device.play(.start)
+            case .countdown: device.play(.click)
+            case .near: device.play(.directionUp)
+            case .gap(let gap) where settings.guidedAlerts ?? true: device.play(gap == .over ? .failure : .retry)
+            case .gap: break
+            case .back where settings.guidedAlerts ?? true: device.play(.success)
+            case .back: break
+            case .finished: device.play(.success)
+            }
+        }
+        guard settings.guidedVoice ?? false else { return }
+        let spoken = events.last { event in
+            if case .gap = event { return settings.guidedAlerts ?? true }
+            return GuidedWords.phrase(event, in: run) != nil
+        }
+        if let spoken, let text = GuidedWords.phrase(spoken, in: run) { CoachVoice.shared.say(text) }
+    }
+
+    /// Séance telle qu'elle serait si elle s'arrêtait maintenant.
+    private func session_copy(now: Date = Date()) -> RunningSession? {
+        guard var session = currentSession else { return nil }
+        session.endDate = max(session.startDate, now)
+        session.totalDuration = max(0, now.timeIntervalSince(session.startDate))
+        session.activeDuration = active_elapsed(now: now)
+        // La pause ouverte ne figure que dans la copie : la séance vivante ne la reçoit qu'à la reprise.
+        if let pausedSince, now > pausedSince { session.pauses.append(PauseInterval(start: pausedSince, end: now)) }
+        return session
     }
 
     private func save_snapshot_now() {
-        if var session = currentSession {
-            let now = Date()
-            session.endDate = max(session.startDate, now)
-            session.totalDuration = max(0, now.timeIntervalSince(session.startDate))
-            session.activeDuration = active_elapsed(now: now)
-            if let pausedSince, now > pausedSince {
-                // Pause ouverte uniquement dans la copie persistée, jamais ajoutée
-                // plusieurs fois à la séance vivante.
-                session.pauses.append(PauseInterval(start: pausedSince, end: now))
-            }
-            do {
-                try SessionSnapshotStore.save(session)
-                hasPendingSnapshot = true
-            } catch {
-                // Ne pas déclarer un snapshot persistant qui n'a pas été écrit.
-            }
-        }
+        guard let session = session_copy() else { return }
+        // Une copie qui n'a pas été écrite n'est pas annoncée comme récupérable.
+        if (try? SessionSnapshotStore.save(session)) != nil { hasPendingSnapshot = true }
     }
 
     /// Publie l'instantané live vers l'iPhone (données réelles du moteur uniquement).
@@ -1063,7 +1087,8 @@ public final class WorkoutEngine: NSObject {
                 cadenceSpm: liveMetrics.cadenceSpm,
                 totalSteps: session.totalSteps,
                 watchBatteryPercent: battery.percent,
-                temperatureCelsius: liveMetrics.latestWeather?.temperatureCelsius
+                temperatureCelsius: liveMetrics.latestWeather?.temperatureCelsius,
+                sport: sport
             )
             on_live_snapshot?(snapshot)
         }
@@ -1116,7 +1141,7 @@ public final class WorkoutEngine: NSObject {
         }
     }
 
-    private func active_elapsed(now: Date) -> TimeInterval {
+    public func active_elapsed(now: Date) -> TimeInterval {
         var total = accumulatedActiveSeconds
         if inActiveSegment, let lastResumeDate {
             total += max(0, now.timeIntervalSince(lastResumeDate))
@@ -1131,7 +1156,6 @@ public final class WorkoutEngine: NSObject {
         compassService.stop()
         stop_weather_task()
         stop_connectivity_task()
-        stop_media_task()
         if var session = currentSession {
             session.endDate = end
             session.totalDuration = max(0, end.timeIntervalSince(session.startDate))
@@ -1139,9 +1163,14 @@ public final class WorkoutEngine: NSObject {
             if maxSpeedMs > 0 {
                 session.maxSpeedKmh = maxSpeedMs * 3.6
             }
+            if var run = guided {
+                run.stop(guided_reading)
+                session.guided = run
+            }
+            guided = nil
             session.watchBatteryEnd = read_watch_battery(at: end)
             apply_stride_summary(&session)
-            close_open_media_event(&session, at: end)
+            MediaRecorder.close(&session.mediaEvents, at: end)
             sync_gps_counters()
             session.gpsQuality = GPSQualityAssessor.assess(
                 points: session.gpsPoints,
@@ -1232,7 +1261,7 @@ public final class WorkoutEngine: NSObject {
             session.totalEnergyKcal = active + basal
         }
         let distanceType = HKQuantityType(.distanceWalkingRunning)
-        if let distance = HealthKitSafeUnits.double_value(workout.statistics(for: distanceType)?.sumQuantity(), in: .meter()), distance > 0 {
+        if sport.hasDistance, let distance = HealthKitSafeUnits.double_value(workout.statistics(for: distanceType)?.sumQuantity(), in: .meter()), distance > 0 {
             session.distanceMeters = distance
             if let last = session.distanceSamples.last, session.distanceSamples.count >= 2,
                session.endDate > last.timestamp, distance >= last.value {
@@ -1240,7 +1269,7 @@ public final class WorkoutEngine: NSObject {
             }
         }
         let stepsType = HKQuantityType(.stepCount)
-        if let steps = HealthKitSafeUnits.double_value(workout.statistics(for: stepsType)?.sumQuantity(), in: .count()), steps >= 0 {
+        if sport.hasDistance, let steps = HealthKitSafeUnits.double_value(workout.statistics(for: stepsType)?.sumQuantity(), in: .count()), steps >= 0 {
             session.totalSteps = steps
             if session.stepCountSamples.isEmpty { session.stepCountSource = .healthKit }
             if session.stepCountSource == .healthKit, let last = session.stepCountSamples.last,

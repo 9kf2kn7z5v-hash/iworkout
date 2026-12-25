@@ -25,7 +25,10 @@ public enum HealthKitAuthorization {
             .heartRateVariabilitySDNN,
             .respiratoryRate,
             .oxygenSaturation,
-            .appleSleepingWristTemperature
+            .appleSleepingWristTemperature,
+            // Disponibilité (FC de repos) et puissance relative (poids).
+            .restingHeartRate,
+            .bodyMass
         ]
         for identifier in identifiers {
             if let quantityType = HKQuantityType.quantityType(forIdentifier: identifier) {
@@ -43,6 +46,10 @@ public enum HealthKitAuthorization {
         if let dateOfBirthType = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) {
             types.insert(dateOfBirthType)
         }
+        #if os(watchOS)
+        // Anneaux d'activité affichés pendant la séance.
+        types.insert(HKObjectType.activitySummaryType())
+        #endif
         return types
     }
 

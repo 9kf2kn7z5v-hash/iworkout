@@ -14,6 +14,8 @@ public final class SessionDetailProvider {
 
     /// Identifiant de l'entrée dont le détail est affiché (nil = aucun).
     public private(set) var currentEntryID: String?
+    /// Séance complète, avec ses mesures : la liste n'en garde que le résumé.
+    public private(set) var session: RunningSession?
     /// Analyse de la séance courante (sessions iWorkout), nil si en attente.
     public private(set) var analysis: SessionAnalysis?
     /// Enrichissement Santé de l'activité courante (activités importées).
@@ -64,17 +66,19 @@ public final class SessionDetailProvider {
     public func load_detail(for entry: HistoryEntry) async {
         currentEntryID = entry.id
         reset_state()
-        switch entry {
-        case .session(let session):
-            load_cached_session_state(session)
-        case .healthWorkout(let workout):
-            load_cached_workout_state(workout)
-        }
         isLoading = true
         switch entry {
-        case .session(let session):
-            await load_session_details(session)
+        case .session(let summary):
+            let store = self.store
+            let full = await Task.detached(priority: .userInitiated) { store.load(id: summary.id) }.value ?? summary
+            guard currentEntryID == entry.id else { return }
+            session = full
+            await load_cached_session_state(full)
+            guard currentEntryID == entry.id else { return }
+            await load_session_details(full)
         case .healthWorkout(let workout):
+            await load_cached_workout_state(workout)
+            guard currentEntryID == entry.id else { return }
             await load_workout_details(workout)
         }
         if currentEntryID == entry.id { isLoading = false }
@@ -84,7 +88,7 @@ public final class SessionDetailProvider {
     /// c'est bien la séance dont le détail est affiché.
     public func apply_received_analysis(sessionID: UUID, analysis received: SessionAnalysis) {
         guard received.sessionId == sessionID, received.version == SessionAnalysis.currentVersion else { return }
-        history.save_analysis(sessionID: sessionID, received)
+        Task { await history.save_analysis(sessionID: sessionID, received) }
         let entryID = "session-" + sessionID.uuidString
         if currentEntryID == entryID {
             analysis = received
@@ -94,6 +98,7 @@ public final class SessionDetailProvider {
     // MARK: - État de base (immédiat, hors ligne)
 
     private func reset_state() {
+        session = nil
         analysis = nil
         enrichment = nil
         weather = nil
@@ -101,8 +106,8 @@ public final class SessionDetailProvider {
         vo2max = nil
     }
 
-    private func load_cached_session_state(_ session: RunningSession) {
-        if let cached = history.cached_analysis(for: session.id), cached.is_current(for: session) {
+    private func load_cached_session_state(_ session: RunningSession) async {
+        if let cached = await history.cached_analysis(for: session.id), cached.is_current(for: session), currentEntryID == "session-" + session.id.uuidString {
             analysis = cached
         }
         let savedWeather = session.weather.isEmpty ? store.load_weather(for: session.id) : session.weather
@@ -112,8 +117,10 @@ public final class SessionDetailProvider {
         }
     }
 
-    private func load_cached_workout_state(_ workout: HealthWorkout) {
-        enrichment = history.cached_enrichment(for: workout.id)
+    private func load_cached_workout_state(_ workout: HealthWorkout) async {
+        let known = await history.cached_enrichment(for: workout.id)
+        guard currentEntryID == "workout-" + workout.id else { return }
+        enrichment = known
         if let snapshot = workout.weatherMetadata {
             weather = snapshot
             weatherOrigin = .recorded
@@ -138,7 +145,7 @@ public final class SessionDetailProvider {
             }.value
             guard currentEntryID == "session-" + session.id.uuidString else { return }
             if analysis == nil { analysis = computed }
-            history.save_analysis(sessionID: session.id, computed)
+            await history.save_analysis(sessionID: session.id, computed)
         }
         // Enrichissement via l'iPhone quand disponible (réponse asynchrone) ;
         // sans lien actif la demande est ignorée et le calcul local suffit.
@@ -157,7 +164,7 @@ public final class SessionDetailProvider {
         if enrichment == nil || enrichment?.runningMetrics == nil {
             let endDate = workout.endDate
             let fetched = await enricher.fetch_enrichment(workoutID: workout.id, startDate: workout.startDate, endDate: endDate)
-            history.save_enrichment(fetched)
+            await history.save_enrichment(fetched)
             guard currentEntryID == "workout-" + workout.id else { return }
             enrichment = fetched
         }

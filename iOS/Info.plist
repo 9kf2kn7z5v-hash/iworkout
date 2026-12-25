@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>
@@ -16,18 +18,6 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
-	<key>CFBundleVersion</key>
-	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>NSHealthShareUsageDescription</key>
-	<string>iWorkout lit votre VO2max et vos mesures de santé pour personnaliser vos séances.</string>
-	<key>NSHealthUpdateUsageDescription</key>
-	<string>iWorkout enregistre vos séances de course dans l'app Santé.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>iWorkout utilise votre position pour tracer votre course.</string>
-	<key>StravaOAuthClientID</key>
-	<string>$(STRAVA_CLIENT_ID)</string>
-	<key>StravaTokenBrokerURL</key>
-	<string>$(STRAVA_TOKEN_BROKER_URL)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -38,6 +28,32 @@
 				<string>iworkout-strava</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>fr.belmokhtar.iworkout.tools</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>iworkout-action</string>
+			</array>
+		</dict>
 	</array>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>iWorkout note les titres écoutés pendant tes séances pour les comparer à ton allure.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>iWorkout lit ta VO2max et tes mesures de santé pour personnaliser tes séances.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>iWorkout enregistre tes séances de course dans l'app Santé.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>iWorkout utilise ta position pour tracer ta course.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>iWorkout enregistre dans Photos les images et les vidéos que tu choisis de garder.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>StravaOAuthClientID</key>
+	<string>$(STRAVA_CLIENT_ID)</string>
+	<key>StravaTokenBrokerURL</key>
+	<string>$(STRAVA_TOKEN_BROKER_URL)</string>
 </dict>
 </plist>

@@ -69,6 +69,8 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
     public var name: String?
     /// Commentaire de la source (HKMetadataKeyComments, nil si absent).
     public var comment: String?
+    /// Séance en intérieur selon la source (nil si elle ne le précise pas).
+    public var isIndoor: Bool?
 
     public init(
         id: String,
@@ -138,5 +140,23 @@ public struct HealthWorkout: Codable, Hashable, Sendable {
         self.weatherMetadata = weatherMetadata
         self.name = name
         self.comment = comment
+    }
+}
+
+extension HealthWorkout {
+    /// Totaux seuls : ce que porte la liste avant l'ouverture d'une fiche.
+    public func summarized() -> HealthWorkout {
+        var copy = self
+        copy.routePoints = []
+        copy.heartRateSamples = []
+        copy.runningSpeedSamples = []
+        copy.powerSamples = []
+        copy.strideLengthSamples = []
+        copy.groundContactTimeMsSamples = []
+        copy.verticalOscillationCmSamples = []
+        copy.stepCountSamples = []
+        copy.distanceSamples = []
+        copy.activeEnergyIntervals = nil
+        return copy
     }
 }

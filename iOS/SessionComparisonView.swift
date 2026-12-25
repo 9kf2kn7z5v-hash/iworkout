@@ -1,28 +1,34 @@
 import SwiftUI
+import Charts
 import iWorkoutShared
 
-/// Comparaison de deux séances : métriques principales côte à côte et
-/// superposition des splits kilométriques. Les analyses proviennent des
-/// sidecars persistés (calculés au premier accès).
+/// Comparaison de deux à quatre séances, toutes sources confondues.
 struct SessionComparisonView: View {
-    let sessions: [RunningSession]
     @Environment(PhoneAppModel.self) private var model
+    var initial: [UUID] = []
+    @State private var chosen: [UUID] = []
+    @State private var picking = false
+    /// La personne a modifié la sélection : le choix automatique ne revient plus.
+    @State private var touched = false
+    @State private var splits: [UUID: [SessionSplit]] = [:]
+    @State private var unreadable: Set<UUID> = []
 
-    @State private var firstID: UUID?
-    @State private var secondID: UUID?
+    static let limit = 4
+    private static var colors: [Color] { [IWTheme.metricDistance, IWTheme.metricPace, IWTheme.metricCadence, IWTheme.metricPower] }
+    private var units: iWorkoutShared.UnitSystem { model.settings.unitSystem }
+    private var items: [SessionDigest] { chosen.compactMap { id in model.digests.digests.first { $0.id == id } } }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
-                pickers
-                if let first = selected_session(firstID), let second = selected_session(secondID) {
-                    if first.distanceMeters != second.distanceMeters {
-                        distance_warning(first, second)
-                    }
-                    comparison_grid(first, second)
-                    splits_comparison(first, second)
+                selection
+                if items.count >= 2 {
+                    metrics
+                    pace
+                } else if model.digests.phase.isLoading || model.digests.isWorking {
+                    RowsSkeleton(rows: 5, label: "Lecture des séances")
                 } else {
-                    UnavailableNote(message: "Choisis deux séances à comparer.", systemImage: "arrow.left.arrow.right")
+                    UnavailableNote(message: "Choisis au moins deux séances à comparer.", systemImage: "arrow.left.arrow.right")
                 }
             }
             .padding(.horizontal, IWTheme.marginH)
@@ -30,264 +36,188 @@ struct SessionComparisonView: View {
         }
         .screen_background()
         .navigationTitle("Comparaison")
-        // Tab bar masquée sur le détail (IW-UI-01-C01) ; retour natif conservé.
-        .toolbar(.hidden, for: .tabBar)
-        .onAppear {
-            initialize_selection()
+        .folds_tab_bar()
+        .sheet(isPresented: $picking) { ComparisonPicker(chosen: $chosen) }
+        .onAppear(perform: choose)
+        .onChange(of: model.digests.revision) { choose() }
+        .task(id: chosen) { await load() }
+    }
+
+    /// Choix de départ : les séances demandées, complétées par la course la plus proche en distance.
+    private func choose() {
+        guard !touched, chosen.count < 2 else { return }
+        var start = Array(initial.prefix(Self.limit))
+        if start.isEmpty { start = model.digests.runs.prefix(2).map(\.id) }
+        if start.count == 1, let own = model.digests.digests.first(where: { $0.id == start[0] }),
+           let near = model.digests.digests.filter({ $0.id != own.id && $0.activity == own.activity && $0.start < own.start })
+            .prefix(60).min(by: { abs($0.meters - own.meters) < abs($1.meters - own.meters) }) { start.append(near.id) }
+        chosen = start
+    }
+
+    private func load() async {
+        for id in chosen where splits[id] == nil {
+            guard let summary = model.statistics_sessions.first(where: { $0.id == id }) ?? model.other_activities.first(where: { $0.id == id }) else { continue }
+            guard let session = await model.full_session(summary) else { unreadable.insert(id); continue }
+            let analysis = await model.analysis(for: session, temporary: true)
+            if Task.isCancelled { return }
+            unreadable.remove(id)
+            splits[id] = analysis.kilometerSplits
         }
     }
 
-    // MARK: - Sélection
-
-    private var pickers: some View {
-        VStack(spacing: 8) {
-            session_picker(label: "Séance A", selection: $firstID)
-            session_picker(label: "Séance B", selection: $secondID)
-        }
-    }
-
-    private func session_picker(label: String, selection: Binding<UUID?>) -> some View {
-        HStack {
-            Text(label)
-                .font(.subheadline.weight(.medium))
-            Picker(label, selection: selection) {
-                Text("--").tag(UUID?.none)
-                ForEach(sessions) { session in
-                    Text(picker_title(session)).tag(Optional(session.id))
+    private var selection: some View {
+        SectionCard(title: "Séances", systemImage: "arrow.left.arrow.right", tint: IWTheme.accent) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                HStack(spacing: 10) {
+                    Circle().fill(Self.colors[index]).frame(width: 10, height: 10).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(letter(index)) · \(item.start.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))))").font(IWTheme.labelMedium())
+                        Text("\(item.activity) · \(Formatters.distance_string(meters: item.meters, unitSystem: units))").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                    }
+                    Spacer()
+                    Button { touched = true; chosen.removeAll { $0 == item.id } } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(IWTheme.textSecondary).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Retirer la séance \(letter(index))")
                 }
             }
-            .labelsHidden()
-        }
-    }
-
-    /// Libellé du menu : date + distance.
-    private func picker_title(_ session: RunningSession) -> String {
-        "\(Self.pickerDateFormatter.string(from: session.startDate)) · \(Formatters.distance_string(meters: session.distanceMeters))"
-    }
-
-    private static let pickerDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "d MMM yyyy · HH:mm"
-        return formatter
-    }()
-
-    private func initialize_selection() {
-        if firstID == nil, sessions.count >= 1 {
-            firstID = sessions[0].id
-        }
-        if secondID == nil, sessions.count >= 2 {
-            secondID = sessions[1].id
-        }
-    }
-
-    private func selected_session(_ id: UUID?) -> RunningSession? {
-        var result: RunningSession?
-        if let id {
-            for session in sessions {
-                if session.id == id {
-                    result = session
-                    break
+            if items.count < Self.limit {
+                Button { touched = true; picking = true } label: {
+                    Label("Ajouter une séance", systemImage: "plus.circle").font(IWTheme.labelMedium()).frame(minHeight: IWTheme.touchTarget)
                 }
+                .accessibilityIdentifier("comparison-add")
             }
         }
-        return result
     }
 
-    private func distance_warning(_ first: RunningSession, _ second: RunningSession) -> some View {
-        Text("Distances différentes : les comparaisons d'allure restent valables, les temps totaux ne sont pas directement comparables.")
-            .font(IWTheme.label())
-            .foregroundStyle(IWTheme.metricPace)
-    }
+    private func letter(_ index: Int) -> String { ["A", "B", "C", "D"][index] }
 
-    // MARK: - Métriques côte à côte
-
-    private func comparison_grid(_ first: RunningSession, _ second: RunningSession) -> some View {
-        SectionCard(title: "Métriques", systemImage: "rectangle.split.2x1", tint: IWTheme.accent) {
-            let unitSystem = model.settings.unitSystem
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
-                GridRow {
-                    Text("")
-                    Text(title_of(first)).font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textPrimary)
-                    Text(title_of(second)).font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textPrimary)
-                }
-                Divider().overlay(IWTheme.separator)
-                comparison_row("Distance", distance_label(first), distance_label(second))
-                comparison_row("Temps actif", Formatters.duration_string(seconds: first.activeDuration), Formatters.duration_string(seconds: second.activeDuration))
-                comparison_row("Allure moy.", Formatters.pace_string(sec_per_km: first.avgPaceSecPerKm, unitSystem: unitSystem), Formatters.pace_string(sec_per_km: second.avgPaceSecPerKm, unitSystem: unitSystem))
-                comparison_row("Vitesse moy.", Formatters.speed_string(kmh: first.avgSpeedKmh, unitSystem: unitSystem), Formatters.speed_string(kmh: second.avgSpeedKmh, unitSystem: unitSystem))
-                comparison_row("FC moyenne", bpm_label(first.avgHeartRate), bpm_label(second.avgHeartRate))
-                comparison_row("FC max", bpm_label(first.maxHeartRate), bpm_label(second.maxHeartRate))
-                comparison_row("Calories", kcal_label(first.activeEnergyKcal), kcal_label(second.activeEnergyKcal))
-                comparison_row("Cadence moy.", spm_label(first.avgCadence), spm_label(second.avgCadence))
-                comparison_row("Pas", steps_label(first.totalSteps), steps_label(second.totalSteps))
-                comparison_row("D+ positif", elevation_label(first), elevation_label(second))
-                comparison_row("TRIMP", trimp_label(first), trimp_label(second))
-                comparison_row("Dérive FC", drift_label(first), drift_label(second))
-                comparison_row("Découplage", decoupling_label(first), decoupling_label(second))
-                comparison_row("Régularité", consistency_label(first), consistency_label(second))
-            }
-            .font(IWTheme.label())
-            .monospacedDigit()
-        }
-    }
-
-    private func title_of(_ session: RunningSession) -> String {
-        Self.pickerDateFormatter.string(from: session.startDate)
-    }
-
-    private func comparison_row(_ title: String, _ a: String, _ b: String) -> some View {
-        GridRow {
-            Text(title)
-                .foregroundStyle(IWTheme.textSecondary)
-            Text(a)
-                .foregroundStyle(IWTheme.textPrimary)
-            Text(b)
-                .foregroundStyle(IWTheme.textPrimary)
-        }
-    }
-
-    // MARK: - Splits côte à côte
-
-    private func splits_comparison(_ first: RunningSession, _ second: RunningSession) -> some View {
-        SectionCard(title: "Splits kilométriques", systemImage: "tablecells", tint: IWTheme.metricPace) {
-            let splitsA = model.analysis(for: first).kilometerSplits
-            let splitsB = model.analysis(for: second).kilometerSplits
-            if splitsA.isEmpty && splitsB.isEmpty {
-                UnavailableNote(message: "Splits indisponibles pour ces séances.", systemImage: "tablecells")
-            } else {
-                let maxIndex = max(splitsA.count, splitsB.count)
-                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+    private var metrics: some View {
+        let load = model.digests.athlete?.load.loads ?? [:]
+        let rows: [(String, (SessionDigest) -> String?)] = [
+            ("Distance", { Formatters.distance_string(meters: $0.meters, unitSystem: units) }),
+            ("Temps actif", { Formatters.duration_string(seconds: $0.activeSeconds) }),
+            ("Allure", { $0.pace.map { Formatters.pace_string(sec_per_km: $0, unitSystem: units) } }),
+            ("Allure à plat", { $0.adjustedPace.map { Formatters.pace_string(sec_per_km: $0, unitSystem: units) } }),
+            ("FC moyenne", { $0.meanHeart.map { "\(Int($0.rounded())) bpm" } }),
+            ("FC max", { $0.maxHeart.map { "\(Int($0.rounded())) bpm" } }),
+            ("Efficacité", { $0.efficiency.map { Formatters.number_string($0, decimals: 2) + " m/batt." } }),
+            ("Découplage", { $0.decoupling.map { SignedPercentFormat.string($0) } }),
+            ("Dénivelé +", { $0.ascent.map { "\(Int($0.rounded())) m" } }),
+            ("Puissance", { $0.power.map { "\(Int($0.rounded())) W" } }),
+            ("Cadence", { $0.cadence.map { "\(Int($0.rounded())) pas/min" } }),
+            ("Foulée", { $0.stride.map { Formatters.number_string($0, decimals: 2) + " m" } }),
+            ("Régularité", { $0.paceVariability.map { "± " + Formatters.number_string($0, decimals: 1) + " %" } }),
+            ("Charge", { item in load[item.id].map { Formatters.number_string($0.value, decimals: 0) + ($0.isEstimated ? " est." : "") } }),
+            ("Température", { $0.temperature.map { "\(Int($0.rounded())) °C" } }),
+        ]
+        let shown = rows.filter { row in items.contains { row.1($0) != nil } }
+        return SectionCard(title: "Mesures", systemImage: "tablecells", tint: IWTheme.accent) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
-                        Text("km")
-                        Text("A").gridColumnAlignment(.center)
-                        Text("B").gridColumnAlignment(.center)
-                        Text("Écart (B−A)").gridColumnAlignment(.center)
+                        Text("")
+                        ForEach(items.indices, id: \.self) { index in
+                            HStack(spacing: 4) {
+                                Circle().fill(Self.colors[index]).frame(width: 8, height: 8)
+                                Text(letter(index)).font(IWTheme.labelMedium())
+                            }
+                        }
                     }
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(IWTheme.textSecondary)
-                    Divider().overlay(IWTheme.separator)
-                    ForEach(0..<maxIndex, id: \.self) { index in
-                        split_row(index: index, splitsA: splitsA, splitsB: splitsB)
+                    ForEach(shown, id: \.0) { row in
+                        GridRow {
+                            Text(row.0).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                            ForEach(items) { item in
+                                Text(row.1(item) ?? "—").font(IWTheme.labelMedium()).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
+                            }
+                        }
                     }
                 }
-                .font(IWTheme.label())
-                .monospacedDigit()
+            }
+            if shown.contains(where: { row in items.contains { row.1($0) == nil } }) {
+                Text("— : mesure absente de cette séance.").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
             }
         }
     }
 
-    private func split_row(index: Int, splitsA: [SessionSplit], splitsB: [SessionSplit]) -> some View {
-        let splitA = split_at(index: index, splits: splitsA)
-        let splitB = split_at(index: index, splits: splitsB)
-        let paceA = splitA?.paceSecPerKm
-        let paceB = splitB?.paceSecPerKm
-        var delta = "--"
-        if let paceA, let paceB {
-            let difference = paceB - paceA
-            var sign = ""
-            if difference > 0 {
-                sign = "+"
-            }
-            delta = "\(sign)\(Int(difference.rounded())) s/km"
-        }
-        return GridRow {
-            Text("\(index + 1)")
-            Text(Formatters.pace_string(sec_per_km: paceA, unitSystem: model.settings.unitSystem)).gridColumnAlignment(.center)
-            Text(Formatters.pace_string(sec_per_km: paceB, unitSystem: model.settings.unitSystem)).gridColumnAlignment(.center)
-            Text(delta).gridColumnAlignment(.center)
-        }
+    private struct PacePoint: Identifiable {
+        let session: UUID, index: Int, kilometer: Double, pace: Double
+        var id: String { "\(session)-\(kilometer)" }
     }
 
-    private func split_at(index: Int, splits: [SessionSplit]) -> SessionSplit? {
-        var result: SessionSplit?
-        for split in splits {
-            if split.index == index + 1 {
-                result = split
-                break
+    @State private var kilometer: Double?
+
+    private var pace: some View {
+        let points = items.enumerated().flatMap { index, item in
+            (splits[item.id] ?? []).filter { $0.kind != .finalPartial }.compactMap { split in
+                split.paceSecPerKm.map { PacePoint(session: item.id, index: index, kilometer: Double(split.index), pace: units == .imperial ? UnitConversion.sec_per_mile(from_sec_per_km: $0) : $0) }
             }
         }
-        return result
-    }
-
-    // MARK: - Formats locaux
-
-    private func distance_label(_ session: RunningSession) -> String {
-        if model.settings.unitSystem == .imperial {
-            return Formatters.distance_string_imperial(meters: session.distanceMeters)
+        let waiting = items.contains { splits[$0.id] == nil && !unreadable.contains($0.id) }
+        return SectionCard(title: "Allure par kilomètre", systemImage: "speedometer", tint: IWTheme.metricPace) {
+            if points.isEmpty {
+                if waiting { ChartSkeleton(height: 190, label: "Lecture des temps de passage") }
+                else { UnavailableNote(message: "Aucun kilomètre complet à comparer.", systemImage: "speedometer") }
+            } else {
+                let chosenKilometer = kilometer.map { $0.rounded() }
+                if let chosenKilometer {
+                    Text("Km \(Int(chosenKilometer)) · " + points.filter { $0.kilometer == chosenKilometer }
+                        .map { "\(letter($0.index)) \(Formatters.pace_tick_string(secondsPerUnit: $0.pace, unitSystem: units))" }.joined(separator: "   "))
+                        .font(IWTheme.labelMedium()).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
+                } else {
+                    Text("Toucher le graphique pour lire un kilomètre").font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textSecondary)
+                }
+                Chart {
+                    ForEach(points) { point in
+                        LineMark(x: .value("Km", point.kilometer), y: .value("Allure", point.pace), series: .value("Séance", letter(point.index)))
+                            .foregroundStyle(Self.colors[point.index]).lineStyle(StrokeStyle(lineWidth: 2))
+                        PointMark(x: .value("Km", point.kilometer), y: .value("Allure", point.pace))
+                            .foregroundStyle(Self.colors[point.index]).symbolSize(24)
+                    }
+                    if let chosenKilometer {
+                        RuleMark(x: .value("Km", chosenKilometer)).foregroundStyle(IWTheme.textSecondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
+                    }
+                }
+                .chartYScale(domain: .automatic(includesZero: false, reversed: true))
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
+                        AxisGridLine().foregroundStyle(IWTheme.separator)
+                        AxisValueLabel { if let raw = value.as(Double.self) { Text(Formatters.pace_tick_string(secondsPerUnit: raw, unitSystem: units)).font(.caption2).foregroundStyle(IWTheme.textSecondary) } }
+                    }
+                }
+                .inspectChart($kilometer)
+                .frame(height: 190)
+                .accessibilityIdentifier("comparison-pace")
+                if waiting { Text("Une séance est encore en cours de lecture.").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary) }
+            }
+            if items.contains(where: { unreadable.contains($0.id) }) {
+                LoadFailureNote(message: "Une séance n’a pas pu être relue.") { Task { await load() } }
+            }
         }
-        return Formatters.distance_string(meters: session.distanceMeters)
     }
+}
 
-    private func bpm_label(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Int(value.rounded())) bpm"
-        }
-        return result
-    }
+private struct ComparisonPicker: View {
+    @Environment(PhoneAppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Binding var chosen: [UUID]
 
-    private func kcal_label(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Int(value.rounded())) kcal"
+    var body: some View {
+        NavigationStack {
+            List(model.digests.digests.filter { !chosen.contains($0.id) }) { item in
+                Button {
+                    chosen.append(item.id)
+                    dismiss()
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.start.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "fr_FR")))).font(IWTheme.labelMedium())
+                        Text("\(item.activity) · \(Formatters.distance_string(meters: item.meters, unitSystem: model.settings.unitSystem)) · \(Formatters.duration_string(seconds: item.activeSeconds))")
+                            .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                    }
+                }
+            }
+            .navigationTitle("Ajouter une séance").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
         }
-        return result
-    }
-
-    private func spm_label(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Int(value.rounded())) spm"
-        }
-        return result
-    }
-
-    private func steps_label(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Int(value.rounded()))"
-        }
-        return result
-    }
-
-    private func elevation_label(_ session: RunningSession) -> String {
-        let elevation = model.analysis(for: session).elevation
-        if let elevation {
-            return "+\(Int(elevation.positiveElevationM.rounded())) m"
-        }
-        return "--"
-    }
-
-    private func trimp_label(_ session: RunningSession) -> String {
-        let trimp = model.analysis(for: session).trimp
-        if let trimp {
-            return Formatters.number_string(trimp.totalTrimp, decimals: 0)
-        }
-        return "--"
-    }
-
-    private func drift_label(_ session: RunningSession) -> String {
-        let drift = model.analysis(for: session).drift
-        if let drift {
-            return SignedPercentFormat.string(drift.heartRateDriftPercent)
-        }
-        return "--"
-    }
-
-    private func decoupling_label(_ session: RunningSession) -> String {
-        let drift = model.analysis(for: session).drift
-        if let drift, let decoupling = drift.decouplingPercent {
-            return SignedPercentFormat.string(decoupling)
-        }
-        return "--"
-    }
-
-    private func consistency_label(_ session: RunningSession) -> String {
-        let performance = model.analysis(for: session).performance
-        if let performance, let consistency = performance.consistencyScore {
-            return "\(Formatters.number_string(consistency, decimals: 0)) / 100"
-        }
-        return "--"
     }
 }

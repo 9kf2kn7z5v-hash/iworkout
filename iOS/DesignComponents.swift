@@ -27,6 +27,8 @@ struct SectionCard<Content: View>: View {
     /// carte, il se propagerait aux enfants du contenu et masquerait leurs
     /// propres identifiants (comportement SwiftUI vérifié en test UI).
     var headerAccessibilityID: String? = nil
+    /// Fiche explicative ouverte depuis l'en-tête.
+    var guide: MetricGuide? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -34,19 +36,25 @@ struct SectionCard<Content: View>: View {
             HStack(spacing: 8) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(IWTheme.sectionTitle())
                         .foregroundStyle(tint)
+                        .accessibilityHidden(true)
                 }
                 Text(title)
                     .font(IWTheme.sectionTitle())
                     .foregroundStyle(IWTheme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                    .iw_accessibility_id(headerAccessibilityID)
+                if let guide {
+                    Spacer(minLength: 0)
+                    GuideButton(guide: guide).padding(.vertical, -8)
+                }
             }
-            .iw_accessibility_id(headerAccessibilityID)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(IWTheme.cardPadding)
-        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
+        .iw_card()
     }
 }
 
@@ -69,8 +77,9 @@ struct MetricCard: View {
             HStack(spacing: 5) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(tint)
+                        .accessibilityHidden(true)
                 }
                 Text(title)
                     .font(IWTheme.label())
@@ -84,7 +93,7 @@ struct MetricCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: 10))
+        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
     }
 
     private var value_font: Font {
@@ -95,23 +104,35 @@ struct MetricCard: View {
     }
 }
 
-/// État indisponible compact et explicite (jamais de valeur inventée).
+/// Donnée absente : ce qui manque, puis ce qui permettrait de l'obtenir.
 struct UnavailableNote: View {
     let message: String
     var systemImage: String = "circle.dashed"
+    /// Mesure ou condition qui débloque la donnée (« Porter la montre la nuit »).
+    var unlock: String? = nil
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: systemImage)
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundStyle(IWTheme.textSecondary)
-            Text(message)
-                .font(IWTheme.label())
-                .foregroundStyle(IWTheme.textSecondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(message)
+                    .font(IWTheme.label())
+                    .foregroundStyle(IWTheme.textSecondary)
+                if let unlock {
+                    Text("Pour l’obtenir : \(unlock)")
+                        .font(IWTheme.label())
+                        .foregroundStyle(IWTheme.textPrimary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: 10))
+        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
     }
 }
 
@@ -135,148 +156,67 @@ struct DetailRow: View {
     }
 }
 
-/// Miniature carrée du parcours réel : tracé dessiné sur Canvas (déterministe,
-/// hors ligne) et rendu mis en cache ; jamais une Map interactive par cellule.
+/// Miniature du parcours réel, dessinée depuis la silhouette indexée. Les proportions
+/// géographiques sont conservées.
 struct RouteThumbnail: View {
-    let points: [GPSSample]
+    let shape: RouteShape
     var size: CGFloat = 64
     var tint: Color = IWTheme.metricDistance
-    /// Fond de la miniature : suit l'apparence (clair/sombre) courante.
-    var background: Color = IWTheme.background
-
-    @Environment(\.self) private var environment
 
     var body: some View {
-        // Couleurs résolues dans l'environnement courant pour un rendu UIKit
-        // fidèle à l'apparence (le cache distingue les deux variantes).
-        let resolvedTint = tint.resolve(in: environment)
-        let resolvedBackground = background.resolve(in: environment)
-        Group {
-            if let image = RouteThumbnailRenderer.shared.image(for: points, size: size, tint: Self.ui_color(resolvedTint), background: Self.ui_color(resolvedBackground)) {
-                Image(uiImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-            } else {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(IWTheme.background)
+        Canvas { context, canvas in
+            let lines = shape.segments
+            let all = lines.flatMap { $0 }
+            guard let first = all.first, let last = all.last,
+                  let south = all.map(\.latitude).min(), let north = all.map(\.latitude).max(),
+                  let west = all.map(\.longitude).min(), let east = all.map(\.longitude).max() else { return }
+            let ratio = max(0.01, cos((south + north) / 2 * .pi / 180))
+            let width = max((east - west) * ratio, 0.00001), height = max(north - south, 0.00001)
+            let margin = canvas.width * 0.14
+            let scale = min((canvas.width - 2 * margin) / width, (canvas.height - 2 * margin) / height)
+            func place(_ point: TrackCoordinate) -> CGPoint {
+                CGPoint(x: canvas.width / 2 + ((point.longitude - west) * ratio - width / 2) * scale,
+                        y: canvas.height / 2 - (point.latitude - south - height / 2) * scale)
+            }
+            for line in lines {
+                var path = Path()
+                path.addLines(line.map(place))
+                context.stroke(path, with: .color(tint), style: StrokeStyle(lineWidth: max(2, size * 0.045), lineCap: .round, lineJoin: .round))
+            }
+            for (point, color) in [(first, Color.green), (last, Color.red)] {
+                let center = place(point)
+                context.fill(Path(ellipseIn: CGRect(x: center.x - 3, y: center.y - 3, width: 6, height: 6)), with: .color(color))
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
-
-    /// Conversion d'une couleur résolue en UIColor statique (pour le rendu UIKit).
-    private static func ui_color(_ resolved: Color.Resolved) -> UIColor {
-        UIColor(red: CGFloat(resolved.red), green: CGFloat(resolved.green), blue: CGFloat(resolved.blue), alpha: CGFloat(resolved.opacity))
+        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
+        .accessibilityHidden(true)
     }
 }
 
-/// Rendu et cache des miniatures de parcours (UIGraphicsImageRenderer).
-/// Isolé au main actor : le rendu est déclenché depuis les vues (thread principal).
-@MainActor
-final class RouteThumbnailRenderer: @unchecked Sendable {
-    static let shared = RouteThumbnailRenderer()
+/// Vignette d'une activité : silhouette du parcours, ou icône du sport sans parcours.
+struct ActivityThumbnail: View {
+    @Environment(PhoneAppModel.self) private var model
+    let entry: HistoryEntry
+    var size: CGFloat = 64
+    @State private var fetched: RouteShape?
 
-    private let cache = NSCache<NSString, UIImage>()
-
-    /// Image rendue pour un tracé (nil si moins de 2 points). Les couleurs
-    /// sont statiques (résolues par l'appelant) : la clé de cache les distingue.
-    func image(for points: [GPSSample], size: CGFloat, tint: UIColor, background: UIColor) -> UIImage? {
-        var result: UIImage?
-        if points.count >= 2 {
-            var hasher = Hasher()
-            hasher.combine(points)
-            let key = "\(hasher.finalize())-\(Int(size))-\(color_key(tint))-\(color_key(background))" as NSString
-            if let cached = cache.object(forKey: key) {
-                result = cached
+    var body: some View {
+        Group {
+            if let shape = entry.routeShape ?? fetched, !shape.isEmpty {
+                RouteThumbnail(shape: shape, size: size)
             } else {
-                let rendered = render(points: points, size: size, tint: tint, background: background)
-                if let rendered {
-                    cache.setObject(rendered, forKey: key)
-                }
-                result = rendered
+                Image(systemName: ActivityTypePresentation.icon(for: entry.activityTypeName))
+                    .font(.title3)
+                    .foregroundStyle(IWTheme.textSecondary)
+                    .frame(width: size, height: size)
+                    .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
             }
         }
-        return result
-    }
-
-    /// Empreinte stable d'une couleur statique pour la clé de cache.
-    private func color_key(_ color: UIColor) -> String {
-        var red: CGFloat = 0
-        var green: CGFloat = 0
-        var blue: CGFloat = 0
-        var alpha: CGFloat = 0
-        color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        return String(format: "%.3f,%.3f,%.3f,%.3f", red, green, blue, alpha)
-    }
-
-    private func render(points: [GPSSample], size: CGFloat, tint: UIColor, background: UIColor) -> UIImage? {
-        let scale = UIScreen.main.scale
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: make_format(scale: scale))
-        let image = renderer.image { context in
-            // Fond de surface arrondi (apparence courante).
-            let path = UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: size, height: size), cornerRadius: 10)
-            background.setFill()
-            path.fill()
-            // Normalisation du tracé dans le carré (marge 10 %).
-            var minLat = points[0].latitude
-            var maxLat = points[0].latitude
-            var minLon = points[0].longitude
-            var maxLon = points[0].longitude
-            for point in points {
-                minLat = min(minLat, point.latitude)
-                maxLat = max(maxLat, point.latitude)
-                minLon = min(minLon, point.longitude)
-                maxLon = max(maxLon, point.longitude)
-            }
-            let latSpan = max(maxLat - minLat, 0.00001)
-            let lonSpan = max(maxLon - minLon, 0.00001)
-            let margin = size * 0.12
-            let usable = size - margin * 2
-            let uiPath = UIBezierPath()
-            var first = true
-            for point in points {
-                let x = margin + (point.longitude - minLon) / lonSpan * usable
-                let y = size - margin - (point.latitude - minLat) / latSpan * usable
-                if first {
-                    uiPath.move(to: CGPoint(x: x, y: y))
-                    first = false
-                } else {
-                    uiPath.addLine(to: CGPoint(x: x, y: y))
-                }
-            }
-            tint.setStroke()
-            uiPath.lineWidth = max(2, size * 0.045)
-            uiPath.lineJoinStyle = .round
-            uiPath.lineCapStyle = .round
-            uiPath.stroke()
-            // Départ (vert) et arrivée (rouge).
-            draw_dot(context.cgContext, at: position(of: points[0], minLat: minLat, maxLat: maxLat, minLon: minLon, maxLon: maxLon, latSpan: latSpan, lonSpan: lonSpan, margin: margin, usable: usable, size: size), color: UIColor.systemGreen)
-            draw_dot(context.cgContext, at: position(of: points[points.count - 1], minLat: minLat, maxLat: maxLat, minLon: minLon, maxLon: maxLon, latSpan: latSpan, lonSpan: lonSpan, margin: margin, usable: usable, size: size), color: UIColor.systemRed)
+        .task(id: entry.id) {
+            guard entry.routeShape == nil, let id = entry.healthID else { return }
+            fetched = await model.route_shape(uuid: id)
         }
-        return image
-    }
-
-    private func make_format(scale: CGFloat) -> UIGraphicsImageRendererFormat {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = scale
-        return format
-    }
-
-    private func position(of point: GPSSample, minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, latSpan: Double, lonSpan: Double, margin: CGFloat, usable: CGFloat, size: CGFloat) -> CGPoint {
-        let x = margin + CGFloat((point.longitude - minLon) / lonSpan) * usable
-        let y = size - margin - CGFloat((point.latitude - minLat) / latSpan) * usable
-        return CGPoint(x: x, y: y)
-    }
-
-    private func draw_dot(_ cgContext: CGContext, at center: CGPoint, color: UIColor) {
-        let radius = 3.5
-        let rect = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-        cgContext.saveGState()
-        color.setFill()
-        cgContext.fillEllipse(in: rect)
-        cgContext.restoreGState()
     }
 }
 
@@ -290,10 +230,10 @@ struct ChartStatChips: View {
             ForEach(stats, id: \.label) { stat in
                 VStack(spacing: 1) {
                     Text(stat.label)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(IWTheme.textSecondary)
                     Text(stat.value)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(.caption, design: .rounded, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(tint)
                 }
@@ -324,12 +264,12 @@ extension View {
                     if let xTick, let raw {
                         AxisValueLabel(anchor: anchor) {
                             Text(xTick(raw))
-                                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                .font(.caption2.weight(.medium).monospacedDigit())
                                 .foregroundStyle(IWTheme.textSecondary)
                         }
                     } else {
                         AxisValueLabel(anchor: anchor)
-                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .font(.caption2.weight(.medium).monospacedDigit())
                             .foregroundStyle(IWTheme.textSecondary)
                     }
                 }
@@ -341,16 +281,47 @@ extension View {
                     if let yTick, let raw = value.as(Double.self) {
                         AxisValueLabel {
                             Text(yTick(raw))
-                                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                .font(.caption2.weight(.medium).monospacedDigit())
                                 .foregroundStyle(IWTheme.textSecondary)
                         }
                     } else {
                         AxisValueLabel()
-                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .font(.caption2.weight(.medium).monospacedDigit())
                                 .foregroundStyle(IWTheme.textSecondary)
                     }
                 }
             }
             .frame(height: height)
+    }
+}
+
+/// Range les éléments côte à côte et passe à la ligne quand la largeur manque.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(subviews, width: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, arrange(subviews, width: bounds.width).frames) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> (frames: [CGRect], size: CGSize) {
+        var frames: [CGRect] = [], origin = CGPoint.zero, line: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
+            if origin.x > 0, origin.x + size.width > width {
+                origin = CGPoint(x: 0, y: origin.y + line + spacing)
+                line = 0
+            }
+            frames.append(CGRect(origin: origin, size: size))
+            origin.x += size.width + spacing
+            line = max(line, size.height)
+            widest = max(widest, origin.x - spacing)
+        }
+        return (frames, CGSize(width: widest, height: origin.y + line))
     }
 }

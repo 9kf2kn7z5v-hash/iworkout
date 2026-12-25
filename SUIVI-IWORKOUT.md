@@ -1,0 +1,152 @@
+# Suivi du chantier iWorkout
+
+État au 25 décembre 2026, 0 h 55. Les deux applications compilent et les 529 tests unitaires passent. La version installée sur l'iPhone et l'Apple Watch date d'avant la refonte de l'éditeur de séances. Le chantier n'est **pas terminé**.
+
+- Base : la copie `Documents/ChatGPT/iworkout/app` (b1ad060) et son brouillon non compilé, la version la plus récente.
+- Travail : branche `feature/iworkout-evolution`, dans `.claude/worktrees/iworkout-evolution`. Aucun commit, aucun envoi.
+- Ancien dossier intact, sauvegardé sous `refs/backup/avant-evolution-20261224`.
+
+## Par phase
+
+| Phase | État | Fait | Reste |
+|---|---|---|---|
+| 1. Audit | Fait | Copies comparées, causes des défauts trouvées | |
+| 2. Défilement sur les graphiques | Fait | Surface tactile commune, vérifiée au simulateur | |
+| 3. Graphiques vides | En cours | États « chargement », « pas de données », « erreur » sur l'iPhone | Éditeur, sommeil, journal, montre ; revoir les onglets Stats et Tendances |
+| 4. Records et projections | Écrit, testé | Distances et durées demandées, segments interpolés, cinq repères distincts | Contrôler le détail d'un record à l'écran |
+| 5. Chargement progressif | Fait sur iPhone | Index persistant, sections indépendantes | Historique et détail sur la montre ; mesurer le lancement |
+| 6. Comparatif | Fait | Gammes et services demandés, sources officielles liées, état d'iWorkout, ordre conseillé (`COMPARATIF-SPORT.md`) | Manuels consultés par extraits, pas lus en entier |
+| 7. Éditeur | Fait | Découpe, arrêts, fusion, versions, course officielle, type de sport, comparaison avant/après avec carte | |
+| 8. Entraînements structurés | Partiel | Choix et page guidée sur la montre, envoi depuis l'iPhone, voix, réglages, bilan fondé sur les étapes courues, cible progressive réglable, déroulé en une seule liste avec glisser-déposer entre séries | Essai réel de l'envoi, des vibrations et de la voix |
+| 9. Métriques | Écrit, vu au simulateur | Niveau, charge, forme, efficacité, technique, terrain, fiches explicatives | Mode sombre, grands caractères |
+| 10. Parcours | Fait | Relief, pentes, montées, boucles par distance ou durée, énergie, eau et glucides, vent, bibliothèque | Revêtement indisponible dans Plans |
+| 11. Partenaire virtuel | Fait au simulateur | Dernier kilomètre, effort nécessaire, prochaine montée, retour au départ sur la montre | Essai en course réelle |
+| 12. Observations | Écrit, vu au simulateur | Observations chiffrées, carte « Dans ton historique » | |
+| 13. Personnalisation | Partiel | Accueil modifiable, bibliothèque d'explications | Bilans, unités impériales partout |
+| 14. Vérification | Fait sur iPhone | Tests de calcul, tests d'interface réécrits pour les écrans actuels, passage de 28 écrans en mode sombre, installation | Longues séances réelles ; montre mise de côté |
+
+## Demandes du 25 décembre
+
+- iPhone : icône météo, carte dans la liste, favoris (étoile, filtre, carte d'accueil), graphique du sommeil refait, story avec éléments à cocher, corrections et enregistrement dans Photos. Vus au simulateur, clair et sombre.
+- Équivalent plat : distance + 10 m par mètre de D+ (km-effort). L'allure équivalente garde le modèle de Minetti.
+- Montre : structure de l'app Exercice d'Apple (commandes à gauche, mesures au centre, musique à droite), course en extérieur et sur tapis, décompte, anneaux d'Apple, dénivelé, puissance. Deux séances complètes enregistrées au simulateur.
+- Boussole : le cap vient de `CLLocationManager`, comme la boussole native. L'ancien calcul par inclinaison est supprimé. Le simulateur n'a pas de capteur de cap : à contrôler sur la vraie montre.
+- Vent : repère bleu dans l'anneau noir, du côté d'où il vient. Données Open-Meteo.
+- Écran de 41 mm contrôlé dans une zone réduite, pas sur l'appareil. Montre de l'utilisateur : Series 7 cellulaire.
+
+## Défauts connus
+
+- Séance : les deux dernières étiquettes de kilomètres se chevauchent sur l'axe.
+- Séance : « Facile » désigne deux découpages différents dans deux cartes voisines (temps d'effort et part de la charge).
+- Éditeur de séances : au simulateur, le premier appui sur une ligne juste après un glisser est ignoré par la liste d'iOS ; le second fonctionne. À revoir sur l'iPhone.
+- Parcours : la stratégie par kilomètre ajoute des points sans altitude, le profil devient indisponible.
+- Tests d'interface : `performance-lab` est devenu `session-comparison` ; les tests 08 et 14 visent des commandes disparues.
+- Montre : numéro de version absent de `project.yml`, donc différent de celui de la complication.
+- Montre : modes « entraînement » et « audio » déclarés comme le demande la documentation d'Apple ; voix et vibrations jamais essayées sur une vraie montre.
+
+## Choix de calcul à connaître
+
+- Projections : pondérées par la forme, le volume et la fatigue, jamais plafonnées aux records.
+- TRIMP femmes : constante corrigée de 0,60 à 0,86.
+- Réserve au-dessus du seuil : modèle W′ différentiel appliqué à la vitesse corrigée de la pente.
+- Fond et fatigue : moyennes normalisées, pour ne pas comparer un historique récent à un passé supposé sans entraînement.
+- Constantes du modèle marathon de Vickers et Vertosick : confirmées seulement par un calculateur tiers.
+- Références citées dans `MetricGuide` et non relues à la source : Monod et Scherrer, Hughson, Riegel, Impellizzeri, Foster, Seiler, Hirshkowitz, Friel, Minetti, Morton, Banister, Skiba.
+
+## Reprendre
+
+1. Parcours, partenaire virtuel, éditeur de courses.
+2. Comparatif.
+3. Tests d'interface, mode sombre, grands caractères, longues séances.
+4. Installer sur place avec `scripts/deploy-devices.sh`, sans jamais désinstaller l'application.
+
+## 25 décembre 2026 — séance, vidéo, fusion, tendances, icône
+
+- Séance : un seul bouton Options ; vidéo du parcours (Plans ou Satellite, 10/15/30 s) ; météo réduite, une observation Open-Meteo lue est définitive.
+- Activités : appui long, sélection multiple, fusion réversible. Les originales sont masquées (`merged-activities`), jamais modifiées.
+- Accueil : « Énergie du jour » (estimation : 3 points par heure d'éveil, plus les séances), « Condition physique ».
+- Historique : une séance illisible attend avant d'être relue ; un rafraîchissement ne relance plus la passe ; cache déplacé hors du dossier que le système peut vider.
+- Tendances : volumes calculés sur tout l'historique Santé, tous sports ; ancienne période à gauche ; cartes triées par temps ; kilomètres à pied de toute la journée.
+- Icônes : 13 au choix dans Réglages › Icône de l’app (`iOS/AppIconPicker.swift`). Originaux dans `Brand/icones`, catalogues écrits par `scripts/prepare-app-icons.py`. « Sentier » est l’icône par défaut et celle de la montre (watchOS n’accepte pas d’icône au choix).
+- Non vérifié : lecture de la marche et vidéo d'une vraie séance sur l'iPhone physique (vérifiées au simulateur, données de démonstration).
+- Montre : mini boussole sur le premier panneau (haut = direction de course GPS, cap du capteur à l'arrêt), vent annoncé FACE / DOS / GAUCHE / DROITE avec arc et flèche colorés, aussi sur la page boussole.
+
+## 25 décembre 2026 — étapes 1 à 4, sommeil, design liquide
+
+- Sommeil : quatre phases seulement. Quand deux appareils se contredisent, celui qui a mesuré le plus de phases fait foi. Un sommeil sans phase dans Santé reste compté dans le total et signalé par une phrase, jamais dessiné.
+- Tests d'interface : une base commune (`ScreenCase.swift`) et cinq classes lançables en parallèle.
+- Design liquide : validé, puis étendu à toute l'app (section suivante).
+
+## 25 décembre 2026 — thèmes, air, souvenirs, marche, musculation, musique
+
+- Thèmes (`iOS/AppLook.swift`) : design Simple ou Liquide, six palettes (Classique, Orchidée, Lagon, Forêt, Corail, Indigo), clair / sombre / système. Tout passe par `IWTheme` : ne pas écrire de couleur en dur dans un écran.
+- Air et pollens (`Shared/Weather/AirQualityService.swift`) : Open-Meteo, Europe seulement pour les pollens. Météo et air sont écrits à côté de la séance et ne sont plus redemandés. Position envoyée au centième de degré.
+- Vent de face (`Shared/Metrics/WindExposure.swift`) : tout ce qui n'est pas dans le dos compte comme de face.
+- Commentaire et photos : `iOS/SessionMemories.swift` et `SessionPhotoStore.swift`. Le commentaire est celui du journal.
+- Export « Photo » : `iOS/SessionPicture.swift`. La fiche est redessinée hors écran avec `isPrinted`, qui retire tout ce qui se touche.
+- Montre : `WorkoutSport` (course, tapis, marche, musculation) choisit les capteurs, les pages et le nom enregistré. La musculation n'a ni GPS, ni distance.
+- Musique : la montre envoie un instantané toutes les 5 s, l'iPhone répond avec le titre de l'app Musique. `MediaRecorder` en fait des écoutes, `MediaPace` compare chaque écoute au reste de la séance. Les autres apps ne donnent pas leur titre.
+- Montre, vitesse : copie de secours écrite hors du fil d'affichage toutes les 15 s, historique en résumés, une séance complète n'est lue qu'à l'ouverture de sa fiche. Un instantané n'est plus mis en file quand l'iPhone est absent.
+- À vérifier en vrai : titre lu pendant une séance (le simulateur n'a pas l'app Musique), marche avec boussole, intensité en musculation.
+
+## 25 décembre 2026 — fluidité, recherche, météo de tout l'historique, suppressions
+
+- Design liquide : le fond animé derrière du verre réel occupait 58 % d'un cœur au repos. Le fond est maintenant une image dessinée une fois par palette, les cartes sont peintes (`CardSurface`), rien ne bouge au repos : 0 %. Ne pas remettre de `glassEffect` ni d'animation sans fin derrière une liste.
+- Relief : ombre légère et filet sous chaque carte, dans tous les thèmes.
+- Météo, air, pollens, commune (`iOS/ConditionsCenter.swift`) : tout l'historique est complété en arrière-plan, du plus récent au plus ancien, une seule demande par activité, réponse écrite sur le disque. Sans parcours GPS, le lieu est inconnu : rien n'est demandé ni supposé.
+- Suppressions (`HealthDeletions`) : une séance dont l'original n'est plus dans Santé est masquée partout, jamais effacée. Rien n'est conclu si Santé ne montre aucune activité (accès refusé). Interrupteur dans Réglages.
+- Recherche (`ActivityFilter`, `iOS/ActivityFilterSheet.swift`) : remplace l'onglet Favoris et porte sur tout l'historique.
+- Le bouton d'import Santé est retiré : l'import est automatique au démarrage, et fait aussi par le bouton d'actualisation.
+- VFC de la fiche : moyenne SDNN de la nuit précédente, à défaut des 24 heures avant le départ.
+
+## 25 décembre 2026 — animations, finesse, corail, défilement de la fiche
+
+- Défilement (sonde `iOS/ScrollProbe.swift`, builds DEBUG seulement, `--probe nom`), images perdues en 10 s au simulateur : fiche liquide 89 → 4, fiche simple 39 → 3, liste liquide 18 → 7. Non mesuré sur l'iPhone.
+- Cause principale : le liseré en dégradé des cartes, repeint par le processeur. Ne pas remettre de dégradé sur le contour d'une carte. Les blocs de la fiche sont construits un par un après l'ouverture (`SessionOverview.block`), et non pendant le défilement.
+- Animations : `on_sight` se déclenche quand la vue est réellement visible, contrairement à `onAppear`. `iw_draw()` et `Arrival` servent dans les deux designs ; rien ne bouge avec « Réduire les animations » ni dans une image exportée (`isPrinted`).
+- Barre d'énergie : vagues confiées à Core Animation, sans fin tant que la carte existe, 0 % de processeur pour l'app au repos. C'est la seule animation continue autorisée.
+- Finesse : cartes, barres, traits, badges et grands nombres réduits (`IWTheme`).
+- Couleurs : toutes les teintes sont en Display P3, le corail sombre est plus saturé. L'écart entre simulateur et iPhone n'a pas pu être mesuré.
+
+## 25 décembre 2026 — versions des systèmes, carte sommeil, carte plein écran
+
+- Versions watchOS et iOS par séance (`Shared/Models/SystemVersions.swift`, `iOS/SystemVersionsCenter.swift`) : écrites dans `system-versions.plist`, jamais remplacées une fois connues. Montre : version notée par iWorkout, sinon celle que Santé attache à l'activité ou à la fréquence cardiaque de la séance. iPhone : version attachée aux pas comptés ce jour-là ; la version actuelle ne sert que pour une séance du jour même. Une version introuvable n'est pas affichée.
+- Carte sommeil de la fiche : nuit précédente seulement, durées et quatre mesures (FC, VFC, respiration, SpO₂). Nuit suivante, température du poignet et écarts habituels sont dans le détail.
+- Carte plein écran : grand badge de vent, icône de localisation pour recentrer sur le parcours.
+- Non vérifié : lecture des versions dans la vraie base Santé (le simulateur n'en a pas).
+
+## 25 décembre 2026 — thèmes Menthe et Citron vert
+
+- `AppPalette.Colors.wash` : couleur vive en haut de l'écran qui se fond dans le fond, dans les deux designs. C'est une image dessinée une fois (`LiquidBackdrop`).
+- L'accent clair est volontairement foncé (olive, bleu pétrole) : le citron vif sur blanc est illisible. En sombre, l'accent est la couleur vive.
+
+## 25 décembre 2026 — carte de guidage sur la montre
+
+- `GuideMap.swift` : double tap sur l'écran pendant une séance en extérieur ; second double tap ou croix pour fermer. Couronne : zoom de 200 m à 2 km. Tracé limité aux 400 derniers points.
+- La carte remplace les pages au lieu de les recouvrir, sinon la couronne changerait de page.
+- Une annotation de `Map` ne reçoit pas l'environnement SwiftUI : le moteur est passé en paramètre à `HeadingArrow` (plantage sinon).
+- La flèche utilise le cap du moteur, corrigé de la rotation de la carte. La rotation de la carte reste à vérifier sur la montre : le simulateur n'a pas de boussole.
+- « Média » retiré des commandes, avec sa saisie manuelle. La détection automatique de la musique est conservée.
+
+## 25 décembre 2026 — app montre : installation, plantage, synchronisation
+
+- **Emplacement** : l'app montre est embarquée dans `Watch/` dès la compilation (`project.yml`), plus dans `PlugIns/`. `post-process-ios-app.py` n'est plus nécessaire.
+- **Autonomie** : `WKRunsIndependentlyOfCompanionApp = true`. Installer l'iPhone d'abord, puis la montre.
+- **Plantage en séance** : une fermeture donnée à une API Objective-C non annotée `Sendable` depuis une méthode `@MainActor` arrête l'app si elle est appelée sur un autre fil. Écrire `{ @Sendable … }` (`sendMessage`, `performChanges`, `ASWebAuthenticationSession`).
+- **Synchronisation** : la montre envoie elle-même les séances sans accusé avec `transferFile` ; l'iPhone ouvre la liaison dès `init` et compare le manifeste à chaque ouverture. Le simulateur ne transporte pas ces fichiers : à vérifier sur les appareils.
+- **Limite connue** : profils gratuits sans plateforme watchOS, valables 7 jours. L'installation depuis l'app Watch avait été refusée (« not trusted ») les 15 et 20 décembre ; non retestée avec le nouvel emplacement.
+- Huit icônes ajoutées (`Brand/icones/14` à `21`).
+- **Suppression** : « Supprimer la séance » (menu du détail) note l’identifiant et celui de la copie Santé dans `deleted-sessions.plist`, puis efface ; l’iPhone redemande l’effacement à la montre tant que son manifeste la contient. Santé n’est pas modifiée.
+- **Boussole du vent** : `TravelHeading` choisit entre déplacement GPS (au moins 0,7 m/s) et boussole, avec un délai de 3 à 4 s ; avant, la dérive du GPS à l’arrêt faisait sauter la flèche.
+- **Barre du bas** : jamais masquée ; `folds_tab_bar()` la replie au défilement dans les pages de détail (iOS 26 et plus).
+- **Suivi live (iPhone)** : carte en premier avec le tracé reçu, puis temps, distance et allure, allure moyenne, commandes, effort (cœur, zone, cadence, puissance). Vitesse, vitesse moyenne et pas retirés. Le chronomètre avance entre deux réceptions et s'arrête après 15 s sans nouvelle ; une coupure de plus de 30 s n'est pas reliée sur le tracé.
+
+## 25 décembre 2026 — écritures excessives sur l'iPhone
+
+Rapport iOS : 1 Go écrit en 5 h 45 (`diskwrites_resource`, build 3).
+
+- **Cause principale** : `RouteShapeStore` limité à 2 000 tracés pour 3 902 activités. Chaque passage relisait et éjectait sans fin, avec une réécriture complète tous les 12 tracés. Limite portée à 50 000, écriture après une pause ou un quart de contenu nouveau.
+- **Empreintes** (4 Mo) : réécrites en entier toutes les 10 séances. Les ajouts vont maintenant dans `session-digests.plist.journal`, réuni quand il a grossi.
+- **Communes, versions système** : écrites par lots. **Récupération** : écrite seulement si elle change. **Météo** : la séance entière n'est plus réécrite pendant la passe de fond.
+- **Open-Meteo** : cache réseau du système désactivé (`OpenMeteo.network`), chaque réponse est déjà rangée avec sa séance.
+- Règle : un fichier réécrit en entier ne doit jamais l'être à chaque élément ajouté. `DiskWriteTests` le surveille.

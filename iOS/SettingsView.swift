@@ -10,7 +10,8 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
+                AppearanceSettings()
                 preferences_section
                 heart_zones_section
                 training_section
@@ -24,13 +25,33 @@ struct SettingsView: View {
                 } header: {
                     Text("Services connectés")
                 }
+                WorkoutLiveSettings()
+                MediaSettings()
+                Section {
+                    Toggle("Annonces vocales", isOn: guided_binding(\.guidedVoice, default: false))
+                    Toggle("Alerte hors de la cible", isOn: guided_binding(\.guidedAlerts, default: true))
+                } header: {
+                    Text("Séances guidées sur la montre")
+                } footer: {
+                    Text("La montre vibre à chaque changement d’étape. La voix passe par tes écouteurs ou par le haut-parleur de la montre.")
+                }
+                Section("Aide") {
+                    NavigationLink { GuideLibrary() } label: { Label("Comprendre mes métriques", systemImage: "text.book.closed") }
+                        .accessibilityIdentifier("guide-library")
+                }
                 sync_section
                 about_section
             }
-            .scrollContentBackground(.hidden)
-            .screen_background()
             .navigationTitle("Réglages")
         }
+    }
+
+    private func guided_binding(_ key: WritableKeyPath<AppSettings, Bool?>, default value: Bool) -> Binding<Bool> {
+        Binding(get: { model.settings[keyPath: key] ?? value }, set: { on in
+            var settings = model.settings
+            settings[keyPath: key] = on
+            model.save_settings(settings)
+        })
     }
 
     // MARK: - Préférences
@@ -47,7 +68,7 @@ struct SettingsView: View {
         } header: {
             Text("Préférences")
         } footer: {
-            Text("Allure en min/km ou min/mi ; vitesse en km/h ou mph. La conversion est exacte (1 mi = 1,609344 km).")
+            Text("Allure en min/km ou min/mi ; vitesse en km/h ou mph.")
         }
     }
 
@@ -126,7 +147,7 @@ struct SettingsView: View {
         } header: {
             Text("Paramètres d'entraînement")
         } footer: {
-            Text("Utilisés pour l'estimation de la charge cardiovasculaire (Banister). Pas des valeurs médicales ; les séances déjà analysées sont recalculées manuellement.")
+            Text("Servent à estimer la charge de tes séances. Les séances déjà analysées gardent leur valeur jusqu’à un nouveau calcul.")
         }
     }
 
@@ -139,6 +160,14 @@ struct SettingsView: View {
             if let age = model.healthAgeYears {
                 DetailRow(title: "Âge déclaré", value: "\(age) ans")
             }
+            Toggle(isOn: Binding(get: { model.hides_removed }, set: { model.hides_removed = $0 })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Masquer les séances supprimées de Santé")
+                    Text(model.removed.isEmpty ? "Aucune pour le moment." : "\(model.removed.count) concernée\(model.removed.count > 1 ? "s" : "") · les fichiers sont conservés.")
+                        .font(.caption).foregroundStyle(IWTheme.textSecondary)
+                }
+            }
+            .accessibilityIdentifier("hide-removed")
             Button {
                 request_health_access_task()
             } label: {
@@ -148,7 +177,7 @@ struct SettingsView: View {
         } header: {
             Text("Santé et autorisations")
         } footer: {
-            Text("Lecture : FC, distance, énergie, puissance, foulée, VO2max, sommeil, HRV, respiration, SpO2 et date de naissance. Écriture : la séance elle-même (HKWorkout).")
+            Text("iWorkout lit tes mesures de sport et de sommeil, et ta date de naissance. L’app n’écrit que tes séances.")
         }
     }
 
@@ -187,7 +216,7 @@ struct SettingsView: View {
         } header: {
             Text("Synchronisation")
         } footer: {
-            Text("La montre publie un instantané toutes les ~5 s pendant la course ; l'iPhone répond aux demandes d'analyse par séance.")
+            Text("Pendant une séance, la montre envoie ses mesures à l’iPhone toutes les cinq secondes.")
         }
     }
 
@@ -273,15 +302,6 @@ struct SettingsView: View {
         Task {
             await model.recalculate_zones_from_health()
         }
-    }
-
-    /// Texte d'état de l'âge utilisé pour le calcul des zones.
-    private var age_footer_text: String {
-        var text = "Âge indisponible dans l'app Santé."
-        if let age = model.healthAgeYears {
-            text = "Âge utilisé : \(age) ans (app Santé)."
-        }
-        return text
     }
 
     /// Liaison à la borne d'une zone, avec écrêtage pour garder l'ordre croissant.

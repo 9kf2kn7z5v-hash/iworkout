@@ -37,6 +37,10 @@ struct iWorkoutWatchApp: App {
         if ProcessInfo.processInfo.arguments.contains("--watch-preview") {
             engine.seed_watch_preview()
         }
+        // Vérification au simulateur : bibliothèque de modèles, sans iPhone jumelé.
+        if ProcessInfo.processInfo.arguments.contains("--demo-programs") {
+            try? WatchProgramStorage.save(WatchPrograms(programs: TrainingProgram.templates, events: [], zones: .defaults))
+        }
         #endif
     }
 
@@ -82,7 +86,6 @@ struct RootView: View {
                 }
             }
         }
-        .preferredColorScheme(.light)
         .onAppear {
             guard !isWatchPreview else { return }
             // Diagnostic HealthKit sur montre (argument --healthkit-diag).
@@ -101,6 +104,7 @@ struct RootView: View {
         // Actualisation de l'historique au retour au premier plan (IW-01-C01).
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active && !isWatchPreview {
+                sync.refresh()
                 Task {
                     await history.refresh()
                 }
@@ -127,6 +131,7 @@ struct RootView: View {
     private func start_history() {
         history.start_observer()
         Task {
+            if !engine.state.is_active && !AutoSessionTest.is_requested { await engine.request_permissions() }
             await history.refresh()
         }
     }
@@ -137,10 +142,10 @@ struct RootView: View {
     /// le moteur, accusés de réception marqués (protègent les séances non
     /// synchronisées du trim), actualisation de l'historique à l'activation du lien.
     private func start_sync() {
+        sync.is_acked = { [engine] in engine.is_session_acked($0) }
         sync.start()
-        sync.publish_manifest()
         engine.on_session_persisted = { [sync, history] in
-            sync.publish_manifest()
+            sync.refresh()
             Task {
                 await history.refresh()
             }
@@ -156,6 +161,7 @@ struct RootView: View {
         sync.on_analysis_received = { [detail] id, analysis in
             detail.apply_received_analysis(sessionID: id, analysis: analysis)
         }
+        sync.on_media_received = { [engine] in engine.receive_media($0) }
         engine.on_live_snapshot = { [sync] snapshot in
             sync.publish_live_update(snapshot)
         }
@@ -164,6 +170,10 @@ struct RootView: View {
         }
         sync.on_session_acked = { [engine] id in
             engine.mark_session_acked(id)
+        }
+        sync.on_sessions_deleted = { [history] ids in
+            for id in ids { SessionAnalysisStore().delete(sessionID: id) }
+            Task { await history.refresh() }
         }
         sync.on_link_activated = { [history] in
             Task {

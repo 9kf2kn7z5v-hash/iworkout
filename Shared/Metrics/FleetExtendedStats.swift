@@ -85,11 +85,11 @@ public struct FleetExtendedStats: Sendable {
 public enum FleetExtendedStatsCalculator {
 
     /// v2 : séries de distance effectives (dérivation GPS pour les séances pré-v2).
-    public static let formulaVersion = 3
+    public static let formulaVersion = 4
 
     /// Agrège toutes les séances ; les valeurs absentes restent nil.
     /// Les distances standards sont des temps interpolés (distance système ou tracé GPS, non homologués).
-    public static func compute(sessions: [RunningSession], settings: AppSettings, now: Date) -> FleetExtendedStats {
+    public static func compute(sessions: [RunningSession], settings: AppSettings, now: Date, includeRecords: Bool = true) -> FleetExtendedStats {
         var bestTimesByDistance: [Double: SessionRecords.StandardTime] = [:]
         var bestKmPace: Double?
         var longestDistance = 0.0
@@ -121,28 +121,31 @@ public enum FleetExtendedStatsCalculator {
 
         var seen: Set<UUID> = []
         for session in sessions where session.startDate <= now && seen.insert(session.id).inserted {
+            if Task.isCancelled { break }
             let distanceMeters = session.distanceMeters.isFinite ? max(0, session.distanceMeters) : 0
             let activeSeconds = session.activeDuration.isFinite ? max(0, session.activeDuration) : 0
-            // Série de distance effective : enregistrée, ou dérivée du tracé GPS
-            // pour les séances antérieures au schéma v2.
-            let distance = DistanceSeriesResolver.resolve(session)
-            // Records aux distances standards (temps minimum par distance).
-            let standardTimes = SessionRecords.standard_times(
-                distanceSamples: distance.samples,
-                totalDistanceMeters: session.distanceMeters,
-                wholeActivitySeconds: session.activeDuration
-            )
-            for time in standardTimes {
-                if let current = bestTimesByDistance[time.distanceMeters] {
-                    if time.seconds < current.seconds {
+            if includeRecords {
+                // Série de distance effective : enregistrée, ou dérivée du tracé GPS
+                // pour les séances antérieures au schéma v2.
+                let distance = DistanceSeriesResolver.resolve(session)
+                // Records aux distances standards (temps minimum par distance).
+                let standardTimes = SessionRecords.standard_times(
+                    distanceSamples: distance.samples,
+                    totalDistanceMeters: session.distanceMeters,
+                    wholeActivitySeconds: session.endDate.timeIntervalSince(session.startDate)
+                )
+                for time in standardTimes {
+                    if let current = bestTimesByDistance[time.distanceMeters] {
+                        if time.seconds < current.seconds {
+                            bestTimesByDistance[time.distanceMeters] = time
+                        }
+                    } else {
                         bestTimesByDistance[time.distanceMeters] = time
                     }
-                } else {
-                    bestTimesByDistance[time.distanceMeters] = time
                 }
-            }
-            if let time = standardTimes.first(where: { $0.distanceMeters == 1000 }) {
-                bestKmPace = min(bestKmPace ?? .infinity, time.seconds)
+                if let time = standardTimes.first(where: { $0.distanceMeters == 1000 }) {
+                    bestKmPace = min(bestKmPace ?? .infinity, time.seconds)
+                }
             }
             // Records de distance / durée / vitesse moyenne.
             if distanceMeters > longestDistance {

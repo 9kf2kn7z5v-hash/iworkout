@@ -14,12 +14,90 @@ public enum HistoryEntry: Identifiable, Hashable, Sendable {
         }
     }
 
+    /// Identifiant de la séance ou de l'activité Santé ; clé de sa météo et de son lieu.
+    public var sessionID: UUID? {
+        switch self {
+        case .session(let session): session.id
+        case .healthWorkout(let workout): UUID(uuidString: workout.id)
+        }
+    }
+
+    /// Clé du journal et des photos : elle suit la séance entre Santé, l'import et la montre.
+    public var journalKey: UUID? {
+        if case .session(let session) = self { return SessionJournal.key(session) }
+        return sessionID
+    }
+
     public var startDate: Date {
         switch self {
         case .session(let session):
             return session.startDate
         case .healthWorkout(let workout):
             return workout.startDate
+        }
+    }
+
+    public var activityTypeName: String {
+        switch self {
+        case .session(let session): session.activityTypeName
+        case .healthWorkout(let workout): workout.activityTypeName
+        }
+    }
+
+    /// Distance mesurée ; nil quand l'activité n'en a pas.
+    public var distanceMeters: Double? {
+        let value: Double? = switch self {
+        case .session(let session): session.distanceMeters
+        case .healthWorkout(let workout): workout.distanceMeters
+        }
+        return value.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    }
+
+    public var activeSeconds: TimeInterval {
+        switch self {
+        case .session(let session): session.activeDuration
+        case .healthWorkout(let workout): workout.duration
+        }
+    }
+
+    public var paceSecPerKm: Double? {
+        switch self {
+        case .session(let session): session.avgPaceSecPerKm
+        case .healthWorkout(let workout): workout.avgPaceSecPerKm
+        }
+    }
+
+    public var meanHeartRate: Double? {
+        switch self {
+        case .session(let session): session.avgHeartRate
+        case .healthWorkout(let workout): workout.avgHeartRate
+        }
+    }
+
+    /// Nom choisi, sinon type d'activité.
+    public var title: String {
+        switch self {
+        case .session(let session):
+            session.name.flatMap { $0.isEmpty || $0.hasPrefix("Importée depuis") ? nil : $0 } ?? session.activityTypeName
+        case .healthWorkout(let workout):
+            workout.name.flatMap { $0.isEmpty ? nil : $0 } ?? workout.activityTypeName
+        }
+    }
+
+    /// Silhouette déjà connue du parcours, sans aucune lecture.
+    public var routeShape: RouteShape? {
+        switch self {
+        case .session(let session): session.routeShape.flatMap { $0.isEmpty ? nil : $0 }
+        case .healthWorkout(let workout):
+            workout.routePoints.count >= 2 ? RouteShape(points: workout.routePoints, activityTypeName: workout.activityTypeName) : nil
+        }
+    }
+
+    /// Identifiant dans Santé de l'activité dont le parcours peut être relu.
+    public var healthID: String? {
+        switch self {
+        case .session(let session): session.sourceDevice == HealthWorkoutImporter.sourceDevice ? session.id.uuidString : nil
+        case .healthWorkout(let workout): workout.id
         }
     }
 

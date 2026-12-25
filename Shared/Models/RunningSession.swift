@@ -123,6 +123,21 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
     /// UUID HealthKit du HKWorkout finalisé (nil si non finalisé) : sert au
     /// dédoublonnage de l'historique montre entre séance locale et copie Santé.
     public var healthKitUUID: String?
+    /// Séance structurée suivie pendant la course, avec les étapes réellement courues.
+    public var guided: GuidedRun?
+    /// Vrai pour une copie sans séries (liste, statistiques). Elle ne doit jamais être
+    /// analysée ni enregistrée à la place de la séance complète.
+    public internal(set) var isSummary = false
+    /// Tracé simplifié d'une copie sans séries ; nil sur une séance complète.
+    public internal(set) var silhouette: RouteShape?
+
+    /// Tracé à dessiner dans une liste ou une miniature.
+    public var routeShape: RouteShape? {
+        if let silhouette { return silhouette }
+        guard gpsPoints.count >= 2 else { return nil }
+        let shape = RouteShape(points: gpsPoints, activityTypeName: activityTypeName)
+        return shape.isEmpty ? nil : shape
+    }
 
     public init(
         id: UUID,
@@ -269,6 +284,9 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
         self.mediaEvents = try container.decodeIfPresent([MediaEvent].self, forKey: .mediaEvents) ?? []
         self.vo2maxAtDate = try container.decodeIfPresent(VO2maxInfo.self, forKey: .vo2maxAtDate)
         self.healthKitUUID = try container.decodeIfPresent(String.self, forKey: .healthKitUUID)
+        self.guided = try container.decodeIfPresent(GuidedRun.self, forKey: .guided)
+        self.isSummary = try container.decodeIfPresent(Bool.self, forKey: .isSummary) ?? false
+        self.silhouette = try container.decodeIfPresent(RouteShape.self, forKey: .silhouette)
     }
 
     // Valeurs dérivées, jamais stockées (recalculées à la demande).

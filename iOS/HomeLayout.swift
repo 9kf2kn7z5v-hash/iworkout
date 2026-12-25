@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// Cartes de l'accueil, dans l'ordre choisi. Une carte ajoutée plus tard par l'app
+/// prend sa place sans toucher au choix déjà fait.
+enum HomeCard: String, CaseIterable, Identifiable, Codable {
+    case progress, readiness, fitness, observations, level, load, favorites, recent
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .progress: "Progression"
+        case .readiness: "Énergie du jour"
+        case .fitness: "Condition physique"
+        case .observations: "Ce que disent tes données"
+        case .level: "Niveau et projection"
+        case .load: "Charge de la semaine"
+        case .favorites: "Favoris"
+        case .recent: "Activités récentes"
+        }
+    }
+}
+
+struct HomeLayout: Codable, Equatable, RawRepresentable {
+    var order: [HomeCard] = HomeCard.allCases
+    var hidden: Set<HomeCard> = [.level, .load]
+
+    var visible: [HomeCard] { order.filter { !hidden.contains($0) } }
+
+    init() {}
+
+    init?(rawValue: String) {
+        struct Stored: Decodable { let order: [String], hidden: [String] }
+        guard let data = rawValue.data(using: .utf8), let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return nil }
+        let known = stored.order.compactMap(HomeCard.init(rawValue:))
+        order = known
+        // Une carte ajoutée depuis prend sa place d'origine, juste après celle qui la précède.
+        for (index, card) in HomeCard.allCases.enumerated() where !known.contains(card) {
+            let before = index > 0 ? order.firstIndex(of: HomeCard.allCases[index - 1]).map { $0 + 1 } : 0
+            order.insert(card, at: before ?? order.count)
+        }
+        hidden = Set(stored.hidden.compactMap(HomeCard.init(rawValue:)))
+    }
+
+    var rawValue: String {
+        let value = ["order": order.map(\.rawValue), "hidden": hidden.map(\.rawValue).sorted()]
+        return (try? JSONEncoder().encode(value)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+}
+
+struct HomeLayoutEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var layout: HomeLayout
+
+    var body: some View {
+        NavigationStack {
+            ThemedList {
+                Section {
+                    ForEach(layout.order) { card in
+                        Toggle(card.title, isOn: Binding(
+                            get: { !layout.hidden.contains(card) },
+                            set: { if $0 { layout.hidden.remove(card) } else { layout.hidden.insert(card) } }
+                        ))
+                    }
+                    .onMove { layout.order.move(fromOffsets: $0, toOffset: $1) }
+                } footer: { Text("Maintiens la poignée pour déplacer une carte.") }
+                Button("Rétablir l’accueil d’origine") { layout = HomeLayout() }.disabled(layout == HomeLayout())
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Mon accueil").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
+        }
+    }
+}

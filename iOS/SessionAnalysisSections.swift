@@ -209,7 +209,7 @@ struct PerformanceSection: View {
                 DetailRow(title: "Temps sur \(standard_distance_label(time.distanceMeters))", value: Formatters.duration_string(seconds: time.seconds))
             }
             if !times.isEmpty {
-                Text("Temps interpolés sur la distance système, jamais au-delà de la distance totale HealthKit (non homologués).")
+                Text("Temps écoulés interpolés. Si la série manque, le temps total est retenu pour une distance atteinte et dépassée de 0,2 % au plus. Résultats non homologués.")
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
             }
@@ -217,17 +217,7 @@ struct PerformanceSection: View {
     }
 
     private func standard_distance_label(_ meters: Double) -> String {
-        var result = ""
-        if abs(meters - 1609.344) < 1 {
-            result = "1 mile"
-        } else if abs(meters - 21097.5) < 1 {
-            result = "demi-marathon (21,1 km)"
-        } else if meters >= 1000 {
-            result = "\(Formatters.number_string(meters / 1000.0, decimals: 0)) km"
-        } else {
-            result = "\(Int(meters.rounded())) m"
-        }
-        return result
+        SessionRecords.distanceLabel(meters)
     }
 }
 
@@ -239,6 +229,7 @@ struct PerformanceSection: View {
 struct TechnicalSection: View {
     let session: RunningSession
     let analysis: SessionAnalysis
+    var versions: SystemVersions? = nil
 
     var body: some View {
         SectionCard(title: "Qualité des données", systemImage: "checklist", tint: IWTheme.metricCadence) {
@@ -256,13 +247,13 @@ struct TechnicalSection: View {
 
     private var device_rows: some View {
         var watchModel: String?
-        var watchOSVersion: String?
+        var watchOSVersion = versions?.watch
         var appLabel: String?
         var gpsLabel: String?
         var externalSensors = false
         if let device = session.deviceInfo {
             watchModel = device.watchModel
-            watchOSVersion = device.watchOSVersion
+            watchOSVersion = device.watchOSVersion ?? watchOSVersion
             if let appVersion = device.appVersion {
                 appLabel = appVersion
                 if let build = device.appBuild {
@@ -282,6 +273,9 @@ struct TechnicalSection: View {
             if let watchOSVersion {
                 DetailRow(title: "watchOS", value: watchOSVersion)
             }
+            if let phone = versions?.phone {
+                DetailRow(title: "iOS", value: phone)
+            }
             if let appLabel {
                 DetailRow(title: "iWorkout", value: appLabel)
             }
@@ -292,10 +286,8 @@ struct TechnicalSection: View {
                 DetailRow(title: "Capteurs externes", value: "détectés")
             }
             if session.deviceInfo != nil {
-                Text("Modèle/version de l'iPhone : non accessibles depuis la montre (limitation API).")
-                    .font(IWTheme.label())
-                    .foregroundStyle(IWTheme.textSecondary)
-            } else {
+                EmptyView()
+            } else if versions == nil {
                 UnavailableNote(message: "Métadonnées appareil indisponibles (séance antérieure au schéma v2).", systemImage: "cpu")
             }
         }
@@ -366,7 +358,7 @@ struct TechnicalSection: View {
             if hasSamples {
                 DetailRow(title: "Connectivité (dernier état)", value: summary)
                 if lostLinks > 0 {
-                    DetailRow(title: "Périodes sans lien montre", value: "\(lostLinks) échantillon(s)")
+                    DetailRow(title: "Périodes sans lien montre", value: Plural.text(lostLinks, "échantillon"))
                 }
             } else {
                 UnavailableNote(message: "Connectivité : non échantillonnée pour cette séance.", systemImage: "antenna.radiowaves.left.and.right")
@@ -403,77 +395,3 @@ struct TechnicalSection: View {
         }
     }
 }
-
-// MARK: - Médias
-
-/// Section médias : événements RÉELLEMENT OBSERVÉS pendant la séance
-/// (centre Now Playing uniquement — limitation iOS documentée).
-struct MediaSection: View {
-    let session: RunningSession
-
-    var body: some View {
-        SectionCard(title: "Médias", systemImage: "music.note", tint: IWTheme.accent) {
-            if session.mediaEvents.isEmpty {
-                UnavailableNote(message: "Aucun média observé pendant la séance.", systemImage: "music.note")
-            } else {
-                ForEach(media_entries) { entry in
-                    media_row(entry.media)
-                }
-            }
-            Text("Seul le centre Now Playing est lisible sur iOS/watchOS : les morceaux lancés par d'autres applications ne sont pas accessibles (limitation API publique).")
-                .font(IWTheme.label())
-                .foregroundStyle(IWTheme.textSecondary)
-        }
-    }
-
-    private struct MediaEntry: Identifiable {
-        let id: Int
-        let media: MediaEvent
-    }
-
-    private var media_entries: [MediaEntry] {
-        var result: [MediaEntry] = []
-        for (index, media) in session.mediaEvents.enumerated() {
-            result.append(MediaEntry(id: index, media: media))
-        }
-        return result
-    }
-
-    private func media_row(_ media: MediaEvent) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(Self.mediaDateFormatter.string(from: media.observedAt))
-                    .foregroundStyle(IWTheme.textSecondary)
-                Spacer()
-                if let kind = media.mediaKind {
-                    Text(kind)
-                        .font(.system(size: 11, weight: .medium))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(IWTheme.background, in: Capsule())
-                        .foregroundStyle(IWTheme.textSecondary)
-                }
-            }
-            .font(IWTheme.label())
-            .monospacedDigit()
-            Text(media.title ?? "Titre inconnu")
-                .font(IWTheme.labelMedium())
-                .foregroundStyle(IWTheme.textPrimary)
-            if let artist = media.artist {
-                Text(artist)
-                    .font(IWTheme.label())
-                    .foregroundStyle(IWTheme.textSecondary)
-            }
-        }
-        .padding(10)
-        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private static let mediaDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter
-    }()
-}
-

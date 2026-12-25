@@ -1,60 +1,39 @@
+import CoreLocation
 import Foundation
-import CoreMotion
 
-/// Service de cap : encapsule CMMotionManager (référence nord magnétique).
-/// Isolé sur l'acteur principal ; les mises à jour motion (file d'attente dédiée) y sautent.
-/// Le cap horaire est dérivé du yaw : yaw positif = rotation anti-horaire,
-/// donc cap horaire = -yaw normalisé dans [0, 360).
+/// Service de cap : le cap système (`CLHeading`), celui de la boussole native.
+/// Il tient compte de l'orientation de l'écran et de la correction du nord vrai ;
+/// sans position connue, le nord magnétique est utilisé.
 @MainActor
-public final class CompassService {
+public final class CompassService: NSObject, @MainActor CLLocationManagerDelegate {
 
-    /// Appelé à chaque mesure de cap brute (date, degrés horaires).
+    /// Appelé à chaque mesure de cap (date, degrés horaires depuis le nord).
     public var on_heading: ((Date, Double) -> Void)?
 
-    private let manager = CMMotionManager()
-    private var isRunning = false
+    private let manager = CLLocationManager()
+    public private(set) var is_running = false
 
-    /// Initialise le service (2 Hz suffisent pour une flèche de cap lissée côté moteur).
-    public init() {
-        manager.deviceMotionUpdateInterval = 0.2
-    }
-
-    public var is_running: Bool {
-        isRunning
+    public override init() {
+        super.init()
+        manager.delegate = self
+        manager.headingFilter = 1
     }
 
     public func start() {
-        if !isRunning {
-            if manager.isDeviceMotionAvailable {
-                let frames = CMMotionManager.availableAttitudeReferenceFrames()
-                let frame: CMAttitudeReferenceFrame = frames.contains(.xTrueNorthZVertical)
-                    ? .xTrueNorthZVertical : .xMagneticNorthZVertical
-                guard frames.contains(frame) else { return }
-                manager.startDeviceMotionUpdates(
-                    using: frame,
-                    to: OperationQueue.main
-                ) { [weak self] motion, _ in
-                    Task { @MainActor in
-                        if let motion {
-                            let heading = Self.heading_from_yaw(motion.attitude.yaw)
-                            self?.on_heading?(Date(), heading)
-                        }
-                    }
-                }
-            }
-            isRunning = true
-        }
+        guard !is_running, CLLocationManager.headingAvailable() else { return }
+        manager.startUpdatingHeading()
+        is_running = true
     }
 
     public func stop() {
-        if isRunning {
-            manager.stopDeviceMotionUpdates()
-            isRunning = false
-        }
+        guard is_running else { return }
+        manager.stopUpdatingHeading()
+        is_running = false
     }
 
-    /// Cap horaire depuis le yaw (radians, positif anti-horaire).
-    public static func heading_from_yaw(_ yaw: Double) -> Double {
-        WindMath.normalized_degrees(-yaw * 180.0 / .pi)
+    public func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        guard is_running, let degrees = HeadingTracker.degrees(true: newHeading.trueHeading, magnetic: newHeading.magneticHeading,
+                                                               accuracy: newHeading.headingAccuracy) else { return }
+        on_heading?(newHeading.timestamp, degrees)
     }
 }

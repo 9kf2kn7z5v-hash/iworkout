@@ -150,3 +150,25 @@ extension ChartAuditTests {
     }
 
 }
+
+@Test("Les barres conservent les totaux, même au changement d’heure et d’année")
+func volumeByPeriod() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))
+    let start = try #require(calendar.date(from: DateComponents(year: 2026,month: 3,day: 26)))
+    let end = try #require(calendar.date(byAdding: .day, value: 6, to: start))
+    let runs = (0...6).map { day -> RunningSession in
+        let date = calendar.date(byAdding: .day, value: day, to: start)!
+        var run = RunningSession(id: UUID(), startDate: date, endDate: date.addingTimeInterval(60), sourceDevice: "test")
+        run.distanceMeters = 200
+        run.activeDuration = 60
+        return run
+    }
+    let daily = RunVolume.buckets(runs, from: start, until: end, daily: true, calendar: calendar)
+    #expect(daily.count == 7)
+    #expect(daily.allSatisfy { $0.meters == 200 && $0.seconds == 60 })
+    let months = RunVolume.buckets(runs, from: calendar.date(byAdding: .year, value: -1, to: start)!, until: end, daily: false, calendar: calendar)
+    #expect(months.count == 14)
+    #expect(months.reduce(0) { $0 + $1.meters } == 1400)
+    #expect(months.reduce(0) { $0 + $1.seconds } == 420)
+}

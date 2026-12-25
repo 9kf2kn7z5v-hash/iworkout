@@ -47,7 +47,8 @@ enum AutoSessionTest {
             var finalState = ""
 
             // 1. Démarrage de la séance (autorisation HealthKit incluse).
-            await engine.start_session()
+            let sport = WorkoutSport.allCases.first { ProcessInfo.processInfo.arguments.contains("--" + $0.rawValue) } ?? .run
+            await engine.start_session(sport)
             try? await Task.sleep(for: .seconds(10))
             steps.append(step("start", engine: engine))
 
@@ -74,7 +75,10 @@ enum AutoSessionTest {
             ]
             if let session = engine.lastCompletedSession {
                 report["sessionID"] = session.id.uuidString
+                report["activity"] = session.activityTypeName
+                report["place"] = session.locationTypeName
                 report["distanceMeters"] = session.distanceMeters
+                report["energy"] = session.activeEnergyKcal ?? -1
                 report["activeDuration"] = session.activeDuration
                 report["heartRateSampleCount"] = session.heartRateSamples.count
                 report["gpsPointCount"] = session.gpsPoints.count

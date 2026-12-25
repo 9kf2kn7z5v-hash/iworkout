@@ -26,7 +26,7 @@ public enum ArchiveWeatherService {
         ]
         guard let endpoint = url?.url else { return nil }
         do {
-            let (data, response) = try await URLSession.shared.data(from: endpoint)
+            let (data, response) = try await OpenMeteo.network.data(from: endpoint)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
             return parse_current_forecast(data: data, latitude: lat, longitude: lon)
         } catch { return nil }
@@ -96,8 +96,9 @@ public enum ArchiveWeatherService {
         dayFormatter.dateFormat = "yyyy-MM-dd"
         var components = URLComponents(string: base)
         components?.queryItems = [
-            URLQueryItem(name: "latitude", value: String(format: "%.5f", latitude)),
-            URLQueryItem(name: "longitude", value: String(format: "%.5f", longitude)),
+            // Au kilomètre près : la météo n'en demande pas plus, et le lieu exact reste ici.
+            URLQueryItem(name: "latitude", value: String(format: "%.2f", latitude)),
+            URLQueryItem(name: "longitude", value: String(format: "%.2f", longitude)),
             URLQueryItem(name: "start_date", value: dayFormatter.string(from: startDay)),
             URLQueryItem(name: "end_date", value: dayFormatter.string(from: endDay)),
             URLQueryItem(name: "hourly", value: hourlyVariables),
@@ -175,6 +176,8 @@ public enum ArchiveWeatherService {
         // 1) API Historical Weather (officielle) : couverture jusqu'à ~5 jours en arrière.
         if let url = archive_url(latitude: latitude, longitude: longitude, startDay: startDay, endDay: endDay) {
             result = await fetch_hourly_from(url: url, referenceDate: referenceDate)
+            // L'archive répond parfois avec des heures encore vides pour les jours récents.
+            if result?.temperatureCelsius == nil { result = nil }
         }
         // 2) Repli : séances trop récentes pour l'archive → données modèle (~92 jours).
         if result == nil {
@@ -188,7 +191,7 @@ public enum ArchiveWeatherService {
     private static func fetch_hourly_from(url: URL, referenceDate: Date) async -> HourlyObservation? {
         var result: HourlyObservation?
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await OpenMeteo.network.data(from: url)
             if let http = response as? HTTPURLResponse, http.statusCode == 200 {
                 result = parse_hourly(data: data, referenceDate: referenceDate)
             }
@@ -503,4 +506,16 @@ private extension Array where Element == Int? {
     subscript(safe index: Int) -> Int? {
         indices.contains(index) ? self[index] : nil
     }
+}
+
+/// Réseau des services Open-Meteo. Chaque réponse utile est déjà rangée avec sa séance : le cache du
+/// système en écrirait une seconde copie, jamais relue.
+enum OpenMeteo {
+    static let network: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpCookieStorage = nil
+        return URLSession(configuration: configuration)
+    }()
 }

@@ -53,8 +53,7 @@ public struct HistoryCacheStore: Sendable {
         if let directory {
             self.fileURL = directory.appendingPathComponent("watch-history-cache.json")
         } else {
-            let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? FileManager.default.temporaryDirectory
+            let base = StorageLocation.support
             self.fileURL = base.appendingPathComponent("iWorkout", isDirectory: true)
                 .appendingPathComponent("watch-history-cache.json")
         }

@@ -2,7 +2,7 @@
 import Foundation
 import HealthKit
 
-/// Enveloppe HealthKit d'une séance de course en extérieur.
+/// Enveloppe HealthKit d'une séance.
 /// Gère le cycle de vie HKWorkoutSession + HKLiveWorkoutBuilder et extrait les
 /// échantillons collectés automatiquement par le système (cardio, calories,
 /// distance, puissance, longueur de pas).
@@ -34,23 +34,28 @@ public final class HealthKitWorkoutService: NSObject, HKWorkoutSessionDelegate, 
 
     // MARK: - Cycle de vie
 
-    /// Crée et démarre la session de course en extérieur.
-    public func start() async throws -> Date {
+    /// Crée et démarre la session du sport choisi.
+    public func start(_ sport: WorkoutSport = .run) async throws -> Date {
         guard session == nil else { throw WorkoutError.alreadyActive }
         startFailure = nil
         let configuration = HKWorkoutConfiguration()
-        configuration.activityType = .running
-        configuration.locationType = .outdoor
+        configuration.activityType = switch sport {
+        case .run, .treadmill: .running
+        case .walk: .walking
+        case .strength: .traditionalStrengthTraining
+        }
+        configuration.locationType = sport.isOutdoor ? .outdoor : .indoor
 
         let newSession = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
         let newBuilder = try newSession.associatedWorkoutBuilder()
         let dataSource = HKLiveWorkoutDataSource(healthStore: healthStore, workoutConfiguration: configuration)
         // Les métriques qui ne sont pas collectées par défaut doivent être
         // demandées au data source de cette séance, si elles existent sur l'appareil.
-        let identifiers: [HKQuantityTypeIdentifier] = [
-            .stepCount, .runningPower, .runningStrideLength, .runningSpeed,
-            .runningGroundContactTime, .runningVerticalOscillation
-        ]
+        let identifiers: [HKQuantityTypeIdentifier] = switch sport {
+        case .run, .treadmill: [.stepCount, .runningPower, .runningStrideLength, .runningSpeed, .runningGroundContactTime, .runningVerticalOscillation]
+        case .walk: [.stepCount]
+        case .strength: []
+        }
         for identifier in identifiers {
             if let type = HKQuantityType.quantityType(forIdentifier: identifier), !dataSource.typesToCollect.contains(type) {
                 dataSource.enableCollection(for: type, predicate: nil)

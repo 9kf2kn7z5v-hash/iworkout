@@ -23,8 +23,8 @@ struct ArchiveWeatherServiceTests {
         if let url {
             let string = url.absoluteString
             #expect(string.contains("archive-api.open-meteo.com/v1/archive"))
-            #expect(string.contains("latitude=46.16000"))
-            #expect(string.contains("longitude=-1.15000"))
+            #expect(string.contains("latitude=46.16"))
+            #expect(string.contains("longitude=-1.15"))
             #expect(string.contains("start_date=2026-12-15"))
             #expect(string.contains("end_date=2026-12-15"))
             #expect(string.contains("surface_pressure"))

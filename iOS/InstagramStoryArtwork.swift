@@ -1,6 +1,111 @@
 import SwiftUI
 import iWorkoutShared
 
+/// Informations d'une story. Toutes sont affichées par défaut et chacune peut être retirée.
+enum StoryElement: String, CaseIterable, Identifiable, Codable {
+    case date, city, route, distance, time, pace, heart, weather, temperature, humidity
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .date: "Date"
+        case .city: "Ville"
+        case .route: "Tracé"
+        case .distance: "Distance"
+        case .time: "Temps"
+        case .pace: "Allure moyenne"
+        case .heart: "FC moyenne"
+        case .weather: "Météo"
+        case .temperature: "Température"
+        case .humidity: "Humidité"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .date: "calendar"
+        case .city: "mappin.and.ellipse"
+        case .route: "point.topleft.down.to.point.bottomright.curvepath"
+        case .distance: "ruler"
+        case .time: "stopwatch"
+        case .pace: "speedometer"
+        case .heart: "heart.fill"
+        case .weather: "cloud.sun.fill"
+        case .temperature: "thermometer.medium"
+        case .humidity: "humidity.fill"
+        }
+    }
+}
+
+/// Corrections saisies pour la story. Elles ne modifient jamais les données de la séance.
+struct StoryCorrections: Codable, Equatable {
+    var city: String?
+    var condition: WeatherCondition?
+    var temperature: Double?
+    /// En pourcentage.
+    var humidity: Double?
+
+    private static func key(_ id: UUID) -> String { "story-corrections-" + id.uuidString }
+
+    static func load(_ id: UUID) -> StoryCorrections {
+        UserDefaults.standard.data(forKey: key(id)).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? StoryCorrections()
+    }
+
+    func save(_ id: UUID) {
+        if self == StoryCorrections() { UserDefaults.standard.removeObject(forKey: Self.key(id)) }
+        else if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key(id)) }
+    }
+}
+
+/// Valeurs prêtes à dessiner. Une valeur absente n'est pas remplacée : son emplacement disparaît.
+struct StoryContent {
+    let activity: String
+    let date: Date
+    let distance: String?
+    let distanceUnit: String
+    let time: String
+    let pace: String?
+    let heart: String?
+    let geometry: RouteGeometry?
+    let measuredCity: String?
+    let measuredWeather: WeatherSnapshot?
+    var corrections = StoryCorrections()
+    var hidden: Set<StoryElement> = []
+
+    init(session: RunningSession, place: String?, unitSystem: UnitSystem) {
+        activity = session.activityTypeName
+        date = session.startDate
+        let isMetric = unitSystem == .metric
+        distance = session.distanceMeters > 0 ? Formatters.number_string(session.distanceMeters / (isMetric ? 1_000 : 1_609.344), decimals: 2) : nil
+        distanceUnit = isMetric ? "km" : "mi"
+        time = Formatters.duration_string(seconds: session.activeDuration)
+        pace = session.distanceMeters > 0 ? session.avgPaceSecPerKm.map { Formatters.pace_string(sec_per_km: $0, unitSystem: unitSystem) } : nil
+        heart = session.avgHeartRate.map { "\(Int($0.rounded())) bpm" }
+        geometry = RouteGeometry(points: session.gpsPoints, activityTypeName: session.activityTypeName) ?? RouteGeometry(shape: session.routeShape)
+        measuredCity = place?.components(separatedBy: " / ").first
+        measuredWeather = session.weather.last
+    }
+
+    var city: String? { (corrections.city ?? measuredCity).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } }
+    var condition: WeatherCondition? { corrections.condition ?? measuredWeather?.condition }
+    var temperature: Double? { corrections.temperature ?? measuredWeather?.temperatureCelsius }
+    var humidity: Double? { corrections.humidity ?? measuredWeather?.humidity.map { $0 * 100 } }
+    var conditionSymbol: String? { condition?.symbol(night: measuredWeather?.isNight ?? false) }
+
+    func is_available(_ element: StoryElement) -> Bool {
+        switch element {
+        case .date, .time: true
+        case .city: city != nil
+        case .route: geometry != nil
+        case .distance: distance != nil
+        case .pace: pace != nil
+        case .heart: heart != nil
+        case .weather: condition != nil
+        case .temperature: temperature != nil
+        case .humidity: humidity != nil
+        }
+    }
+    func shows(_ element: StoryElement) -> Bool { !hidden.contains(element) && is_available(element) }
+}
+
 enum StoryTemplate: Int, CaseIterable, Identifiable {
     case classic, strama, morning, target, race, redTrack, orangeEvent, terracotta, cycling, whiteTrack
     var id: Int { rawValue }
@@ -18,354 +123,450 @@ enum StoryTemplate: Int, CaseIterable, Identifiable {
         case .whiteTrack: "Running blanc"
         }
     }
-}
 
-struct InstagramStoryArtwork: View {
-    let session: RunningSession
-    let template: StoryTemplate
-    private let white = Color.white
-    private let lime = Color(red: 0.72, green: 1, blue: 0)
-    private let yellow = Color(red: 1, green: 0.91, blue: 0.24)
-    private let orange = Color(red: 1, green: 0.40, blue: 0.035)
-
-    private var distance: String { Formatters.number_string(session.distanceMeters / 1000, decimals: 2) }
-    private var duration: String { Formatters.duration_string(seconds: session.activeDuration) }
-    private var pace: String {
-        guard let value = session.avgPaceSecPerKm, value > 0 else { return "—" }
-        let seconds = Int(value.rounded())
-        return String(format: "%d:%02d", seconds / 60, seconds % 60)
-    }
-    private var calories: String { session.activeEnergyKcal.map { Formatters.number_string($0, decimals: 0) } ?? "—" }
-    private var steps: String { session.totalSteps.map { Formatters.number_string($0, decimals: 0) } ?? "—" }
-    private var date: String { session.startDate.formatted(.dateTime.day().month(.wide).year()) }
-    private var time: String { session.startDate.formatted(date: .omitted, time: .shortened) }
-    private var year: String { session.startDate.formatted(.dateTime.year()) }
-    private var activity: String {
-        let type = session.activityTypeName.lowercased()
-        if type.contains("vélo") || type.contains("cycl") { return "RIDE" }
-        if type.contains("marche") || type.contains("walk") { return "WALK" }
-        return "RUN"
-    }
-    private var title: String {
-        switch activity {
-        case "RIDE": "CYCLING"
-        case "WALK": "WALKING"
-        default: "RUNNING"
+    enum Layout { case poster, panel, column }
+    var layout: Layout {
+        switch self {
+        case .classic, .race, .redTrack, .whiteTrack: .poster
+        case .strama, .orangeEvent, .terracotta: .panel
+        case .morning, .target, .cycling: .column
         }
     }
-    private var weather: WeatherSnapshot? { session.weather.first }
-    private var temperature: String { weather.map { "\(Formatters.number_string($0.apparentTemperatureCelsius, decimals: 0))°C" } ?? "—" }
-    private var humidity: String { weather?.humidity.map { "\(Formatters.number_string($0 * 100, decimals: 0)) %" } ?? "—" }
-    private var wind: String { weather?.windSpeedMs.map { "\(Formatters.number_string($0 * 3.6, decimals: 0)) km/h" } ?? "—" }
-    private var city: String {
-        let name = session.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return name.isEmpty ? session.activityTypeName : name
+
+    var accent: Color {
+        switch self {
+        case .classic: Color(red: 0.35, green: 0.86, blue: 1)
+        case .strama: Color(red: 1, green: 0.47, blue: 0.12)
+        case .morning, .whiteTrack: .white
+        case .target, .race, .cycling: Color(red: 0.76, green: 1, blue: 0.10)
+        case .redTrack, .terracotta: Color(red: 1, green: 0.91, blue: 0.24)
+        case .orangeEvent: Color(red: 1, green: 0.55, blue: 0.20)
+        }
     }
 
+    var isCondensed: Bool { [.race, .terracotta, .whiteTrack, .morning].contains(self) }
+}
+
+/// Composition en 1080 × 1920. Les blocs se resserrent quand un élément est retiré.
+struct InstagramStoryArtwork: View {
+    let content: StoryContent
+    let template: StoryTemplate
+
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            if template == .classic {
-                LinearGradient(colors: [Color(red: 0.03, green: 0.08, blue: 0.16),
-                                        Color(red: 0.08, green: 0.25, blue: 0.34)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-            } else {
-                Image("StoryPlate\(template.rawValue)")
-                    .resizable().scaledToFill().frame(width: 1080, height: 1920).clipped()
+        ZStack {
+            background
+            Group {
+                switch template.layout {
+                case .poster: poster
+                case .panel: panel
+                case .column: column
+                }
             }
-            decorations
-            switch template {
-            case .classic: classic
-            case .strama: strama
-            case .morning: morning
-            case .target: target
-            case .race: race
-            case .redTrack: redTrack
-            case .orangeEvent: orangeEvent
-            case .terracotta: terracotta
-            case .cycling: cycling
-            case .whiteTrack: whiteTrack
-            }
+            // Hauteurs réservées par Instagram à son interface.
+            .padding(.top, 220).padding(.bottom, 250).padding(.horizontal, 84)
         }
         .frame(width: 1080, height: 1920)
         .clipped()
+        .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+        .environment(\.dynamicTypeSize, .large)
     }
 
-    private func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat,
-                      _ size: CGFloat, _ color: Color = .white, _ weight: Font.Weight = .regular,
-                      condensed: Bool = false, leading: Bool = false) -> some View {
-        Text(value)
-            .font(condensed ? .system(size: size, weight: weight).width(.condensed) : .system(size: size, weight: weight))
-            .foregroundStyle(color)
-            .lineLimit(1).minimumScaleFactor(0.40)
-            .frame(width: width, alignment: leading ? .leading : .center)
-            .position(x: x, y: y)
-    }
-
-    private func metric(_ label: String, _ value: String, x: CGFloat, y: CGFloat,
-                        width: CGFloat, color: Color = .white, size: CGFloat = 58,
-                        leading: Bool = false) -> some View {
-        ZStack {
-            text(label, x, y, width, 31, .white, .medium, leading: leading)
-            text(value, x, y + 52, width, size, color, .bold, leading: leading)
+    @ViewBuilder private var background: some View {
+        if template == .classic {
+            LinearGradient(colors: [Color(red: 0.03, green: 0.08, blue: 0.16), Color(red: 0.07, green: 0.27, blue: 0.38)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        } else {
+            Image("StoryPlate\(template.rawValue)").resizable().scaledToFill().frame(width: 1080, height: 1920).clipped()
+            // Voile : les textes restent lisibles sur les zones claires des photos.
+            LinearGradient(stops: [.init(color: .black.opacity(0.72), location: 0), .init(color: .black.opacity(0.30), location: 0.34),
+                                   .init(color: .black.opacity(0.38), location: 0.58), .init(color: .black.opacity(0.84), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
         }
     }
 
-    private func route(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat,
-                       color: Color, dotted: Bool = false) -> some View {
-        StoryRoute(points: session.gpsPoints, color: color, dotted: dotted)
-            .frame(width: w, height: h).position(x: x, y: y)
-    }
+    // MARK: - Dispositions
 
-    private var decorations: some View {
-        Canvas { context, _ in
-            func line(_ points: [CGPoint], _ color: Color, _ width: CGFloat = 2) {
-                guard let first = points.first else { return }
-                var path = Path()
-                path.move(to: first)
-                path.addLines(Array(points.dropFirst()))
-                context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+    private var poster: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            heading
+            Spacer(minLength: 30)
+            if content.shows(.route) {
+                route.frame(height: 640)
+                Spacer(minLength: 30)
             }
-            func ring(_ rect: CGRect, _ color: Color, _ width: CGFloat) {
-                context.stroke(Path(ellipseIn: rect), with: .color(color), lineWidth: width)
+            hero(size: 250)
+            metrics.padding(.top, 34)
+            weather.padding(.top, 48)
+            signature.padding(.top, 48)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            heading
+            Spacer(minLength: 40)
+            VStack(alignment: .leading, spacing: 40) {
+                hero(size: 200)
+                if content.shows(.route) { route.frame(height: 470) }
+                metrics
+                weather
             }
-            func chevrons(_ x: CGFloat, _ y: CGFloat, _ direction: CGFloat) {
-                for n in 0..<3 {
-                    let top = y + CGFloat(n) * 40 * direction
-                    line([CGPoint(x: x-30, y: top), CGPoint(x: x, y: top+30*direction),
-                          CGPoint(x: x+30, y: top)], .white, 13)
+            .padding(52)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 56))
+            signature.padding(.top, 40)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var column: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            heading
+            Spacer(minLength: 40)
+            HStack(alignment: .bottom, spacing: 40) {
+                VStack(alignment: .leading, spacing: 44) {
+                    ForEach(values, id: \.0) { value in
+                        VStack(alignment: .leading, spacing: 4) {
+                            label(value.1, value.2)
+                            Text(value.3).font(font(value.0 == .distance ? 132 : 82, .heavy)).foregroundStyle(value.0 == .distance ? template.accent : .white)
+                                .lineLimit(1).minimumScaleFactor(0.5).monospacedDigit()
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+                if content.shows(.route) { route.frame(width: 390, height: 720) }
+            }
+            weather.padding(.top, 60)
+            signature.padding(.top, 48)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Blocs
+
+    private var date: String {
+        let text = content.date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "fr_FR")))
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(content.activity.uppercased()).font(.system(size: 36, weight: .bold)).kerning(3).foregroundStyle(template.accent)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            if content.shows(.city), let city = content.city {
+                Text(city).font(font(104, .heavy)).lineLimit(2).minimumScaleFactor(0.5)
+            }
+            if content.shows(.date) {
+                Text(date)
+                    .font(.system(size: 44, weight: .medium)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+        }
+        .shadow(color: .black.opacity(0.5), radius: 12)
+    }
+
+    @ViewBuilder private func hero(size: CGFloat) -> some View {
+        if content.shows(.distance), let distance = content.distance {
+            HStack(alignment: .firstTextBaseline, spacing: 20) {
+                Text(distance).font(font(size, .heavy)).monospacedDigit()
+                Text(content.distanceUnit).font(font(size * 0.38, .bold))
+            }
+            .foregroundStyle(template.accent)
+            .lineLimit(1).minimumScaleFactor(0.5)
+            .shadow(color: .black.opacity(0.4), radius: 14)
+        }
+    }
+
+    private var values: [(StoryElement, String, String, String)] {
+        var result: [(StoryElement, String, String, String)] = []
+        if content.shows(.distance), let distance = content.distance { result.append((.distance, "Distance", "ruler", distance + " " + content.distanceUnit)) }
+        if content.shows(.time) { result.append((.time, "Temps", "stopwatch", content.time)) }
+        if content.shows(.pace), let pace = content.pace { result.append((.pace, "Allure moy.", "speedometer", pace)) }
+        if content.shows(.heart), let heart = content.heart { result.append((.heart, "FC moyenne", "heart.fill", heart)) }
+        return result
+    }
+
+    @ViewBuilder private var metrics: some View {
+        let shown = values.filter { $0.0 != .distance }
+        if !shown.isEmpty {
+            HStack(alignment: .top, spacing: 26) {
+                ForEach(shown, id: \.0) { value in
+                    VStack(alignment: .leading, spacing: 8) {
+                        label(value.1, value.2)
+                        Text(value.3).font(font(66, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            switch template {
-            case .strama:
-                context.fill(Path(roundedRect: CGRect(x: 108, y: 315, width: 864, height: 1290), cornerRadius: 58),
-                             with: .color(.black.opacity(0.60)))
-                context.fill(Path(ellipseIn: CGRect(x: 300, y: 390, width: 78, height: 78)), with: .color(.white.opacity(0.85)))
-            case .morning:
-                line([CGPoint(x: 121,y: 617),CGPoint(x: 121,y: 771)], .white)
-                context.stroke(Path(CGRect(x: 732,y: 897,width: 240,height: 225)), with: .color(.white), lineWidth: 3)
-            case .target:
-                chevrons(972, 97, 1)
-                chevrons(108, 1823, -1)
-                line([CGPoint(x:540,y:235),CGPoint(x:540,y:418)], .white, 4)
-                line([CGPoint(x:540,y:1510),CGPoint(x:540,y:1690)], .white, 4)
-                for p in [CGPoint(x:228,y:335), CGPoint(x:854,y:1615)] {
-                    line([CGPoint(x:p.x-16,y:p.y-16),CGPoint(x:p.x+16,y:p.y+16)], lime, 12)
-                    line([CGPoint(x:p.x+16,y:p.y-16),CGPoint(x:p.x-16,y:p.y+16)], lime, 12)
-                }
-            case .race:
-                context.stroke(Path(CGRect(x:50,y:50,width:980,height:1820)), with: .color(lime), lineWidth: 2)
-                for y: CGFloat in [208, 1013, 1155] {
-                    line([CGPoint(x:50,y:y),CGPoint(x:1030,y:y)], lime)
-                }
-                line([CGPoint(x:540,y:1155),CGPoint(x:540,y:1870)], lime)
-                for n in 0..<4 {
-                    ring(CGRect(x:108,y:1575+CGFloat(n)*47,width:75,height:75), lime, 2)
-                }
-            case .redTrack:
-                for rect in [CGRect(x:-250,y:-245,width:475,height:475),CGRect(x:910,y:260,width:475,height:475),
-                             CGRect(x:-300,y:1230,width:480,height:480),CGRect(x:855,y:1620,width:480,height:480)] {
-                    ring(rect, .white, 145)
-                }
-            case .orangeEvent:
-                line([CGPoint(x:900,y:375),CGPoint(x:968,y:375)], orange)
-                line([CGPoint(x:934,y:341),CGPoint(x:934,y:409)], orange)
-                for n in 0..<6 {
-                    let inset = CGFloat(n) * 9
-                    context.stroke(Path(roundedRect: CGRect(x:465+inset,y:905+inset,width:180-inset*2,height:320-inset*2), cornerRadius: 85),
-                                   with: .color(orange), lineWidth: 2)
-                }
-            default: break
-            }
         }
-        .frame(width: 1080, height: 1920)
     }
 
-    private var classic: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Image(systemName: "figure.run").font(.system(size: 30, weight: .bold))
-                Spacer()
-                Text("iWorkout").font(.system(size: 17, weight: .semibold))
-            }
-            Spacer()
-            Text(session.activityTypeName).font(.system(size: 24, weight: .semibold))
-            Text(Formatters.distance_string(meters: session.distanceMeters))
-                .font(.system(size: 47, weight: .bold, design: .rounded)).foregroundStyle(.cyan)
-            Text(session.startDate.formatted(date: .abbreviated, time: .omitted)).font(.system(size: 15))
-            Divider().overlay(.white.opacity(0.5))
-            HStack(alignment: .top) {
-                VStack(alignment: .leading) {
-                    Text("Durée").font(.caption)
-                    Text(duration).font(.title3.bold())
+    private func label(_ title: String, _ icon: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).foregroundStyle(template.accent)
+            Text(title)
+        }
+        .font(.system(size: 32, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        .foregroundStyle(.white.opacity(0.92))
+    }
+
+    @ViewBuilder private var weather: some View {
+        if content.shows(.weather) || content.shows(.temperature) || content.shows(.humidity) {
+            HStack(spacing: 30) {
+                if content.shows(.weather), let condition = content.condition, let symbol = content.conditionSymbol {
+                    HStack(spacing: 18) {
+                        Image(systemName: symbol).symbolRenderingMode(.multicolor).font(.system(size: 60))
+                        Text(condition.label)
+                    }
                 }
-                Spacer()
-                VStack(alignment: .leading) {
-                    Text("Allure").font(.caption)
-                    Text(Formatters.pace_string(sec_per_km: session.avgPaceSecPerKm)).font(.title3.bold())
+                if content.shows(.temperature), let temperature = content.temperature {
+                    weather_value("thermometer.medium", "\(Formatters.number_string(temperature, decimals: 0)) °C")
+                }
+                if content.shows(.humidity), let humidity = content.humidity {
+                    weather_value("humidity.fill", "\(Formatters.number_string(humidity, decimals: 0)) %")
                 }
             }
-            if let hr = session.avgHeartRate {
-                Text("\(Formatters.number_string(hr, decimals: 0)) bpm").font(.title3.bold())
+            .font(.system(size: 42, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+        }
+    }
+
+    private func weather_value(_ icon: String, _ value: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(template.accent)
+            Text(value).monospacedDigit()
+        }
+    }
+
+    private var signature: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "figure.run")
+            Text("iWorkout")
+        }
+        .font(.system(size: 32, weight: .bold)).foregroundStyle(.white.opacity(0.75))
+    }
+
+    private var route: some View {
+        StoryRoute(lines: content.geometry?.lines.map(\.coordinates) ?? [], color: template.accent)
+            .frame(maxWidth: .infinity)
+    }
+
+    private func font(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+        template.isCondensed ? .system(size: size, weight: weight).width(.condensed) : .system(size: size, weight: weight, design: .rounded)
+    }
+}
+
+/// Tracé réel, sans relier les interruptions, avec départ et arrivée.
+private struct StoryRoute: View {
+    let lines: [[TrackCoordinate]]
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let all = lines.flatMap { $0 }
+            guard all.count >= 2, let first = all.first, let last = all.last else { return }
+            let factor = max(0.01, cos(first.latitude * .pi / 180))
+            let xs = all.map { $0.longitude * factor }, ys = all.map(\.latitude)
+            guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return }
+            let dx = max(0.000001, maxX - minX), dy = max(0.000001, maxY - minY), inset: CGFloat = 24
+            let scale = min((size.width - 2 * inset) / dx, (size.height - 2 * inset) / dy)
+            guard scale > 0 else { return }
+            let left = (size.width - dx * scale) / 2, top = (size.height - dy * scale) / 2
+            func point(_ coordinate: TrackCoordinate) -> CGPoint {
+                CGPoint(x: left + (coordinate.longitude * factor - minX) * scale, y: top + (maxY - coordinate.latitude) * scale)
             }
-            Spacer()
-        }
-        .padding(28).frame(width: 360, height: 640).foregroundStyle(.white)
-        .scaleEffect(3, anchor: .topLeading)
-        .frame(width: 1080, height: 1920, alignment: .topLeading)
-    }
-
-    private var strama: some View {
-        ZStack {
-            Image(systemName: "person.crop.circle.fill").font(.system(size: 66)).foregroundStyle(.gray).position(x:339,y:429)
-            text("iWorkout", 575, 431, 400, 48, white, .medium)
-            text("iWORKOUT", 540, 582, 780, 94, white, .heavy)
-            metric("Distance", distance + " km", x: 347, y: 734, width: 385)
-            metric("Allure", pace + " /km", x: 739, y: 734, width: 385)
-            metric("Calories", calories + " kcal", x: 347, y: 899, width: 385)
-            metric("Pas", steps, x: 739, y: 899, width: 385)
-            metric("Durée", duration, x: 540, y: 1039, width: 690, size: 78)
-            route(540, 1355, 610, 300, color: orange)
-        }
-    }
-
-    private var morning: some View {
-        ZStack {
-            text((Calendar.current.component(.hour, from: session.startDate) < 12 ? "MORNING" : "TRAINING"),
-                 425, 370, 650, 112, white, .heavy, condensed: true)
-            text(activity + " SESSION", 425, 511, 650, 108, white, .heavy, condensed: true)
-            text(date, 365, 657, 500, 41, white, .regular, leading: true)
-            text(city, 365, 724, 500, 40, white, .regular, leading: true)
-            route(222, 1135, 230, 470, color: white, dotted: true)
-            metric("Distance", distance + " km", x: 500, y: 914, width: 255, size: 44, leading: true)
-            metric("Durée", duration, x: 500, y: 1039, width: 255, size: 44, leading: true)
-            metric("Allure moyenne", pace + " /km", x: 500, y: 1164, width: 255, size: 43, leading: true)
-            metric("Calories", calories + " kcal", x: 500, y: 1288, width: 255, size: 43, leading: true)
-            text("Météo", 850, 944, 210, 31)
-            text(temperature, 850, 1015, 220, 48, white, .bold)
-            metric("Humidité", humidity, x: 850, y: 1164, width: 220, size: 40)
-            metric("Vent", wind, x: 850, y: 1288, width: 220, size: 40)
-            text("iWorkout · " + time, 540, 1575, 800, 38, white, .medium)
-        }
-    }
-
-    private var target: some View {
-        ZStack {
-            text("iWorkout", 540, 135, 760, 43, lime, .bold)
-            metric("Distance", distance + " km", x: 540, y: 515, width: 840, color: lime, size: 92)
-            metric("Durée", duration, x: 540, y: 755, width: 840, color: lime, size: 92)
-            metric("Allure", pace + "/km", x: 540, y: 995, width: 840, color: lime, size: 92)
-            text("Parcours", 540, 1240, 600, 36)
-            route(540, 1365, 440, 150, color: lime, dotted: true)
-            text(date, 540, 1790, 800, 40, lime, .bold)
-        }
-    }
-
-    private var race: some View {
-        ZStack {
-            text("iWORKOUT", 220, 130, 300, 30, lime, .medium)
-            text("SESSION", 920, 130, 200, 30, lime, .medium)
-            text(title, 435, 385, 650, 185, lime, .heavy, condensed: true)
-            text("RACE–", 310, 602, 420, 180, lime, .heavy, condensed: true)
-            text(year, 790, 831, 420, 170, lime, .heavy, condensed: true)
-            text(date.uppercased(), 540, 1085, 900, 50, lime, .bold)
-            text("DÉPART", 280, 1255, 350, 38, lime, .bold)
-            text(time, 280, 1308, 350, 44, lime, .bold)
-            text(city.uppercased(), 285, 1460, 365, 37, lime, .bold, leading: true)
-            text("DISTANCE", 780, 1510, 360, 32, lime)
-            text(distance + " km", 780, 1570, 400, 65, lime, .heavy, condensed: true)
-            text(pace + " /km", 780, 1690, 380, 45, lime, .bold)
-        }
-    }
-
-    private var redTrack: some View {
-        ZStack {
-            metric("Distance", distance + " km", x: 540, y: 500, width: 800, color: yellow, size: 58)
-            metric("Durée", duration, x: 540, y: 665, width: 800, color: yellow, size: 58)
-            metric("Allure", pace + "/km", x: 540, y: 840, width: 800, color: yellow, size: 58)
-            text("Parcours", 540, 1060, 700, 32)
-            route(540, 1245, 330, 300, color: yellow)
-            text("iWorkout", 540, 1605, 700, 36)
-        }
-    }
-
-    private var orangeEvent: some View {
-        ZStack {
-            text("iWORKOUT RUN CLUB", 300, 172, 440, 27, orange, .medium)
-            text("RUN EVENT", 425, 385, 730, 108, orange, .heavy)
-            text(year, 250, 560, 350, 100, orange, .heavy)
-            text(activity + " SESSION", 530, 560, 270, 36, orange, .bold)
-            text(date.uppercased(), 260, 1000, 360, 40, orange, .medium)
-            text(time, 260, 1070, 340, 37, orange)
-            text(city.uppercased(), 855, 1000, 350, 36, orange, .medium)
-            text(distance + " km", 260, 1240, 370, 56, orange, .bold)
-            text("Distance", 260, 1300, 350, 27, orange)
-            text(duration, 285, 1610, 390, 58, orange, .bold)
-            text("Durée", 285, 1550, 390, 29, orange)
-            text(calories + " kcal", 830, 1690, 390, 56, orange, .bold)
-            text("Énergie", 830, 1625, 390, 29, orange)
-        }
-    }
-
-    private var terracotta: some View {
-        ZStack {
-            text(distance + "KM", 540, 315, 930, 240, yellow, .heavy, condensed: true)
-            metric("TEMPS", duration, x: 245, y: 540, width: 360, color: yellow, size: 59)
-            metric("CALORIES", calories, x: 865, y: 540, width: 330, color: yellow, size: 59)
-        }
-    }
-
-    private var cycling: some View {
-        ZStack {
-            text("DÉPART", 490, 190, 250, 40, lime)
-            route(740, 775, 420, 1150, color: lime)
-            metric("DISTANCE", distance + " KM", x: 300, y: 1130, width: 420, color: lime, size: 65, leading: true)
-            metric("TEMPS", duration, x: 300, y: 1410, width: 420, color: lime, size: 65, leading: true)
-            metric("CALORIES", calories, x: 300, y: 1680, width: 420, color: lime, size: 65, leading: true)
-            Image(systemName: "flag.fill").font(.system(size: 44)).foregroundStyle(lime).position(x:945,y:1350)
-        }
-    }
-
-    private var whiteTrack: some View {
-        ZStack {
-            Image(systemName: "figure.run").font(.system(size: 75, weight: .bold)).foregroundStyle(white).position(x:540,y:120)
-            text(city.uppercased(), 540, 200, 840, 43, white, .medium)
-            text(title, 540, 460, 960, 205, white, .heavy, condensed: true)
-            text("STRONGER WITH EVERY STEP", 540, 611, 930, 42, white, .medium)
-            text(distance, 230, 1510, 310, 105, white, .heavy, condensed: true)
-            text(pace, 540, 1510, 300, 105, white, .heavy, condensed: true)
-            text(duration, 850, 1510, 330, 90, white, .heavy, condensed: true)
-            text("KM", 230, 1640, 280, 42)
-            text("ALLURE", 540, 1640, 280, 42)
-            text("TEMPS", 850, 1640, 280, 42)
+            var path = Path()
+            for line in lines where line.count >= 2 {
+                path.move(to: point(line[0]))
+                for coordinate in line.dropFirst() { path.addLine(to: point(coordinate)) }
+            }
+            context.stroke(path, with: .color(.black.opacity(0.45)), style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round))
+            context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
+            for (coordinate, fill) in [(first, Color.green), (last, Color.red)] {
+                let center = point(coordinate)
+                context.fill(Path(ellipseIn: CGRect(x: center.x - 17, y: center.y - 17, width: 34, height: 34)), with: .color(.white))
+                context.fill(Path(ellipseIn: CGRect(x: center.x - 11, y: center.y - 11, width: 22, height: 22)), with: .color(fill))
+            }
         }
     }
 }
 
-private struct StoryRoute: View {
-    let points: [GPSSample]
-    let color: Color
-    var dotted = false
+/// Choix du modèle, des éléments affichés et des corrections, puis partage de l'image.
+struct InstagramStoryExportView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(PhoneAppModel.self) private var model
+    let session: RunningSession
+    let place: String?
+    @State private var content: StoryContent?
+    @State private var template: StoryTemplate = .classic
+    @State private var shared: SharedImage?
+    @State private var failed = false
+    @AppStorage("storyHiddenElements") private var storedHidden = ""
+    @FocusState private var editing: Bool
+
+    private struct SharedImage: Identifiable {
+        let id = UUID()
+        let image: UIImage
+    }
 
     var body: some View {
-        Canvas { context, size in
-            let valid = points.filter { $0.latitude.isFinite && $0.longitude.isFinite && abs($0.latitude) <= 90 && abs($0.longitude) <= 180 }
-            guard valid.count >= 2 else { return }
-            let factor = max(0.01, cos(valid[0].latitude * .pi / 180))
-            let xs = valid.map { $0.longitude * factor }
-            let ys = valid.map(\.latitude)
-            guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return }
-            let dx = max(0.000001, maxX-minX), dy = max(0.000001, maxY-minY)
-            let scale = min((size.width-14)/dx, (size.height-14)/dy)
-            guard scale > 0 else { return }
-            let ox = (size.width-dx*scale)/2, oy = (size.height-dy*scale)/2
-            var path = Path()
-            for index in valid.indices {
-                let p = CGPoint(x: ox+(xs[index]-minX)*scale, y: oy+(maxY-ys[index])*scale)
-                if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
+        NavigationStack {
+            Group {
+                if let content { editor(content) } else { ProgressView() }
             }
-            context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: dotted ? 6 : 8,
-                lineCap: .round, lineJoin: .round, dash: dotted ? [1, 13] : []))
+            .navigationTitle("Story")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("OK") { editing = false }
+                }
+            }
         }
+        .onAppear { if content == nil { prepare() } }
+        // Le tracé ou la météo peuvent finir de se charger après l'ouverture.
+        .onChange(of: [session.gpsPoints.count, session.weather.count]) { prepare() }
+        .onChange(of: place) { prepare() }
+        .sheet(item: $shared) { ShareSheet(items: [$0.image]) }
+        .alert("Image impossible à créer", isPresented: $failed) { Button("OK", role: .cancel) {} }
+    }
+
+    private func prepare() {
+        var value = StoryContent(session: session, place: place, unitSystem: model.settings.unitSystem)
+        value.corrections = StoryCorrections.load(session.id)
+        value.hidden = Set(storedHidden.split(separator: ",").compactMap { StoryElement(rawValue: String($0)) })
+        content = value
+    }
+
+    private func editor(_ content: StoryContent) -> some View {
+        ThemedForm {
+            Section {
+                InstagramStoryArtwork(content: content, template: template)
+                    .scaleEffect(0.235, anchor: .topLeading)
+                    .frame(width: 1080 * 0.235, height: 1920 * 0.235, alignment: .topLeading)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Aperçu de la story, modèle \(template.name)")
+                    .accessibilityIdentifier("story-preview")
+                gallery(content)
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+            .listRowSeparator(.hidden)
+            Section {
+                ForEach(StoryElement.allCases) { element in
+                    let available = content.is_available(element)
+                    Toggle(isOn: Binding(get: { available && !content.hidden.contains(element) }, set: { set(element, $0) })) {
+                        Label {
+                            Text(element.label)
+                            if !available { Text(missing(element)).font(.caption).foregroundStyle(.secondary) }
+                        } icon: { Image(systemName: element.icon) }
+                    }
+                    .disabled(!available)
+                    .accessibilityIdentifier("story-element-\(element.rawValue)")
+                }
+            } header: { Text("Éléments affichés") }
+            corrections(content)
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !editing {
+                Button { share(content) } label: {
+                    Label("Partager ou enregistrer l’image", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .iw_prominent()
+                .padding(.horizontal).padding(.vertical, 8)
+                .background(.bar)
+                .accessibilityIdentifier("story-share")
+            }
+        }
+    }
+
+    private func gallery(_ content: StoryContent) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 12) {
+                ForEach(StoryTemplate.allCases) { item in
+                    Button { template = item } label: {
+                        VStack(spacing: 4) {
+                            InstagramStoryArtwork(content: content, template: item)
+                                .scaleEffect(0.06, anchor: .topLeading)
+                                .frame(width: 64.8, height: 115.2, alignment: .topLeading)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(template == item ? Color.accentColor : .clear, lineWidth: 3) }
+                            Text(item.name).font(.caption2).lineLimit(1)
+                        }
+                        .frame(width: 82)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("story-template-\(item.rawValue)")
+                    .accessibilityAddTraits(template == item ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .scrollIndicators(.hidden)
+        .frame(height: 140)
+    }
+
+    private func corrections(_ content: StoryContent) -> some View {
+        Section {
+            LabeledContent("Ville") {
+                TextField("Ville", text: Binding(get: { content.corrections.city ?? content.measuredCity ?? "" }, set: { value in correct { $0.city = value } }))
+                    .multilineTextAlignment(.trailing).focused($editing).accessibilityIdentifier("story-city")
+            }
+            Picker("Météo", selection: Binding(get: { content.condition }, set: { value in correct { $0.condition = value } })) {
+                if content.condition == nil { Text("Non renseignée").tag(WeatherCondition?.none) }
+                ForEach(WeatherCondition.allCases) { Label($0.label, systemImage: $0.symbol()).tag(WeatherCondition?.some($0)) }
+            }
+            .accessibilityIdentifier("story-condition")
+            number("Température", unit: "°C", value: content.temperature, range: -60...60) { value in correct { $0.temperature = value } }
+            number("Humidité", unit: "%", value: content.humidity, range: 0...100) { value in correct { $0.humidity = value } }
+            if content.corrections != StoryCorrections() {
+                Button("Revenir aux données d’origine", systemImage: "arrow.uturn.backward") { correct { $0 = StoryCorrections() } }
+            }
+        } header: { Text("Corriger") } footer: {
+            Text("Les corrections ne changent que la story. Météo d’origine : \(content.measuredWeather?.source.label ?? "indisponible").")
+        }
+    }
+
+    private func number(_ title: String, unit: String, value: Double?, range: ClosedRange<Double>, set: @escaping (Double) -> Void) -> some View {
+        Stepper {
+            LabeledContent(title, value: value.map { "\(Formatters.number_string($0, decimals: 0)) \(unit)" } ?? "—")
+        } onIncrement: {
+            set(min(range.upperBound, (value ?? 15).rounded() + 1))
+        } onDecrement: {
+            set(max(range.lowerBound, (value ?? 15).rounded() - 1))
+        }
+    }
+
+    private func missing(_ element: StoryElement) -> String {
+        switch element {
+        case .city, .weather, .temperature, .humidity: "À renseigner dans « Corriger »"
+        case .route: "Séance sans parcours GPS"
+        default: "Non mesuré pendant cette séance"
+        }
+    }
+
+    private func set(_ element: StoryElement, _ shown: Bool) {
+        guard var value = content else { return }
+        if shown { value.hidden.remove(element) } else { value.hidden.insert(element) }
+        content = value
+        storedHidden = value.hidden.map(\.rawValue).sorted().joined(separator: ",")
+    }
+
+    private func correct(_ change: (inout StoryCorrections) -> Void) {
+        guard var value = content else { return }
+        change(&value.corrections)
+        content = value
+        value.corrections.save(session.id)
+    }
+
+    private func share(_ content: StoryContent) {
+        let renderer = ImageRenderer(content: InstagramStoryArtwork(content: content, template: template))
+        renderer.scale = 1
+        renderer.isOpaque = true
+        renderer.proposedSize = ProposedViewSize(width: 1080, height: 1920)
+        if let image = renderer.uiImage { shared = SharedImage(image: image) } else { failed = true }
     }
 }

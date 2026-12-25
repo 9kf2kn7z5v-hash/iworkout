@@ -22,6 +22,9 @@ public final class WatchHistoryProvider {
     private let cacheStore: HistoryCacheStore
     private let healthStore: HKHealthStore
     private var observerQuery: HKObserverQuery?
+    @ObservationIgnored private var cache: HistoryCache?
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var refreshesAgain = false
     /// Courses demandées à HealthKit : au-delà du top 20 affiché, car la fusion
     /// avec les séances locales peut déplacer des entrées hors du premier écran.
     private let queryLimit = 40
@@ -30,120 +33,98 @@ public final class WatchHistoryProvider {
         self.store = store
         self.cacheStore = cacheStore
         self.healthStore = HKHealthStore()
-        load_cache_into_state()
     }
 
-    /// Affiche immédiatement le cache persisté (consultation hors ligne garantie).
-    private func load_cache_into_state() {
-        if let cache = cacheStore.load() {
-            entries = HistoryEntry.merge_watch_history(
-                sessions: cache.localSessions,
-                workouts: cache.healthWorkouts,
-                limit: 20
-            )
-            lastUpdated = cache.lastUpdated
-            isFromCache = true
+    /// Cache lu une seule fois, hors du fil d'affichage, puis gardé en mémoire.
+    private func cached() async -> HistoryCache {
+        if let cache { return cache }
+        let cacheStore = self.cacheStore
+        let stored = await Task.detached(priority: .userInitiated) { cacheStore.load() }.value
+        // Une autre lecture a pu finir entre-temps : la sienne contient peut-être déjà un ajout.
+        if let cache { return cache }
+        let result = stored ?? HistoryCache(lastUpdated: .distantPast, localSessions: [], healthWorkouts: [])
+        cache = result
+        return result
+    }
+
+    /// Les écritures se suivent : la plus récente gagne toujours.
+    private func persist() {
+        guard let cache else { return }
+        let cacheStore = self.cacheStore, previous = saving
+        saving = Task.detached(priority: .utility) {
+            await previous?.value
+            cacheStore.save(cache)
         }
     }
 
-    /// Actualise l'historique (idempotent : une actualisation en cours n'est pas relancée).
+    /// Affiche tout de suite le dernier historique connu, même hors ligne.
+    private func show_cache() async {
+        let cache = await cached()
+        guard entries.isEmpty, cache.lastUpdated > .distantPast else { return }
+        entries = HistoryEntry.merge_watch_history(sessions: cache.localSessions, workouts: cache.healthWorkouts, limit: 20)
+        lastUpdated = cache.lastUpdated
+        isFromCache = true
+    }
+
+    /// Actualise l'historique. Une demande reçue pendant une lecture en relance une à la fin.
     public func refresh() async {
-        if !isRefreshing {
-            isRefreshing = true
-            defer { isRefreshing = false }
+        guard !isRefreshing else { refreshesAgain = true; return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        repeat {
+            refreshesAgain = false
             await fetch_and_publish()
-        }
+        } while refreshesAgain
     }
 
-    /// Requête HealthKit (toutes sources) + fusion + cache. En cas d'échec
-    /// (réseau, autorisations, iPhone éteint) : repli sur le cache persisté.
+    /// Séances locales et activités de Santé. Sans réponse de Santé, les dernières activités
+    /// connues restent affichées, avec les nouvelles séances locales.
     private func fetch_and_publish() async {
-        let localSessions = store.load_all()
-        var workouts: [HealthWorkout] = []
-        var fetchSucceeded = false
-        do {
-            try await HealthKitAuthorization.request_workout_read_access()
-            workouts = try await fetch_recent_running_workouts(limit: queryLimit)
-            fetchSucceeded = true
-        } catch {
-            // Refus ou indisponible : l'historique reste consultable via le cache.
+        await show_cache()
+        let store = self.store
+        let sessions = await Task.detached(priority: .userInitiated) { store.load_summaries() }.value
+        let known = await cached()
+        guard (try? await HealthKitAuthorization.request_workout_read_access()) != nil,
+              let workouts = try? await fetch_recent_running_workouts(limit: queryLimit) else {
+            entries = HistoryEntry.merge_watch_history(sessions: sessions, workouts: known.healthWorkouts, limit: 20)
+            isFromCache = true
+            return
         }
-        if fetchSucceeded {
-            let now = Date()
-            entries = HistoryEntry.merge_watch_history(
-                sessions: localSessions,
-                workouts: workouts,
-                limit: 20
-            )
-            lastUpdated = now
-            isFromCache = false
-            // IW-01-C03 : les enrichissements et analyses déjà mis en cache sont
-            // conservés pour les entrées toujours présentes (détail hors ligne).
-            let previous = cacheStore.load()
-            var enrichments: [String: HealthWorkoutEnrichment] = previous?.workoutEnrichments ?? [:]
-            var analyses: [String: SessionAnalysis] = previous?.sessionAnalyses ?? [:]
-            let workoutIDs = Set(workouts.map(\.id))
-            for key in Array(enrichments.keys) {
-                if !workoutIDs.contains(key) {
-                    enrichments[key] = nil
-                }
-            }
-            let sessionIDs = Set(localSessions.map { $0.id.uuidString })
-            for key in Array(analyses.keys) {
-                if !sessionIDs.contains(key) {
-                    analyses[key] = nil
-                }
-            }
-            cacheStore.save(HistoryCache(
-                lastUpdated: now,
-                localSessions: localSessions,
-                healthWorkouts: workouts,
-                workoutEnrichments: enrichments,
-                sessionAnalyses: analyses
-            ))
-        } else {
-            load_cache_into_state()
-            // Les nouvelles séances locales non transférées doivent apparaître
-            // même si la lecture Santé a échoué.
-            let cachedWorkouts = cacheStore.load()?.healthWorkouts ?? []
-            entries = HistoryEntry.merge_watch_history(sessions: localSessions, workouts: cachedWorkouts, limit: 20)
-        }
+        entries = HistoryEntry.merge_watch_history(sessions: sessions, workouts: workouts, limit: 20)
+        lastUpdated = Date()
+        isFromCache = false
+        // Les détails déjà calculés restent consultables hors ligne tant que leur entrée existe.
+        var next = await cached()
+        let workoutIDs = Set(workouts.map(\.id)), sessionIDs = Set(sessions.map(\.id.uuidString))
+        next.lastUpdated = lastUpdated ?? Date()
+        next.localSessions = sessions
+        next.healthWorkouts = workouts
+        next.workoutEnrichments = next.workoutEnrichments.filter { workoutIDs.contains($0.key) }
+        next.sessionAnalyses = next.sessionAnalyses.filter { sessionIDs.contains($0.key) }
+        cache = next
+        persist()
     }
 
-    // MARK: - Cache du détail de séance (IW-01-C03)
+    // MARK: - Détails gardés hors ligne
 
-    /// Analyse mise en cache pour une séance (consultation hors ligne du détail).
-    public func cached_analysis(for sessionID: UUID) -> SessionAnalysis? {
-        cacheStore.load()?.sessionAnalyses[sessionID.uuidString]
+    public func cached_analysis(for sessionID: UUID) async -> SessionAnalysis? {
+        await cached().sessionAnalyses[sessionID.uuidString]
     }
 
-    /// Met en cache l'analyse d'une séance (création du cache si absent).
-    public func save_analysis(sessionID: UUID, _ analysis: SessionAnalysis) {
-        var cache = cacheStore.load()
-        if cache == nil {
-            cache = HistoryCache(lastUpdated: lastUpdated ?? Date(), localSessions: store.load_all(), healthWorkouts: [])
-        }
-        if var current = cache {
-            current.sessionAnalyses[sessionID.uuidString] = analysis
-            cacheStore.save(current)
-        }
+    public func save_analysis(sessionID: UUID, _ analysis: SessionAnalysis) async {
+        _ = await cached()
+        cache?.sessionAnalyses[sessionID.uuidString] = analysis
+        persist()
     }
 
-    /// Enrichissement mis en cache pour une activité importée (détail hors ligne).
-    public func cached_enrichment(for workoutID: String) -> HealthWorkoutEnrichment? {
-        cacheStore.load()?.workoutEnrichments[workoutID]
+    public func cached_enrichment(for workoutID: String) async -> HealthWorkoutEnrichment? {
+        await cached().workoutEnrichments[workoutID]
     }
 
-    /// Met en cache l'enrichissement d'une activité importée.
-    public func save_enrichment(_ enrichment: HealthWorkoutEnrichment) {
-        var cache = cacheStore.load()
-        if cache == nil {
-            cache = HistoryCache(lastUpdated: lastUpdated ?? Date(), localSessions: store.load_all(), healthWorkouts: [])
-        }
-        if var current = cache {
-            current.workoutEnrichments[enrichment.workoutID] = enrichment
-            cacheStore.save(current)
-        }
+    public func save_enrichment(_ enrichment: HealthWorkoutEnrichment) async {
+        _ = await cached()
+        cache?.workoutEnrichments[enrichment.workoutID] = enrichment
+        persist()
     }
 
     /// Recherche des courses toutes sources : on augmente la profondeur tant

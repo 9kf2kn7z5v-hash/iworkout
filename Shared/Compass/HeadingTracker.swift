@@ -34,6 +34,13 @@ public struct HeadingTracker: Sendable {
         self.windowSeconds = windowSeconds
     }
 
+    /// Une précision ou un nord vrai négatifs signalent une valeur non valide.
+    public static func degrees(true trueHeading: Double, magnetic: Double, accuracy: Double) -> Double? {
+        guard accuracy >= 0 else { return nil }
+        let value = trueHeading >= 0 ? trueHeading : magnetic
+        return value.isFinite && value >= 0 ? WindMath.normalized_degrees(value) : nil
+    }
+
     /// Ajoute une mesure de cap brute (lissage mis à jour immédiatement).
     public mutating func feed(headingDegrees: Double, at time: Date) {
         let normalized = WindMath.normalized_degrees(headingDegrees)
@@ -106,5 +113,41 @@ public struct HeadingTracker: Sendable {
             result = acos(clamped) * 180 / .pi
         }
         return result
+    }
+}
+
+/// Direction montrée au poignet : celle du déplacement quand on avance, celle de la boussole à l'arrêt.
+/// Le passage de l'une à l'autre doit se confirmer plusieurs secondes : la flèche ne saute pas entre deux sources.
+public struct TravelHeading: Sendable {
+    public static let startSeconds: TimeInterval = 3
+    public static let stopSeconds: TimeInterval = 4
+
+    public private(set) var reading = HeadingReading(headingDegrees: nil, isReliable: false)
+    private var follows_travel = false
+    private var changeSince: Date?
+
+    public init() {}
+
+    /// `travel` : direction du déplacement, nil à l'arrêt. `compass` : dernière lecture de la boussole.
+    public mutating func update(travel: Double?, compass: HeadingReading, now: Date) {
+        if (travel != nil) == follows_travel {
+            changeSince = nil
+        } else {
+            let since = changeSince ?? now
+            changeSince = since
+            if now.timeIntervalSince(since) >= (follows_travel ? Self.stopSeconds : Self.startSeconds) {
+                follows_travel.toggle()
+                changeSince = nil
+            }
+        }
+        if follows_travel {
+            guard let travel else { return }
+            reading = HeadingReading(headingDegrees: travel, isReliable: true)
+        } else if compass.headingDegrees != nil {
+            reading = compass
+        } else if let travel {
+            // Aucune boussole : le déplacement est la seule indication.
+            reading = HeadingReading(headingDegrees: travel, isReliable: true)
+        }
     }
 }

@@ -53,7 +53,13 @@ public enum GPSMath {
     /// Région englobante du tracé avec une marge de 25 %, pour cadrer la carte.
     /// Renvoie nil si le tracé est vide ou réduit à un point fixe.
     public static func bounding_region(points: [GPSSample], paddingFactor: Double = 1.25) -> MKCoordinateRegion? {
-        let valid = points.filter(\.hasValidCoordinate)
+        bounding_region(coordinates: points.map { TrackCoordinate(latitude: $0.latitude, longitude: $0.longitude) }, paddingFactor: paddingFactor)
+    }
+
+    public static func bounding_region(coordinates: [TrackCoordinate], paddingFactor: Double = 1.25) -> MKCoordinateRegion? {
+        let valid = coordinates.filter {
+            $0.latitude.isFinite && $0.longitude.isFinite && (-90...90).contains($0.latitude) && (-180...180).contains($0.longitude)
+        }
         guard valid.count >= 2,
               let minLat = valid.map(\.latitude).min(), let maxLat = valid.map(\.latitude).max() else { return nil }
         // Plus petit arc couvrant les longitudes : complément du plus grand

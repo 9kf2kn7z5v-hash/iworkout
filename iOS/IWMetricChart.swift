@@ -36,6 +36,8 @@ private struct PlotVertex: Equatable, Sendable {
 }
 
 private struct PlotDrawing: Equatable, Sendable {
+    /// Identité du tracé : comparer deux dessins ne reparcourt pas leurs points.
+    let id = UUID()
     let lines: [[PlotVertex]]
     let relief: [PlotVertex]
     let averageY: Double?
@@ -43,6 +45,8 @@ private struct PlotDrawing: Equatable, Sendable {
     let colorMaxY: Double
     let lower: Double
     let span: Double
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
 
     init(segments: [MetricChartSegment], elevation: [MetricChartPoint], axis: MetricChartAxis,
          total: Double, style: HealthFitPlotStyle, average: Double?) {
@@ -140,9 +144,9 @@ private struct PlotCanvas: View, Equatable {
                         context.stroke(line, with: .linearGradient(Gradient(colors: colors),
                             startPoint: CGPoint(x: 0, y: (1 - drawing.colorMinY) * size.height),
                             endPoint: CGPoint(x: 0, y: (1 - max(drawing.colorMinY + 0.0001, drawing.colorMaxY)) * size.height)),
-                            style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
                     } else {
-                        context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                        context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
                     }
                 }
             }
@@ -156,9 +160,14 @@ struct ChartSelectionReadout: View {
     let value: String?
     var tint: Color = .secondary
     var identifier = "metric-selection-readout"
+    @Environment(\.isPrinted) private var isPrinted
 
     var body: some View {
-        Text(value ?? "Touchez le graphique pour lire une valeur")
+        if !isPrinted { readout }
+    }
+
+    private var readout: some View {
+        Text(value ?? "Touche le graphique pour lire une valeur")
             .font(.caption.monospacedDigit())
             .foregroundStyle(value == nil ? Color.secondary : tint)
             .lineLimit(1)
@@ -168,384 +177,133 @@ struct ChartSelectionReadout: View {
     }
 }
 
-struct HealthFitPlot: View {
-    let segments: [MetricChartSegment]
+/// Courbe d'une métrique : tracé, repères, moyenne, relief et lecture sous le doigt.
+///
+/// Les gestes viennent de `ChartTouchSurface` : le défilement de la page reste prioritaire.
+/// VoiceOver parcourt les mesures par pas d'un vingtième de la séance.
+struct MetricPlot: View {
+    let name: String
+    let plot: SessionFigures.Plot
     let axis: MetricChartAxis
     let total: Double
     let style: HealthFitPlotStyle
     let tint: Color
     var average: Double? = nil
-    var elevation: [MetricChartPoint] = []
-    @Binding var selection: Double?
+    var relief: [MetricChartPoint] = []
+    var unitSystem: UnitSystem = .metric
+    let format: (Double) -> String
+    var identifier = "detail-metric-chart"
+    var readoutIdentifier = "metric-selection-value"
     var scrubbing: Binding<Bool>? = nil
     var height: CGFloat = 210
 
+    @State private var selection: Double?
     @State private var drawing: PlotDrawing?
-    private var drawingKey: String {
-        let first = segments.first?.points.first
-        let last = segments.last?.points.last
-        return "\(axis.rawValue)-\(total)-\(style)-\(average ?? -1)-\(segments.count)-\(first?.id ?? -1)-\(last?.id ?? -1)-\(last?.value ?? -1)-\(elevation.count)"
+
+    private struct Key: Equatable {
+        let plot: UUID
+        let axis: MetricChartAxis
+        let average: Double?
+        let relief: Int
     }
 
-    private var ticks: [Double] {
-        WorkoutChartTicks.values(total: total, distance: axis == .distance)
+    private var segments: [MetricChartSegment] { plot.segments(axis) }
+    private var selected: MetricChartPoint? {
+        selection.flatMap { MetricChartSeries.display_point($0, segments: segments, axis: axis, singletonTolerance: total * 0.02) }
+    }
+
+    /// Repères dans l'unité choisie, placés à leur abscisse réelle.
+    private var ticks: [(position: Double, label: String)] {
+        guard axis == .distance else {
+            return WorkoutChartTicks.values(total: total, distance: false).map { ($0, workoutTimeTick($0)) }
+        }
+        let imperial = unitSystem == .imperial
+        let unit = imperial ? UnitConversion.kilometers_per_mile : 1
+        return WorkoutChartTicks.values(total: total / unit, distance: true).map { value in
+            (value * unit, Formatters.number_string(value, decimals: value.rounded() == value ? 0 : 1) + (imperial ? " mi" : " km"))
+        }
+    }
+
+    private func reading(_ point: MetricChartPoint) -> String {
+        let place: String
+        if axis == .distance, let km = point.km {
+            let imperial = unitSystem == .imperial
+            place = Formatters.number_string(imperial ? km / UnitConversion.kilometers_per_mile : km, decimals: 2) + (imperial ? " mi" : " km")
+        } else {
+            place = Formatters.duration_string(seconds: point.elapsedSeconds)
+        }
+        return format(point.value) + " · " + place
+    }
+
+    private var summary: String {
+        guard let stats = plot.stats else { return "" }
+        return "moyenne \(format(average ?? stats.mean)), de \(format(stats.min)) à \(format(stats.max))"
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            graph
+            ChartSelectionReadout(value: selected.map(reading), tint: tint, identifier: readoutIdentifier)
+        }
+        .task(id: Key(plot: plot.id, axis: axis, average: average, relief: relief.count)) {
+            drawing = PlotDrawing(segments: segments, elevation: relief, axis: axis, total: total, style: style, average: average)
+        }
+        .onChange(of: axis) { selection = nil }
+    }
+
+    private var graph: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
             let plotHeight = max(1, height - 23)
             VStack(spacing: 3) {
                 ZStack {
                     if let drawing {
-                        PlotCanvas(drawing: drawing, style: style, tint: tint).equatable()
+                        PlotCanvas(drawing: drawing, style: style, tint: tint).equatable().iw_draw()
                     }
-                    if let selection, total > 0 {
-                        let x = min(width, max(0, selection / total * width))
-                        Path { path in
-                            path.move(to: CGPoint(x: x, y: 0))
-                            path.addLine(to: CGPoint(x: x, y: plotHeight))
-                        }.stroke(Color.secondary, lineWidth: 1)
-                        if let drawing,
-                           let point = MetricChartSeries.display_point(selection, segments: segments, axis: axis, singletonTolerance: total * 0.02) {
-                            let y = (style.ordinate(point.value) - drawing.lower) / drawing.span
-                            Circle().fill(tint).frame(width: 8, height: 8)
-                                .overlay(Circle().stroke(.white, lineWidth: 1.5))
-                                .position(x: x, y: (1 - y) * plotHeight)
-                        }
+                    if let selected, let x = MetricChartSeries.x_value(selected, axis: axis), total > 0, let drawing {
+                        let position = min(width, max(0, x / total * width))
+                        Rectangle().fill(Color.secondary).frame(width: 1, height: plotHeight).position(x: position, y: plotHeight / 2)
+                        Circle().fill(tint).frame(width: 8, height: 8)
+                            .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                            .position(x: position, y: (1 - (style.ordinate(selected.value) - drawing.lower) / drawing.span) * plotHeight)
                     }
-                    Color.clear.contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: scrubbing == nil ? 0 : 10000)
-                            .onChanged { select($0.location.x, width: width) })
-                        .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x, width: width) })
-                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
-                            .sequenced(before: DragGesture(minimumDistance: 0))
-                            .onChanged { phase in
-                                guard scrubbing != nil else { return }
-                                if case .second(true, let drag?) = phase {
-                                    scrubbing?.wrappedValue = true
-                                    select(drag.location.x, width: width)
-                                }
-                            }.onEnded { _ in scrubbing?.wrappedValue = false })
+                    ChartTouchSurface(scrubbing: scrubbing) { x in
+                        guard width > 0 else { return }
+                        select(min(1, max(0, x / width)) * total)
+                    }
                 }
                 .frame(height: plotHeight)
                 .clipped()
                 ZStack(alignment: .topLeading) {
                     Rectangle().fill(Color.secondary.opacity(0.4)).frame(height: 0.5)
-                    ForEach(ticks, id: \.self) { tick in
-                        let label = axis == .distance
-                            ? Formatters.number_string(tick, decimals: tick.rounded() == tick ? 0 : 1) + " km"
-                            : workoutTimeTick(tick)
-                        Text(label).font(.caption).foregroundStyle(.secondary)
+                    ForEach(ticks, id: \.position) { tick in
+                        Text(tick.label).font(.caption).foregroundStyle(.secondary)
+                            .dynamicTypeSize(...DynamicTypeSize.xLarge)
                             .fixedSize()
-                            .position(x: min(max(25, total > 0 ? tick / total * width : 25), max(25, width - 25)), y: 11)
+                            .position(x: min(max(25, total > 0 ? tick.position / total * width : 25), max(25, width - 25)), y: 11)
                     }
                 }.frame(height: 20)
             }
         }
         .frame(height: height)
-        .task(id: drawingKey) {
-            drawing = PlotDrawing(segments: segments, elevation: elevation, axis: axis, total: total, style: style, average: average)
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier(identifier)
+        .accessibilityLabel(name)
+        .accessibilityValue(selected.map(reading) ?? summary)
+        .accessibilityHint("Balaye vers le haut ou vers le bas pour parcourir les mesures.")
+        .accessibilityAdjustableAction { direction in
+            let from = selection ?? (direction == .increment ? -total / 20 : total + total / 20)
+            select(min(total, max(0, from + (direction == .increment ? total : -total) / 20)))
         }
     }
 
-    private func select(_ x: CGFloat, width: CGFloat) {
-        guard width > 0, total > 0,
-              let point = MetricChartSeries.display_point(min(1, max(0, x / width)) * total,
-                segments: segments, axis: axis, singletonTolerance: total * 0.02),
+    private func select(_ x: Double) {
+        guard total > 0, let point = MetricChartSeries.display_point(x, segments: segments, axis: axis, singletonTolerance: total * 0.02),
               let value = MetricChartSeries.x_value(point, axis: axis), value != selection else { return }
         selection = value
         ChartSelectionFeedback.shared.changed()
     }
 }
-
-// IW-UI-01-C04 §3 : système de graphiques commun des métriques de course.
-// - LineMark : courbe, interrompue entre les segments (données absentes / pauses) ;
-// - RuleMark : curseur vertical ; PointMark : valeur au point sélectionné ;
-// - chartXSelection : appui ou glissement ;
-// - axe [ Distance | Temps ] et sélection propre à chaque graphique.
-
-/// Composant réutilisable d'un graphique de métrique de séance.
-struct IWMetricChart: View {
-    let tint: Color
-    /// Points préparés (temps écoulé + km cumulés réels + valeur) ; le
-    /// découpage en segments continus est fait ici selon l'axe sélectionné.
-    let points: [MetricChartPoint]
-    /// Min/moyenne/max calculés sur la série complète (avant décimation).
-    let stats: ChartSeriesStats?
-    let axis: MetricChartAxis
-    /// Domaine d'abscisse réel (0 → distance totale en km, ou 0 → durée en s).
-    let xDomain: ClosedRange<Double>
-    @State private var interactionX: Double?
-    /// Dernière abscisse sélectionnée : la sélection Charts est éphémère
-    /// (remise à nil au relâchement du geste) ; on conserve le dernier point
-    /// pour un curseur lisible après le geste (et capturable en test).
-    @State private var lastSelectionX: Double?
-    /// Format de la valeur f(x) avec unité explicite.
-    let formatValue: (Double) -> String
-    /// Format des graduations d'axe Y (nil = numérique).
-    var yTick: ((Double) -> String)? = nil
-    /// Axe Y inversé (allure : les plus rapides vers le haut).
-    var reversedYAxis: Bool = false
-    /// Libellé d'unité de la métrique (axe Y et lecture).
-    let unitLabel: String
-    let unavailableMessage: String
-    var pauseIntervals: [ClosedRange<Double>] = []
-    var pointCloud = false
-    var fixedYDomain: ClosedRange<Double>? = nil
-
-    /// Segments continus de l'axe sélectionné (la courbe ne relie jamais deux
-    /// portions séparées par un trou de mesure).
-    private var segments: [MetricChartSegment] {
-        MetricChartSeries.segments(points, axis: axis, pauses: pauseIntervals)
-    }
-
-    /// Abscisse affichée : la sélection en cours, sinon le dernier point
-    /// sélectionné avant le relâchement du geste.
-    private var display_selection_x: Double? {
-        if let interactionX {
-            return interactionX
-        }
-        return lastSelectionX
-    }
-
-    var body: some View {
-        if segments.isEmpty {
-            UnavailableNote(message: unavailableMessage, systemImage: "chart.line.downtrend.xyaxis")
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                if pointCloud, let stats {
-                    HStack {
-                        cloud_stat("Moyenne", value: stats.mean)
-                        cloud_stat("Maximum", value: stats.max)
-                    }
-                } else if let mean = stats?.mean {
-                    Text(formatValue(mean))
-                        .font(.title2.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(tint)
-                        .accessibilityLabel("Moyenne, \(formatValue(mean))")
-                }
-                chart
-                selection_readout
-                if !pointCloud { stat_chips }
-            }
-        }
-    }
-
-    private func cloud_stat(_ title: String, value: Double) -> some View {
-        VStack(spacing: 2) {
-            Text(formatValue(value)).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(tint)
-            Text(title).font(.caption).foregroundStyle(IWTheme.textSecondary)
-        }.frame(maxWidth: .infinity)
-    }
-
-    /// Légende des valeurs sous le graphique, avec unités explicites.
-    private var stat_chips: some View {
-        StatChipsRow(
-            stats: [
-                (label: "Min", value: chip_value(stats?.min)),
-                (label: "Moyenne", value: chip_value(stats?.mean)),
-                (label: "Max", value: chip_value(stats?.max))
-            ],
-            tint: tint
-        )
-    }
-
-    private func chip_value(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = formatValue(value)
-        }
-        return result
-    }
-
-    /// Courbe + échelles ; le domaine Y est explicite quand la série tracée est
-    /// constante (le domaine automatique dégénère et fait échouer une assertion
-    /// de Charts : « Linear scale domain must contain two values »).
-    @ViewBuilder
-    private var chart: some View {
-        if let fixedYDomain {
-            scaled_chart.chartYScale(domain: fixedYDomain)
-        } else if let safeDomain = explicit_y_domain {
-            scaled_chart.chartYScale(domain: safeDomain)
-        } else {
-            scaled_chart.chartYScale(domain: .automatic(includesZero: false, reversed: reversedYAxis))
-        }
-    }
-
-    private var scaled_chart: some View {
-        chart_content
-            // Tous les segments reçoivent la même teinte : seule la PLAGE est
-            // imposée (jamais le domaine explicite — un domaine de catégorie à
-            // une valeur déclenche une assertion interne de Charts sur iOS 27).
-            .chartForegroundStyleScale(range: [tint])
-            .chartLegend(.hidden)
-            .selectable_metric_chart($interactionX) { x in
-                guard let point = MetricChartSeries.display_point(x, segments: segments, axis: axis,
-                    singletonTolerance: (xDomain.upperBound - xDomain.lowerBound) * 0.02) else { return nil }
-                return MetricChartSeries.x_value(point, axis: axis)
-            }
-            .onChange(of: interactionX) { _, newValue in
-                // Conserve la dernière sélection non nulle (le geste la remet
-                // à nil au relâchement).
-                if let newValue {
-                    lastSelectionX = newValue
-                }
-            }
-            .onChange(of: axis) {
-                // L'abscisse est dans l'unité de l'ancien axe : le curseur
-                // conservé n'a plus de sens après Distance ↔ Temps.
-                lastSelectionX = nil
-                interactionX = nil
-            }
-            .chartXScale(domain: xDomain)
-            .iw_chart_style(yTick: yTick, xTick: x_tick_label, xValues: WorkoutChartTicks.values(total: xDomain.upperBound, distance: axis == .distance), height: 190)
-    }
-
-    private var chart_content: some View {
-        let chartSegments = segments
-        let baseline = area_baseline
-        return Chart {
-            ForEach(chartSegments) { segment in
-                ForEach(segment.points) { point in
-                    if pointCloud || segment.points.count == 1 {
-                        PointMark(
-                            x: .value(axis_label, x_of(point)),
-                            y: .value(unitLabel, point.value)
-                        )
-                        .foregroundStyle(tint)
-                        .symbolSize(7)
-                    } else {
-                        AreaMark(
-                            x: .value(axis_label, x_of(point)),
-                            yStart: .value(unitLabel, baseline),
-                            yEnd: .value(unitLabel, point.value),
-                            series: .value("Zone", segment.id)
-                        )
-                        .foregroundStyle(LinearGradient(
-                            colors: [tint.opacity(0.24), tint.opacity(0.025)],
-                            startPoint: reversedYAxis ? .bottom : .top,
-                            endPoint: reversedYAxis ? .top : .bottom
-                        ))
-                        LineMark(
-                            x: .value(axis_label, x_of(point)),
-                            y: .value(unitLabel, point.value)
-                        )
-                        .foregroundStyle(by: .value("Segment", segment.id))
-                        .interpolationMethod(.linear)
-                        .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                    }
-                }
-            }
-            if let selected = selected_point, let displaySelectionX = MetricChartSeries.x_value(selected, axis: axis) {
-                RuleMark(x: .value("Sélection", displaySelectionX))
-                    .foregroundStyle(IWTheme.textSecondary.opacity(0.4))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                PointMark(
-                    x: .value("Sélection", displaySelectionX),
-                    y: .value(unitLabel, selected.value)
-                )
-                .foregroundStyle(tint)
-                .symbolSize(18)
-            }
-        }
-    }
-
-    /// La surface reste dans la plage mesurée, y compris pour l'allure inversée.
-    private var area_baseline: Double {
-        let values = points.map(\.value).filter(\.isFinite)
-        return reversedYAxis ? (values.max() ?? 0) : (values.min() ?? 0)
-    }
-
-    /// Domaine Y explicite quand TOUTES les valeurs tracées sont identiques :
-    /// élargi de ±5 % (au moins ±1) pour conserver un domaine à deux bornes.
-    private var explicit_y_domain: ClosedRange<Double>? {
-        var minValue: Double?
-        var maxValue: Double?
-        for segment in segments {
-            for point in segment.points {
-                if let currentMin = minValue {
-                    if point.value < currentMin {
-                        minValue = point.value
-                    }
-                } else {
-                    minValue = point.value
-                }
-                if let currentMax = maxValue {
-                    if point.value > currentMax {
-                        maxValue = point.value
-                    }
-                } else {
-                    maxValue = point.value
-                }
-            }
-        }
-        var result: ClosedRange<Double>?
-        if let minValue, let maxValue, minValue == maxValue {
-            let padding = max(1.0, abs(minValue) * 0.05)
-            result = (minValue - padding)...(minValue + padding)
-        }
-        return result
-    }
-
-    /// Libellé de graduation d'abscisse dans l'unité de l'axe (km ou mm:ss / hh:mm:ss).
-    private func x_tick_label(_ raw: Double) -> String {
-        var result = ""
-        if axis == .distance {
-            if raw < 0.01 {
-                // Origine de l'axe km : toujours affichée en km (jamais « 0 m »).
-                result = "0 km"
-            } else {
-                result = Formatters.distance_string(meters: raw * 1000.0)
-            }
-        } else {
-            result = workoutTimeTick(raw)
-        }
-        return result
-    }
-
-    private var axis_label: String {
-        if axis == .distance {
-            return "Distance (km)"
-        }
-        return "Temps écoulé"
-    }
-
-    /// Abscisse d'un point dans l'unité de l'axe (jamais nil ici : les points
-    /// sans abscisse réelle ont été écartés à la préparation des segments).
-    private func x_of(_ point: MetricChartPoint) -> Double {
-        var result = 0.0
-        if let value = MetricChartSeries.x_value(point, axis: axis) {
-            result = value
-        }
-        return result
-    }
-
-    /// Lecture sous le graphique : abscisse sélectionnée + valeur f(x).
-    private var selection_readout: some View {
-        let value = selected_point.flatMap { point in
-            MetricChartSeries.x_value(point, axis: axis).map { x_readout_label($0) + " · " + formatValue(point.value) }
-        }
-        return ChartSelectionReadout(value: value, tint: tint, identifier: "metric-selection-value")
-    }
-
-    private func x_readout_label(_ x: Double) -> String {
-        var result = ""
-        if axis == .distance {
-            result = Formatters.distance_string(meters: x * 1000.0)
-        } else {
-            result = Formatters.duration_string(seconds: x)
-        }
-        return result
-    }
-
-    private var selected_point: MetricChartPoint? {
-        guard let x = display_selection_x else { return nil }
-        return MetricChartSeries.display_point(x, segments: segments, axis: axis,
-            singletonTolerance: (xDomain.upperBound - xDomain.lowerBound) * 0.02)
-    }
-}
-
 
 // Les coordonnées du geste sont locales à la zone de tracé, comme celles de value(atX:).
 @MainActor
@@ -580,14 +338,13 @@ private struct DateMetricInteraction: ViewModifier {
                                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                                 .position(x: min(max(x, 38), max(38, plot.width - 38)), y: 12)
                         }
-                        Color.clear.contentShape(Rectangle())
-                            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
-                                guard let date = proxy.value(atX: min(max(0, event.location.x), plot.width), as: Date.self),
+                        ChartTouchSurface { location in
+                                guard let date = proxy.value(atX: min(max(0, location), plot.width), as: Date.self),
                                       let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }),
                                       nearest.timestamp != selected?.timestamp else { return }
                                 selected = nearest
                                 ChartSelectionFeedback.shared.changed()
-                            })
+                            }
                     }
                     .frame(width: plot.width, height: plot.height)
                     .position(x: plot.midX, y: plot.midY)
@@ -620,13 +377,12 @@ private struct CategoryMetricInteraction: ViewModifier {
                                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         }
-                        Color.clear.contentShape(Rectangle())
-                            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
-                                guard let label = proxy.value(atX: min(max(0, event.location.x), plot.width), as: String.self),
+                        ChartTouchSurface { location in
+                                guard let label = proxy.value(atX: min(max(0, location), plot.width), as: String.self),
                                       label != selected, values.contains(where: { $0.label == label }) else { return }
                                 selected = label
                                 ChartSelectionFeedback.shared.changed()
-                            })
+                            }
                     }
                     .frame(width: plot.width, height: plot.height)
                     .position(x: plot.midX, y: plot.midY)
@@ -653,61 +409,11 @@ extension View {
     /// sur le tracé permet ensuite de parcourir les mesures.
     func paged_metric_chart(_ selection: Binding<Double?>, isScrubbing: Binding<Bool>,
                             snap: @escaping (Double) -> Double?) -> some View {
-        chartOverlay { proxy in
-            GeometryReader { geometry in
-                if let anchor = proxy.plotFrame {
-                    let plot = geometry[anchor]
-                    let select: (CGFloat) -> Void = { location in
-                        guard plot.width > 0,
-                              let raw = proxy.value(atX: min(max(0, location), plot.width), as: Double.self),
-                              let value = snap(raw), value != selection.wrappedValue else { return }
-                        selection.wrappedValue = value
-                        ChartSelectionFeedback.shared.changed()
-                    }
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .simultaneousGesture(SpatialTapGesture().onEnded { select($0.location.x) })
-                        .simultaneousGesture(
-                            LongPressGesture(minimumDuration: 0.2, maximumDistance: 8)
-                                .sequenced(before: DragGesture(minimumDistance: 0))
-                                .onChanged { phase in
-                                    if case .second(true, let drag?) = phase {
-                                        isScrubbing.wrappedValue = true
-                                        select(drag.location.x)
-                                    }
-                                }
-                                .onEnded { _ in isScrubbing.wrappedValue = false }
-                        )
-                        .frame(width: plot.width, height: plot.height)
-                        .position(x: plot.midX, y: plot.midY)
-                }
-            }
-        }
+        inspectChart(selection, scrubbing: isScrubbing, snap: snap)
     }
 
     func selectable_metric_chart(_ selection: Binding<Double?>,
                                  snap: @escaping (Double) -> Double? = { $0 }) -> some View {
-        chartOverlay { proxy in
-            GeometryReader { geometry in
-                if let anchor = proxy.plotFrame {
-                    let plot = geometry[anchor]
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 0)
-                                .onChanged { event in
-                                    let x = min(max(0, event.location.x), plot.width)
-                                    if let raw = proxy.value(atX: x, as: Double.self),
-                                       let value = snap(raw), value != selection.wrappedValue {
-                                        selection.wrappedValue = value
-                                        ChartSelectionFeedback.shared.changed()
-                                    }
-                                }
-                        )
-                        .frame(width: plot.width, height: plot.height)
-                        .position(x: plot.midX, y: plot.midY)
-                }
-            }
-        }
+        inspectChart(selection, snap: snap)
     }
 }

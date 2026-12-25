@@ -5,8 +5,7 @@ import iWorkoutShared
 /// Lecture des données de récupération depuis HealthKit (iPhone uniquement) :
 /// stades de sommeil, FC, HRV SDNN, respiration, SpO2.
 /// Aucune valeur n'est inventée : sans mesure, le résultat est vide.
-@MainActor
-public final class HealthKitRecoveryReader {
+public final class HealthKitRecoveryReader: Sendable {
 
     private let store = HKHealthStore()
 
@@ -32,6 +31,25 @@ public final class HealthKitRecoveryReader {
             }
         }
         return result
+    }
+
+    /// FC de repos calculée par l'Apple Watch, une valeur par jour environ.
+    public func fetch_resting_heart_rate_samples(start: Date, end: Date) async -> [MetricSample] {
+        await fetch_quantities(.restingHeartRate, start: start, end: end).compactMap { item in
+            HealthKitUnits.heart_rate_bpm(item.quantity).map { MetricSample(timestamp: item.timestamp, value: $0) }
+        }
+    }
+
+    /// Dernier poids enregistré, en kilogrammes.
+    public func latest_body_mass_kg() async -> Double? {
+        guard HealthKitAuthorization.is_available(), let type = HKQuantityType.quantityType(forIdentifier: .bodyMass) else { return nil }
+        return await withCheckedContinuation { continuation in
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+            store.execute(HKSampleQuery(sampleType: type, predicate: nil, limit: 1, sortDescriptors: [sort]) { _, results, _ in
+                let quantity = (results?.first as? HKQuantitySample)?.quantity
+                continuation.resume(returning: quantity.flatMap { $0.is(compatibleWith: .gramUnit(with: .kilo)) ? $0.doubleValue(for: .gramUnit(with: .kilo)) : nil })
+            })
+        }
     }
 
     /// HRV SDNN en millisecondes sur une fenêtre.
@@ -134,7 +152,7 @@ public final class HealthKitRecoveryReader {
                     start: sample.startDate,
                     end: sample.endDate,
                     stageName: stageName,
-                    sourceName: sample.source.name
+                    sourceName: sample.sourceRevision.source.name
                 ))
             }
         }

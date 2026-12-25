@@ -14,16 +14,23 @@ public enum HealthWorkoutImporter {
     /// - 1 (IW-UI-01-C02) : séries complètes + métadonnées ;
     /// - 2 (IW-UI-01-C04) : statistiques de puissance réelles, cadence fenêtrée
     ///   et clés météo officielles HealthKit (base du backfill historique).
-    public static let importerVersion = 5
+    /// - 6 : lieu déclaré par la source ; séries cardiaque, de distance et GPS ajoutées
+    ///   aux anciens imports qui ne les avaient pas.
+    public static let importerVersion = 6
 
     /// Renvoie nil si l'activité ne contient rien d'exploitable
     /// (ni distance, ni tracé GPS, ni identifiant valide).
     public static func session(from workout: HealthWorkout, zones: HeartRateZones) -> RunningSession? {
-        var result: RunningSession?
         let hasContent = (workout.distanceMeters ?? 0) > 0 || workout.routePoints.count >= 2
-        if hasContent, let id = UUID(uuidString: workout.id) {
+        guard hasContent, UUID(uuidString: workout.id) != nil else { return nil }
+        return display_session(from: workout, zones: zones)
+    }
+
+    /// Même conversion pour l'affichage d'une fiche, y compris pour un sport sans distance
+    /// (renforcement, yoga). Ce résultat n'est pas destiné à être enregistré.
+    public static func display_session(from workout: HealthWorkout, zones: HeartRateZones) -> RunningSession {
             let endDate = workout.endDate
-            var session = RunningSession(id: id, startDate: workout.startDate, endDate: endDate, sourceDevice: Self.sourceDevice)
+            var session = RunningSession(id: UUID(uuidString: workout.id) ?? UUID(), startDate: workout.startDate, endDate: endDate, sourceDevice: Self.sourceDevice)
             session.totalDuration = workout.elapsedDuration
             session.activeDuration = workout.duration
             session.pauses = workout.pauseIntervals ?? []
@@ -37,6 +44,7 @@ public enum HealthWorkoutImporter {
             session.activeEnergyKcal = workout.activeEnergyKcal
             session.totalEnergyKcal = workout.totalEnergyKcal
             session.activityTypeName = workout.activityTypeName
+            session.locationTypeName = location_name(workout)
             session.heartRateZones = zones
             session.zoneSeconds = ZoneCalculator.accumulate_zone_seconds(
                 heart_rate_samples: workout.heartRateSamples,
@@ -103,18 +111,25 @@ public enum HealthWorkoutImporter {
             if let comment = workout.comment {
                 session.comment = comment
             }
-            result = session
-        }
-        return result
+            return session
+    }
+
+    /// Ancien import dont des séries manquent, à compléter pour l'affichage.
+    public static func is_incomplete(_ session: RunningSession) -> Bool {
+        session.sourceDevice == sourceDevice &&
+            (session.importerVersion != importerVersion || session.heartRateSamples.isEmpty || session.distanceSamples.count <= 2)
+    }
+
+    /// Lieu déclaré par la source, sinon déduit de l'existence d'un tracé. Jamais supposé.
+    static func location_name(_ workout: HealthWorkout) -> String {
+        if let indoor = workout.isIndoor { return indoor ? "Intérieur" : "Extérieur" }
+        return workout.routePoints.count >= 2 ? "Extérieur" : "Non précisé"
     }
 
     /// Les statistiques de course ne doivent dépendre ni du scroll ni des
     /// autres sports. La séance locale détaillée prime sur un résumé Santé.
     /// Les résumés temporaires ne sont JAMAIS écrits dans SessionStore.
     public static func statistics_sessions(local: [RunningSession], summaries: [HealthWorkout]) -> [RunningSession] {
-        func isRun(_ name: String) -> Bool {
-            name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("course")
-        }
         var result: [RunningSession] = []
         var ids: Set<UUID> = []
         let summariesByID = Dictionary(summaries.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
@@ -124,7 +139,7 @@ public enum HealthWorkoutImporter {
             let rightImported = $1.sourceDevice == sourceDevice
             if leftImported != rightImported { return !leftImported }
             return $0.revision > $1.revision
-        }) where isRun(session.activityTypeName) {
+        }) where SessionDigest.is_run(session.activityTypeName) {
             let healthID = session.healthKitUUID.flatMap { UUID(uuidString: $0) }
             guard !ids.contains(session.id), healthID.map({ !ids.contains($0) }) ?? true else { continue }
             ids.insert(session.id)
@@ -137,21 +152,54 @@ public enum HealthWorkoutImporter {
             }
             result.append(enriched)
         }
-        for workout in summaries where isRun(workout.activityTypeName) {
-            guard let id = UUID(uuidString: workout.id), ids.insert(id).inserted,
-                  workout.duration.isFinite, workout.duration > 0 else { continue }
-            var summary = RunningSession(id: id, startDate: workout.startDate, endDate: workout.endDate, sourceDevice: sourceDevice)
-            summary.activityTypeName = workout.activityTypeName
-            summary.activeDuration = workout.duration
-            summary.distanceMeters = workout.distanceMeters.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
-            summary.avgHeartRate = workout.avgHeartRate
-            summary.maxHeartRate = workout.maxHeartRate
-            summary.minHeartRate = workout.minHeartRate
-            summary.activeEnergyKcal = workout.activeEnergyKcal
-            if let value = workout.vo2maxMlPerKgMin, let date = workout.vo2maxSampleDate {
-                summary.vo2maxAtDate = VO2maxInfo(valueMlPerKgMin: value, sampleDate: date, source: "healthkit")
-            }
-            summary.dataSource = "healthkit-summary"
+        for workout in summaries where SessionDigest.is_run(workout.activityTypeName) {
+            guard let summary = summary_session(workout), ids.insert(summary.id).inserted else { continue }
+            result.append(summary)
+        }
+        return result.sorted { $0.startDate > $1.startDate }
+    }
+
+    /// Séance temporaire portant les totaux d'une activité Santé, sans aucune série.
+    static func summary_session(_ workout: HealthWorkout) -> RunningSession? {
+        guard let id = UUID(uuidString: workout.id), workout.duration.isFinite, workout.duration > 0 else { return nil }
+        var summary = RunningSession(id: id, startDate: workout.startDate, endDate: workout.endDate, sourceDevice: sourceDevice)
+        summary.activityTypeName = workout.activityTypeName
+        summary.activeDuration = workout.duration
+        summary.distanceMeters = workout.distanceMeters.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
+        summary.avgHeartRate = workout.avgHeartRate
+        summary.maxHeartRate = workout.maxHeartRate
+        summary.minHeartRate = workout.minHeartRate
+        summary.activeEnergyKcal = workout.activeEnergyKcal
+        if let value = workout.vo2maxMlPerKgMin, let date = workout.vo2maxSampleDate {
+            summary.vo2maxAtDate = VO2maxInfo(valueMlPerKgMin: value, sampleDate: date, source: "healthkit")
+        }
+        summary.locationTypeName = location_name(workout)
+        summary.totalSteps = workout.totalSteps
+        summary.avgCadence = CadenceCalculator.average_spm(totalSteps: workout.totalSteps, activeSeconds: workout.duration)
+        summary.totalDuration = workout.elapsedDuration
+        summary.totalEnergyKcal = workout.totalEnergyKcal
+        summary.hkElevationAscendedMeters = workout.elevationGainMeters
+        summary.hkElevationDescendedMeters = workout.elevationLossMeters
+        summary.pauses = workout.pauseIntervals ?? []
+        summary.name = workout.name
+        summary.dataSource = "healthkit-summary"
+        return summary
+    }
+
+    /// Activités récentes hors course, dédoublonnées comme les courses : elles comptent
+    /// dans la charge cardiaque, jamais dans les records ni les statistiques de course.
+    public static func other_activities(local: [RunningSession], summaries: [HealthWorkout], since: Date) -> [RunningSession] {
+        var ids = Set<UUID>()
+        var result: [RunningSession] = []
+        for session in local where session.startDate >= since && !SessionDigest.is_run(session.activityTypeName) && session.dataSource != "iworkout-edit" {
+            let healthID = session.healthKitUUID.flatMap(UUID.init(uuidString:))
+            guard !ids.contains(session.id), healthID.map({ !ids.contains($0) }) ?? true else { continue }
+            ids.insert(session.id)
+            if let healthID { ids.insert(healthID) }
+            result.append(session)
+        }
+        for workout in summaries where workout.startDate >= since && !SessionDigest.is_run(workout.activityTypeName) {
+            guard let summary = summary_session(workout), ids.insert(summary.id).inserted else { continue }
             result.append(summary)
         }
         return result.sorted { $0.startDate > $1.startDate }
@@ -218,12 +266,26 @@ public enum HealthWorkoutImporter {
         if let value = workout.vo2maxMlPerKgMin, let date = workout.vo2maxSampleDate {
             session.vo2maxAtDate = VO2maxInfo(valueMlPerKgMin: value, sampleDate: date, source: "healthkit")
         }
+        // Séries absentes des premiers imports : ajoutées, jamais remplacées.
+        if session.heartRateSamples.isEmpty, !workout.heartRateSamples.isEmpty {
+            session.heartRateSamples = workout.heartRateSamples
+            session.avgHeartRate = session.avgHeartRate ?? workout.avgHeartRate
+            session.maxHeartRate = session.maxHeartRate ?? workout.maxHeartRate
+            session.minHeartRate = session.minHeartRate ?? workout.minHeartRate
+        }
+        if session.gpsPoints.isEmpty, !workout.routePoints.isEmpty { session.gpsPoints = workout.routePoints }
+        if session.distanceSamples.count < 3, workout.distanceSamples.count > session.distanceSamples.count {
+            session.distanceSamples = workout.distanceSamples
+            session.paceSamples = TrackSeries.distance_pace_samples(workout.distanceSamples, pauses: session.pauses)
+        }
         if !session.heartRateSamples.isEmpty {
             session.zoneSeconds = ZoneCalculator.accumulate_zone_seconds(
                 heart_rate_samples: session.heartRateSamples, zones: session.heartRateZones,
                 end: session.endDate, start: session.startDate, pauses: session.pauses
             )
         }
+        // Les anciens imports portaient « Extérieur » par défaut, y compris sur tapis.
+        if workout.isIndoor != nil || session.gpsPoints.count < 2 { session.locationTypeName = location_name(workout) }
         // Dénivelé déclaré par la source (priorité absolue dans l'analyse).
         if session.hkElevationAscendedMeters == nil {
             session.hkElevationAscendedMeters = workout.elevationGainMeters

@@ -278,6 +278,25 @@ struct SleepRecoveryTests {
         #expect(episode?.stageSeconds["profond"] == nil)
     }
 
+    @Test("Deux appareils en désaccord : celui qui a mesuré le plus de phases fait foi")
+    func conflicting_sources_follow_the_most_complete() {
+        let start = sessionEnd
+        func at(_ hours: Double) -> Date { start.addingTimeInterval(hours * 3600) }
+        let segments: [SleepRecoveryMath.SleepSegment] = [
+            .init(start: at(0), end: at(3), stageName: "essentiel", sourceName: "Montre"),
+            .init(start: at(3), end: at(4), stageName: "profond", sourceName: "Montre"),
+            .init(start: at(4), end: at(4.5), stageName: "éveillé", sourceName: "Montre"),
+            .init(start: at(4.5), end: at(8), stageName: "paradoxal", sourceName: "Montre"),
+            .init(start: at(2), end: at(5), stageName: "profond", sourceName: "Autre app")
+        ]
+        let episode = SleepRecoveryMath.episodes_from_segments(segments).first
+        #expect(episode?.stageSeconds["non spécifié"] == nil)
+        #expect(episode?.stageSeconds["indéterminé"] == nil)
+        #expect(episode?.stageSeconds["éveillé"] == 1800)
+        #expect(episode?.stageSeconds["profond"] == 3600)
+        #expect(episode?.totalSleepSeconds == 7.5 * 3600)
+    }
+
     @Test("Nuit précédente : la plus récente, jamais un épisode futur")
     func previous_night_most_recent() {
         let old = SleepRecoveryMath.Episode(start: sessionEnd.addingTimeInterval(-30 * 3600), end: sessionEnd.addingTimeInterval(-20 * 3600), stageSeconds: [:], sourceName: "test")

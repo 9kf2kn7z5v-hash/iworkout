@@ -218,10 +218,10 @@ stage_build() {
     local app_bundle watch_standalone watch_embedded
     app_bundle="$DERIVED/Build/Products/$CONFIG-iphoneos/iWorkout.app"
     watch_standalone="$DERIVED/Build/Products/$CONFIG-watchos/iWorkout.app"
-    watch_embedded="$app_bundle/PlugINS/iWorkout.app"
+    watch_embedded="$app_bundle/Watch/iWorkout.app"
     [ -d "$app_bundle" ] || fail "bundle iOS absent : $app_bundle"
     [ -d "$watch_standalone" ] || fail "bundle watch autonome absent : $watch_standalone"
-    [ -d "$watch_embedded" ] || fail "compagnon watch absent de PlugINS/ dans le bundle iOS : $watch_embedded"
+    [ -d "$watch_embedded" ] || fail "compagnon watch absent de Watch/ dans le bundle iOS : $watch_embedded"
 
     banner "VÉRIFICATION DES SIGNATURES"
     codesign --verify --deep --strict "$app_bundle" || fail "signature du bundle iOS invalide : $app_bundle"

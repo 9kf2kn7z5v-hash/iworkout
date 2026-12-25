@@ -60,3 +60,34 @@ public enum StatsAggregator {
         value.flatMap { $0.isFinite && $0 >= 0 && (!positive || $0 > 0) ? $0 : nil }
     }
 }
+
+public struct RunVolume: Identifiable, Sendable {
+    public let id: Date
+    public var meters = 0.0
+    public var seconds = 0.0
+
+    /// Une passe sur les activités déjà dédoublonnées. L’addition calendaire
+    /// respecte les jours de 23/25 heures et les mois de longueurs différentes.
+    public static func buckets(_ sessions: [RunningSession], from start: Date, until end: Date,
+                               daily: Bool, calendar: Calendar = .current) -> [Self] {
+        let component: Calendar.Component = daily ? .day : .month
+        guard start <= end, let first = calendar.dateInterval(of: component, for: start)?.start else { return [] }
+        var values: [Date: Self] = [:]
+        for run in sessions where run.startDate >= start && run.startDate <= end {
+            guard let date = calendar.dateInterval(of: component, for: run.startDate)?.start else { continue }
+            if run.distanceMeters.isFinite && run.distanceMeters > 0 {
+                values[date, default: Self(id: date)].meters += run.distanceMeters
+            }
+            if run.activeDuration.isFinite && run.activeDuration > 0 {
+                values[date, default: Self(id: date)].seconds += run.activeDuration
+            }
+        }
+        var result: [Self] = []
+        var cursor = first
+        while cursor <= end, let next = calendar.date(byAdding: component, value: 1, to: cursor), next > cursor {
+            result.append(values[cursor] ?? Self(id: cursor))
+            cursor = next
+        }
+        return result
+    }
+}

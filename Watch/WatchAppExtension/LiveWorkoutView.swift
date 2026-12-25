@@ -1,74 +1,98 @@
 import SwiftUI
 import WatchKit
 import HealthKit
-import Charts
 import iWorkoutShared
 
-/// Pages de séance, avec commandes à gauche et mesures accessibles par balayage.
+/// Séance en cours, organisée comme l'app Exercice d'Apple : commandes à gauche,
+/// mesures au centre (balayage vertical ou couronne), musique à droite.
 struct LiveWorkoutView: View {
     @Environment(WorkoutEngine.self) private var engine
-    @State private var panel: WorkoutPanel = .metrics
-    private var mapShown: Bool { panel == .map }
-    @State private var addMedia = false
-    @State private var confirmation: Confirmation?
-    @State private var lastSplit: SessionSplit?
 
-    private enum MetricPage: String { case run, splits, zones, dynamics, power, elevation, wind }
-    @State private var metricPage: MetricPage = .run
-
-    init() {
-        #if DEBUG
-        let args = ProcessInfo.processInfo.arguments
-        if let index = args.firstIndex(of: "--watch-preview-panel"), index + 1 < args.count {
-            let name = args[index + 1]
-            _panel = State(initialValue: WorkoutPanel(rawValue: name) ?? .metrics)
-            _metricPage = State(initialValue: MetricPage(rawValue: name) ?? .run)
-        }
-        #endif
-    }
-
+    private enum Panel: String { case controls, metrics, music }
+    private enum Page: String { case guide, run, zones, rings, elevation, power, compass, partner, splits, dynamics, map }
     private enum Confirmation: String, Identifiable {
         case end, discard
         var id: String { rawValue }
     }
 
+    @State private var panel: Panel = .metrics
+    @State private var page: Page = .run
+    @State private var showsMap = false
+    @State private var confirmation: Confirmation?
+    @State private var lastSplit: SessionSplit?
+    @State private var course: CoursePlan?
+    @State private var partner: CoursePlan.Progress?
+    @State private var partnerLog = PartnerLog()
+    @State private var courseProfile: CourseProfile?
+    @State private var offCourse = false
+    @State private var lastCue: String?
+    @State private var rings = ActivitySummaryReader()
+
+    init() {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "--watch-preview-panel"), index + 1 < args.count {
+            _panel = State(initialValue: Panel(rawValue: args[index + 1]) ?? .metrics)
+            _page = State(initialValue: Page(rawValue: args[index + 1]) ?? .run)
+            _showsMap = State(initialValue: args[index + 1] == "guidemap")
+        }
+        #endif
+    }
+
     private var live: LiveMetrics { engine.liveMetrics }
     private var session: RunningSession? { engine.currentSession }
-    private var terminal: Bool {
-        if case .error = engine.state { return true }
-        return engine.state == .completed || engine.state == .interrupted
+    private var failure: String? {
+        if case .error(let message) = engine.state { return message }
+        return nil
     }
+    private var terminal: Bool { failure != nil || engine.state == .completed || engine.state == .interrupted }
 
     var body: some View {
         Group {
             if terminal {
-                WorkoutFinishView(session: engine.lastCompletedSession) { engine.reset() }
-            } else if mapShown {
-                mapPanel
+                WorkoutFinishView(session: engine.lastCompletedSession, failure: failure, climb: live.elevationGainMeters, sport: engine.sport) { engine.reset() }
+            } else if showsMap, !engine.isIndoor {
+                // À la place des pages, pas par-dessus : la couronne n'agit alors que sur le zoom.
+                GuideMap(last: live.lastPosition, course: course) { toggle_map() }
             } else {
-                Group {
-                    switch panel {
-                    case .metrics: metricsPanel
-                    case .controls: controls
-                    case .music: music
-                    case .map: mapPanel
-                    }
+                TabView(selection: $panel) {
+                    controls.tag(Panel.controls)
+                    pages.tag(Panel.metrics)
+                    NowPlayingView().tag(Panel.music)
                 }
-                .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        panel = panel.horizontal_swipe(width: value.translation.width, height: value.translation.height)
-                    }
-                })
+                .tabViewStyle(.page(indexDisplayMode: panel == .metrics ? .never : .automatic))
             }
         }
-        .background(panel == .controls ? Color.white : Color.black)
-        .foregroundStyle(panel == .controls ? Color.black : Color.white)
-        .preferredColorScheme(panel == .controls ? .light : .dark)
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $addMedia) { MediaEntryView { title, kind in
-            engine.record_media(title: title, kind: kind)
-        } }
+        .task {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--watch-preview") && page == .partner {
+                course = Self.previewCourse(session?.gpsPoints ?? [], meters: live.distanceMeters)
+                updatePartner()
+                return
+            }
+            #endif
+            course = await Task.detached { CourseStorage.active()?.plan }.value
+            updatePartner()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name(ActiveCourse.key))) { _ in
+            course = CourseStorage.active()?.plan
+            if course == nil, page == .partner { page = .run }
+            updatePartner()
+        }
+        .onChange(of: Int(live.elapsedActiveSeconds)) { updatePartner() }
+        .task(id: course) {
+            partnerLog = PartnerLog()
+            let plan = course
+            courseProfile = await Task.detached { plan.flatMap(CourseProfile.init) }.value
+        }
+        .task { await rings.follow() }
         .task(id: Int(live.distanceMeters / 1000)) { update_last_split() }
+        .onChange(of: engine.guided == nil, initial: true) { _, none in
+            if none { if page == .guide { page = .run } } else { page = .guide }
+        }
+        // Comme dans l'app Exercice : une pause ou une reprise ramène aux mesures.
+        .onChange(of: live.isPaused) { withAnimation { panel = .metrics } }
         .confirmationDialog(confirmation == .discard ? "Abandonner la séance ?" : "Terminer la séance ?",
                             isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
                             titleVisibility: .visible) {
@@ -90,146 +114,100 @@ struct LiveWorkoutView: View {
         }
     }
 
-    private var metricsPanel: some View {
-        TabView(selection: $metricPage) {
-            run.tag(MetricPage.run)
-            splits.tag(MetricPage.splits)
-            zones.tag(MetricPage.zones)
-            dynamics.tag(MetricPage.dynamics)
-            power.tag(MetricPage.power)
-            elevation.tag(MetricPage.elevation)
-            wind.tag(MetricPage.wind)
-        }
-        .tabViewStyle(.verticalPage(transitionStyle: .identity))
-        .simultaneousGesture(TapGesture(count: 2).onEnded { withAnimation { panel = panel.double_tap() } })
-    }
+    // MARK: - Mesures
 
-    private var mapPanel: some View {
-        ZStack {
-            TrackMapView(points: session?.gpsPoints ?? [], showUserMarker: true,
-                         region: GPSMath.bounding_region(points: session?.gpsPoints ?? []))
+    private var pages: some View {
+        TabView(selection: $page) {
+            if let guided = engine.guided { metrics { GuidedPanel(run: guided) }.tag(Page.guide) }
+            metrics { mainPage }.tag(Page.run)
+            metrics { HeartZonesPage() }.tag(Page.zones)
+            metrics { ActivityRingsPage(reader: rings) }.tag(Page.rings)
+            if !engine.isIndoor { metrics { ElevationPage() }.tag(Page.elevation) }
+            if engine.sport.isRun { metrics { PowerPage() }.tag(Page.power) }
+            if !engine.isIndoor { WorkoutCompassPage().tag(Page.compass) }
+            if engine.sport.isRun, let course, let partner { metrics { partnerPanel(course, partner) }.tag(Page.partner) }
+            if engine.sport.hasDistance { metrics { SplitsPage(last: lastSplit) }.tag(Page.splits) }
+            if engine.sport.isRun { metrics { DynamicsPage() }.tag(Page.dynamics) }
+            if !engine.isIndoor {
+                TrackMapView(points: session?.gpsPoints ?? [], showUserMarker: true,
+                             region: GPSMath.bounding_region(points: session?.gpsPoints ?? []),
+                             course: course, elapsed: live.elapsedActiveSeconds)
+                    .ignoresSafeArea()
+                    .overlay(alignment: .bottom) { WayBackBadge() }
+                    .tag(Page.map)
+            }
+        }
+        .tabViewStyle(.verticalPage)
+        // Deux touches sur l'écran, sur n'importe quelle page : la carte des rues autour de soi.
+        .simultaneousGesture(TapGesture(count: 2).onEnded { if !showsMap { toggle_map() } }, including: engine.isIndoor ? .subviews : .all)
+        .accessibilityAction(named: "Carte") { if !engine.isIndoor { toggle_map() } }
+        .overlay(alignment: .topLeading) {
+            WorkoutBadge().padding(.leading, page == .compass ? 12 : 16).padding(.top, page == .compass ? 12 : 16)
                 .ignoresSafeArea()
-            Color.clear.contentShape(Rectangle())
-                .onTapGesture(count: 2) { withAnimation { panel = panel.double_tap() } }
-                .accessibilityLabel("Carte. Touchez deux fois pour revenir aux métriques.")
-            VStack {
-                HStack {
-                    Image(systemName: "location.fill")
-                    Spacer()
-                    Button { panel = .metrics } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain)
-                }
-                Spacer()
-            }
-            .padding(8)
         }
     }
 
-    private var music: some View {
-        NowPlayingView()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private func toggle_map() {
+        withAnimation(.easeOut(duration: 0.2)) { showsMap.toggle() }
+        WKInterfaceDevice.current().play(.click)
     }
 
-    private var zoneColor: Color {
-        switch live.zoneIndex {
-        case 1: return .blue
-        case 2: return .green
-        case 3: return .yellow
-        case 4: return .orange
-        case 5: return .red
-        default: return .gray
+    @ViewBuilder private var mainPage: some View {
+        switch engine.sport {
+        case .run, .treadmill: MainMetricsPage { withAnimation { page = .compass } }
+        case .walk: WalkPage { withAnimation { page = .compass } }
+        case .strength: StrengthPage(reader: rings)
         }
     }
 
-    private func number(_ value: Double?, _ unit: String, decimals: Int = 0) -> String {
-        guard let value, value.isFinite else { return "—" }
-        return Formatters.number_string(value, decimals: decimals) + " " + unit
+    private func metrics(@ViewBuilder _ content: () -> some View) -> some View {
+        content().padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
-    private func metric(_ label: String, _ value: String, color: Color = .white, icon: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 3) {
-                if let icon { Image(systemName: icon) }
-                Text(label)
-            }
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(size: 24, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(color)
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
+    /// Parcours simulé avec une côte, pour les captures d'écran uniquement.
+    private static func previewCourse(_ run: [GPSSample], meters: Double) -> CoursePlan? {
+        // Suit le tracé simulé, puis continue vers le nord avec une côte.
+        let done = GPSMath.display_segments(run, maxSpeed: 12).flatMap { $0 }.map { CoursePin($0.latitude, $0.longitude, elevation: 12) }
+        guard let first = done.first, let last = done.last else { return nil }
+        // La distance simulée dépasse le tracé simulé : une approche par le sud les accorde.
+        let missing = max(0, meters - LoopPlanner.length(done))
+        let approach = missing > 1 ? [CoursePin(first.latitude - missing / 111_195, first.longitude, elevation: 12)] : []
+        let rest = (1...55).map { (index: Int) -> CoursePin in
+            let i = Double(index)
+            var height = 12.0
+            if i >= 6, i < 23 { height = 12 + (i - 6) * 5 } else if i >= 23 { height = max(12, 97 - (i - 23) * 3) }
+            return CoursePin(last.latitude + i / 1000, last.longitude, elevation: height)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        let pins = approach + done + rest
+        return CoursePlan(title: "10 km du port", pins: pins, distance: 0, seconds: 2900, strategy: .even)
     }
 
-    private var gps: (String, Color, Int) {
-        guard !live.isPaused, let p = live.lastPosition, p.horizontalAccuracy > 0,
-              Date().timeIntervalSince(p.timestamp) >= 0,
-              Date().timeIntervalSince(p.timestamp) <= 15 else { return ("GPS —", .gray, 0) }
-        if p.horizontalAccuracy <= 10 { return ("GPS fort", .green, 3) }
-        if p.horizontalAccuracy <= 25 { return ("GPS moyen", .orange, 2) }
-        return ("GPS faible", .red, 1)
-    }
-
-    private var gpsIndicator: some View {
-        let signal = gps
-        return Image(systemName: "location.fill")
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(signal.1)
-            .accessibilityLabel(signal.0)
-    }
-
-    private var run: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 5) {
-                Image(systemName: "figure.run").foregroundStyle(.green)
-                gpsIndicator
-                Spacer(minLength: 0)
-            }
-            .font(.system(size: 12, weight: .semibold))
-            Text(Formatters.duration_string(seconds: live.elapsedActiveSeconds))
-                .font(.system(size: 26, weight: .medium, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.yellow)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(Formatters.distance_string(meters: live.distanceMeters))
-                    .font(.system(size: 32, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.7)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(Formatters.pace_string(sec_per_km: live.currentPaceSecPerKm))
-                        .font(.system(size: 22, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.cyan)
-                    Text("Actuelle").font(.system(size: 10)).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(Formatters.pace_string(sec_per_km: live.avgPaceSecPerKm))
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundStyle(.cyan.opacity(0.8))
-                    Text("Moyenne").font(.system(size: 10)).foregroundStyle(.secondary)
-                }
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Image(systemName: "heart.fill").foregroundStyle(.red)
-                Text(number(live.heartRateBpm, ""))
-                    .font(.system(size: 27, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.red)
-                Spacer(minLength: 0)
-                if let zone = live.zoneIndex {
-                    Text("Z\(zone)").font(.headline.bold()).foregroundStyle(zoneColor)
-                }
-            }
-            .monospacedDigit()
-            if live.isPaused { Text("En pause").font(.caption.bold()).foregroundStyle(.orange) }
+    private func updatePartner() {
+        guard engine.sport.isRun, let course else { partner = nil; return }
+        let location = live.lastPosition.flatMap { sample -> CoursePin? in
+            guard (0...40).contains(sample.horizontalAccuracy), sample.hasValidCoordinate else { return nil }
+            return CoursePin(sample.latitude, sample.longitude)
         }
-        .padding(.horizontal, 7)
-        .accessibilityHint("Balayez verticalement pour les autres mesures. Touchez deux fois pour la carte.")
+        let progress = course.progress(distance: live.distanceMeters, elapsed: live.elapsedActiveSeconds, location: location)
+        partner = progress
+        partnerLog.add(along: progress.along, lead: progress.leadSeconds)
+        guard !live.isPaused else { return }
+        if let deviation = progress.deviation {
+            if deviation > 50 && !offCourse {
+                offCourse = true
+                WKInterfaceDevice.current().play(.notification)
+            } else if deviation < 30 { offCourse = false }
+        }
+        if let cue = progress.nextCue, let meters = Int(cue.prefix(while: { $0.isNumber })),
+           meters <= 55, let text = cue.components(separatedBy: " · ").last, text != lastCue {
+            lastCue = text
+            WKInterfaceDevice.current().play(.directionUp)
+        } else if progress.nextCue == nil { lastCue = nil }
+    }
+
+    private func partnerPanel(_ plan: CoursePlan, _ progress: CoursePlan.Progress) -> some View {
+        PartnerPanel(plan: plan, progress: progress, profile: courseProfile, lastKilometer: partnerLog.lastKilometer,
+                     elapsed: live.elapsedActiveSeconds, offCourse: offCourse)
     }
 
     private func update_last_split() {
@@ -242,317 +220,109 @@ struct LiveWorkoutView: View {
         lastSplit = SplitCalculator.compute_kilometer_splits(input).last { $0.distanceM >= 999 }
     }
 
-    private var splits: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            metric("Kilomètre", String(Int(live.distanceMeters / 1000) + 1), color: .green)
-            HStack(alignment: .top) {
-                metric("Allure moy.", Formatters.pace_string(sec_per_km: live.avgPaceSecPerKm))
-                metric("Dernier km", Formatters.pace_string(sec_per_km: lastSplit?.paceSecPerKm))
-            }
-            metric("Vitesse actuelle", number(live.currentPaceSecPerKm.flatMap { $0 > 0 ? 3600 / $0 : nil }, "km/h", decimals: 1))
-        }
-        .padding(.horizontal, 12)
-    }
-
-    private var zones: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("Zones cardiaques").font(.headline)
-            if let session {
-                let seconds = ZoneCalculator.accumulate_zone_seconds(
-                    heart_rate_samples: session.heartRateSamples, zones: session.heartRateZones,
-                    end: Date(), start: session.startDate, pauses: session.pauses)
-                let maximum = max(1, seconds.values.max() ?? 1)
-                ForEach(session.heartRateZones.zones, id: \.index) { zone in
-                    VStack(spacing: 2) {
-                        HStack {
-                            Text("Z\(zone.index)").foregroundStyle(zoneColorFor(zone.index))
-                            Spacer()
-                            Text(Formatters.duration_string(seconds: seconds[zone.index] ?? 0)).monospacedDigit()
-                        }
-                        GeometryReader { geometry in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(.gray.opacity(0.3))
-                                Capsule().fill(zoneColorFor(zone.index))
-                                    .frame(width: geometry.size.width * (seconds[zone.index] ?? 0) / maximum)
-                            }
-                        }.frame(height: 5)
-                    }
-                    .font(.system(size: 11, weight: .semibold))
-                }
-            }
-        }
-        .padding(.horizontal, 8)
-    }
-
-    private func zoneColorFor(_ zone: Int) -> Color {
-        switch zone {
-        case 1: return .blue
-        case 2: return .green
-        case 3: return .yellow
-        case 4: return .orange
-        case 5: return .red
-        default: return .gray
-        }
-    }
-
-    private var dynamics: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            metric("Cadence", number(live.cadenceSpm, "pas/min"), color: .teal)
-            HStack(alignment: .top) {
-                metric("Foulée", number(session?.strideLengthSamples.last?.value, "m", decimals: 2))
-                metric("Contact sol", number(session?.groundContactTimeMsSamples.last?.value, "ms"))
-            }
-            metric("Oscillation verticale", number(session?.verticalOscillationCmSamples.last?.value, "cm", decimals: 1))
-        }
-        .padding(.horizontal, 12)
-    }
-
-    private var power: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            metric("Puissance", number(live.powerWatts, "W"), color: .purple, icon: "bolt.fill")
-            HStack {
-                metric("Allure moy.", Formatters.pace_string(sec_per_km: live.avgPaceSecPerKm))
-                metric("Énergie", number(live.activeEnergyKcal, "kcal"), color: .orange)
-            }
-            metric("Vitesse moy.", number(live.avgPaceSecPerKm.flatMap { $0 > 0 ? 3600 / $0 : nil }, "km/h", decimals: 1))
-        }
-        .padding(.horizontal, 12)
-    }
-
-    private var elevation: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            metric("Dénivelé positif", number(live.elevationGainMeters, "m"), color: .green, icon: "mountain.2.fill")
-            if let points = session?.gpsPoints {
-                let recent = points.filter { $0.hasValidAltitude && $0.timestamp >= Date().addingTimeInterval(-1800) }
-                if recent.count > 1 {
-                    Chart(Array(recent.enumerated()), id: \.offset) { _, point in
-                        LineMark(x: .value("Temps", point.timestamp), y: .value("Altitude", point.altitude))
-                            .foregroundStyle(.green)
-                    }
-                    .chartYAxis(.hidden)
-                    .chartXAxis(.hidden)
-                    .frame(height: 52)
-                    .accessibilityLabel("Profil d’altitude des 30 dernières minutes")
-                }
-            }
-            metric("Altitude actuelle", number(live.lastPosition.flatMap { $0.hasValidAltitude ? $0.altitude : nil }, "m"))
-        }
-        .padding(.horizontal, 12)
-    }
-
-    private var wind: some View {
-        // Le premier relevé conserve les conditions de départ pendant toute la séance.
-        let observation = session?.weather.first { $0.windGustMs != nil }
-            ?? session?.weather.first { $0.windFromDegrees != nil }
-        let heading = live.isPaused ? nil : live.headingDegrees
-        let relative = observation?.windFromDegrees.flatMap { from in
-            heading.flatMap { WindRelativeMath.relative_from_degrees(wind_from: from, runner_heading: $0) }
-        }
-        return WorkoutCompassDial(heading: heading, windRelative: relative,
-                                  windDescription: relative.map(windDescription),
-                                  altitude: live.lastPosition.flatMap { $0.hasValidAltitude ? $0.altitude : nil },
-                                  gustKmh: observation?.windGustMs.map { WindMath.kmh(from_ms: $0) })
-    }
-
-    private func windDescription(_ degrees: Double) -> String {
-        let angle = WindMath.normalized_degrees(degrees)
-        if angle < 45 || angle >= 315 { return "Vent de face" }
-        if angle < 135 { return "Vent de droite" }
-        if angle < 225 { return "Vent de dos" }
-        return "Vent de gauche"
-    }
+    // MARK: - Commandes
 
     private var controls: some View {
-        VStack(spacing: 6) {
-            Button {
-                if engine.state == .running { engine.pause_session() }
-                else if engine.state == .paused { engine.resume_session() }
-            } label: {
-                Label(engine.state == .paused ? "Reprendre" : "Pause",
-                      systemImage: engine.state == .paused ? "play.fill" : "pause.fill")
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                control("Terminer", "xmark", WatchTheme.heart) { confirmation = .end }
+                    .accessibilityIdentifier("workout-end")
+                if live.isPaused {
+                    control("Reprendre", "arrow.clockwise", .green) { engine.resume_session() }
+                        .disabled(engine.state == .resuming).accessibilityIdentifier("workout-resume")
+                } else {
+                    control("Pause", "pause.fill", WatchTheme.time) { engine.pause_session() }
+                        .accessibilityIdentifier("workout-pause")
+                }
+                control("Verrouiller", "drop.fill", WatchTheme.wind) {
+                    WKInterfaceDevice.current().enableWaterLock()
+                }
+                if engine.guided != nil {
+                    control("Quitter le programme", "list.bullet.rectangle", WatchTheme.lime) { engine.leave_guided() }
+                }
+                control("Abandonner", "trash.fill", .gray) { confirmation = .discard }
             }
-            .tint(engine.state == .paused ? .green : .orange)
-            Button { confirmation = .end } label: { Label("Arrêter et enregistrer", systemImage: "stop.fill") }
-                .tint(.red)
-            Button(role: .destructive) { confirmation = .discard } label: {
-                Label("Abandonner", systemImage: "xmark")
-            }
-            Button { addMedia = true } label: {
-                Label("Noter un média", systemImage: "bookmark")
-            }
+            .padding(.horizontal, 6)
         }
-        .buttonStyle(.bordered)
-        .foregroundStyle(.black)
-        .font(.system(size: 14, weight: .semibold))
-        .padding(.horizontal, 10)
     }
-}
 
-/// Cadran fixe avec une rose tournante et une interpolation par le chemin angulaire le plus court.
-private struct WorkoutCompassDial: View {
-    let heading: Double?
-    let windRelative: Double?
-    let windDescription: String?
-    let altitude: Double?
-    let gustKmh: Double?
-    @State private var rotation = 0.0
-    @State private var previous: Double?
-
-    var body: some View {
-        GeometryReader { geometry in
-            let diameter = max(80, min(geometry.size.width - 12, geometry.size.height - 36))
+    private func control(_ title: String, _ symbol: String, _ color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             VStack(spacing: 3) {
-                ZStack {
-                    Circle().fill(Color(white: 0.92))
-                    ZStack {
-                        Canvas { context, size in
-                            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                            for tick in 0..<180 {
-                                let angle = Double(tick) * .pi / 90
-                                let outer = diameter * 0.485
-                                let inner = diameter * (tick % 5 == 0 ? 0.43 : 0.457)
-                                var path = Path()
-                                path.move(to: CGPoint(x: center.x + sin(angle) * inner, y: center.y - cos(angle) * inner))
-                                path.addLine(to: CGPoint(x: center.x + sin(angle) * outer, y: center.y - cos(angle) * outer))
-                                context.stroke(path, with: .color(.orange), lineWidth: tick % 5 == 0 ? 1.4 : 0.7)
-                            }
-                        }
-                        .frame(width: diameter, height: diameter)
-                        ForEach(0..<12) { index in
-                            Text(index == 0 ? "N" : index == 3 ? "E" : index == 6 ? "S" : index == 9 ? "O" : "\(index * 30)")
-                                .font(.system(size: diameter * (index % 3 == 0 ? 0.105 : 0.067), weight: .bold, design: .rounded))
-                                .foregroundStyle(.black)
-                                .rotationEffect(.degrees(Double(index) * 30))
-                                .offset(x: sin(Double(index) * .pi / 6) * diameter * 0.375,
-                                        y: -cos(Double(index) * .pi / 6) * diameter * 0.375)
-                        }
-                    }
-                    .rotationEffect(.degrees(-rotation))
-                    Circle().fill(Color(white: 0.12)).frame(width: diameter * 0.65)
-                    Circle().fill(Color(white: 0.92)).frame(width: diameter * 0.54)
-                    if let heading {
-                        VStack(spacing: -2) {
-                            Text(cardinal(heading)).font(.system(size: diameter * 0.19, weight: .bold))
-                            Text("\(Int(heading.rounded()) % 360)°")
-                                .font(.system(size: diameter * 0.15, weight: .medium, design: .rounded))
-                        }.foregroundStyle(.black).monospacedDigit()
-                    } else {
-                        Text("—").foregroundStyle(.black)
-                    }
-                    if let windRelative {
-                        Circle().fill(.cyan)
-                            .frame(width: 7, height: 7)
-                            .offset(y: -diameter * 0.30)
-                            .rotationEffect(.degrees(windRelative + (heading ?? 0) - rotation))
-                    }
-                }
-                .frame(width: diameter, height: diameter)
-                .overlay(alignment: .top) {
-                    Image(systemName: "arrowtriangle.down.fill")
-                        .font(.system(size: 10)).foregroundStyle(.orange).offset(y: -5)
-                }
-                HStack(spacing: 5) {
-                    Text(altitude.map { "▲  \(Int($0.rounded())) m" } ?? "Altitude —")
-                        .font(.system(size: 12, weight: .semibold))
-                    if let windDescription {
-                        Text(windDescription).font(.system(size: 10, weight: .semibold)).foregroundStyle(.cyan)
-                    }
-                }
-                Text(gustKmh.map { "Rafales \(Int($0.rounded())) km/h" } ?? "Rafales —")
-                    .font(.system(size: 11, weight: .medium))
+                Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(color)
+                    .frame(maxWidth: .infinity).frame(height: 50)
+                    .background(color.opacity(0.24), in: Capsule())
+                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
-            .foregroundStyle(.white)
-            .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .onAppear { updateHeading(heading) }
-        .onChange(of: heading) { _, value in updateHeading(value) }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func updateHeading(_ value: Double?) {
-        guard let value else { previous = nil; return }
-        guard let previous else {
-            rotation = value
-            self.previous = value
-            return
-        }
-        var delta = value - previous
-        if delta > 180 { delta -= 360 }
-        if delta < -180 { delta += 360 }
-        withAnimation(.linear(duration: 0.19)) { rotation += delta }
-        self.previous = value
-    }
-
-    private func cardinal(_ value: Double) -> String {
-        let names = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
-        return names[Int(((value + 22.5).truncatingRemainder(dividingBy: 360)) / 45) % 8]
-    }
-}
-
-private struct MediaEntryView: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
-    @State private var kind = "music"
-    let save: (String, String) -> Void
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Titre", text: $title)
-                Picker("Type", selection: $kind) {
-                    Text("Musique").tag("music")
-                    Text("Podcast").tag("podcast")
-                    Text("Autre").tag("unknown")
-                }
-                Button("Enregistrer") {
-                    save(title.trimmingCharacters(in: .whitespacesAndNewlines), kind)
-                    dismiss()
-                }
-                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            .navigationTitle("Noter un média")
-        }
+        .buttonStyle(.plain)
     }
 }
 
 private struct WorkoutFinishView: View {
     let session: RunningSession?
+    let failure: String?
+    let climb: Double?
+    let sport: WorkoutSport
     let done: () -> Void
     @State private var vo2: VO2maxInfo?
+
+    private func summary(_ name: String, _ value: String, _ unit: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: -2) {
+            Text(name).font(.system(size: 14, weight: .medium))
+            MetricLine(value: value, unit: unit, color: color, size: 30)
+        }
+        .accessibilityElement(children: .combine)
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 9) {
-                Label(session == nil ? "Séance arrêtée" : "Séance terminée", systemImage: "checkmark.circle.fill")
-                    .font(.headline).foregroundStyle(.green)
-                if let session {
-                    Text(Formatters.distance_string(meters: session.distanceMeters))
-                        .font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(.green)
-                    Text(Formatters.duration_string(seconds: session.activeDuration))
-                    Text("Allure \(Formatters.pace_string(sec_per_km: session.avgPaceSecPerKm))")
-                    if let weather = session.weather.last {
-                        Label(Formatters.number_string(weather.temperatureCelsius, decimals: 0) + " °C",
-                              systemImage: weather.symbolName)
-                        if let speed = weather.windGustMs {
-                            Label("Rafales " + Formatters.number_string(WindMath.kmh(from_ms: speed), decimals: 0) + " km/h", systemImage: "wind")
-                        }
-                        Text(weather.observedAt.formatted(date: .omitted, time: .shortened))
-                            .font(.caption2).foregroundStyle(.secondary)
-                    } else { Label("Météo indisponible", systemImage: "cloud") }
-                    if let vo2 {
-                        Label("VO₂ max", systemImage: "lungs.fill")
-                        Text(Formatters.number_string(vo2.valueMlPerKgMin, decimals: 1) + " mL/kg/min")
-                        Text(vo2.sampleDate.formatted(date: .abbreviated, time: .shortened))
-                            .font(.caption2).foregroundStyle(.secondary)
-                    } else {
-                        Label("VO₂ max indisponible", systemImage: "lungs")
-                    }
+                if let failure {
+                    Label("Séance interrompue", systemImage: "exclamationmark.triangle.fill")
+                        .font(.headline).foregroundStyle(.orange)
+                    Text(failure).font(.footnote)
+                } else {
+                    Label(session == nil ? "Séance arrêtée" : "Séance terminée", systemImage: "checkmark.circle.fill")
+                        .font(.headline).foregroundStyle(.green)
                 }
-                Button("Retour", action: done).buttonStyle(.borderedProminent).tint(.green)
+                if let session {
+                    if sport.hasDistance { summary("Distance", WatchTheme.number(session.distanceMeters / 1_000, decimals: 2), "KM", WatchTheme.wind) }
+                    summary("Temps", Formatters.duration_string(seconds: session.activeDuration), "", WatchTheme.time)
+                    if sport.hasDistance { summary("Allure moyenne", WatchTheme.pace(session.avgPaceSecPerKm), "/KM", .white) }
+                    summary("FC moyenne", WatchTheme.number(session.avgHeartRate), "BPM", WatchTheme.heart)
+                    if session.avgPower != nil { summary("Puissance moyenne", WatchTheme.number(session.avgPower), "W", WatchTheme.power) }
+                    if sport.isOutdoor, let gain = session.hkElevationAscendedMeters ?? climb {
+                        summary("Dénivelé positif", WatchTheme.number(gain), "M", WatchTheme.elevation)
+                    }
+                    if session.activeEnergyKcal != nil { summary("Calories actives", WatchTheme.number(session.activeEnergyKcal), "KCAL", .white) }
+                    if let guided = session.guided {
+                        let done = guided.laps.filter { !$0.isCut }.count
+                        let measured = guided.laps.reduce(0) { $0 + $1.measuredSeconds }
+                        Label("\(done) sur \(guided.steps.count) étapes", systemImage: "list.bullet.rectangle")
+                        if measured > 0 {
+                            let share = guided.laps.reduce(0) { $0 + $1.targetSeconds } / measured
+                            Text("Dans la cible \(share.formatted(.percent.precision(.fractionLength(0)))) du temps").font(.caption)
+                        }
+                    }
+                    if let weather = session.weather.last {
+                        Label {
+                            Text([weather.condition?.label, WatchTheme.number(weather.temperatureCelsius) + " °C",
+                                  weather.windSpeedMs.map { "vent \(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h" },
+                                  weather.windGustMs.map { "rafales \(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h" }]
+                                .compactMap { $0 }.joined(separator: " · "))
+                        } icon: { Image(systemName: weather.displaySymbol).symbolRenderingMode(.multicolor) }
+                            .font(.footnote)
+                    }
+                    if let vo2 { summary("VO₂ max", WatchTheme.number(vo2.valueMlPerKgMin, decimals: 1), "ML/KG/MIN", .white) }
+                }
+                Button("OK", action: done).buttonStyle(.bordered).tint(WatchTheme.lime)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
         }
+        .navigationTitle("Résumé")
         .task {
             guard let session, let type = HKQuantityType.quantityType(forIdentifier: .vo2Max) else { return }
             if let existing = session.vo2maxAtDate { vo2 = existing; return }

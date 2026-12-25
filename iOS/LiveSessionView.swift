@@ -8,16 +8,25 @@ import iWorkoutShared
 struct LiveSessionView: View {
     @Environment(PhoneAppModel.self) private var model
 
+    @State private var course: CoursePlan?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
                 if let snapshot = model.liveSnapshot, snapshot.state != "ended" {
-                    state_banner(snapshot)
-                    main_metrics_grid(snapshot)
-                    secondary_metrics_grid(snapshot)
+                    if sport(snapshot).isOutdoor, let place = place(snapshot) {
+                        LiveMap(place: place, trail: model.liveTrail, symbol: sport(snapshot).symbol)
+                            .overlay(alignment: .topLeading) { status(snapshot).padding(10) }
+                    } else {
+                        status(snapshot)
+                        if sport(snapshot).isOutdoor {
+                            UnavailableNote(message: "La carte apparaîtra dès que la montre aura une position.", systemImage: "location.slash")
+                        }
+                    }
+                    main_card(snapshot)
                     controls(snapshot)
-                    live_map(snapshot)
-                    sync_status(snapshot)
+                    effort_card(snapshot)
+                    if sport(snapshot).isRun, let course { LiveCourseCard(plan: course, snapshot: snapshot) }
+                    footer(snapshot)
                 } else {
                     ended_note
                 }
@@ -27,6 +36,10 @@ struct LiveSessionView: View {
         }
         .screen_background()
         .navigationTitle("Suivi live")
+        .task { course = await Task.detached { CourseStorage.active()?.plan }.value }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name(ActiveCourse.key))) { _ in
+            course = CourseStorage.active()?.plan
+        }
         .onAppear {
             UIDevice.current.isBatteryMonitoringEnabled = true
         }
@@ -39,109 +52,82 @@ struct LiveSessionView: View {
 
     // MARK: - État
 
-    private func state_banner(_ snapshot: LiveSessionSnapshot) -> some View {
-        let title = banner_title(snapshot)
-        let icon = banner_icon(snapshot)
-        let tint = banner_tint(snapshot)
-        return HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(tint)
-            Text(title)
-                .font(IWTheme.labelMedium())
-                .foregroundStyle(IWTheme.textPrimary)
-            Spacer()
-            Text("Suivi depuis l'Apple Watch")
-                .font(IWTheme.label())
-                .foregroundStyle(IWTheme.textSecondary)
-        }
-        .padding(IWTheme.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
+    private func sport(_ snapshot: LiveSessionSnapshot) -> WorkoutSport { snapshot.sport ?? .run }
+
+    private func place(_ snapshot: LiveSessionSnapshot) -> CLLocationCoordinate2D? {
+        guard let latitude = snapshot.latitude, let longitude = snapshot.longitude else { return nil }
+        return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    private func banner_title(_ snapshot: LiveSessionSnapshot) -> String {
-        if snapshot.isPaused {
-            return "Séance en pause"
-        }
-        return "Séance en cours"
+    private func status(_ snapshot: LiveSessionSnapshot) -> some View {
+        Label(snapshot.isPaused ? "En pause" : sport(snapshot).title,
+              systemImage: snapshot.isPaused ? "pause.circle.fill" : "record.circle.fill")
+            .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(snapshot.isPaused ? Color(red: 0.66, green: 0.36, blue: 0) : Color(red: 0.78, green: 0.12, blue: 0.16), in: Capsule())
+            .accessibilityIdentifier("live-status")
     }
 
-    private func banner_icon(_ snapshot: LiveSessionSnapshot) -> String {
-        if snapshot.isPaused {
-            return "pause.circle.fill"
-        }
-        return "record.circle.fill"
-    }
+    // MARK: - Mesures
 
-    private func banner_tint(_ snapshot: LiveSessionSnapshot) -> Color {
-        if snapshot.isPaused {
-            return IWTheme.metricPace
-        }
-        return IWTheme.metricHeartRate
-    }
-
-    // MARK: - Métriques principales
-
-    /// Trois grandes métriques : distance, allure courante, fréquence cardiaque.
-    private func main_metrics_grid(_ snapshot: LiveSessionSnapshot) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: IWTheme.cardSpacing), count: 3), spacing: IWTheme.cardSpacing) {
-            big_metric("Distance", value: distance_string(snapshot.distanceMeters), icon: "map", tint: IWTheme.metricDistance)
-            big_metric("Allure", value: Formatters.pace_string(sec_per_km: snapshot.currentPaceSecPerKm, unitSystem: model.settings.unitSystem), icon: "speedometer", tint: IWTheme.metricPace)
-            big_metric("FC", value: heart_rate_string(snapshot.heartRateBpm), icon: "heart.fill", tint: IWTheme.metricHeartRate)
-        }
-    }
-
-    private func big_metric(_ title: String, value: String, icon: String, tint: Color) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.caption)
-                .foregroundStyle(tint)
-            Text(value)
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .minimumScaleFactor(0.6)
-                .foregroundStyle(IWTheme.textPrimary)
-            Text(title)
-                .font(IWTheme.label())
-                .foregroundStyle(IWTheme.textSecondary)
+    /// Le temps d'abord, puis la distance et l'allure : ce qu'on lit d'un coup d'œil.
+    private func main_card(_ snapshot: LiveSessionSnapshot) -> some View {
+        let unit = model.settings.unitSystem
+        return VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                LiveClock(snapshot: snapshot)
+                caption("Temps")
+            }
+            if sport(snapshot).hasDistance {
+                Divider()
+                HStack(alignment: .top, spacing: 0) {
+                    figure("Distance", distance_string(snapshot.distanceMeters), size: 28)
+                    figure("Allure", Formatters.pace_string(sec_per_km: snapshot.currentPaceSecPerKm, unitSystem: unit), size: 28)
+                }
+                HStack(spacing: 6) {
+                    Text("Allure moyenne").foregroundStyle(IWTheme.textSecondary)
+                    Text(Formatters.pace_string(sec_per_km: snapshot.avgPaceSecPerKm, unitSystem: unit))
+                        .fontWeight(.semibold).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
+                }
+                .font(.subheadline).accessibilityElement(children: .combine)
+            }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, IWTheme.cardPadding)
-        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
+        .padding(IWTheme.cardPadding)
+        .iw_card()
     }
 
-    /// Métriques secondaires : temps, allures/vitesses moyennes, zone, cadence,
-    /// pas, puissance, température, batteries.
-    private func secondary_metrics_grid(_ snapshot: LiveSessionSnapshot) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 105), spacing: IWTheme.cardSpacing)], spacing: IWTheme.cardSpacing) {
-            metric_cell("Temps actif", Formatters.duration_string(seconds: snapshot.elapsedActiveSeconds))
-            metric_cell("Allure moy.", Formatters.pace_string(sec_per_km: snapshot.avgPaceSecPerKm, unitSystem: model.settings.unitSystem))
-            metric_cell("Vitesse", speed_string(current_speed_kmh(snapshot)))
-            metric_cell("Vitesse moy.", speed_string(avg_speed_kmh(snapshot)))
-            metric_cell("Zone", zone_label(snapshot.zoneIndex))
-            metric_cell("Cadence", cadence_string(snapshot.cadenceSpm))
-            metric_cell("Pas", steps_string(snapshot.totalSteps))
-            metric_cell("Puissance", watts_string(snapshot.powerWatts))
-            metric_cell("Température", temperature_string(snapshot.temperatureCelsius))
-            metric_cell("Batterie montre", battery_string(snapshot.watchBatteryPercent))
-            metric_cell("Batterie iPhone", phone_battery_string())
+    /// L'effort : cœur et zone, puis cadence et puissance quand le sport les mesure.
+    private func effort_card(_ snapshot: LiveSessionSnapshot) -> some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 0) {
+                figure("Fréquence cardiaque", whole(snapshot.heartRateBpm, "bpm"), size: 24, tint: IWTheme.metricHeartRate)
+                figure(zone_name(snapshot.zoneIndex), snapshot.zoneIndex.map { "Zone \($0)" } ?? "--", size: 24)
+            }
+            if sport(snapshot).hasDistance {
+                Divider()
+                HStack(alignment: .top, spacing: 0) {
+                    figure("Cadence", whole(snapshot.cadenceSpm, "pas/min"), size: 20)
+                    if sport(snapshot).isRun { figure("Puissance", whole(snapshot.powerWatts, "W"), size: 20) }
+                }
+            }
         }
+        .padding(IWTheme.cardPadding)
+        .iw_card()
     }
 
-    private func metric_cell(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(IWTheme.label())
-                .foregroundStyle(IWTheme.textSecondary)
-            Text(value)
-                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(IWTheme.textPrimary)
+    private func figure(_ title: String, _ value: String, size: CGFloat, tint: Color = IWTheme.textPrimary) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
+            caption(title)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text).font(.footnote).foregroundStyle(IWTheme.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
     }
 
     // MARK: - Commandes (pause/reprise/arrêt envoyées à la montre)
@@ -168,7 +154,7 @@ struct LiveSessionView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
             }
-            .buttonStyle(.borderedProminent)
+            .iw_prominent()
             .tint(.red)
         }
     }
@@ -187,132 +173,120 @@ struct LiveSessionView: View {
         return "pause.fill"
     }
 
-    // MARK: - Position et synchronisation
+    // MARK: - Pied de page
 
-    private func live_map(_ snapshot: LiveSessionSnapshot) -> some View {
-        Group {
-            if let latitude = snapshot.latitude, let longitude = snapshot.longitude {
-                let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-                let region = MKCoordinateRegion(center: coordinate, latitudinalMeters: 800, longitudinalMeters: 800)
-                Map(initialPosition: .region(region)) {
-                    Marker("Position", systemImage: "figure.run", coordinate: coordinate)
-                        .tint(IWTheme.accent)
+    /// Température, batteries et fraîcheur des données : utiles, mais pas pendant l'effort.
+    private func footer(_ snapshot: LiveSessionSnapshot) -> some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 16) {
+                if sport(snapshot).isOutdoor, let value = snapshot.temperatureCelsius {
+                    Label(whole(value, "°C"), systemImage: "thermometer.medium").accessibilityLabel("Température " + whole(value, "°C"))
                 }
-                .frame(height: 180)
-                .clipShape(RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
+                if let value = snapshot.watchBatteryPercent {
+                    Label(whole(value, "%"), systemImage: "applewatch").accessibilityLabel("Batterie de la montre " + whole(value, "%"))
+                }
+                if UIDevice.current.batteryLevel >= 0 {
+                    let value = whole(Double(UIDevice.current.batteryLevel) * 100, "%")
+                    Label(value, systemImage: "iphone").accessibilityLabel("Batterie de l’iPhone " + value)
+                }
+            }
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text("Reçu de la montre il y a \(max(0, Int(context.date.timeIntervalSince(snapshot.timestamp)))) s")
             }
         }
+        .font(.footnote).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+        .frame(maxWidth: .infinity)
     }
 
-    private func sync_status(_ snapshot: LiveSessionSnapshot) -> some View {
-        let ageSeconds = max(0, Date().timeIntervalSince(snapshot.timestamp))
-        return HStack(spacing: 10) {
-            Image(systemName: "antenna.radiowaves.left.and.right")
-            Text("Dernier instantané : il y a \(Int(ageSeconds.rounded())) s (~5 s)")
-            Spacer()
-            if snapshot.isPaused {
-                Text("Horloge active suspendue")
-                    .foregroundStyle(IWTheme.metricPace)
-            }
-        }
-        .font(IWTheme.label())
-        .foregroundStyle(IWTheme.textSecondary)
-    }
-
-    // MARK: - Formats locaux
+    // MARK: - Formats
 
     private func distance_string(_ meters: Double) -> String {
-        if model.settings.unitSystem == .imperial {
-            return Formatters.distance_string_imperial(meters: meters)
+        model.settings.unitSystem == .imperial ? Formatters.distance_string_imperial(meters: meters) : Formatters.number_string(meters / 1_000, decimals: 2) + " km"
+    }
+
+    private func whole(_ value: Double?, _ unit: String) -> String {
+        value.map { Formatters.number_string($0, decimals: 0) + " " + unit } ?? "--"
+    }
+
+    private func zone_name(_ index: Int?) -> String {
+        let zones = model.settings.heartRateZones.zones
+        guard let index, zones.indices.contains(index - 1) else { return "Zone cardiaque" }
+        return zones[index - 1].name
+    }
+}
+
+/// Chronomètre entre deux réceptions. Sans nouvelle de la montre depuis 15 s, il s'arrête au lieu d'inventer.
+private struct LiveClock: View {
+    let snapshot: LiveSessionSnapshot
+
+    var body: some View {
+        TimelineView(.periodic(from: snapshot.timestamp, by: 1)) { context in
+            let since = snapshot.isPaused ? 0 : min(15, max(0, context.date.timeIntervalSince(snapshot.timestamp)))
+            Text(Formatters.duration_string(seconds: snapshot.elapsedActiveSeconds + since))
+                .font(.system(size: 52, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(IWTheme.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
         }
-        return Formatters.distance_string(meters: meters)
+    }
+}
+
+/// Position actuelle et tracé reçu. La carte suit la position tant qu'on ne la déplace pas.
+private struct LiveMap: View {
+    let place: CLLocationCoordinate2D
+    let trail: [[LiveSessionSnapshot]]
+    let symbol: String
+    @Environment(\.colorScheme) private var scheme
+    @State private var camera: MapCameraPosition
+    @State private var follows = true
+
+    init(place: CLLocationCoordinate2D, trail: [[LiveSessionSnapshot]], symbol: String) {
+        self.place = place
+        self.trail = trail
+        self.symbol = symbol
+        _camera = State(initialValue: Self.around(place))
     }
 
-    /// Vitesse instantanée dérivée de l'allure lissée (speed = 3600 / pace).
-    private func current_speed_kmh(_ snapshot: LiveSessionSnapshot) -> Double? {
-        if let pace = snapshot.currentPaceSecPerKm, pace > 0 {
-            return 3600.0 / pace
+    /// Un tracé de carte ne suit pas le mode sombre : sa couleur est fixée ici.
+    private var tint: Color {
+        Color(UIColor(IWTheme.accent).resolvedColor(with: UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)))
+    }
+
+    private static func around(_ place: CLLocationCoordinate2D) -> MapCameraPosition {
+        .region(MKCoordinateRegion(center: place, latitudinalMeters: 700, longitudinalMeters: 700))
+    }
+
+    var body: some View {
+        Map(position: $camera) {
+            ForEach(Array(trail.enumerated()), id: \.offset) { _, part in
+                MapPolyline(coordinates: part.compactMap { point in
+                    guard let latitude = point.latitude, let longitude = point.longitude else { return nil }
+                    return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+                })
+                .stroke(tint, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            }
+            Annotation("Position", coordinate: place) {
+                Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(IWTheme.onAccent)
+                    .frame(width: 34, height: 34).background(IWTheme.accent, in: Circle())
+                    .overlay(Circle().strokeBorder(.white, lineWidth: 2.5)).shadow(color: .black.opacity(0.3), radius: 3)
+            }
+            .annotationTitles(.hidden)
         }
-        return nil
-    }
-
-    private func avg_speed_kmh(_ snapshot: LiveSessionSnapshot) -> Double? {
-        if let pace = snapshot.avgPaceSecPerKm, pace > 0 {
-            return 3600.0 / pace
-        }
-        return nil
-    }
-
-    private func speed_string(_ kmh: Double?) -> String {
-        Formatters.speed_string(kmh: kmh, unitSystem: model.settings.unitSystem)
-    }
-
-    private func heart_rate_string(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Formatters.number_string(value, decimals: 0))"
-        }
-        return result
-    }
-
-    private func zone_label(_ index: Int?) -> String {
-        var result = "--"
-        if let index {
-            let zones = model.settings.heartRateZones.zones
-            if index >= 1 && index <= zones.count {
-                result = "Z\(index) \(zones[index - 1].name)"
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .frame(height: 280)
+        .clipShape(RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius, style: .continuous))
+        .overlay(alignment: .bottomTrailing) {
+            if !follows {
+                Button { follows = true; withAnimation { camera = Self.around(place) } } label: {
+                    Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold))
+                        .frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
+                }
+                .padding(10).accessibilityLabel("Recentrer la carte")
             }
         }
-        return result
-    }
-
-    private func cadence_string(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Formatters.number_string(value, decimals: 0)) spm"
+        .onChange(of: camera.positionedByUser) { _, moved in if moved { follows = false } }
+        .onChange(of: [place.latitude, place.longitude]) {
+            if follows { withAnimation(.linear(duration: 1)) { camera = Self.around(place) } }
         }
-        return result
-    }
-
-    private func steps_string(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Formatters.number_string(value, decimals: 0))"
-        }
-        return result
-    }
-
-    private func watts_string(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Formatters.number_string(value, decimals: 0)) W"
-        }
-        return result
-    }
-
-    private func temperature_string(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Formatters.number_string(value, decimals: 0))°C"
-        }
-        return result
-    }
-
-    private func battery_string(_ value: Double?) -> String {
-        var result = "--"
-        if let value {
-            result = "\(Formatters.number_string(value, decimals: 0)) %"
-        }
-        return result
-    }
-
-    /// Batterie de l'iPhone (nil tant que le système ne la fournit pas).
-    private func phone_battery_string() -> String {
-        let level = UIDevice.current.batteryLevel
-        if level >= 0 {
-            return "\(Int((level * 100).rounded())) %"
-        }
-        return "--"
+        .accessibilityIdentifier("live-map")
     }
 }
 

@@ -11,7 +11,8 @@ struct HomeView: View {
 
     @State private var path: [HistoryEntry] = []
     @State private var progressionPeriod: ProgressionPeriod = .week
-    @State private var selectedBucket: String?
+    @AppStorage("homeLayout") private var layout = HomeLayout()
+    @State private var editsLayout = false
 
     private enum ProgressionPeriod: String, CaseIterable {
         case week = "Semaine", month = "Mois", year = "Année"
@@ -29,20 +30,51 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
-                    build_identity
+                    NavigationLink { WorkoutTools(session: nil) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "calendar.badge.clock").font(.title3).foregroundStyle(IWTheme.accent)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Mes outils").font(.subheadline.weight(.semibold))
+                                Text("Entraînements, parcours et journal").font(.footnote).foregroundStyle(IWTheme.textSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
+                        }
+                        .padding().iw_card()
+                    }.buttonStyle(.plain).accessibilityIdentifier("workout-tools")
                     if let snapshot = model.liveSnapshot, snapshot.state != "ended" {
                         live_banner(snapshot)
                     }
-                    progression_card
-                    recent_sessions_card
+                    if model.digests.isPreparing { IndexingNote(done: model.digests.done, total: model.digests.total) }
+                    ForEach(layout.visible) { card in
+                        Group { switch card {
+                        case .progress: progression_card
+                        case .readiness: ReadinessCard()
+                        case .fitness: FitnessCard()
+                        case .observations: ObservationsCard(limit: 2)
+                        case .level: level_card
+                        case .load: load_card
+                        case .favorites: if !model.favorites.items.isEmpty { favorites_card }
+                        case .recent: recent_sessions_card
+                        } }
+                    }
+                    Button { editsLayout = true } label: {
+                        Label("Personnaliser l’accueil", systemImage: "rectangle.3.group").font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
+                    }
+                    .accessibilityIdentifier("home-layout")
+                    build_identity
                 }
                 .padding(.horizontal, IWTheme.marginH)
                 .padding(.vertical, IWTheme.cardPadding)
             }
             .screen_background()
             .navigationTitle("Accueil")
-            .navigationDestination(for: HistoryEntry.self) { entry in
-                entry_detail(entry)
+            .navigationDestination(for: HistoryEntry.self) { HistoryEntryDetail(entry: $0) }
+            .sheet(isPresented: $editsLayout) { HomeLayoutEditor(layout: $layout) }
+            .refreshable {
+                await model.refresh_statistics_catalog()
+                await model.refresh_wellness()
             }
         }
     }
@@ -57,21 +89,6 @@ struct HomeView: View {
             .font(.caption.monospaced())
             .foregroundStyle(IWTheme.textSecondary)
             .accessibilityIdentifier("home-build-identity")
-    }
-
-    /// Détail selon le type d'entrée (séance iWorkout ou activité Santé).
-    @ViewBuilder
-    private func entry_detail(_ entry: HistoryEntry) -> some View {
-        switch entry {
-        case .session(let session):
-            if session.sourceDevice == HealthWorkoutImporter.sourceDevice {
-                ImportedSessionDetailIOSView(session: session)
-            } else {
-                SessionDetailIOSView(session: session)
-            }
-        case .healthWorkout(let workout):
-            HealthWorkoutDetailIOSView(workout: workout)
-        }
     }
 
     // MARK: - Bandeau live (séance en cours sur la montre)
@@ -103,7 +120,7 @@ struct HomeView: View {
             }
             .padding(IWTheme.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
+            .iw_card()
         }
         .buttonStyle(IWCardPressStyle())
         // Identifiant sur le lien lui-même : le bouton XCUITest porte alors
@@ -139,24 +156,6 @@ struct HomeView: View {
         return calendar.date(byAdding: .day, value: -daysSinceMonday, to: today) ?? today
     }
 
-    /// Miniature du tracé réel ; pastille d'icône si aucun point GPS.
-    private func route_preview_or_placeholder(_ session: RunningSession) -> some View {
-        Group {
-            if session.gpsPoints.count >= 2 {
-                RouteThumbnail(points: session.gpsPoints, size: 64, tint: IWTheme.metricDistance)
-            } else {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(IWTheme.background)
-                    .overlay {
-                        Image(systemName: "figure.run")
-                            .font(.title3)
-                            .foregroundStyle(IWTheme.textSecondary)
-                    }
-            }
-        }
-        .frame(width: 64, height: 64)
-    }
-
     private static let sessionDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "fr_FR")
@@ -164,153 +163,120 @@ struct HomeView: View {
         return formatter
     }()
 
-    // MARK: - Progression (7 j / 28 j / annuelle)
+    // MARK: - Progression
 
-    private struct ProgressBucket: Identifiable {
-        let date: Date
-        let label: String
-        let meters: Double
-        var id: Date { date }
-    }
-
-    private var progressionStart: Date {
-        let calendar = Calendar.current
+    /// Période civile entière : les jours à venir restent visibles, vides.
+    private var progression_bars: (bars: [PeriodBar], runs: [RunningSession]) {
+        let calendar = Calendar.current, now = Date()
+        let span: DateInterval
         switch progressionPeriod {
-        case .week: return week_start
-        case .month: return calendar.dateInterval(of: .month, for: Date())?.start ?? Date()
-        case .year: return calendar.dateInterval(of: .year, for: Date())?.start ?? Date()
+        case .week: span = DateInterval(start: week_start, end: calendar.date(byAdding: .day, value: 7, to: week_start) ?? now)
+        case .month: span = calendar.dateInterval(of: .month, for: now) ?? DateInterval(start: now, end: now)
+        case .year: span = calendar.dateInterval(of: .year, for: now) ?? DateInterval(start: now, end: now)
         }
-    }
-
-    private static let progressionFormatters: [ProgressionPeriod: DateFormatter] = {
-        var result: [ProgressionPeriod: DateFormatter] = [:]
-        for period in ProgressionPeriod.allCases {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "fr_FR")
-            formatter.dateFormat = period == .year ? "MMM" : period == .week ? "EEE" : "d"
-            result[period] = formatter
-        }
-        return result
-    }()
-
-    private func progressionBuckets(sessions: [RunningSession], start: Date, now: Date) -> [ProgressBucket] {
-        let calendar = Calendar.current
         let component: Calendar.Component = progressionPeriod == .year ? .month : .day
-        let format = Self.progressionFormatters[progressionPeriod]
-        var distanceByPeriod: [Date: Double] = [:]
-        for session in sessions where session.startDate >= start && session.startDate <= now {
-            if let date = calendar.dateInterval(of: component, for: session.startDate)?.start {
-                distanceByPeriod[date, default: 0] += session.distanceMeters
-            }
-        }
-        var result: [ProgressBucket] = []
-        var date = start
-        while date <= now, let next = calendar.date(byAdding: component, value: 1, to: date) {
-            result.append(ProgressBucket(date: date, label: format?.string(from: date) ?? "", meters: distanceByPeriod[date] ?? 0))
+        let runs = model.statistics_sessions.filter { $0.startDate >= span.start && $0.startDate <= now }
+        var meters: [Date: Double] = [:]
+        for run in runs { if let date = calendar.dateInterval(of: component, for: run.startDate)?.start { meters[date, default: 0] += run.distanceMeters } }
+        var bars: [PeriodBar] = [], date = span.start
+        while date < span.end, let next = calendar.date(byAdding: component, value: 1, to: date) {
+            bars.append(PeriodBar(date: date, value: model.units.length(meters[date] ?? 0)))
             date = next
         }
-        return result
+        return (bars, runs)
     }
 
     private var progression_card: some View {
-        let now = Date()
-        let start = progressionStart
-        let buckets = progressionBuckets(sessions: model.statistics_sessions, start: start, now: now)
-        // statistics_sessions contient les courses dédupliquées de toutes les sources.
-        let runs = model.statistics_sessions.filter { $0.startDate >= start && $0.startDate <= now }
-        let distance = runs.reduce(0.0) { $0 + $1.distanceMeters }
-        let duration = runs.reduce(0.0) { $0 + $1.activeDuration }
-        let vo2 = runs.compactMap { $0.vo2maxAtDate?.valueMlPerKgMin }.filter { $0.isFinite && $0 > 0 }
-        let average = vo2.isEmpty ? nil : vo2.reduce(0, +) / Double(vo2.count)
-        let selected = buckets.first { $0.label == selectedBucket }
+        let (bars, runs) = progression_bars
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Label("Progression", systemImage: "chart.line.uptrend.xyaxis")
-                    .font(IWTheme.sectionTitle()).foregroundStyle(IWTheme.textPrimary)
-                Spacer()
-                if let average {
-                    Text("VO₂ moy. \(Formatters.number_string(average, decimals: 1))")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.teal)
-                }
-            }
+            Label("Progression", systemImage: "chart.line.uptrend.xyaxis").font(IWTheme.sectionTitle()).foregroundStyle(IWTheme.textPrimary)
             VStack(alignment: .leading, spacing: 8) {
-                Text(progressionPeriod.summaryTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(IWTheme.textSecondary)
-                Text(distance_label(distance))
-                    .font(IWTheme.heroValue())
-                    .foregroundStyle(IWTheme.metricDistance)
-                    .monospacedDigit()
+                Text(progressionPeriod.summaryTitle).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textSecondary)
+                RisingNumber(value: runs.reduce(0) { $0 + $1.distanceMeters }) { distance_label($0) }
+                    .font(.system(.title, design: .rounded, weight: .semibold)).foregroundStyle(IWTheme.metricDistance).monospacedDigit()
                 HStack(spacing: IWTheme.cardSpacing) {
                     MetricCard(title: "Courses", value: "\(runs.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
-                    MetricCard(title: "Temps de course", value: Formatters.duration_string(seconds: duration), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
+                    MetricCard(title: "Temps de course", value: Formatters.duration_string(seconds: runs.reduce(0) { $0 + $1.activeDuration }), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
                 }
             }
-            Picker("Période", selection: $progressionPeriod) {
-                ForEach(ProgressionPeriod.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented)
-            ZStack(alignment: .leading) {
-                Text("Sélection")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .hidden()
-                    .accessibilityHidden(true)
-                if let selected {
-                    Text("\(selected.label) · \(distance_label(selected.meters))")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(IWTheme.metricDistance)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
+            if IWTheme.isLiquid {
+                LiquidPicker(options: ProgressionPeriod.allCases, selection: $progressionPeriod) { $0.rawValue }
+            } else {
+                Picker("Période", selection: $progressionPeriod) {
+                    ForEach(ProgressionPeriod.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Chart {
-                ForEach(buckets) { bucket in
-                    BarMark(x: .value("Période", bucket.label), y: .value("Distance", bucket.meters / 1000))
-                        .foregroundStyle(selectedBucket == bucket.label ? IWTheme.accent : IWTheme.metricDistance)
-                        .cornerRadius(3)
-                }
-                if let selectedBucket {
-                    RuleMark(x: .value("Sélection", selectedBucket))
-                        .foregroundStyle(Color.secondary.opacity(0.6))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                }
+            ChartStateView(phase: !model.statistics_catalog_loaded && !model.statistics_catalog_failed && runs.isEmpty ? .loading : .ready,
+                           isEmpty: runs.isEmpty, height: 170,
+                           emptyMessage: model.statistics_catalog_failed ? "Santé est indisponible et aucune course locale n’est enregistrée sur cette période." : "Aucune course \(progressionPeriod.summaryTitle.lowercased()).",
+                           systemImage: "figure.run") {
+                PeriodBarChart(bars: bars, unit: progressionPeriod == .year ? .month : .day, tint: IWTheme.metricDistance,
+                               format: { "\(model.units.number($0, 2)) \(model.units.lengthUnit)" }, height: 145, identifier: "home-progress-chart", showsMean: false)
             }
-            .chartXScale(domain: buckets.map(\.label))
-            .chartXSelection(value: $selectedBucket)
-            .chartYAxis { AxisMarks(position: .trailing) }
-            .frame(height: 145)
         }
         .padding(IWTheme.cardPadding)
-        .background(IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
-        .onChange(of: progressionPeriod) { _, _ in selectedBucket = nil }
+        .iw_card()
+    }
+
+    // MARK: - Niveau et charge
+
+    private var level_card: some View {
+        AthleteCard(title: "Niveau et projection", systemImage: "flag.checkered", tint: IWTheme.metricPower, guide: .projection, identifier: "home-level") {
+            LevelPage()
+        } content: {
+            AthleteState(rows: 2, label: "Estimation du niveau") { athlete in
+                if let half = athlete.projections.first(where: { $0.target == 21_097.5 }), let index = athlete.profile.index {
+                    LabeledContent("VO₂max efficace", value: model.units.number(index, 1)).font(.subheadline)
+                    LabeledContent("Semi-marathon, projection réaliste", value: Formatters.duration_string(seconds: half.realistic)).font(.subheadline)
+                } else {
+                    UnavailableNote(message: "Pas encore assez de sorties pour une projection.", systemImage: "flag", unlock: "trois sorties avec fréquence cardiaque en six semaines.")
+                }
+            }
+        }
+    }
+
+    private var load_card: some View {
+        AthleteCard(title: "Charge de la semaine", systemImage: "scalemass", guide: .ratio, identifier: "home-load") {
+            LoadPage()
+        } content: {
+            AthleteState(rows: 2, label: "Calcul de la charge") { athlete in
+                if let load = athlete.load.window(7)?.load {
+                    LabeledContent("7 derniers jours", value: model.units.number(load)).font(.subheadline)
+                    if let day = athlete.load.today { LabeledContent("Forme", value: model.units.number(day.form)).font(.subheadline) }
+                } else { UnavailableNote(message: "Aucune charge cette semaine.", systemImage: "heart.slash") }
+            }
+        }
     }
 
     private func distance_label(_ meters: Double) -> String {
-        if model.settings.unitSystem == .imperial {
-            return Formatters.distance_string_imperial(meters: meters)
-        }
-        return Formatters.distance_string(meters: meters)
+        Formatters.distance_string(meters: meters, unitSystem: model.settings.unitSystem)
     }
 
     // MARK: - Séances récentes
 
+    /// Dernières activités, toutes sources confondues.
     private var recent_sessions_card: some View {
-        SectionCard(title: "Séances récentes", systemImage: "clock.arrow.circlepath", tint: IWTheme.accent) {
+        let recent = Array(model.history_entries.prefix(3))
+        return SectionCard(title: "Activités récentes", systemImage: "clock.arrow.circlepath", tint: IWTheme.accent) {
+            if recent.isEmpty {
+                if model.sessions_loaded && !model.activities_is_loading {
+                    UnavailableNote(message: "Aucune activité pour le moment.", systemImage: "figure.run",
+                                    unlock: "enregistrer une séance avec la montre, ou autoriser iWorkout à lire tes entraînements dans l’app Santé.")
+                } else {
+                    RowsSkeleton(rows: 3, label: "Lecture des activités récentes")
+                }
+            }
             VStack(spacing: 0) {
-                ForEach(recent_sessions) { session in
-                    NavigationLink(value: HistoryEntry.session(session)) {
-                        recent_session_row(session)
-                    }
-                    .buttonStyle(IWCardPressStyle())
-                    if session.id != recent_sessions.last?.id {
-                        Divider()
-                    }
+                ForEach(recent) { entry in
+                    NavigationLink(value: entry) { recent_row(entry) }
+                        .buttonStyle(IWCardPressStyle())
+                    if entry.id != recent.last?.id { Divider() }
                 }
             }
             Button {
                 selectedTab = 1
             } label: {
-                Label("Voir tout l'historique", systemImage: "chevron.up.chevron.down")
+                Label("Voir tout l’historique", systemImage: "list.bullet")
                     .font(IWTheme.labelMedium())
                     .foregroundStyle(IWTheme.accent)
                     .frame(maxWidth: .infinity)
@@ -320,46 +286,85 @@ struct HomeView: View {
         }
     }
 
-    private var recent_sessions: [RunningSession] {
-        Array(model.sessions.prefix(3))
+    private var favorites_card: some View {
+        let entries = Array(model.favorite_entries.prefix(4))
+        return SectionCard(title: "Favoris", systemImage: "star.fill", tint: .yellow) {
+            VStack(spacing: 0) {
+                ForEach(entries) { entry in
+                    NavigationLink(value: entry) { recent_row(entry) }
+                        .buttonStyle(IWCardPressStyle())
+                    if entry.id != entries.last?.id { Divider() }
+                }
+            }
+            NavigationLink { FavoritesPage() } label: {
+                Label("Tous les favoris (\(model.favorites.items.count))", systemImage: "star")
+                    .font(IWTheme.labelMedium()).foregroundStyle(IWTheme.accent)
+                    .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
+            }
+            .accessibilityIdentifier("favorites-all")
+        }
     }
 
-    private func recent_session_row(_ session: RunningSession) -> some View {
+    private func recent_row(_ entry: HistoryEntry) -> some View {
         HStack(spacing: IWTheme.cardSpacing) {
-            route_preview_or_placeholder(session)
+            ActivityThumbnail(entry: entry)
             VStack(alignment: .leading, spacing: 2) {
-                Text(recent_row_title(session))
+                Text(entry.title)
                     .font(IWTheme.labelMedium())
                     .foregroundStyle(IWTheme.textPrimary)
-                    .lineLimit(1)
-                Text(Self.sessionDateFormatter.string(from: session.startDate))
+                    .lineLimit(2)
+                Text(Self.sessionDateFormatter.string(from: entry.startDate))
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
             }
-            Spacer()
+            Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(distance_label(session.distanceMeters))
-                    .font(IWTheme.labelMedium())
-                    .monospacedDigit()
-                    .foregroundStyle(IWTheme.textPrimary)
-                Text(Formatters.duration_string(seconds: session.activeDuration))
+                if let distance = entry.distanceMeters {
+                    Text(distance_label(distance))
+                        .font(IWTheme.labelMedium())
+                        .foregroundStyle(IWTheme.textPrimary)
+                }
+                Text(Formatters.duration_string(seconds: entry.activeSeconds))
                     .font(IWTheme.label())
-                    .monospacedDigit()
                     .foregroundStyle(IWTheme.textSecondary)
             }
+            .monospacedDigit()
         }
         .padding(.vertical, 8)
         .contentShape(Rectangle())
     }
+}
 
-    private func recent_row_title(_ session: RunningSession) -> String {
-        var title = "Séance iWorkout"
-        if let name = session.name {
-            title = name
+/// Tous les favoris, triés par date.
+struct FavoritesPage: View {
+    @Environment(PhoneAppModel.self) private var model
+
+    var body: some View {
+        ThemedList {
+            ForEach(model.favorite_entries) { entry in
+                NavigationLink { HistoryEntryDetail(entry: entry) } label: {
+                    HStack(spacing: 12) {
+                        ActivityThumbnail(entry: entry)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.title).font(.headline)
+                            Text(entry.startDate.formatted(date: .abbreviated, time: .shortened)).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if let meters = entry.distanceMeters {
+                            Text(Formatters.distance_string(meters: meters, unitSystem: model.settings.unitSystem)).font(.subheadline.monospacedDigit())
+                        }
+                    }
+                }
+                .swipeActions {
+                    Button("Retirer", systemImage: "star.slash") { model.toggle_favorite(entry) }.tint(.orange)
+                }
+            }
         }
-        return title
+        .navigationTitle("Favoris")
+        .overlay {
+            if model.favorites.items.isEmpty {
+                ContentUnavailableView("Aucun favori", systemImage: "star", description: Text("Touche l’étoile d’une séance pour la retrouver ici."))
+            }
+        }
     }
-
-    // MARK: - Formats locaux
-
 }

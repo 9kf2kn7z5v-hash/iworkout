@@ -29,10 +29,6 @@ public struct LiveMetrics: Sendable {
     public var lastPosition: GPSSample?
     /// Dernière observation météo récupérée pendant la séance (avec son horodatage).
     public var latestWeather: WeatherSnapshot?
-    /// Cap du coureur en degrés horaires [0, 360) (nil si boussole indisponible).
-    public var headingDegrees: Double?
-    /// false quand le cap est trop ancien ou trop instable pour être affiché en confiance.
-    public var headingReliable: Bool
     public var isPaused: Bool
 
     public init() {
@@ -49,8 +45,6 @@ public struct LiveMetrics: Sendable {
         self.networkAvailable = nil
         self.lastPosition = nil
         self.latestWeather = nil
-        self.headingDegrees = nil
-        self.headingReliable = false
         self.isPaused = false
     }
 }

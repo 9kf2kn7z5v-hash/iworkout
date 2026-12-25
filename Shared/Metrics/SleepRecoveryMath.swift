@@ -51,7 +51,8 @@ public enum SleepRecoveryMath {
 
     /// Partition des mesures en intervalles disjoints. « Au lit » ne prouve
     /// pas le sommeil. Les stades détaillés priment sur le sommeil générique ;
-    /// des stades contradictoires restent non spécifiés (ou indéterminés si
+    /// quand deux sources se contredisent, celle qui a mesuré le plus de phases fait foi
+    /// pour toute la période. À égalité, le stade reste non spécifié (ou indéterminé si
     /// éveil et sommeil se contredisent). Aucune durée comptée deux fois.
     private static func normalized_segments(_ segments: [SleepSegment]) -> [SleepSegment] {
         let known = Set(["éveillé", "essentiel", "profond", "paradoxal", "non spécifié", "indéterminé"])
@@ -60,6 +61,12 @@ public enum SleepRecoveryMath {
             $0.end.timeIntervalSinceReferenceDate.isFinite &&
             $0.end > $0.start && known.contains($0.stageName)
         }
+        var phaseSeconds: [String: TimeInterval] = [:]
+        for segment in valid where ["essentiel", "profond", "paradoxal"].contains(segment.stageName) {
+            phaseSeconds[segment.sourceName, default: 0] += segment.end.timeIntervalSince(segment.start)
+        }
+        let ranking = phaseSeconds.sorted { $0.value > $1.value }
+        let reference = ranking.count == 1 || (ranking.count > 1 && ranking[0].value > ranking[1].value) ? ranking[0].key : nil
         let starts = Dictionary(grouping: valid.indices, by: { valid[$0].start })
         let ends = Dictionary(grouping: valid.indices, by: { valid[$0].end })
         let boundaries = Set(starts.keys).union(ends.keys).sorted()
@@ -70,7 +77,11 @@ public enum SleepRecoveryMath {
             for index in starts[start] ?? [] { active.insert(index) }
             let candidates = active.map { valid[$0] }
             let detailed = candidates.filter { $0.stageName != "non spécifié" && $0.stageName != "indéterminé" }
-            let preferred = detailed.isEmpty ? candidates : detailed
+            var preferred = detailed.isEmpty ? candidates : detailed
+            if Set(preferred.map(\.stageName)).count > 1 {
+                let trusted = preferred.filter { $0.sourceName == reference }
+                if !trusted.isEmpty { preferred = trusted }
+            }
             let stages = Set(preferred.map(\.stageName))
             guard !stages.isEmpty else { continue }
             let stage: String

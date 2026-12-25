@@ -11,8 +11,7 @@ public struct SessionAnalysisStore: Sendable {
         if let directory {
             self.directory = directory
         } else {
-            let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? FileManager.default.temporaryDirectory
+            let base = StorageLocation.support
             self.directory = base.appendingPathComponent("iWorkout", isDirectory: true)
                 .appendingPathComponent("sessions", isDirectory: true)
         }

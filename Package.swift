@@ -27,7 +27,7 @@ let package = Package(
                 "Models", "Metrics", "Formats", "Store", "GPS", "Export", "Demo",
                 "Engine/WorkoutState.swift", "Engine/HealthKitSafeUnits.swift",
                 "Compass/HeadingTracker.swift", "Weather/WeatherPresentation.swift",
-                "Weather/ArchiveWeatherService.swift",
+                "Weather/ArchiveWeatherService.swift", "Weather/AirQualityService.swift",
                 "Sync/SyncMessage.swift", "Sync/SyncChunker.swift", "Sync/SessionConflictResolver.swift"
             ]
         ),

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Tokens graphiques centralisés de l'identité iWorkout (IW-UI-01).
-/// Palette sportive premium sobre : fond aéré, surfaces nettes, accent bleu.
+/// Les couleurs viennent du thème choisi (`AppPalette`).
 /// Toutes les couleurs sont dynamiques (modes clair et sombre) et les
 /// dimensions/typographies font référence à la charte IW-UI-01.
 enum IWTheme {
@@ -19,31 +19,35 @@ enum IWTheme {
     }
 
     private static func hex(_ value: UInt) -> UIColor {
+        // Gamut large des écrans d'iPhone : les teintes vives y gardent toute leur force.
         UIColor(
-            red: CGFloat((value >> 16) & 0xFF) / 255.0,
+            displayP3Red: CGFloat((value >> 16) & 0xFF) / 255.0,
             green: CGFloat((value >> 8) & 0xFF) / 255.0,
             blue: CGFloat(value & 0xFF) / 255.0,
             alpha: 1.0
         )
     }
 
-    /// Fond général de l'application (#F4F6F9 / #0D1117).
-    static let background = dynamic(light: 0xF4F6F9, dark: 0x0D1117)
-    /// Surface des cartes (#FFFFFF / #171D27).
-    static let surface = dynamic(light: 0xFFFFFF, dark: 0x171D27)
-    /// Texte principal (#172033 / #F5F7FA).
-    static let textPrimary = dynamic(light: 0x172033, dark: 0xF5F7FA)
-    /// Texte secondaire (#627086 / #A6B0C0).
-    static let textSecondary = dynamic(light: 0x627086, dark: 0xA6B0C0)
-    /// Accent principal (#245EE8 / #7199FF).
-    static let accent = dynamic(light: 0x245EE8, dark: 0x7199FF)
-    /// Séparateurs (#E2E7EF / #2A3443).
-    static let separator = dynamic(light: 0xE2E7EF, dark: 0x2A3443)
+    /// Fond des blocs posés dans une carte, et de l'écran en design simple.
+    static var background: Color { choice(colors.background, Glass.block) }
+    /// Surface des cartes.
+    static var surface: Color { choice(colors.surface, Glass.surface) }
+    /// Ligne d'une liste ou d'un formulaire.
+    static var row: Color { choice(colors.surface, Glass.row) }
+    static var textPrimary: Color { colors.text }
+    /// Sur le verre, le texte secondaire reste plus dense pour garder son contraste.
+    static var textSecondary: Color { choice(colors.secondary, colors.glassSecondary) }
+    static var accent: Color { colors.accent }
+    /// Texte posé sur l'accent.
+    static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x10131A)
+    static var separator: Color { choice(colors.separator, colors.glassSeparator) }
+    /// Formes très arrondies, liseré et ombre légère : design liquide et thème Orchidée.
+    static var isSoft: Bool { isLiquid || AppLook.shared.palette == .orchidee }
 
     // Couleurs sémantiques des métriques (contrastes adaptés aux deux modes).
 
-    /// Distance : bleu.
-    static let metricDistance = dynamic(light: 0x245EE8, dark: 0x7199FF)
+    /// Distance : l'accent du thème.
+    static var metricDistance: Color { accent }
     /// Allure : orange.
     static let metricPace = dynamic(light: 0xC2620A, dark: 0xFFB454)
     /// Fréquence cardiaque : rouge.
@@ -55,24 +59,21 @@ enum IWTheme {
     /// Altimétrie : vert.
     static let metricElevation = dynamic(light: 0x16A34A, dark: 0x4ADE80)
 
-    /// Couleurs des zones cardiaques Z1→Z5 (bleu → rouge).
+    /// Couleurs des zones cardiaques Z1→Z5, communes à tous les écrans. Écarts vérifiés en
+    /// vision normale et daltonienne ; le libellé « Z1…Z5 » accompagne toujours la couleur.
     static let zoneColors: [Color] = [
-        dynamic(light: 0x3B82F6, dark: 0x60A5FA),
-        dynamic(light: 0x16A34A, dark: 0x4ADE80),
-        dynamic(light: 0xCA8A04, dark: 0xFACC15),
-        dynamic(light: 0xEA580C, dark: 0xFB923C),
-        dynamic(light: 0xDC2626, dark: 0xF87171)
+        dynamic(light: 0x6B7280, dark: 0x9CA3AF),
+        dynamic(light: 0x2F7CF0, dark: 0x4C8DF5),
+        dynamic(light: 0x0F9D7A, dark: 0x17A98A),
+        dynamic(light: 0xD98A00, dark: 0xD08A12),
+        dynamic(light: 0xC62839, dark: 0xE5535F)
     ]
 
-    /// Couleurs de la carte Zones (IW-UI-01-C04 §6) : Z1 gris, Z2 bleu,
-    /// Z3 vert, Z4 orange, Z5 rouge — distinctes de `zoneColors` (histogrammes).
-    static let zoneCardColors: [Color] = [
-        dynamic(light: 0x6B7280, dark: 0x9CA3AF),
-        dynamic(light: 0x3B82F6, dark: 0x60A5FA),
-        dynamic(light: 0x16A34A, dark: 0x4ADE80),
-        dynamic(light: 0xEA580C, dark: 0xFB923C),
-        dynamic(light: 0xDC2626, dark: 0xF87171)
-    ]
+    /// Séries comparées : fond (42 jours) et fatigue (7 jours).
+    static var seriesFitness: Color { metricDistance }
+    static let seriesFatigue = dynamic(light: 0xC2620A, dark: 0xD98828)
+    /// Répartition d'intensité : facile, modérée, élevée.
+    static let intensityColors: [Color] = [zoneColors[1], zoneColors[3], zoneColors[4]]
 
     // MARK: - Dimensions (densité IW-UI-01-C02 : interface plus compacte)
 
@@ -83,45 +84,50 @@ enum IWTheme {
     /// Espacement entre éléments (cartes, colonnes, blocs internes).
     static let cardSpacing: CGFloat = 8
     /// Padding interne des cartes.
-    static let cardPadding: CGFloat = 12
+    static var cardPadding: CGFloat { isSoft ? 14 : 12 }
     /// Arrondi des cartes.
-    static let cardCornerRadius: CGFloat = 12
+    static var cardCornerRadius: CGFloat { isSoft ? 20 : 12 }
+    /// Arrondi d'un bloc posé dans une carte.
+    static var tileCornerRadius: CGFloat { isSoft ? 12 : 10 }
+    /// Arrondi des panneaux de la page de séance.
+    static var panelCornerRadius: CGFloat { isSoft ? 20 : 16 }
     /// Arrondi des boutons.
     static let buttonCornerRadius: CGFloat = 12
     /// Zone tactile minimale (conservée quelle que soit la densité).
     static let touchTarget: CGFloat = 44
 
-    // MARK: - Typographie (échelles IW-UI-01-C02 ; Dynamic Type conservé
-    // sur les éléments système : titres de navigation, onglets, contrôles)
+    // MARK: - Typographie
+    // Styles de texte du système : mêmes tailles que la charte au réglage par
+    // défaut, et elles suivent la taille de texte choisie dans Réglages.
 
-    /// Valeur principale (30–32 pt), au lieu de 40 pt avant C02.
+    /// Valeur principale.
     static func heroValue() -> Font {
-        Font.system(size: 31, weight: .bold, design: .rounded).monospacedDigit()
+        Font.system(.title, design: .rounded, weight: .bold).monospacedDigit()
     }
 
-    /// Valeur d'une carte métrique (19–22 pt).
+    /// Valeur d'une carte métrique.
     static func cardValue() -> Font {
-        Font.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit()
+        Font.system(.title3, design: .rounded, weight: .semibold).monospacedDigit()
     }
 
-    /// Valeur secondaire (19–22 pt).
+    /// Valeur secondaire.
     static func secondaryValue() -> Font {
-        Font.system(size: 20, weight: .medium, design: .rounded).monospacedDigit()
+        Font.system(.title3, design: .rounded, weight: .medium).monospacedDigit()
     }
 
-    /// Titre de section (16–17 pt semibold).
+    /// Titre de section.
     static func sectionTitle() -> Font {
-        Font.system(size: 16, weight: .semibold)
+        Font.callout.weight(.semibold)
     }
 
-    /// Libellé (12–13 pt).
+    /// Libellé.
     static func label() -> Font {
-        Font.system(size: 12, weight: .regular)
+        Font.caption
     }
 
-    /// Libellé appuyé (12–13 pt).
+    /// Libellé appuyé.
     static func labelMedium() -> Font {
-        Font.system(size: 13, weight: .medium)
+        Font.footnote.weight(.medium)
     }
 }
 
@@ -129,8 +135,7 @@ enum IWTheme {
 extension View {
     /// Applique le fond général de l'application sur toute la surface.
     func screen_background() -> some View {
-        self
-            .background(IWTheme.background.ignoresSafeArea())
+        background { if IWTheme.isLiquid || IWTheme.colors.wash != nil { LiquidBackdrop() } else { IWTheme.background.ignoresSafeArea() } }
     }
 }
 

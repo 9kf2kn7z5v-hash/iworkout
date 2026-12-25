@@ -27,6 +27,9 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var trimpGender: TrimpCalculator.Gender
     /// Système d'unités d'affichage (métrique : min/km + km/h ; impérial : min/mi + mph).
     public var unitSystem: UnitSystem
+    /// Séance guidée : alerte hors de la cible (oui par défaut) et annonces parlées (non par défaut).
+    public var guidedAlerts: Bool?
+    public var guidedVoice: Bool?
 
     public init(
         maxGPSErrorMeters: Double = 30,
@@ -72,6 +75,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
         self.maxHeartRateBpm = try container.decodeIfPresent(Int.self, forKey: .maxHeartRateBpm) ?? 190
         self.trimpGender = try container.decodeIfPresent(TrimpCalculator.Gender.self, forKey: .trimpGender) ?? .male
         self.unitSystem = try container.decodeIfPresent(UnitSystem.self, forKey: .unitSystem) ?? .metric
+        self.guidedAlerts = try container.decodeIfPresent(Bool.self, forKey: .guidedAlerts)
+        self.guidedVoice = try container.decodeIfPresent(Bool.self, forKey: .guidedVoice)
     }
 }
 
@@ -92,6 +97,9 @@ public enum UnitSystem: String, Codable, CaseIterable, Sendable {
 
 /// Conversions métriques ↔ impériales (facteur exact du mile international).
 public enum UnitConversion {
+    public static let kilometers_per_mile = 1.609344
+    public static let meters_per_foot = 0.3048
+
     /// Kilomètres → miles.
     public static func miles(from_kilometers kilometers: Double) -> Double {
         kilometers * 0.621371192237334
@@ -102,8 +110,8 @@ public enum UnitConversion {
         kmh * 0.621371192237334
     }
 
-    /// Allure en s/km → allure en s/mile (une allure en mile est numériquement plus faible).
+    /// Allure en s/km → allure en s/mile (un mile mesure 1,609344 km).
     public static func sec_per_mile(from_sec_per_km secPerKm: Double) -> Double {
-        secPerKm * 0.621371192237334
+        secPerKm * 1.609344
     }
 }

@@ -22,6 +22,8 @@ public enum SyncMessageKind: String, Codable, Sendable {
     case sessionChunk
     /// Accusé de réception après persistance (téléphone → montre).
     case sessionAck
+    /// Séances supprimées sur l'iPhone, à effacer aussi de la montre (téléphone → montre).
+    case sessionDelete
     /// Paramètres complets (téléphone → montre, source de vérité iPhone).
     case settings
     /// Métriques live de la séance en cours (montre → téléphone, ~5 s).
@@ -67,6 +69,8 @@ public struct LiveSessionSnapshot: Codable, Hashable, Sendable {
     public let watchBatteryPercent: Double?
     /// Température de la dernière observation météo (°C, nil si aucune).
     public let temperatureCelsius: Double?
+    /// Sport en cours (nil : montre pas encore à jour, donc course).
+    public let sport: WorkoutSport?
 
     public init(
         sessionID: UUID,
@@ -85,7 +89,8 @@ public struct LiveSessionSnapshot: Codable, Hashable, Sendable {
         cadenceSpm: Double? = nil,
         totalSteps: Double? = nil,
         watchBatteryPercent: Double? = nil,
-        temperatureCelsius: Double? = nil
+        temperatureCelsius: Double? = nil,
+        sport: WorkoutSport? = nil
     ) {
         self.sessionID = sessionID
         self.state = state
@@ -104,6 +109,7 @@ public struct LiveSessionSnapshot: Codable, Hashable, Sendable {
         self.totalSteps = totalSteps
         self.watchBatteryPercent = watchBatteryPercent
         self.temperatureCelsius = temperatureCelsius
+        self.sport = sport
     }
 }
 
@@ -113,6 +119,7 @@ public enum SyncPayload: Codable, Sendable {
     case missingRequest(ids: [UUID])
     case sessionChunk(id: UUID, index: Int, total: Int, base64: String)
     case sessionAck(id: UUID, accepted: Bool)
+    case sessionDelete(ids: [UUID])
     case settings(json: String)
     case liveUpdate(snapshot: LiveSessionSnapshot)
     case command(id: UUID, action: SyncCommandAction, sentAt: Date)

@@ -102,11 +102,8 @@ public struct ConnectivitySample: Codable, Hashable, Sendable {
     }
 }
 
-/// Événement média RÉELLEMENT OBSERVÉ pendant la séance.
-/// Limitation documentée : iOS/watchOS n'expose aucune API publique pour lire la lecture
-/// des autres applications (Apple Music, Spotify, Podcasts). Seul le centre Now Playing
-/// de l'app elle-même est lisible : les médias lancés par iWorkout. Les événements
-/// conservés ici sont ceux effectivement observés, avec leur fiabilité.
+/// Écoute réellement observée pendant la séance. Les titres viennent de l'app Musique de
+/// l'iPhone ; pour les autres apps, le système dit qu'un son est joué, jamais lequel.
 public struct MediaEvent: Codable, Hashable, Sendable {
     public let observedAt: Date
     /// Fin de l'observation de ce média (remplacé par un autre ou fin de séance).
@@ -116,10 +113,9 @@ public struct MediaEvent: Codable, Hashable, Sendable {
     public let album: String?
     /// Nature déduite des métadonnées disponibles ("music", "podcast", "audiobook", "unknown").
     public let mediaKind: String?
-    /// État de lecture au moment de l'observation (« observed » : l'état réel
-    /// playing/paused n'est pas exposé par l'API publique Now Playing).
+    /// « playing », « bookmarked » (repère saisi) ou « observed » (anciennes séances).
     public let playState: String
-    /// Source de l'observation (toujours "mpnowplaying-center" aujourd'hui).
+    /// Origine : `NowPlaying.Source`, « manual », ou « mpnowplaying-center » (anciennes séances).
     public let source: String
     /// Note de fiabilité affichée telle quelle.
     public let reliabilityNote: String

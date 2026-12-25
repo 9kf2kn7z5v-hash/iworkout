@@ -21,6 +21,9 @@ struct ContentView: View {
         if screen == .detail || screen == .activities {
             return 1
         }
+        if screen == .trends {
+            return 3
+        }
         if screen == .settings {
             return 4
         }
@@ -56,7 +59,38 @@ struct ContentView: View {
                 .tag(4)
         }
         .tint(IWTheme.accent)
+        .modifier(FoldingTabBar())
     }
+}
+
+/// Pages de détail affichées. La barre du bas n'est jamais masquée, donc elle ne surgit pas au retour :
+/// en lisant une fiche elle se replie en une icône, et se déplie dès qu'on en sort.
+@MainActor @Observable
+final class TabBarFold {
+    static let shared = TabBarFold()
+    fileprivate(set) var pages = Set<UUID>()
+}
+
+private struct FoldingTabBar: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.tabBarMinimizeBehavior(TabBarFold.shared.pages.isEmpty ? .never : .onScrollDown)
+        } else { content }
+    }
+}
+
+private struct FoldsTabBar: ViewModifier {
+    @State private var id = UUID()
+    func body(content: Content) -> some View {
+        content
+            .onAppear { TabBarFold.shared.pages.insert(id) }
+            .onDisappear { TabBarFold.shared.pages.remove(id) }
+    }
+}
+
+extension View {
+    /// À poser sur une page de lecture : le défilement replie la barre du bas.
+    func folds_tab_bar() -> some View { modifier(FoldsTabBar()) }
 }
 
 #if CAN_PREVIEW

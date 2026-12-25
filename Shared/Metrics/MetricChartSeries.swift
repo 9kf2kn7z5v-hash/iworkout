@@ -20,7 +20,7 @@ public enum MetricChartAxis: String, CaseIterable, Codable, Sendable, Identifiab
 
 /// Point préparé pour le composant IWMetricChart : abscisses réelles
 /// (temps écoulé et km cumulés) + valeur de la métrique.
-public struct MetricChartPoint: Identifiable, Sendable {
+public struct MetricChartPoint: Identifiable, Sendable, Equatable {
     public let id: Int
     /// Temps écoulé depuis le début de la séance, en secondes.
     public let elapsedSeconds: TimeInterval
@@ -38,7 +38,7 @@ public struct MetricChartPoint: Identifiable, Sendable {
 
 /// Segment continu d'une série : la courbe est interrompue entre deux segments
 /// (données absentes, pause, trou de mesure) — jamais reliées par une ligne fictive.
-public struct MetricChartSegment: Identifiable, Sendable {
+public struct MetricChartSegment: Identifiable, Sendable, Equatable {
     public let id: Int
     public let points: [MetricChartPoint]
 
@@ -73,7 +73,7 @@ public enum MetricChartSeries {
         var ordered: [MetricChartPoint] = []
         if axis == .distance {
             for point in points {
-                if point.km != nil {
+                if point.km?.isFinite == true, point.value.isFinite, point.elapsedSeconds.isFinite {
                     ordered.append(point)
                 }
             }
@@ -82,7 +82,7 @@ public enum MetricChartSeries {
                 return ($0.km ?? 0) < ($1.km ?? 0)
             }
         } else {
-            ordered = points.sorted { $0.elapsedSeconds < $1.elapsedSeconds }
+            ordered = points.filter { $0.value.isFinite && $0.elapsedSeconds.isFinite }.sorted { $0.elapsedSeconds < $1.elapsedSeconds }
         }
         // Seuil effectif : le seuil absolu de l'axe, relevé quand l'écart
         // d'échantillonnage normal de la série le dépasse (ex. cadence en
@@ -249,7 +249,7 @@ public enum WorkoutChartTicks {
         // Les deux extrémités restent visibles, même lorsque le dernier pas
         // régulier est proche de la distance finale.
         if let last = ticks.last, last < total {
-            if total - last < step * 0.35 && ticks.count > 1 {
+            if total - last < step * 0.6 && ticks.count > 1 {
                 ticks[ticks.count - 1] = total
             } else {
                 ticks.append(total)

@@ -9,9 +9,19 @@ struct TrackMapView: View {
     let points: [GPSSample]
     var showUserMarker = false
     var region: MKCoordinateRegion?
+    var course: CoursePlan? = nil
+    var elapsed: Double = 0
 
     var body: some View {
         Map(initialPosition: initial_camera_position) {
+            if let course, !course.pins.isEmpty {
+                MapPolyline(coordinates: course.pins.map(\.coordinate)).stroke(.blue, lineWidth: 3)
+                if let ghost = course.coordinate(at: course.position(at: elapsed)) {
+                    Annotation("Cible", coordinate: ghost) {
+                        Image(systemName: "figure.run.circle.fill").foregroundStyle(.orange, .black)
+                    }
+                }
+            }
             ForEach(Array(tracks.enumerated()), id: \.offset) { _, track in
                 MapPolyline(coordinates: track.map(\.coordinate))
                     .stroke(.green, lineWidth: 3)

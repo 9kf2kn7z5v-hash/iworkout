@@ -4,12 +4,24 @@ import Foundation
 /// variabilité et régularité de l'allure.
 public enum SessionRecords {
 
-    public static let formulaVersion = 2
+    public static let formulaVersion = 3
 
-    /// Distances standards pour lesquelles un temps est calculé par interpolation
-    /// (IW-UI-01-C04 §11 : ajout du mile et du 3 km ; jamais au-delà de la
-    /// distance totale réelle de la séance — plafonné par l'appelant).
-    public static let standardDistancesMeters: [Double] = [400, 800, 1000, 1609.344, 3000, 5000, 10000, 15000, 21097.5]
+    public static let standardDistancesMeters: [Double] = [
+        100, 200, 400, 800, 1_000, 1_609.344, 2_000, 3_000, 5_000, 10_000,
+        15_000, 20_000, 21_097.5, 25_000, 30_000, 35_000, 40_000, 42_195, 50_000, 100_000
+    ]
+    public static let standardDurationsSeconds: [TimeInterval] = [300, 600, 1_200, 1_800, 2_700, 3_600, 5_400, 7_200]
+
+    public static func distanceLabel(_ meters: Double) -> String {
+        switch meters {
+        case 1_609.344: return "1 mile"
+        case 21_097.5: return "Semi-marathon"
+        case 42_195: return "Marathon"
+        default:
+            if meters < 1_000 { return "\(Formatters.number_string(meters, decimals: 0)) m" }
+            return "\(Formatters.number_string(meters / 1000, decimals: 0)) km"
+        }
+    }
 
     /// Meilleur temps écoulé sur une distance standard, interpolé sur la série cumulée.
     /// Approximation : la distance GPS/système n'est pas une mesure de piste homologuée.
@@ -60,8 +72,10 @@ public enum SessionRecords {
     }
 
     /// Calcule le rapport ; les champs sans données restent nil.
-    public static func compute(kilometerSplits: [SessionSplit], distanceSamples: [MetricSample], totalDistanceMeters: Double) -> Report {
-        let standardTimes = standard_times(distanceSamples: distanceSamples, totalDistanceMeters: totalDistanceMeters)
+    public static func compute(kilometerSplits: [SessionSplit], distanceSamples: [MetricSample], totalDistanceMeters: Double,
+                               wholeActivitySeconds: TimeInterval? = nil) -> Report {
+        let standardTimes = standard_times(distanceSamples: distanceSamples, totalDistanceMeters: totalDistanceMeters,
+                                           wholeActivitySeconds: wholeActivitySeconds)
         // Meilleur / pire kilomètre : seuls les km complets comptent (pas la fraction finale).
         let fullKilometers = kilometerSplits.filter { $0.kind == .kilometer }
         var paces: [Double] = []
@@ -119,31 +133,28 @@ public enum SessionRecords {
         totalDistanceMeters: Double,
         wholeActivitySeconds: TimeInterval? = nil
     ) -> [StandardTime] {
-        var result: [StandardTime] = []
         let series = normalized_distance_series(distanceSamples)
-        if series.count >= 2 {
-            for distance in standardDistancesMeters {
-                if distance <= totalDistanceMeters {
-                    if let seconds = fastest_time_in_sorted_series(series, distanceMeters: distance) {
-                        let time = StandardTime(distanceMeters: distance, seconds: seconds, isInterpolated: true)
-                        result.append(time)
-                    }
-                }
-            }
-        } else if let wholeActivitySeconds,
-                  wholeActivitySeconds.isFinite, wholeActivitySeconds > 0,
-                  totalDistanceMeters.isFinite, totalDistanceMeters > 0 {
-            // Repli transparent pour les résumés HealthKit sans série temporelle :
-            // n’assimile la durée totale à un record que si la distance totale est
-            // pratiquement celle d’une distance standard (écart ≤ 0,2 %).
-            for distance in standardDistancesMeters {
-                let tolerance = max(20, distance * 0.002)
-                if abs(totalDistanceMeters - distance) <= tolerance {
-                    result.append(StandardTime(distanceMeters: distance, seconds: wholeActivitySeconds, isInterpolated: true))
-                }
-            }
+        return standardDistancesMeters.compactMap { target in
+            guard let interval = recordWindow(series, meters: target, total: totalDistanceMeters,
+                                              elapsed: wholeActivitySeconds) else { return nil }
+            return StandardTime(distanceMeters: target, seconds: interval.seconds, isInterpolated: true)
         }
-        return result
+    }
+
+    /// Une série incomplète peut contenir un record. En l’absence de franchissement
+    /// mesuré, une activité tout juste plus longue donne une borne haute du temps.
+    /// Une distance inférieure, même de quelques mètres, ne qualifie jamais.
+    static func recordWindow(_ series: [MetricSample], meters: Double, total: Double,
+                             elapsed: TimeInterval?) -> Window? {
+        guard total.isFinite, total >= meters else { return nil }
+        if series.count >= 3, let first = series.first, let last = series.last,
+           last.value - first.value <= total * 1.05,
+           let result = bestWindow(series, span: meters, fixedTime: false),
+           meters / result.seconds <= 13, result.seconds <= (elapsed ?? .infinity) + 0.001 {
+            return result
+        }
+        guard let elapsed, elapsed.isFinite, elapsed > 0, total - meters <= meters * 0.002 else { return nil }
+        return Window(start: nil, seconds: elapsed, meters: meters)
     }
 
     // MARK: - Helpers
@@ -209,28 +220,52 @@ public enum SessionRecords {
     /// Record sur tout tronçon continu de distance donnée, temps horloge
     /// (pauses incluses à l'intérieur du tronçon), non homologué.
     public static func fastest_time(distanceSamples: [MetricSample], distanceMeters: Double) -> TimeInterval? {
-        fastest_time_in_sorted_series(normalized_distance_series(distanceSamples), distanceMeters: distanceMeters)
+        bestWindow(normalized_distance_series(distanceSamples), span: distanceMeters, fixedTime: false)?.seconds
     }
 
-    private static func fastest_time_in_sorted_series(_ series: [MetricSample], distanceMeters: Double) -> TimeInterval? {
-        guard let first = series.first, let last = series.last, distanceMeters.isFinite,
-              distanceMeters > 0, last.value - first.value >= distanceMeters else { return nil }
-        var best: TimeInterval?
-        func evaluate(_ startDistance: Double) {
-            guard startDistance >= first.value, startDistance <= last.value - distanceMeters,
-                  let start = crossing(series, at: startDistance, latest: true),
-                  let end = crossing(series, at: min(last.value, startDistance + distanceMeters), latest: false) else { return }
-            let seconds = end.timeIntervalSince(start)
-            if seconds.isFinite, seconds > 0, seconds < (best ?? .infinity) {
-                best = seconds
-            }
+    struct Window {
+        let start: Date?
+        let seconds: TimeInterval
+        let meters: Double
+    }
+
+    /// Les deux extrema d'une différence de fonctions affines par morceaux se
+    /// cherchent aux ruptures de l'une OU de l'autre. Deux balayages monotones
+    /// parcourent ces candidats en O(n) par objectif. Pour les plateaux, tester
+    /// chaque départ et retenir la première arrivée (inverse pour l'autre sens).
+    static func bestWindow(_ series: [MetricSample], span: Double, fixedTime: Bool) -> Window? {
+        guard let first = series.first, let last = series.last, span.isFinite, span > 0 else { return nil }
+        func x(_ point: MetricSample) -> Double {
+            fixedTime ? point.timestamp.timeIntervalSince(first.timestamp) : point.value
         }
-        // La différence de deux fonctions affines par morceaux atteint son
-        // minimum à une rupture de l'une des deux : départ ou arrivée sur
-        // un échantillon, y compris les bornes. Exact pour le modèle interpolé.
-        for sample in series {
-            evaluate(sample.value)
-            evaluate(sample.value - distanceMeters)
+        func y(_ point: MetricSample) -> Double {
+            fixedTime ? point.value : point.timestamp.timeIntervalSince(first.timestamp)
+        }
+        guard x(last) - x(first) >= span else { return nil }
+        var best: Window?
+        func evaluate(_ index: Int, _ left: Int, _ right: Int, target: Double, forward: Bool) {
+            let a = series[left], b = series[right]
+            let delta = x(b) - x(a)
+            let other = delta > 0 ? y(a) + (y(b) - y(a)) * ((target - x(a)) / delta) : y(a)
+            let difference = forward ? other - y(series[index]) : y(series[index]) - other
+            guard difference.isFinite, difference > 0 else { return }
+            if fixedTime ? difference <= (best?.meters ?? 0) : difference >= (best?.seconds ?? .infinity) { return }
+            let start = forward ? series[index].timestamp : first.timestamp.addingTimeInterval(fixedTime ? target : other)
+            best = Window(start: start, seconds: fixedTime ? span : difference, meters: fixedTime ? difference : span)
+        }
+        var finish = 1
+        for index in series.indices {
+            let target = x(series[index]) + span
+            if target > x(last) { break }
+            while finish < series.count - 1 && x(series[finish]) < target { finish += 1 }
+            evaluate(index, finish - 1, finish, target: target, forward: true)
+        }
+        var start = 0
+        for index in series.indices {
+            let target = x(series[index]) - span
+            if target < x(first) { continue }
+            while start < index - 1 && x(series[start + 1]) <= target { start += 1 }
+            evaluate(index, start, start + 1, target: target, forward: false)
         }
         return best
     }
@@ -253,7 +288,7 @@ public enum SessionRecords {
 /// Records et charges glissantes sur l'ensemble des séances.
 public enum FleetRecords {
 
-    public static let formulaVersion = 2
+    public static let formulaVersion = 3
 
     /// Record sur une distance standard (interpolée), avec la séance qui l'a établi.
     public struct DistanceRecord: Codable, Hashable, Sendable {
@@ -347,12 +382,14 @@ public enum FleetRecords {
         performanceBySessionID: [UUID: SessionRecords.Report],
         endDate: Date
     ) -> Report {
-        let eligible = sessions.filter { $0.startDate <= endDate }
+        var seen = Set<UUID>()
+        let eligible = sessions.filter { $0.startDate <= endDate && seen.insert($0.id).inserted }
         // Chaque séance est analysée une seule fois (et non une fois par distance).
         var bestByDistance: [Double: DistanceRecord] = [:]
         for session in eligible {
             let series = DistanceSeriesResolver.resolve(session).samples
-            for time in SessionRecords.standard_times(distanceSamples: series, totalDistanceMeters: session.distanceMeters) {
+            for time in SessionRecords.standard_times(distanceSamples: series, totalDistanceMeters: session.distanceMeters,
+                                               wholeActivitySeconds: session.endDate.timeIntervalSince(session.startDate)) {
                 if let current = bestByDistance[time.distanceMeters], current.bestSeconds <= time.seconds { continue }
                 bestByDistance[time.distanceMeters] = DistanceRecord(
                     distanceMeters: time.distanceMeters, bestSeconds: time.seconds,
@@ -398,8 +435,8 @@ public enum FleetRecords {
                 }
             }
         }
-        let load7 = rolling_load(sessions: sessions, trimpBySessionID: trimpBySessionID, windowDays: 7, endDate: endDate)
-        let load28 = rolling_load(sessions: sessions, trimpBySessionID: trimpBySessionID, windowDays: 28, endDate: endDate)
+        let load7 = rolling_load(sessions: eligible, trimpBySessionID: trimpBySessionID, windowDays: 7, endDate: endDate)
+        let load28 = rolling_load(sessions: eligible, trimpBySessionID: trimpBySessionID, windowDays: 28, endDate: endDate)
         return Report(
             distanceRecords: records,
             bestKilometerPaceSecPerKm: bestKmPace,

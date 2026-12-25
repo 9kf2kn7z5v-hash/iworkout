@@ -84,26 +84,3 @@ private extension WorkoutState {
         return false
     }
 }
-
-/// Navigation des panneaux de la séance sur la montre.
-public enum WorkoutPanel: String, Sendable {
-    case metrics, controls, music, map
-
-    public func horizontal_swipe(width: Double, height: Double) -> WorkoutPanel {
-        guard abs(width) > 30, abs(width) > abs(height) else { return self }
-        switch self {
-        case .metrics: return width > 0 ? .controls : .music
-        case .controls: return width < 0 ? .metrics : .controls
-        case .music: return width > 0 ? .metrics : .music
-        case .map: return .map
-        }
-    }
-
-    public func double_tap() -> WorkoutPanel {
-        switch self {
-        case .metrics: return .map
-        case .map: return .metrics
-        case .controls, .music: return self
-        }
-    }
-}

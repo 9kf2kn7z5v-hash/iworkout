@@ -43,9 +43,36 @@ public enum WindRelativeMath {
         return WindMath.normalized_degrees(wind_from - runner_heading)
     }
 
+    /// Côté d'où vient le vent, en quatre secteurs de 90° autour du coureur.
+    public enum Side: String, Sendable, CaseIterable {
+        case front = "FACE", right = "DROITE", back = "DOS", left = "GAUCHE"
+        public var spoken: String {
+            switch self {
+            case .front: "de face"
+            case .right: "de droite"
+            case .back: "de dos"
+            case .left: "de gauche"
+            }
+        }
+    }
+
+    /// `previous` : côté déjà affiché, gardé 8° au-delà de sa limite pour ne pas clignoter entre deux mots.
+    public static func side(wind_from: Double, runner_heading: Double, previous: Side? = nil) -> Side? {
+        guard let angle = relative_from_degrees(wind_from: wind_from, runner_heading: runner_heading) else { return nil }
+        if let previous {
+            let center: Double = switch previous { case .front: 0; case .right: 90; case .back: 180; case .left: 270 }
+            let gap = abs(angle - center)
+            if min(gap, 360 - gap) < 53 { return previous }
+        }
+        return angle < 45 || angle >= 315 ? .front : angle < 135 ? .right : angle < 225 ? .back : .left
+    }
+
+    /// En dessous, on est à l'arrêt : le GPS dérive de quelques mètres et sa direction n'a aucun sens.
+    public static let movingSpeedMs = 0.7
+
     /// Cap vrai sur un déplacement récent suffisant. Aucun cap n'est déduit à l'arrêt.
     public static func recent_runner_heading(points: [GPSSample], now: Date) -> Double? {
-        guard let last = points.last, last.hasValidCoordinate,
+        guard let last = points.last, last.hasValidCoordinate, last.speedMs >= movingSpeedMs,
               last.horizontalAccuracy > 0, last.horizontalAccuracy <= 20,
               now.timeIntervalSince(last.timestamp) >= 0,
               now.timeIntervalSince(last.timestamp) <= 10 else { return nil }
