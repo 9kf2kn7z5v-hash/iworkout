@@ -156,7 +156,7 @@ struct HypnogramChart: View {
                     Text(selected?.stage.label ?? "Temps de sommeil").font(.subheadline).foregroundStyle(.white.opacity(0.75))
                 }
                 Text(SleepFormat.span(selected?.seconds ?? asleep))
-                    .font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit().foregroundStyle(.white)
+                    .font(.system(.largeTitle, design: IWTheme.numbers).weight(.bold)).monospacedDigit().foregroundStyle(.white)
             }
             Spacer()
             Text("\(SleepFormat.hour(selected?.start ?? start)) – \(SleepFormat.hour(selected?.end ?? end))")
@@ -297,7 +297,7 @@ struct HypnogramChart: View {
                     Text(stage == .awake ? "\(count)×" : asleep > 0 ? "\(Int((seconds / asleep * 100).rounded())) %" : "")
                         .font(.footnote).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
                 }
-                Text(SleepFormat.span(seconds)).font(.system(.headline, design: .rounded)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
+                Text(SleepFormat.span(seconds)).font(.system(.headline, design: IWTheme.numbers)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
             }
             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
             .background(IWTheme.background, in: RoundedRectangle(cornerRadius: 12))

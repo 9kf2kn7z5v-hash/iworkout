@@ -54,7 +54,7 @@ public enum SleepRecoveryMath {
     /// quand deux sources se contredisent, celle qui a mesuré le plus de phases fait foi
     /// pour toute la période. À égalité, le stade reste non spécifié (ou indéterminé si
     /// éveil et sommeil se contredisent). Aucune durée comptée deux fois.
-    private static func normalized_segments(_ segments: [SleepSegment]) -> [SleepSegment] {
+    static func normalized_segments(_ segments: [SleepSegment]) -> [SleepSegment] {
         let known = Set(["éveillé", "essentiel", "profond", "paradoxal", "non spécifié", "indéterminé"])
         let valid = segments.filter {
             $0.start.timeIntervalSinceReferenceDate.isFinite &&

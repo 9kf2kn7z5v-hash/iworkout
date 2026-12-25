@@ -130,6 +130,10 @@ public enum HealthKitDiagnostics {
         }
         report["workoutsQuery"] = workoutsResult
 
+        #if os(iOS)
+        report["rings"] = await rings(store)
+        #endif
+
         // Autorisation localisation (CoreLocation).
         let locationManager = CLLocationManager()
         report["locationAuthorizationStatus"] = String(describing: locationManager.authorizationStatus)
@@ -144,4 +148,27 @@ public enum HealthKitDiagnostics {
         try? FileManager.default.removeItem(at: flag_url())
         return encoded
     }
+
+    #if os(iOS)
+    /// Résumé d'activité : demande d'accès, puis lecture du jour et des sept derniers jours.
+    private static func rings(_ store: HKHealthStore) async -> [String: Any] {
+        var result: [String: Any] = [:]
+        let type = HKObjectType.activitySummaryType(), calendar = Calendar.current, now = Date()
+        result["requestStatus"] = (try? await store.statusForAuthorizationRequest(toShare: [], read: [type])).map { $0 == .shouldRequest ? "shouldRequest" : $0 == .unnecessary ? "unnecessary" : "unknown" } ?? "error"
+        func day(_ date: Date) -> DateComponents {
+            var value = calendar.dateComponents([.era, .year, .month, .day], from: date)
+            value.calendar = calendar
+            return value
+        }
+        let queries = ["today": HKQuery.predicateForActivitySummary(with: day(now)),
+                       "week": HKQuery.predicate(forActivitySummariesBetweenStart: day(now.addingTimeInterval(-7 * 86_400)), end: day(now))]
+        for (name, predicate) in queries {
+            do {
+                let found = try await HKActivitySummaryQueryDescriptor(predicate: predicate).result(for: store)
+                result[name] = found.map { "mode \($0.activityMoveMode.rawValue), \($0.activeEnergyBurned) / \($0.activeEnergyBurnedGoal), \($0.appleExerciseTime), \($0.appleStandHours)" }
+            } catch { result[name] = String(describing: error) }
+        }
+        return result
+    }
+    #endif
 }

@@ -233,7 +233,7 @@ struct ChartStatChips: View {
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(IWTheme.textSecondary)
                     Text(stat.value)
-                        .font(.system(.caption, design: .rounded, weight: .semibold))
+                        .font(.system(.caption, design: IWTheme.numbers, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(tint)
                 }

@@ -43,7 +43,7 @@ struct PeriodBarChart: View {
                 ForEach(bars) { bar in
                     BarMark(x: .value("Période", bar.date, unit: unit), y: .value("Valeur", bar.value), width: .ratio(IWTheme.isLiquid ? 0.54 : 0.66))
                         .foregroundStyle(fill.opacity(selected == nil || selected?.date == bar.date ? 1 : 0.4))
-                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: IWTheme.isLiquid ? 5 : 3, topTrailingRadius: IWTheme.isLiquid ? 5 : 3))
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: IWTheme.isLiquid || IWTheme.isEditorial ? 5 : 3, topTrailingRadius: IWTheme.isLiquid || IWTheme.isEditorial ? 5 : 3))
                 }
                 if let mean, mean > 0 {
                     RuleMark(y: .value("Moyenne", mean))

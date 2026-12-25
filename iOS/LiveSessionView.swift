@@ -118,7 +118,7 @@ struct LiveSessionView: View {
 
     private func figure(_ title: String, _ value: String, size: CGFloat, tint: Color = IWTheme.textPrimary) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
+            Text(value).font(.system(size: size, weight: .semibold, design: IWTheme.numbers)).monospacedDigit()
                 .foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
             caption(title)
         }
@@ -223,7 +223,7 @@ private struct LiveClock: View {
         TimelineView(.periodic(from: snapshot.timestamp, by: 1)) { context in
             let since = snapshot.isPaused ? 0 : min(15, max(0, context.date.timeIntervalSince(snapshot.timestamp)))
             Text(Formatters.duration_string(seconds: snapshot.elapsedActiveSeconds + since))
-                .font(.system(size: 52, weight: .semibold, design: .rounded)).monospacedDigit()
+                .font(.system(size: 52, weight: .semibold, design: IWTheme.numbers)).monospacedDigit()
                 .foregroundStyle(IWTheme.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
         }
     }

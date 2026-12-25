@@ -144,7 +144,7 @@ final class ConditionsCenter {
         return title
     }
 
-    private func locality(_ point: TrackCoordinate) async -> String? {
+    func locality(_ point: TrackCoordinate) async -> String? {
         let cell = "\(Int((point.latitude * 200).rounded())),\(Int((point.longitude * 200).rounded()))"
         if let name = cells[cell] { return name }
         lastGeocoding = Date()

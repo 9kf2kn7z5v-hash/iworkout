@@ -91,6 +91,7 @@ final class DigestCenter {
             }.value
             guard let self else { return }
             self.athlete = value
+            if complete { DayWidgetFeed.publish(value, imperial: settings.unitSystem == .imperial) }
             self.settled = complete
             self.synthesis = nil
             if self.synthesisRequested {

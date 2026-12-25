@@ -15,6 +15,8 @@ enum WorkoutDestination: String, AppEnum, Identifiable, Sendable {
 @Observable @MainActor private final class WorkoutAccess {
     static let shared = WorkoutAccess()
     var destination: WorkoutDestination?
+    /// Le widget ne reçoit pas les anneaux : seul Santé peut rendre cet accès.
+    var asksForRings = false
 }
 
 struct ShowWorkoutTool: AppIntent {
@@ -65,9 +67,16 @@ private struct WorkoutEntryModifier: ViewModifier {
         @Bindable var router = access
         content
             .onOpenURL { url in
+                if url.scheme == "iworkout-action", url.host == "rings" { access.asksForRings = true; return }
                 guard url.scheme == "iworkout-action", let name = url.host,
                       let tool = WorkoutDestination(rawValue: name) else { return }
                 access.destination = tool
+            }
+            .alert("Autoriser les anneaux", isPresented: $router.asksForRings) {
+                Button("Ouvrir Santé") { if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) } }
+                Button("Plus tard", role: .cancel) {}
+            } message: {
+                Text("Dans Santé, touche ta photo de profil, puis Apps, puis iWorkout, et active « Activité ». Le widget se remplit ensuite tout seul.")
             }
             .sheet(item: $router.destination) { destination in
                 NavigationStack {

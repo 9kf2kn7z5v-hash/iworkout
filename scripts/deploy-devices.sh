@@ -195,6 +195,11 @@ stage_build() {
     banner "GÉNÉRATION DU PROJET (xcodegen)"
     xcodegen generate || fail "xcodegen generate a échoué (source de vérité : project.yml)."
 
+    # La montre reçoit l'icône choisie sur l'iPhone.
+    local watch_icon
+    watch_icon="$("$ROOT/scripts/watch-icon.sh" "$(fetch_device_id iPhone)")"
+    echo "Icône de la montre : $watch_icon"
+
     banner "BUILD iOS ($SCHEME_IOS, Debug, signature automatique)"
     xcodebuild \
         -project "$ROOT/iWorkout.xcodeproj" \
@@ -203,6 +208,7 @@ stage_build() {
         -destination "generic/platform=iOS" \
         -derivedDataPath "$DERIVED" \
         -allowProvisioningUpdates \
+        WATCH_ICON="$watch_icon" \
         build || fail "build iOS échoué : vérifier les erreurs de signature (team, entitlements) dans la sortie ci-dessus."
 
     banner "BUILD watchOS ($SCHEME_WATCH, Debug, signature automatique)"
@@ -213,6 +219,7 @@ stage_build() {
         -destination "generic/platform=watchOS" \
         -derivedDataPath "$DERIVED" \
         -allowProvisioningUpdates \
+        WATCH_ICON="$watch_icon" \
         build || fail "build watchOS échoué : vérifier les erreurs de signature (team, entitlements) dans la sortie ci-dessus."
 
     local app_bundle watch_standalone watch_embedded

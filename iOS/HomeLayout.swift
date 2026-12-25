@@ -3,11 +3,12 @@ import SwiftUI
 /// Cartes de l'accueil, dans l'ordre choisi. Une carte ajoutée plus tard par l'app
 /// prend sa place sans toucher au choix déjà fait.
 enum HomeCard: String, CaseIterable, Identifiable, Codable {
-    case progress, readiness, fitness, observations, level, load, favorites, recent
+    case conditions, readiness, fitness, progress, observations, level, load, favorites, recent
 
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .conditions: "Météo et pollens"
         case .progress: "Progression"
         case .readiness: "Énergie du jour"
         case .fitness: "Condition physique"
@@ -26,11 +27,16 @@ struct HomeLayout: Codable, Equatable, RawRepresentable {
 
     var visible: [HomeCard] { order.filter { !hidden.contains($0) } }
 
+    private static let version = 2
+    private struct Stored: Codable { let order: [String], hidden: [String], version: Int? }
+
     init() {}
 
     init?(rawValue: String) {
-        struct Stored: Decodable { let order: [String], hidden: [String] }
         guard let data = rawValue.data(using: .utf8), let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return nil }
+        hidden = Set(stored.hidden.compactMap(HomeCard.init(rawValue:)))
+        // Accueil enregistré avant la carte météo : il prend le nouvel ordre, les cartes masquées le restent.
+        guard stored.version == Self.version else { return }
         let known = stored.order.compactMap(HomeCard.init(rawValue:))
         order = known
         // Une carte ajoutée depuis prend sa place d'origine, juste après celle qui la précède.
@@ -38,11 +44,10 @@ struct HomeLayout: Codable, Equatable, RawRepresentable {
             let before = index > 0 ? order.firstIndex(of: HomeCard.allCases[index - 1]).map { $0 + 1 } : 0
             order.insert(card, at: before ?? order.count)
         }
-        hidden = Set(stored.hidden.compactMap(HomeCard.init(rawValue:)))
     }
 
     var rawValue: String {
-        let value = ["order": order.map(\.rawValue), "hidden": hidden.map(\.rawValue).sorted()]
+        let value = Stored(order: order.map(\.rawValue), hidden: hidden.map(\.rawValue).sorted(), version: Self.version)
         return (try? JSONEncoder().encode(value)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 }

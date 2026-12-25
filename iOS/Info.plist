@@ -46,7 +46,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>iWorkout enregistre tes séances de course dans l'app Santé.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>iWorkout utilise ta position pour tracer ta course.</string>
+	<string>iWorkout utilise ta position pour tracer ta course et afficher la météo et les pollens autour de toi.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>iWorkout enregistre dans Photos les images et les vidéos que tu choisis de garder.</string>
 	<key>NSSupportsLiveActivities</key>

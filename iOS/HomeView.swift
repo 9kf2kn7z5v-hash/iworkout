@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 import iWorkoutShared
 
-/// Écran d'accueil : progression, séances récentes et bandeau live
+/// Écran d'accueil : conditions du jour, forme, progression, séances récentes et bandeau live
 /// quand une séance est en cours sur la montre.
 struct HomeView: View {
     @Environment(PhoneAppModel.self) private var model
@@ -30,24 +30,13 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
-                    NavigationLink { WorkoutTools(session: nil) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "calendar.badge.clock").font(.title3).foregroundStyle(IWTheme.accent)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Mes outils").font(.subheadline.weight(.semibold))
-                                Text("Entraînements, parcours et journal").font(.footnote).foregroundStyle(IWTheme.textSecondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
-                        }
-                        .padding().iw_card()
-                    }.buttonStyle(.plain).accessibilityIdentifier("workout-tools")
                     if let snapshot = model.liveSnapshot, snapshot.state != "ended" {
                         live_banner(snapshot)
                     }
                     if model.digests.isPreparing { IndexingNote(done: model.digests.done, total: model.digests.total) }
                     ForEach(layout.visible) { card in
                         Group { switch card {
+                        case .conditions: LocalConditionsCard()
                         case .progress: progression_card
                         case .readiness: ReadinessCard()
                         case .fitness: FitnessCard()
@@ -58,6 +47,7 @@ struct HomeView: View {
                         case .recent: recent_sessions_card
                         } }
                     }
+                    tools_card
                     Button { editsLayout = true } label: {
                         Label("Personnaliser l’accueil", systemImage: "rectangle.3.group").font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
@@ -73,10 +63,27 @@ struct HomeView: View {
             .navigationDestination(for: HistoryEntry.self) { HistoryEntryDetail(entry: $0) }
             .sheet(isPresented: $editsLayout) { HomeLayoutEditor(layout: $layout) }
             .refreshable {
+                async let local: Void = model.refresh_local(force: true)
                 await model.refresh_statistics_catalog()
                 await model.refresh_wellness()
+                await local
             }
         }
+    }
+
+    private var tools_card: some View {
+        NavigationLink { WorkoutTools(session: nil) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "calendar.badge.clock").font(.title3).foregroundStyle(IWTheme.accent)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Mes outils").font(.subheadline.weight(.semibold))
+                    Text("Entraînements, parcours et journal").font(.footnote).foregroundStyle(IWTheme.textSecondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
+            }
+            .padding().iw_card()
+        }.buttonStyle(.plain).accessibilityIdentifier("workout-tools")
     }
 
     private var build_identity: some View {
@@ -193,7 +200,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(progressionPeriod.summaryTitle).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textSecondary)
                 RisingNumber(value: runs.reduce(0) { $0 + $1.distanceMeters }) { distance_label($0) }
-                    .font(.system(.title, design: .rounded, weight: .semibold)).foregroundStyle(IWTheme.metricDistance).monospacedDigit()
+                    .font(.system(.title, design: IWTheme.numbers, weight: .semibold)).foregroundStyle(IWTheme.metricDistance).monospacedDigit()
                 HStack(spacing: IWTheme.cardSpacing) {
                     MetricCard(title: "Courses", value: "\(runs.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
                     MetricCard(title: "Temps de course", value: Formatters.duration_string(seconds: runs.reduce(0) { $0 + $1.activeDuration }), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
@@ -239,9 +246,13 @@ struct HomeView: View {
         AthleteCard(title: "Charge de la semaine", systemImage: "scalemass", guide: .ratio, identifier: "home-load") {
             LoadPage()
         } content: {
-            AthleteState(rows: 2, label: "Calcul de la charge") { athlete in
+            AthleteState(rows: 5, label: "Calcul de la charge") { athlete in
                 if let load = athlete.load.window(7)?.load {
+                    let days = athlete.load.days, before = days.dropLast(7).suffix(7).reduce(0) { $0 + $1.load }
                     LabeledContent("7 derniers jours", value: model.units.number(load)).font(.subheadline)
+                    if before > 0 { LabeledContent("7 jours d’avant", value: "\(model.units.number(before)) (\((load / before - 1).formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always(includingZero: false)))))").font(.subheadline) }
+                    PeriodBarChart(bars: days.suffix(7).map { PeriodBar(date: $0.date, value: $0.load) }, unit: .day, tint: IWTheme.accent,
+                                   format: { model.units.number($0) }, height: 120, identifier: "home-load-chart", showsMean: false)
                     if let day = athlete.load.today { LabeledContent("Forme", value: model.units.number(day.form)).font(.subheadline) }
                 } else { UnavailableNote(message: "Aucune charge cette semaine.", systemImage: "heart.slash") }
             }

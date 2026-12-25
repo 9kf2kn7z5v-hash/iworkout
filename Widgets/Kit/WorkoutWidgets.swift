@@ -7,6 +7,7 @@ struct WorkoutWidgets: WidgetBundle {
     var body: some Widget {
         RacePaceWidget()
         #if os(iOS)
+        DayWidget()
         WorkoutToolsWidget()
         RunLiveWidget()
         #endif

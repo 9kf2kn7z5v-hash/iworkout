@@ -67,7 +67,7 @@ final class MemoriesUITests: ScreenCase {
         XCTAssertTrue(expect(any("palette-orchidee")).isSelected)
         app.buttons["Simple"].firstMatch.tap()
         app.buttons["Système"].firstMatch.tap()
-        for (palette, title) in [("menthe", "Menthe"), ("citron", "Citron vert")] {
+        for (palette, title) in [("menthe", "Menthe"), ("citron", "Citron vert"), ("encre", "Encre")] {
             any("palette-" + palette).tap()
             expect(app.staticTexts[title], 5)
             shot(title)

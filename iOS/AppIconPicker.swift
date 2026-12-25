@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import iWorkoutShared
 
 /// Icônes au choix. Les noms correspondent aux catalogues `AppIcon-…` et `IconPreview-…`
 /// écrits par `scripts/prepare-app-icons.py`.
@@ -9,13 +10,16 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     case vague = "Vague", piste = "Piste", basket = "Basket", rythme = "Rythme"
     case initiales = "Initiales", coureur = "Coureur", marine = "Marine", semelle = "Semelle"
     case signal = "Signal", sommet = "Sommet", anneau = "Anneau", orbite = "Orbite"
+    case jade = "Jade", tempo = "Tempo", aurore = "Aurore", braise = "Braise", encre = "Encre"
+    case initiales3D = "Initiales3D", coureur3D = "Coureur3D", marine3D = "Marine3D", semelle3D = "Semelle3D"
+    case signal3D = "Signal3D", sommet3D = "Sommet3D", anneau3D = "Anneau3D", orbite3D = "Orbite3D"
 
     var id: String { rawValue }
     var title: String {
         switch self {
         case .elan: "Élan"
         case .foulee: "Foulée"
-        default: rawValue
+        default: rawValue.replacingOccurrences(of: "3D", with: " 3D")
         }
     }
     /// `nil` désigne l'icône principale pour le système.
@@ -25,6 +29,14 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     @MainActor static var current: AppIconChoice {
         let name = UIApplication.shared.alternateIconName
         return allCases.first { $0.systemName == name } ?? .sentier
+    }
+
+    /// Note l'icône choisie pour `scripts/watch-icon.sh`, qui donne la même à la montre.
+    @MainActor static func note_for_watch() {
+        let url = StorageLocation.support.appendingPathComponent("iWorkout/app-icon.txt"), data = Data(current.rawValue.utf8)
+        guard (try? Data(contentsOf: url)) != data else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }
 
@@ -94,7 +106,7 @@ struct AppIconPicker: View {
                 }
             }
             .padding()
-            Text("L’Apple Watch garde l’icône Sentier : watchOS ne permet pas de la changer.")
+            Text("La montre prendra cette icône à sa prochaine installation depuis le Mac. watchOS ne permet pas de la changer à distance.")
                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .padding(.horizontal, 24).padding(.bottom)
         }
@@ -119,6 +131,7 @@ struct AppIconPicker: View {
             do { try await UIApplication.shared.setAlternateIconName(icon.systemName) }
             catch { failure = error.localizedDescription }
             current = .current
+            AppIconChoice.note_for_watch()
             changing = false
         }
     }

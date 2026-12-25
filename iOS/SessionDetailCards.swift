@@ -150,7 +150,7 @@ struct HeartRateZonesCard: View {
             // Ligne 1 : numéro et signification de la zone.
             HStack(spacing: 6) {
                 Text("Z\(zone.index)")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.system(size: 13, weight: .bold, design: IWTheme.numbers))
                     .foregroundStyle(color)
                 Text(zone.name)
                     .font(IWTheme.labelMedium())

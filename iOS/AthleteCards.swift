@@ -102,7 +102,7 @@ struct EnergyGauge: View {
             let level = energy.level(at: timeline.date), color = Self.color(level)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    RisingNumber(value: level) { "\(Int($0.rounded()))" }.font(.system(.title, design: .rounded, weight: .semibold)).foregroundStyle(IWTheme.textPrimary).monospacedDigit()
+                    RisingNumber(value: level) { "\(Int($0.rounded()))" }.font(.system(.title, design: IWTheme.numbers, weight: .semibold)).foregroundStyle(IWTheme.textPrimary).monospacedDigit()
                     Text("sur 100 · \(Self.word(level))").font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textSecondary)
                     Spacer(minLength: 0)
                     Text("Estimation").font(.caption).foregroundStyle(IWTheme.textSecondary)

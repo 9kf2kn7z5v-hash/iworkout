@@ -964,6 +964,13 @@ public final class PhoneAppModel: Observable {
     // MARK: - Météo, air, pollens et lieux
 
     let conditions: ConditionsCenter
+    /// Conditions du moment, là où se trouve l'iPhone.
+    let local = LocalConditions()
+
+    func refresh_local(force: Bool = false) async {
+        await local.refresh(force: force) { [conditions] in await conditions.locality($0) }
+    }
+
     /// watchOS et iOS au jour de chaque séance.
     let versions = SystemVersionsCenter()
 

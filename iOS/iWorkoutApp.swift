@@ -43,8 +43,8 @@ struct iWorkoutApp: App {
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { model.resume() }
-                    if phase == .background { model.save_caches() }
+                    if phase == .active { model.resume(); AppIconChoice.note_for_watch() }
+                    if phase == .background { model.save_caches(); DayWidgetFeed.leave(model) }
                 }
         }
     }
@@ -64,6 +64,7 @@ struct iWorkoutApp: App {
         let base = screens
             .onAppear { AppLook.shared.apply_appearance() }
             .workoutQuickAccess()
+            .modifier(ThemeLettering())
             .environment(model)
         #if DEBUG
         // Mode vérification : textes dynamiques agrandis (XXXL) pour la capture ;

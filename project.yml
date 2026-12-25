@@ -75,7 +75,9 @@ targets:
     platform: iOS
     sources:
       - path: iOS
+      - path: AppIcons.xcassets
       - path: Widgets/RunLiveAttributes.swift
+      - path: Widgets/Day/DayBoardView.swift
     info:
       path: iOS/Info.plist
       # Justifications HealthKit affichées par le système lors des demandes d'accès.
@@ -100,7 +102,7 @@ targets:
         NSHealthUpdateUsageDescription: "iWorkout enregistre tes séances de course dans l'app Santé."
         # Justification localisation (la montre demande via l'iPhone compagnon ;
         # sans cette clé la demande d'autorisation échoue immédiatement).
-        NSLocationWhenInUseUsageDescription: "iWorkout utilise ta position pour tracer ta course."
+        NSLocationWhenInUseUsageDescription: "iWorkout utilise ta position pour tracer ta course et afficher la météo et les pollens autour de toi."
         # « Enregistrer l’image » dans le menu de partage d’une story.
         # Titre joué par l’app Musique pendant une séance.
         NSAppleMusicUsageDescription: "iWorkout note les titres écoutés pendant tes séances pour les comparer à ton allure."
@@ -110,6 +112,8 @@ targets:
       # Santé : lecture cardio / VO2max / distance (disponible sur team personnelle gratuite).
       properties:
         com.apple.developer.healthkit: true
+        # Dossier commun avec le widget « Ma journée ».
+        com.apple.security.application-groups: [group.fr.belmokhtar.iworkout]
     dependencies:
       - target: iWorkoutShared_iOS
         embed: true
@@ -150,6 +154,7 @@ targets:
     type: application
     platform: watchOS
     sources:
+      - path: AppIcons.xcassets
       - path: Watch/WatchApp
         excludes:
           - Info.plist
@@ -207,6 +212,9 @@ targets:
         # par l'app Watch. Un ID vierge est enregistré comme app watchOS.
         PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.watchapp
         PRODUCT_NAME: iWorkout
+        # watchOS n'a pas d'icône au choix : celle de l'iPhone est fixée à la compilation
+        # (WATCH_ICON, fourni par scripts/watch-icon.sh).
+        ASSETCATALOG_COMPILER_APPICON_NAME: "$(WATCH_ICON:default=AppIcon)"
         # Alignement sur le template officiel Xcode 27 (cible watch single-target).
         SKIP_INSTALL: YES
         CODE_SIGN_STYLE: Automatic
@@ -223,25 +231,39 @@ targets:
         # et refuse les destinations montre (« platform doesn't match »).
         SUPPORTED_PLATFORMS: "watchos watchsimulator"
 
-  # Extensions autonomes. Les complications ne lisent pas les données Santé.
+  # Extensions. Les complications ne lisent pas les données Santé ; le widget « Ma journée » de l'iPhone, si.
   # Le suivi en direct iOS reçoit uniquement le contenu transmis par ActivityKit.
   iWorkoutWidgets:
     type: app-extension
     platform: iOS
     sources:
       - Widgets/Kit
+      - Widgets/Day
       - Widgets/RunLiveAttributes.swift
+      - iOS/HealthKitRecoveryReader.swift
+      - iOS/HealthKitUnits.swift
     info:
       path: Widgets/iOS-Info.plist
       properties:
         CFBundleDisplayName: iWorkout
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSHealthShareUsageDescription: "iWorkout lit ta VO2max et tes mesures de santé pour personnaliser tes séances."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/iOS.entitlements
+      # Le widget « Ma journée » lit Santé lui-même et reçoit l'analyse de l'app.
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.security.application-groups: [group.fr.belmokhtar.iworkout]
+    dependencies:
+      - target: iWorkoutShared_iOS
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.widgets
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
         CODE_SIGN_STYLE: Automatic

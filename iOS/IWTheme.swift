@@ -44,6 +44,13 @@ enum IWTheme {
     /// Formes très arrondies, liseré et ombre légère : design liquide et thème Orchidée.
     static var isSoft: Bool { isLiquid || AppLook.shared.palette == .orchidee }
 
+    /// Thème Encre : lettres à empattements, lignes de relief et quadrillage.
+    static var isEditorial: Bool { AppLook.shared.palette == .encre }
+    /// Dessin des chiffres mis en avant.
+    static var numbers: Font.Design { isEditorial ? .serif : .rounded }
+    /// Le fond est un dessin, pas une couleur unie.
+    static var hasBackdrop: Bool { isLiquid || isEditorial || colors.wash != nil }
+
     // Couleurs sémantiques des métriques (contrastes adaptés aux deux modes).
 
     /// Distance : l'accent du thème.
@@ -57,6 +64,7 @@ enum IWTheme {
     /// Cadence : turquoise.
     static let metricCadence = dynamic(light: 0x0D9488, dark: 0x2DD4BF)
     /// Altimétrie : vert.
+    static let metricRain = dynamic(light: 0x2563EB, dark: 0x60A5FA)
     static let metricElevation = dynamic(light: 0x16A34A, dark: 0x4ADE80)
 
     /// Couleurs des zones cardiaques Z1→Z5, communes à tous les écrans. Écarts vérifiés en
@@ -102,17 +110,17 @@ enum IWTheme {
 
     /// Valeur principale.
     static func heroValue() -> Font {
-        Font.system(.title, design: .rounded, weight: .bold).monospacedDigit()
+        Font.system(.title, design: IWTheme.numbers, weight: .bold).monospacedDigit()
     }
 
     /// Valeur d'une carte métrique.
     static func cardValue() -> Font {
-        Font.system(.title3, design: .rounded, weight: .semibold).monospacedDigit()
+        Font.system(.title3, design: IWTheme.numbers, weight: .semibold).monospacedDigit()
     }
 
     /// Valeur secondaire.
     static func secondaryValue() -> Font {
-        Font.system(.title3, design: .rounded, weight: .medium).monospacedDigit()
+        Font.system(.title3, design: IWTheme.numbers, weight: .medium).monospacedDigit()
     }
 
     /// Titre de section.
@@ -135,7 +143,7 @@ enum IWTheme {
 extension View {
     /// Applique le fond général de l'application sur toute la surface.
     func screen_background() -> some View {
-        background { if IWTheme.isLiquid || IWTheme.colors.wash != nil { LiquidBackdrop() } else { IWTheme.background.ignoresSafeArea() } }
+        background { if IWTheme.hasBackdrop { LiquidBackdrop() } else { IWTheme.background.ignoresSafeArea() } }
     }
 }
 

@@ -163,6 +163,10 @@ public struct Readiness: Sendable {
     static func points(_ z: Double) -> Double { min(100, max(0, z >= 0 ? 70 + 30 * z : 70 + 28 * z)) }
 
     public init(_ days: [WellnessDay], load: TrainingLoad?, now: Date) {
+        self.init(days, ratio: load?.ratio, form: load?.today?.form, now: now)
+    }
+
+    init(_ days: [WellnessDay], ratio: Double?, form: Double?, now: Date) {
         variability = PersonalBaseline(days.compactMap { day in day.hrv.map { (day.day, $0) } }, now: now, logarithmic: true, floor: 0.05)
         resting = PersonalBaseline(days.compactMap { day in (day.restingHeart ?? day.nightHeart).map { (day.day, $0) } }, now: now, floor: 1)
         sleep = SleepBalance(days, now: now)
@@ -191,7 +195,7 @@ public struct Readiness: Sendable {
         } else {
             parts.append(Component(kind: .sleep, score: nil, value: "—", detail: "Il faut au moins 7 nuits mesurées, dont 5 récentes."))
         }
-        if let ratio = load?.ratio, let form = load?.today?.form {
+        if let ratio, let form {
             parts.append(Component(kind: .load, score: Self.points(max(-2.5, min(1, (1.05 - ratio) * 2.5))),
                                    value: Formatters.number_string(ratio, decimals: 2),
                                    detail: "Fatigue sur 7 jours rapportée au fond. Forme : \(form > 0 ? "+" : "")\(Int(form.rounded()))."))

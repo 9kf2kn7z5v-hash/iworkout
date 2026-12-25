@@ -45,7 +45,7 @@ struct LiquidBackdrop: View {
         let key = "\(palette.rawValue)-\(liquid)-\(dark)" as NSString
         if let known = cache.object(forKey: key) { return known }
         // Un point par pixel suffit à des formes aussi douces, et l'image reste légère.
-        let renderer = ImageRenderer(content: BackdropArtwork(colors: palette.colors, liquid: liquid, dark: dark).frame(width: 402, height: 874)
+        let renderer = ImageRenderer(content: BackdropArtwork(colors: palette.colors, editorial: palette == .encre, liquid: liquid, dark: dark).frame(width: 402, height: 874)
             .environment(\.colorScheme, dark ? .dark : .light))
         renderer.scale = 1
         renderer.isOpaque = true
@@ -57,11 +57,12 @@ struct LiquidBackdrop: View {
 
 private struct BackdropArtwork: View {
     let colors: AppPalette.Colors
+    let editorial: Bool
     let liquid: Bool
     let dark: Bool
 
     var body: some View {
-        if let wash = colors.wash {
+        if editorial { ink } else if let wash = colors.wash {
             ZStack {
                 LinearGradient(stops: [.init(color: wash.top, location: 0), .init(color: wash.top, location: 0.1), .init(color: wash.middle, location: 0.32),
                                        .init(color: colors.background, location: liquid ? 0.75 : 0.55)], startPoint: .top, endPoint: .bottom)
@@ -73,6 +74,26 @@ private struct BackdropArtwork: View {
                 }
             }
         } else { classic }
+    }
+
+    /// Simple : lignes de relief sur le crème, quadrillage sur le bleu nuit. Liquide : couloirs de piste.
+    @ViewBuilder private var ink: some View {
+        if liquid {
+            ZStack {
+                LinearGradient(colors: dark ? colors.deep : colors.pale, startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [colors.glow.opacity(dark ? 0.16 : 0.8), .clear], center: .init(x: 0.05, y: 0.02), startRadius: 0, endRadius: 300)
+                TrackLanes().stroke(LinearGradient(colors: [colors.gleam.opacity(dark ? 0.42 : 0.5), colors.gleam.opacity(dark ? 0.16 : 0.2)],
+                                                   startPoint: .topTrailing, endPoint: .bottomLeading), lineWidth: 17)
+            }
+        } else {
+            ZStack {
+                colors.background
+                if dark {
+                    Quadrille(step: 20).stroke(colors.gleam.opacity(0.09), lineWidth: 0.8)
+                    Quadrille(step: 80).stroke(colors.gleam.opacity(0.1), lineWidth: 1.2)
+                } else { Relief().stroke(.white.opacity(0.75), lineWidth: 1.6) }
+            }
+        }
     }
 
     private var classic: some View {
@@ -91,6 +112,48 @@ private struct BackdropArtwork: View {
         Ribbon(phase: phase, level: level, sway: sway, thickness: width)
             .fill(LinearGradient(colors: [colors.gleam.opacity(strength), .white.opacity(strength * 0.55), colors.flow.opacity(strength * 0.4)],
                                  startPoint: .leading, endPoint: .trailing))
+    }
+}
+
+/// Couloirs d'une piste d'athlétisme, plus grande que l'écran.
+private struct TrackLanes: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let oval = CGRect(x: rect.width * 0.2, y: rect.height * 0.12, width: rect.width * 1.25, height: rect.height * 0.8)
+        for lane in 0..<5 {
+            let inset = CGFloat(lane) * 23
+            path.addPath(Capsule(style: .circular).path(in: oval.insetBy(dx: inset, dy: inset)))
+        }
+        return path
+    }
+}
+
+private struct Quadrille: Shape {
+    let step: CGFloat
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for x in stride(from: rect.minX, through: rect.maxX, by: step) { path.move(to: CGPoint(x: x, y: rect.minY)); path.addLine(to: CGPoint(x: x, y: rect.maxY)) }
+        for y in stride(from: rect.minY, through: rect.maxY, by: step) { path.move(to: CGPoint(x: rect.minX, y: y)); path.addLine(to: CGPoint(x: rect.maxX, y: y)) }
+        return path
+    }
+}
+
+/// Courbes de niveau : des boucles emboîtées, déformées de la même façon, qui ne se croisent jamais.
+private struct Relief: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let center = CGPoint(x: rect.width * 0.72, y: rect.height * 0.3)
+        for ring in 1...30 {
+            let radius = Double(ring) * 27
+            for step in 0...120 {
+                let angle = Double(step) / 120 * 2 * .pi
+                let bend = 1 + 0.2 * sin(2 * angle + 0.7) + 0.09 * sin(3 * angle + 2) + 0.04 * sin(5 * angle)
+                let point = CGPoint(x: center.x + cos(angle) * radius * bend * 0.8, y: center.y + sin(angle) * radius * bend)
+                if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            path.closeSubpath()
+        }
+        return path
     }
 }
 

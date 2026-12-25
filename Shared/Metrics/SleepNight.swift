@@ -1,0 +1,87 @@
+import Foundation
+
+/// Dernière nuit, phase par phase, et son score estimé.
+///
+/// ESTIMATION propre à iWorkout, sans valeur médicale : les scores d'Apple, Garmin, Fitbit, Oura ou
+/// WHOOP ne sont ni accessibles ni entièrement publiés. Le calcul reprend leurs critères communs :
+/// - durée, 40 points : pleine à ton besoin (médiane de tes nuits, entre 7 et 9 h), nulle à 55 % ;
+/// - régularité, 20 points : écart moyen du coucher et du lever à tes heures habituelles, pleine à
+///   30 min, nulle à 2 h 30 ;
+/// - continuité, 20 points : efficacité du sommeil (12) et réveils de plus de 5 min (8) ;
+/// - phases, 10 points : part de profond et de paradoxal. Poids faible : la montre les estime mal ;
+/// - récupération, 10 points : variabilité cardiaque de la nuit comparée à tes autres nuits.
+/// Un critère impossible à mesurer est écarté, les autres gardent leurs proportions. Une nuit trop
+/// courte plafonne le score, même parfaitement régulière et continue.
+public struct SleepNight: Codable, Equatable, Sendable {
+    public enum Stage: Int, Codable, CaseIterable, Sendable {
+        case awake, rem, core, deep
+        init?(_ name: String) {
+            switch name {
+            case "éveillé": self = .awake
+            case "paradoxal": self = .rem
+            case "essentiel": self = .core
+            case "profond": self = .deep
+            default: return nil
+            }
+        }
+        public var label: String {
+            switch self {
+            case .awake: "éveillé"
+            case .rem: "paradoxal"
+            case .core: "lent"
+            case .deep: "profond"
+            }
+        }
+    }
+    public struct Phase: Codable, Equatable, Sendable {
+        public let stage: Stage
+        public let start: Date
+        public let end: Date
+    }
+
+    public let start: Date
+    public let end: Date
+    public let asleep: TimeInterval
+    public let phases: [Phase]
+    public let score: Int
+    public var word: String { score >= 85 ? "excellent" : score >= 70 ? "bon" : score >= 50 ? "moyen" : "faible" }
+
+    public init?(_ segments: [SleepRecoveryMath.SleepSegment], hrv: [MetricSample] = [], now: Date, calendar: Calendar = .current) {
+        let nights = SleepRecoveryMath.episodes_from_segments(segments).filter { $0.duration >= SleepRecoveryMath.minEpisodeSeconds && $0.end <= now }
+        guard let night = nights.filter({ now.timeIntervalSince($0.end) < 20 * 3_600 }).max(by: { $0.totalSleepSeconds < $1.totalSleepSeconds }) else { return nil }
+        start = night.start
+        end = night.end
+        asleep = night.totalSleepSeconds
+        phases = SleepRecoveryMath.normalized_segments(segments).filter { $0.start >= night.start && $0.end <= night.end }
+            .compactMap { segment in Stage(segment.stageName).map { Phase(stage: $0, start: segment.start, end: segment.end) } }
+
+        let others = nights.filter { $0.end < night.start }
+        let need = others.count >= 7 ? min(9 * 3_600, max(7 * 3_600, RunningMath.median(others.map(\.totalSleepSeconds)) ?? 8 * 3_600)) : 8 * 3_600
+        func part(_ value: Double, zero: Double, full: Double) -> Double { min(1, max(0, (value - zero) / (full - zero))) }
+        /// Heures comptées depuis midi la veille du réveil : passer minuit ne les fait pas sauter.
+        func bedtime(_ episode: SleepRecoveryMath.Episode) -> Double { episode.start.timeIntervalSince(calendar.startOfDay(for: episode.end)) + 12 * 3_600 }
+        func waking(_ episode: SleepRecoveryMath.Episode) -> Double { episode.end.timeIntervalSince(calendar.startOfDay(for: episode.end)) + 12 * 3_600 }
+        let recent = Array(others.sorted { $0.start < $1.start }.suffix(13))
+
+        let duration = part(asleep, zero: need * 0.55, full: need)
+        var parts: [(weight: Double, value: Double)] = [(40, duration)]
+        if recent.count >= 5, let bed = RunningMath.median(recent.map(bedtime)), let wake = RunningMath.median(recent.map(waking)) {
+            parts.append((20, part((abs(bedtime(night) - bed) + abs(waking(night) - wake)) / 2, zero: 150 * 60, full: 30 * 60)))
+        }
+        let awake = night.stageSeconds["éveillé"] ?? 0
+        parts.append((12, part(asleep / (asleep + awake), zero: 0.7, full: 0.92)))
+        parts.append((8, part(Double(phases.filter { $0.stage == .awake && $0.end.timeIntervalSince($0.start) > 300 }.count), zero: 5, full: 1)))
+        let deep = night.stageSeconds["profond"] ?? 0, rem = night.stageSeconds["paradoxal"] ?? 0
+        if deep + rem + (night.stageSeconds["essentiel"] ?? 0) >= asleep * 0.8 { parts.append((10, part((deep + rem) / asleep, zero: 0.1, full: 0.35))) }
+        func variability(_ episode: SleepRecoveryMath.Episode) -> Double? {
+            RunningMath.median(hrv.filter { $0.value.isFinite && $0.value > 0 && $0.timestamp >= episode.start && $0.timestamp <= episode.end }.map { log($0.value) })
+        }
+        let past = recent.compactMap(variability)
+        if past.count >= 7, let current = variability(night) {
+            let mean = past.reduce(0, +) / Double(past.count), spread = max(0.05, SessionRecords.standard_deviation(past))
+            parts.append((10, part((current - mean) / spread, zero: -2, full: -0.25)))
+        }
+        let whole = parts.reduce(0) { $0 + $1.weight * $1.value } / parts.reduce(0) { $0 + $1.weight }
+        score = Int((100 * min(whole, 0.5 + 0.5 * duration)).rounded())
+    }
+}

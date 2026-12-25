@@ -39,7 +39,7 @@ struct Tone: Sendable {
 /// Thèmes de couleur. Les couleurs des mesures (allure, cœur, zones…) ne changent jamais :
 /// seuls l'accent, les fonds, les textes et le tracé suivent le thème.
 enum AppPalette: String, CaseIterable, Identifiable, Sendable {
-    case classique, orchidee, lagon, menthe, foret, citron, corail, indigo
+    case classique, orchidee, lagon, menthe, foret, citron, corail, indigo, encre
     var id: String { rawValue }
 
     var title: String {
@@ -52,6 +52,7 @@ enum AppPalette: String, CaseIterable, Identifiable, Sendable {
         case .citron: "Citron vert"
         case .corail: "Corail"
         case .indigo: "Indigo"
+        case .encre: "Encre"
         }
     }
 
@@ -129,7 +130,12 @@ enum AppPalette: String, CaseIterable, Identifiable, Sendable {
         .indigo: Colors(
             accent: Tone(0x4A3FD6, 0xABA6FF), background: Tone(0xF4F3FB, 0x0B0A17), surface: Tone(0xFFFFFF, 0x181629),
             text: Tone(0x1A1736, 0xF6F5FE), secondary: Tone(0x646082, 0xB1ADCC), separator: Tone(0xE3E1F1, 0x312E4B),
-            pale: [0xE6E4FF, 0xD5D6FB, 0xC9CFF6], deep: [0x37309A, 0x211C66, 0x100D33], glow: 0xA8C8FF, gleam: 0x8F88FF, flow: 0x4FA8FF)
+            pale: [0xE6E4FF, 0xD5D6FB, 0xC9CFF6], deep: [0x37309A, 0x211C66, 0x100D33], glow: 0xA8C8FF, gleam: 0x8F88FF, flow: 0x4FA8FF),
+        // Bleu nuit, crème et bleu pâle.
+        .encre: Colors(
+            accent: Tone(0x2B5C87, 0xD3E7F7), background: Tone(0xFAF2E3, 0x122436), surface: Tone(0xFFFCF6, 0x1B3248),
+            text: Tone(0x122436, 0xFFFFFF), secondary: Tone(0x4C6074, 0xB0C6D9), separator: Tone(0xE8DDC8, 0x2C4862), route: Tone(0x2B5C87, 0x8CC4EE),
+            pale: [0xFAF2E3, 0xE6EEF2, 0xCFE0EC], deep: [0x1D3C58, 0x152B41, 0x0D1B2A], glow: 0xDDF3E8, gleam: 0x7FAED2, flow: 0xD3E7F7)
     ]
 }
 
@@ -162,11 +168,35 @@ final class AppLook: @unchecked Sendable {
         appearance = stored(Key.appearance, "--demo-appearance") ?? .system
     }
 
+    /// Titres des barres de navigation au dessin du thème, y compris sur les écrans déjà ouverts.
+    @MainActor func apply_titles() {
+        func font(_ style: UIFont.TextStyle, _ weight: UIFont.Weight) -> UIFont? {
+            guard palette == .encre else { return nil }
+            let size = UIFont.preferredFont(forTextStyle: style).pointSize
+            return UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) }
+        }
+        let large = font(.largeTitle, .semibold).map { [NSAttributedString.Key.font: $0] }
+        let small = font(.headline, .semibold).map { [NSAttributedString.Key.font: $0] }
+        func dress(_ bar: UINavigationBar) { bar.largeTitleTextAttributes = large; bar.titleTextAttributes = small }
+        func visit(_ view: UIView) { if let bar = view as? UINavigationBar { dress(bar) } else { view.subviews.forEach(visit) } }
+        dress(UINavigationBar.appearance())
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.windows.forEach(visit) }
+    }
+
     /// Clair ou sombre pour toutes les fenêtres, feuilles ouvertes comprises.
     @MainActor func apply_appearance() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for window in scene.windows { window.overrideUserInterfaceStyle = appearance.style }
         }
+    }
+}
+
+/// Lettres du thème pour toute l'app.
+struct ThemeLettering: ViewModifier {
+    func body(content: Content) -> some View {
+        content.fontDesign(IWTheme.isEditorial ? .serif : nil)
+            .onAppear { AppLook.shared.apply_titles() }
+            .onChange(of: AppLook.shared.palette) { AppLook.shared.apply_titles() }
     }
 }
 
@@ -250,7 +280,7 @@ struct ThemedForm<Content: View>: View {
 extension View {
     /// Titres et notes de section : le gris du système se perd sur un fond coloré.
     @ViewBuilder fileprivate func readable_sections() -> some View {
-        if IWTheme.isLiquid || IWTheme.colors.wash != nil { foregroundStyle(IWTheme.textPrimary, IWTheme.textSecondary) } else { self }
+        if IWTheme.hasBackdrop { foregroundStyle(IWTheme.textPrimary, IWTheme.textSecondary) } else { self }
     }
 
     /// Faire défiler range le clavier et retire le curseur : sans cela, iOS ressort le clavier

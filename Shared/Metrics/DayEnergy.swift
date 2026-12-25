@@ -7,10 +7,11 @@ import Foundation
 /// du réveil et les séances sont mesurés. Trois points par heure d'éveil : une journée ordinaire de
 /// seize heures en prend une cinquantaine. Une séance en prend douze quand elle égale la charge
 /// quotidienne habituelle, en proportion ensuite, quarante au plus.
-public struct DayEnergy: Sendable {
-    public struct Effort: Sendable, Equatable {
+public struct DayEnergy: Codable, Equatable, Sendable {
+    public struct Effort: Codable, Equatable, Sendable {
         public let end: Date
         public let points: Double
+        public init(end: Date, points: Double) { self.end = end; self.points = points }
     }
 
     public static let pointsPerHour = 3.0

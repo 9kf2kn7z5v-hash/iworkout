@@ -48,6 +48,13 @@ public enum WeatherCondition: String, CaseIterable, Codable, Sendable, Identifia
         }
     }
 
+    public var isWet: Bool {
+        switch self {
+        case .drizzle, .rain, .snow, .storm: true
+        case .clear, .partlyCloudy, .cloudy, .fog: false
+        }
+    }
+
     public func symbol(night: Bool = false) -> String {
         switch self {
         case .clear: night ? "moon.stars.fill" : "sun.max.fill"

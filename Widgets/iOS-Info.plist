@@ -25,5 +25,7 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>iWorkout lit ta VO2max et tes mesures de santé pour personnaliser tes séances.</string>
 </dict>
 </plist>

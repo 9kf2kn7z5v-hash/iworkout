@@ -56,6 +56,7 @@ struct DemoPages: View {
         case "heatmap": HeatmapPage()
         case "guide": GuideView(guide: .effectiveVO2)
         case "icons": AppIconPicker()
+        case "widget": DayWidgetPreview()
         case "live": LiveSessionView()
         case "guides": GuideLibrary()
         case "comparison": SessionComparisonView()
@@ -89,6 +90,7 @@ struct DemoPages: View {
         case "video": first(complete) { SessionVideoView(session: $0, place: "Bois de Vincennes") }.task(id: model.sessions.count) { await findTrack() }
         case "merge": first(model.sessions.count > 1 ? model.sessions : nil) { MergeActivitiesView(entries: $0.prefix(2).map { .session($0) }) {} }
         case "favorites": FavoritesPage()
+        case "conditions": LocalConditionsPage().task { await model.refresh_local() }
         case "home-layout": HomeLayoutEditor(layout: .constant(HomeLayout()))
         default: ContentUnavailableView("Page inconnue : \(name)", systemImage: "questionmark")
         }

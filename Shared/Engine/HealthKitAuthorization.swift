@@ -46,10 +46,8 @@ public enum HealthKitAuthorization {
         if let dateOfBirthType = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) {
             types.insert(dateOfBirthType)
         }
-        #if os(watchOS)
-        // Anneaux d'activité affichés pendant la séance.
+        // Anneaux d'activité : pendant la séance sur la montre, dans le widget sur l'iPhone.
         types.insert(HKObjectType.activitySummaryType())
-        #endif
         return types
     }
 

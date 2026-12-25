@@ -150,3 +150,31 @@ Rapport iOS : 1 Go écrit en 5 h 45 (`diskwrites_resource`, build 3).
 - **Communes, versions système** : écrites par lots. **Récupération** : écrite seulement si elle change. **Météo** : la séance entière n'est plus réécrite pendant la passe de fond.
 - **Open-Meteo** : cache réseau du système désactivé (`OpenMeteo.network`), chaque réponse est déjà rangée avec sa séance.
 - Règle : un fichier réécrit en entier ne doit jamais l'être à chaque élément ajouté. `DiskWriteTests` le surveille.
+
+## 25 décembre 2026 — dossier du projet et montre
+
+- Projet déplacé dans `~/git/xcode/iWorkout` (version actuelle). Anciennes copies : `iWorkout-ancien`, `iWorkout-chatgpt`.
+- L'app a quitté la montre entre 15:33 et 15:38 : suppression faite par l'utilisateur, pas un bug. Réinstallée à 15:40.
+
+## 25 décembre 2026 — thème Encre et icônes
+
+- Thème « Encre » (`AppPalette.encre`) : crème, bleu nuit, bleu pâle, lettres à empattements (`IWTheme.numbers`, `ThemeLettering`). Fond simple : lignes de relief en clair, quadrillage en sombre. Fond liquide : couloirs de piste.
+- Icônes 22 à 25 fournies par l'utilisateur ; 26 « Encre » est un dessin original (`scripts/draw-ink-icon.py`). L'hirondelle et le nom Stridewell sont une marque : ne pas les reprendre.
+- Catalogue commun `AppIcons.xcassets` pour l'iPhone et la montre.
+- **Icône de la montre** : watchOS n'a pas de fonction pour la changer. L'iPhone note son choix dans `iWorkout/app-icon.txt` ; `scripts/watch-icon.sh` le lit et le passe à la compilation (`WATCH_ICON`). La montre change donc d'icône à l'installation suivante.
+
+## 25 décembre 2026 — grand widget « Ma journée »
+
+- `Widgets/Day` : anneaux, énergie (restante, départ, fatigue), distance, pas, pouls, stress estimé. L'extension lit Santé elle-même ; l'app lui transmet l'analyse par le dossier commun `group.fr.belmokhtar.iworkout` (`DayShare`, écrit seulement si le contenu change).
+- Un nouveau matin est recalculé par le widget sans ouvrir l'app (`DayShare.energy`). iPhone verrouillé : dernière lecture du jour.
+- `StressEstimate` : relevés SDNN comparés aux 30 jours précédents, hors séances et heure qui suit. Estimation propre à iWorkout, à toujours présenter comme telle.
+- L'accès « Activité » (anneaux) est désormais demandé aussi sur l'iPhone.
+- Vérification : `--demo-page widget` (données simulées) ; `--demo-index 1` pour le petit format et l'état vide.
+- Nuit en cercle, sur un seul anneau dont la couleur change avec la phase (demande du 25/12) : `SleepNight` (phases et score estimé : durée 40, régularité 20, continuité 20, phases 10, récupération nocturne 10 ; critère non mesuré écarté, nuit courte plafonnée). Score au centre du cercle, sous l'icône lit. HealthKit ne donne pas le score de sommeil d'Apple ; ne jamais présenter le nôtre comme le sien.
+- Anneaux vides : relevé sur l'iPhone le 25/12, la demande d'accès a déjà été traitée (`unnecessary`) mais Santé ne renvoie aucun résumé sur 7 jours, donc « Activité » est très probablement refusée. iOS ne permet pas de redemander : le widget ouvre `iworkout-action://rings`, qui explique où l'activer dans Santé. `--healthkit-diag` donne le détail (`rings`).
+- Barre d'énergie : dégradé vif, de rose (vide) à turquoise (pleine).
+- `devicectl … appGroupDataContainer` ne montre que `Library` : l'absence des fichiers JSON dans sa liste ne prouve rien.
+- Météo (25/12) : carte d'accueil fine (température légère, rafales et direction à côté, min/max, pluie, lever et coucher du soleil, pollen et air). La première version, trop grossière, a été refusée : garder des textes petits et légers. Page détaillée validée (`WeatherPage`, données `WeatherOutlook` : 24 h, 7 jours, meilleur moment pour courir, propre à iWorkout).
+- Open-Meteo donne parfois 0 % de pluie avec un code « pluie » : `isWet` retient l'un ou l'autre, et la quantité remplace alors la probabilité.
+- Charge de la semaine : barres des 7 derniers jours et comparaison aux 7 précédents.
+- Huit icônes en relief (27 à 34, noms en « 3D ») ajoutées à côté des versions plates ; `prepare-app-icons.py` recadre ces images sans cadre (`FULL`).
