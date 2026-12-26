@@ -1,7 +1,7 @@
 import SwiftUI
 import iWorkoutShared
 
-/// Grand widget « Ma journée » : anneaux, nuit, énergie, distance, pas, pouls et stress estimé.
+/// Grand widget « Ma journée » : anneaux, nuit, énergie, stress estimé, distance, pas et pouls.
 struct DayBoardView: View {
     let board: DayBoard
     let date: Date
@@ -10,6 +10,8 @@ struct DayBoardView: View {
     private static let move = tone(0xE8174B, 0xFF375F), exercise = tone(0x4C9A00, 0xA6F000), stand = tone(0x0092A8, 0x1FE0E8)
     /// De vide à plein.
     private static let vivid = [tone(0xFF2D78, 0xFF3B82), tone(0xFF8A1F, 0xFF9630), tone(0xFFCC00, 0xFFD92E), tone(0x4CD964, 0x5BEB72), tone(0x00CDB8, 0x16E3CC)]
+    /// Tous les chiffres du widget, hors score de la nuit.
+    private static let figure = Font.system(size: 16, weight: .semibold, design: .rounded)
     private static let track = Color.primary.opacity(0.08)
 
     fileprivate static func tone(_ light: UInt32, _ dark: UInt32) -> Color {
@@ -26,9 +28,9 @@ struct DayBoardView: View {
                 Spacer(minLength: 8)
                 energy
                 Spacer(minLength: 8)
-                facts
-                Spacer(minLength: 8)
                 stress
+                Spacer(minLength: 8)
+                facts
             }
         }
         .lineLimit(1).minimumScaleFactor(0.7)
@@ -61,10 +63,11 @@ struct DayBoardView: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            Link(destination: URL(string: "iworkout-action://sleep")!) {
             VStack(spacing: 8) {
                 NightRing(night: board.sleep).frame(width: size, height: size).accessibilityHidden(true)
                 VStack(spacing: 0) {
-                    Text(board.sleep.map { span($0.asleep) } ?? "—").font(.system(size: 16, weight: .semibold, design: .rounded))
+                    Text(board.sleep.map { span($0.asleep) } ?? "—").font(Self.figure)
                     Text(board.sleep.map { "Score estimé : \($0.word)" } ?? "Nuit non mesurée").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                 }
                 .frame(height: 32)
@@ -72,12 +75,17 @@ struct DayBoardView: View {
                 .accessibilityLabel(night)
             }
             .frame(maxWidth: .infinity)
+            .foregroundStyle(Color.primary, Color.secondary)
+            .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Ouvre la carte Sommeil")
         }
     }
 
     private func goal(_ name: String, _ ring: DayBoard.Ring?, _ unit: String, _ color: Color) -> some View {
         VStack(spacing: 0) {
-            Text(ring.map { whole($0.value) } ?? "—").font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(color)
+            Text(ring.map { whole($0.value) } ?? "—").font(Self.figure).foregroundStyle(color)
             Text(ring.map { "/\(whole($0.goal)) \(unit)" } ?? unit).font(.system(size: 10, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -99,93 +107,67 @@ struct DayBoardView: View {
         return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(String(format: "%02d", minutes % 60))"
     }
 
-    // MARK: Énergie
+    // MARK: Énergie et stress
 
+    private static let calm = [tone(0x3DB5C9, 0x45C6DB), tone(0xF2C14E, 0xF5C95C), tone(0xE4573D, 0xFF6B4F)]
+
+    /// Restant sur départ : « 72/85 ».
     private var energy: some View {
-        let level = board.energy?.level(at: date)
-        let vivid = LinearGradient(colors: Self.vivid, startPoint: .leading, endPoint: .trailing)
-        let color = level.map { Self.vivid[min(Self.vivid.count - 1, Int($0 / 100 * Double(Self.vivid.count)))] } ?? .secondary
+        let level = board.energy?.level(at: date), start = board.energy.map { Double($0.morning) }
+        return gauge("bolt.fill", level.map { "\(whole($0))/\(whole(start ?? 0))" }, "énergie", level: level, start: start, colors: Self.vivid)
+            .accessibilityLabel(level.map { "Énergie : \(whole($0)), sur \(whole(start ?? 0)) au réveil" } ?? "Énergie non mesurée")
+    }
+
+    private var stress: some View {
+        gauge("waveform.path.ecg", board.stress?.word, "stress estimé", note: board.stress.map { hour($0.latest) }, level: board.stress?.level, colors: Self.calm)
+            .accessibilityLabel(board.stress.map { "Stress estimé : \($0.word), relevé \(hour($0.latest))" } ?? "Stress : pas assez de relevés")
+    }
+
+    /// Une valeur, son nom, puis une barre remplie jusqu'au niveau. Les couleurs tiennent à la place dans la barre.
+    private func gauge(_ symbol: String, _ value: String?, _ name: String, note: String? = nil, level: Double?, start: Double? = nil, colors: [Color]) -> some View {
+        let gradient = LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
+        let color = level.map { colors[min(colors.count - 1, max(0, Int($0 / 100 * Double(colors.count))))] } ?? .secondary
         return VStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Image(systemName: "bolt.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
-                Text(level.map(whole) ?? "—").font(.system(size: 28, weight: .semibold, design: .rounded))
-                Text("énergie").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(color).frame(width: 16)
+                Text(value ?? "—").font(Self.figure)
+                Text(name).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                 Spacer(minLength: 8)
-                pair("Départ", board.energy.map { "\($0.morning)" } ?? "—")
-                pair("Fatigue", board.fatigueWord ?? board.fatigue.map(whole) ?? "—").padding(.leading, 8)
+                if let note { Text(note).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.secondary) }
             }
             GeometryReader { bar in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Self.track)
-                    // Les couleurs tiennent à la place dans la barre ; ce qui a été dépensé depuis le réveil reste en clair.
-                    vivid.opacity(0.28).mask(alignment: .leading) { Capsule().frame(width: bar.size.width * Double(board.energy?.morning ?? 0) / 100) }
-                    if let level { vivid.mask(alignment: .leading) { Capsule().frame(width: max(10, bar.size.width * level / 100)) }.widgetAccentable() }
+                    // Ce qui a été dépensé depuis le réveil reste en clair.
+                    if let start { gradient.opacity(0.28).mask(alignment: .leading) { Capsule().frame(width: bar.size.width * start / 100) } }
+                    if let level { gradient.mask(alignment: .leading) { Capsule().frame(width: max(10, bar.size.width * min(100, level) / 100)) }.widgetAccentable() }
                 }
             }
-            .frame(height: 10).accessibilityHidden(true)
+            .frame(height: 10)
         }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func pair(_ name: String, _ value: String) -> some View {
-        HStack(spacing: 4) {
-            Text(name).foregroundStyle(.secondary)
-            Text(value).fontWeight(.semibold)
-        }
-        .font(.system(size: 13, weight: .medium, design: .rounded))
+        .accessibilityElement(children: .ignore)
     }
 
     // MARK: Distance, pas, pouls
 
+    /// Calées sur les bords des barres : à gauche, au centre, à droite.
     private var facts: some View {
         HStack(spacing: 0) {
-            fact(board.meters.map { decimal($0 / (board.imperial ? 1_609.344 : 1_000)) }, board.imperial ? "mi" : "km", "Distance")
-            fact(board.steps.map(whole), "", "Pas")
-            fact(board.heart.map { whole($0.value) }, "bpm", board.heart.map { "Pouls · \(hour($0.timestamp))" } ?? "Pouls")
+            fact(board.meters.map { decimal($0 / (board.imperial ? 1_609.344 : 1_000)) }, board.imperial ? "mi" : "km", "Distance", .leading)
+            fact(board.steps.map(whole), "", "Pas", .center)
+            fact(board.heart.map { whole($0.value) }, "bpm", board.heart.map { "Pouls · \(hour($0.timestamp))" } ?? "Pouls", .trailing)
         }
     }
 
-    private func fact(_ value: String?, _ unit: String, _ name: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+    private func fact(_ value: String?, _ unit: String, _ name: String, _ side: HorizontalAlignment) -> some View {
+        VStack(alignment: side, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value ?? "—").font(.system(size: 21, weight: .semibold, design: .rounded))
+                Text(value ?? "—").font(Self.figure)
                 if value != nil, !unit.isEmpty { Text(unit).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.secondary) }
             }
             Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    // MARK: Stress
-
-    private var stress: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                Text("Stress estimé").foregroundStyle(.secondary)
-                Text(board.stress?.word ?? "pas assez de relevés").fontWeight(.semibold)
-                Spacer(minLength: 4)
-                if let stress = board.stress { Text(hour(stress.latest)).foregroundStyle(.secondary) }
-            }
-            .font(.system(size: 12, weight: .medium, design: .rounded))
-            GeometryReader { bar in
-                let place = { (score: Double) in 5 + (bar.size.width - 10) * score / 100 }
-                ZStack(alignment: .leading) {
-                    Capsule().fill(LinearGradient(colors: [Self.tone(0x3DB5C9, 0x45C6DB), Self.tone(0xF2C14E, 0xF5C95C), Self.tone(0xE4573D, 0xFF6B4F)], startPoint: .leading, endPoint: .trailing))
-                        .opacity(board.stress == nil ? 0.2 : 0.85).frame(height: 5)
-                    if let stress = board.stress {
-                        // Relevés précédents, puis le niveau actuel.
-                        ForEach(stress.readings.dropLast().suffix(6), id: \.date) { reading in
-                            Circle().fill(.white.opacity(0.85)).frame(width: 3, height: 3).offset(x: place(reading.score) - 1.5)
-                        }
-                        Circle().fill(.white).overlay(Circle().strokeBorder(.black.opacity(0.75), lineWidth: 2.5))
-                            .frame(width: 13, height: 13).offset(x: min(bar.size.width - 13, max(0, place(stress.level) - 6.5))).widgetAccentable()
-                    }
-                }
-                .frame(height: 13)
-            }
-            .frame(height: 13).accessibilityHidden(true)
-        }
+        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: .center))
         .accessibilityElement(children: .combine)
     }
 

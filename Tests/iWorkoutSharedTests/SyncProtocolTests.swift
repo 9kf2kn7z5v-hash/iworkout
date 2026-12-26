@@ -26,6 +26,24 @@ struct SyncEnvelopeTests {
         #expect(SyncEnvelope.decode(base64: "pas-du-base64!!") == nil)
     }
 
+    @Test("Suivi en direct : une séance finie ou abandonnée ne se rouvre pas")
+    func live_update_order() {
+        let first = UUID(), second = UUID()
+        func live(_ id: UUID, _ state: String, _ at: Double) -> LiveSessionSnapshot {
+            LiveSessionSnapshot(sessionID: id, state: state, timestamp: Date(timeIntervalSince1970: at), elapsedActiveSeconds: 0, distanceMeters: 0,
+                                currentPaceSecPerKm: nil, avgPaceSecPerKm: nil, heartRateBpm: nil, zoneIndex: nil, powerWatts: nil,
+                                isPaused: state == "paused", latitude: nil, longitude: nil)
+        }
+        #expect(live(first, "running", 1).supersedes(nil))
+        #expect(live(first, "ended", 20).supersedes(live(first, "paused", 10)))
+        #expect(!live(first, "running", 15).supersedes(live(first, "ended", 20)))
+        #expect(!live(first, "running", 25).supersedes(live(first, "ended", 20)))
+        #expect(live(second, "running", 30).supersedes(live(first, "ended", 20)))
+        #expect(live(second, "running", 30).supersedes(live(first, "running", 20)))
+        #expect(!live(first, "ended", 20).supersedes(live(second, "running", 30)))
+        #expect(!live(first, "ended", 40).supersedes(live(second, "running", 30)))
+    }
+
     @Test("Instantané live : aller-retour base64 complet")
     func live_update_roundtrip() throws {
         let snapshot = LiveSessionSnapshot(

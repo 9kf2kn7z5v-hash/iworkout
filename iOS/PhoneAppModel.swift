@@ -138,8 +138,10 @@ public final class PhoneAppModel: Observable {
         session.sourceDevice != HealthWorkoutImporter.sourceDevice && merges.item(session.id) == nil && store.contains(id: session.id)
     }
 
-    /// Efface la séance de l'iPhone et de la montre. Santé n'est pas modifiée.
-    func delete_session(_ session: RunningSession) async throws {
+    /// Efface la séance de l'iPhone, de la montre et de Santé, donc de Forme.
+    /// Faux si sa copie dans Santé n'a pas encore pu être effacée : l'app réessaie ensuite toute seule.
+    @discardableResult
+    func delete_session(_ session: RunningSession) async throws -> Bool {
         let store = self.store
         try await Task.detached(priority: .userInitiated) { try store.erase(session) }.value
         deleted = store.deleted_ids()
@@ -147,8 +149,27 @@ public final class PhoneAppModel: Observable {
         if is_favorite(entry) { toggle_favorite(entry) }
         SessionAnalysisStore().delete(sessionID: session.id)
         for photo in await SessionPhotoStore.shared.photos(SessionJournal.key(session)) { try? await SessionPhotoStore.shared.remove(photo) }
+        var erased = true
+        if let copy = session.healthKitUUID.flatMap(UUID.init(uuidString:)), !LaunchArguments.is_demo_mode {
+            erased = await HealthSessionDeleter.shared.erase([copy])[copy] == .erased
+        }
         sync.request_deletion([session.id])
         await reload_sessions()
+        return erased
+    }
+
+    /// Copies de séances déjà supprimées d'iWorkout, mais encore dans Santé.
+    private(set) var health_leftovers: [UUID] = []
+
+    func find_health_leftovers() async {
+        guard !LaunchArguments.is_demo_mode else { return }
+        health_leftovers = await HealthSessionDeleter.shared.present(deleted)
+    }
+
+    func erase_health_leftovers() async {
+        await HealthSessionDeleter.shared.erase(health_leftovers)
+        sync.request_deletion([])
+        await find_health_leftovers()
     }
 
     // MARK: - Fusion d'activités
@@ -287,6 +308,7 @@ public final class PhoneAppModel: Observable {
         guard maintenanceTask == nil else { return }
         maintenanceTask = Task(priority: .utility) {
             await reload_sessions()
+            if !LaunchArguments.is_demo_mode { await HealthSessionDeleter.shared.flush() }
             await refresh_wellness()
             await refresh_vo2max()
             await refresh_health_workouts()
@@ -320,9 +342,11 @@ public final class PhoneAppModel: Observable {
         guard maintenanceTask != nil, !LaunchArguments.is_demo_mode else { return }
         sync.refresh()
         Task(priority: .utility) {
+            await HealthSessionDeleter.shared.flush()
             await refresh_statistics_catalog()
             await refresh_wellness()
         }
+        Task { await SleepCenter.shared.refresh() }
     }
 
     // MARK: - Lecture des séances enregistrées
@@ -422,8 +446,13 @@ public final class PhoneAppModel: Observable {
     private(set) var volume_activities: [SportVolume.Activity] = []
     private(set) var volume_revision = 0
 
+    /// Chaussures et vélos : l'usure suit les mêmes activités que les volumes.
+    let gear = GearCenter()
+
     private func rebuild_volumes() {
-        let all = (statistics_sessions + other_activities(since: .distantPast)).map {
+        let activities = statistics_sessions + other_activities(since: .distantPast)
+        gear.use(activities, units: settings.unitSystem)
+        let all = activities.map {
             SportVolume.Activity(sport: $0.activityTypeName, date: $0.startDate, seconds: $0.activeDuration, meters: $0.distanceMeters > 0 ? $0.distanceMeters : nil)
         }
         if all != volume_activities { volume_activities = all; volume_revision += 1 }
@@ -433,6 +462,12 @@ public final class PhoneAppModel: Observable {
     private(set) var daily_walking: [HealthKitActivityReader.MonthlyDistance] = []
 
     func refresh_daily_walking() async {
+        #if DEBUG
+        if LaunchArguments.is_demo_mode, let year = Calendar.current.dateInterval(of: .year, for: Date())?.start {
+            daily_walking = (-12..<12).compactMap { Calendar.current.date(byAdding: .month, value: $0, to: year) }.filter { $0 <= Date() }.enumerated()
+                .map { .init(month: $0.element, meters: 90_000 + Double($0.offset * 37 % 11) * 14_000) }
+        }
+        #endif
         guard !LaunchArguments.is_demo_mode, (try? await HealthKitAuthorization.request_access()) != nil else { return }
         if let months = try? await activityReader.fetch_monthly_foot_distance(), !months.isEmpty { daily_walking = months }
     }
@@ -801,11 +836,15 @@ public final class PhoneAppModel: Observable {
 
     /// Persiste les nouveaux paramètres et les pousse immédiatement vers la montre.
     public func save_settings(_ newSettings: AppSettings) {
+        var previous = settings
+        previous.watchLayouts = newSettings.watchLayouts
+        let changesPrograms = previous != newSettings || settings == newSettings
         settings = newSettings
         digests.use(newSettings)
         Self.persist_settings(newSettings)
         sync.push_settings(newSettings)
-        share_programs()
+        // Seuls les écrans de la montre ont changé : les programmes déjà envoyés restent valables.
+        if changesPrograms { share_programs() }
     }
 
     /// Envoie à la montre le calendrier et la bibliothèque. Faux si la montre n'est pas joignable.
@@ -862,8 +901,10 @@ public final class PhoneAppModel: Observable {
 
     /// Met à jour l'instantané live ; la fin de séance déclenche le rechargement de l'historique.
     private func handle_live_snapshot(_ snapshot: LiveSessionSnapshot) {
-        extend_trail(snapshot)
-        liveSnapshot = snapshot
+        if snapshot.supersedes(liveSnapshot) {
+            extend_trail(snapshot)
+            liveSnapshot = snapshot
+        }
         if snapshot.state == "ended" {
             refresh_sessions()
         }

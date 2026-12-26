@@ -222,6 +222,7 @@ struct ActivitiesView: View {
     private func facts(_ entry: HistoryEntry) -> ActivityFacts {
         var value = ActivityFacts(entry, conditions: model.conditions.conditions(entry), place: model.conditions.place(entry))
         value.isFavorite = model.is_favorite(entry)
+        value.shoes = model.gear.locker.gear(.shoes, key: entry.journalKey, activity: entry.activityTypeName, on: entry.startDate)?.id
         if let key = entry.journalKey {
             value.hasNotes = noted.contains(key)
             value.hasPhoto = pictured.contains(key)

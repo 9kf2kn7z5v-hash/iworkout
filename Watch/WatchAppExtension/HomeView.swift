@@ -13,6 +13,8 @@ struct HomeView: View {
     @State private var activeCourse: CoursePlan?
     @State private var departure: WorkoutSport?
     @State private var confirmsDiscard = false
+    /// Sport dont les options sont ouvertes.
+    @State private var options: [WorkoutSport] = []
 
     var body: some View {
         Group {
@@ -59,18 +61,23 @@ struct HomeView: View {
 
     /// Choix de l'exercice, comme dans l'app Exercice : une carte par sport.
     private var home_screen: some View {
-        NavigationStack {
+        NavigationStack(path: $options) {
             ScrollView {
                 VStack(spacing: 8) {
                     if engine.hasPendingSnapshot { recovery_banner }
                     ForEach(WorkoutSport.allCases, id: \.self) { sport in
-                        SportCard(sport: sport, detail: detail(sport)) { departure = sport }
-                            .accessibilityIdentifier("start-" + sport.rawValue)
+                        SportCard(sport: sport, detail: detail(sport), start: { departure = sport }, showOptions: { options = [sport] })
                     }
                 }
                 .padding(.horizontal, 4)
             }
             .navigationTitle("Exercice")
+            .navigationDestination(for: WorkoutSport.self) { sport in
+                SportOptionsView(sport: sport, detail: detail(sport)) {
+                    options = []
+                    departure = sport
+                }
+            }
         }
     }
 
@@ -101,11 +108,12 @@ struct HomeView: View {
     }
 }
 
-/// Carte d'exercice : toucher la carte démarre, « … » ouvre les séances guidées de course.
+/// Carte d'exercice : toucher la carte démarre, « … » ouvre ses options.
 private struct SportCard: View {
     let sport: WorkoutSport
     let detail: String
     let start: () -> Void
+    let showOptions: () -> Void
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -120,14 +128,61 @@ private struct SportCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 .background(WatchTheme.lime.opacity(0.16), in: RoundedRectangle(cornerRadius: 22))
             }
-            .buttonStyle(.plain)
-            if sport.isRun { NavigationLink { ProgramListView() } label: {
+            .buttonStyle(.plain).accessibilityIdentifier("start-" + sport.rawValue)
+            Button(action: showOptions) {
                 Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)).foregroundStyle(WatchTheme.lime)
                     .frame(width: 34, height: 34).background(WatchTheme.lime.opacity(0.2), in: Circle())
+                    // Toute la zone autour du rond répond : à côté, un toucher démarrerait la séance.
+                    .padding(9).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).padding(9)
-            .accessibilityLabel("Séances guidées").accessibilityIdentifier("guided-choice") }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Options, " + sport.title).accessibilityIdentifier("options-" + sport.rawValue)
         }
+    }
+}
+
+/// Options d'un exercice : séance guidée, puis les écrans qui seront affichés.
+private struct SportOptionsView: View {
+    @Environment(WorkoutEngine.self) private var engine
+    let sport: WorkoutSport
+    let detail: String
+    let start: () -> Void
+
+    var body: some View {
+        List {
+            Button(action: start) {
+                Label {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Démarrer").font(.headline)
+                        Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                } icon: { Image(systemName: "play.fill").foregroundStyle(WatchTheme.lime) }
+            }
+            .accessibilityIdentifier("options-start")
+            if sport.isRun {
+                NavigationLink { ProgramListView() } label: {
+                    Label { Text("Séances guidées") } icon: { Image(systemName: "list.bullet.rectangle").foregroundStyle(WatchTheme.lime) }
+                }
+                .accessibilityIdentifier("guided-choice")
+            }
+            Section {
+                ForEach(engine.screens(for: sport)) { screen in
+                    Label {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(screen.title)
+                            if !screen.metrics.isEmpty {
+                                Text(screen.metrics.map(\.title).joined(separator: ", ")).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                    } icon: { Image(systemName: screen.kind.symbol).foregroundStyle(WatchTheme.lime) }
+                }
+            } header: {
+                Text("Écrans")
+            } footer: {
+                Text("À modifier sur l’iPhone : Réglages, puis Apple Watch.")
+            }
+        }
+        .navigationTitle("Options")
     }
 }
 
@@ -153,7 +208,7 @@ private struct CountdownView: View {
             withAnimation(.linear(duration: 3)) { progress = 0 }
             for value in [3, 2, 1] {
                 withAnimation { count = value }
-                WKInterfaceDevice.current().play(.click)
+                StrongHaptic.tap.play()
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
             finish()

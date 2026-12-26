@@ -17,7 +17,7 @@ struct WorkoutCompassPage: View {
             let button = side * 72 / 396, edge = side * 25 / 396
             ZStack {
                 CompassDial(heading: heading, reliable: engine.heading.isReliable, wind: weather?.windFromDegrees,
-                            speed: weather?.windSpeedMs)
+                            speed: weather?.windGustMs ?? weather?.windSpeedMs, isGust: weather?.windGustMs != nil)
                     .frame(width: side * 346 / 396, height: side * 346 / 396)
                     .position(x: area.size.width / 2, y: area.size.height / 2)
                 if let weather {
@@ -26,7 +26,7 @@ struct WorkoutCompassPage: View {
                             Image(systemName: "arrow.down").font(.system(size: button * 0.3, weight: .bold))
                                 .rotationEffect(.degrees(from - (heading ?? 0))).foregroundStyle(WatchTheme.wind)
                         } else { Image(systemName: "wind").font(.system(size: button * 0.3)).foregroundStyle(WatchTheme.wind) }
-                        Text(WatchTheme.number(weather.windSpeedMs.map { WindMath.kmh(from_ms: $0) }))
+                        Text(WatchTheme.number((weather.windGustMs ?? weather.windSpeedMs).map { WindMath.kmh(from_ms: $0) }))
                             .font(.system(size: button * 0.38, weight: .semibold, design: .rounded))
                     }
                     .position(x: edge + button / 2, y: area.size.height - button * 0.92)
@@ -63,7 +63,7 @@ struct WorkoutCompassPage: View {
     }
 
     static func description(_ weather: WeatherSnapshot, heading: Double?) -> String {
-        let speed = weather.windSpeedMs.map { " à \(WatchTheme.number(WindMath.kmh(from_ms: $0))) kilomètres par heure" } ?? ""
+        let speed = (weather.windGustMs ?? weather.windSpeedMs).map { "\(weather.windGustMs == nil ? "" : ", rafales") à \(WatchTheme.number(WindMath.kmh(from_ms: $0))) kilomètres par heure" } ?? ""
         guard let from = weather.windFromDegrees, let heading,
               let side = WindRelativeMath.side(wind_from: from, runner_heading: heading) else { return "Vent" + speed }
         return "Vent \(side.spoken)\(speed)"
@@ -87,59 +87,71 @@ private func unwrapped(_ value: Double, after turn: Double) -> Double {
     return turn + (delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta)
 }
 
-/// Pointe large, tournée vers le centre : le vent arrive sur le coureur.
-private struct WindArrow: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.midX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.midX, y: rect.minY + rect.height * 0.18))
-        path.closeSubpath()
-        return path
+/// Aiguille tournée vers le centre : le vent arrive sur le coureur. Dos creusé, angles adoucis et deux facettes.
+private struct WindArrow: View {
+    let color: Color
+
+    private struct Half: Shape {
+        var mirrored = false
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.midX, y: rect.maxY))
+            path.addQuadCurve(to: CGPoint(x: mirrored ? rect.maxX : rect.minX, y: rect.minY),
+                              control: CGPoint(x: rect.midX + (mirrored ? 1 : -1) * rect.width * 0.2, y: rect.minY + rect.height * 0.5))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.minY + rect.height * 0.24))
+            path.closeSubpath()
+            return path
+        }
+    }
+
+    var body: some View {
+        GeometryReader { area in
+            let round = StrokeStyle(lineWidth: area.size.width * 0.14, lineJoin: .round)
+            ZStack {
+                // Liseré sombre : l'aiguille se détache du fond clair comme du fond noir.
+                ForEach([false, true], id: \.self) { Half(mirrored: $0).stroke(.black.opacity(0.85), style: StrokeStyle(lineWidth: area.size.width * 0.26, lineJoin: .round)) }
+                ForEach([false, true], id: \.self) { Half(mirrored: $0).stroke(color, style: round) }
+                Half().fill(color)
+                Half(mirrored: true).fill(color)
+                Half(mirrored: true).fill(.black.opacity(0.22))
+            }
+        }
     }
 }
 
-/// Mini boussole du premier panneau. Le haut est la direction de course, relevée par le GPS :
-/// le balancement du bras ne la fait pas tourner. À l'arrêt, le capteur de cap prend le relais.
+/// Mini boussole d'un écran de mesures. Le repère blanc fixe, en haut, est la direction de course relevée
+/// par le GPS : le balancement du bras ne la fait pas tourner. À l'arrêt, le capteur de cap prend le relais.
+/// La couronne porte le nord et le vent ; le centre ne contient que le chiffre, que rien ne recouvre.
 struct MiniCompass: View {
     @Environment(WorkoutEngine.self) private var engine
     let size: CGFloat
+    var style: WatchCompassStyle = .wind
     @State private var turn = 0.0
     @State private var shownSide: WindRelativeMath.Side?
 
     var body: some View {
-        let weather = engine.liveMetrics.latestWeather ?? engine.currentSession?.weather.last
+        let weather = style == .wind ? engine.liveMetrics.latestWeather ?? engine.currentSession?.weather.last : nil
         let heading = engine.direction.headingDegrees
         let from = weather?.windFromDegrees
         let side = heading.flatMap { value in from.flatMap { WindRelativeMath.side(wind_from: $0, runner_heading: value, previous: shownSide) } }
         ZStack {
             Circle().fill(WatchTheme.card)
-            Circle().strokeBorder(.white.opacity(0.22), lineWidth: size * 0.05)
-            if heading != nil {
-                Text("N").font(.system(size: size * 0.17, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                    .rotationEffect(.degrees(turn))
-                    .offset(y: -size * 0.38).rotationEffect(.degrees(-turn))
-                    .opacity(near(from) ? 0 : 1)
-            }
+            dial.rotationEffect(.degrees(-turn)).opacity(heading == nil ? 0.35 : 1)
             if let from, let side {
-                Circle().trim(from: 0, to: 0.2).rotation(.degrees(-126))
-                    .stroke(side.color, style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round))
-                    .padding(size * 0.045).rotationEffect(.degrees(from - turn))
-                WindArrow().fill(side.color).stroke(WatchTheme.card, lineWidth: size * 0.025).frame(width: size * 0.34, height: size * 0.25)
-                    .offset(y: -size * 0.33).rotationEffect(.degrees(from - turn))
-            }
-            VStack(spacing: -size * 0.03) {
-                Text(weather?.windSpeedMs.map { WatchTheme.number(WindMath.kmh(from_ms: $0)) } ?? heading.map(CompassDial.cardinal) ?? "–")
-                    .font(.system(size: size * 0.3, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
-                if let side {
-                    Text(side.rawValue).font(.system(size: size * 0.145, weight: .heavy, design: .rounded)).foregroundStyle(side.color)
-                } else if weather?.windSpeedMs != nil {
-                    Text("KM/H").font(.system(size: size * 0.13, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.7))
+                ZStack {
+                    Circle().trim(from: 0, to: 0.16).rotation(.degrees(-90 - 28.8))
+                        .stroke(side.color, style: StrokeStyle(lineWidth: size * 0.085, lineCap: .round)).padding(size * 0.0425)
+                    WindArrow(color: side.color).frame(width: size * 0.21, height: size * 0.2).offset(y: -size * 0.355)
                 }
+                .rotationEffect(.degrees(from - turn))
             }
-            .lineLimit(1).fixedSize().offset(offset(from, side))
+            if heading != nil {
+                Image(systemName: "arrowtriangle.down.fill").font(.system(size: size * 0.13)).foregroundStyle(.white)
+                    .shadow(color: .black, radius: 1).offset(y: -size * 0.47)
+            }
+            center(weather, heading)
         }
-        .frame(width: size, height: size)
+        .frame(width: size, height: size).contentShape(Circle())
         .onAppear { turn = heading ?? 0 }
         .onChange(of: side, initial: true) { _, value in shownSide = value }
         .onChange(of: heading) { _, value in
@@ -147,23 +159,34 @@ struct MiniCompass: View {
             withAnimation(.easeOut(duration: 0.4)) { turn = unwrapped(value, after: turn) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(weather.map { WorkoutCompassPage.description($0, heading: heading) }
-            ?? heading.map { "Cap \(CompassDial.cardinal($0))" } ?? "Boussole, cap indisponible")
+        .accessibilityLabel([heading.map { "Cap \(CompassDial.cardinal($0))" } ?? "Boussole, cap indisponible",
+                             weather.map { WorkoutCompassPage.description($0, heading: heading) }].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
 
-    /// Le nord s'efface quand la flèche du vent occupe sa place.
-    private func near(_ from: Double?) -> Bool {
-        guard let from else { return false }
-        let angle = WindMath.normalized_degrees(from)
-        return angle < 38 || angle > 322
+    /// Couronne graduée : un trait tous les 30°, plus marqué à l'est, au sud et à l'ouest, et la lettre du nord.
+    private var dial: some View {
+        ZStack {
+            ForEach(1..<12, id: \.self) { index in
+                let strong = index % 3 == 0
+                Capsule().fill(.white.opacity(strong ? 0.95 : 0.45)).frame(width: size * (strong ? 0.035 : 0.022), height: size * (strong ? 0.1 : 0.065))
+                    .offset(y: -size * (strong ? 0.43 : 0.4475)).rotationEffect(.degrees(Double(index) * 30))
+            }
+            Text("N").font(.system(size: size * 0.18, weight: .heavy, design: .rounded)).foregroundStyle(CompassDial.orange)
+                .rotationEffect(.degrees(turn)).offset(y: -size * 0.395)
+        }
     }
 
-    /// Les chiffres s'écartent de la flèche, qui empiète sur le centre.
-    private func offset(_ from: Double?, _ side: WindRelativeMath.Side?) -> CGSize {
-        guard let from, side != nil else { return .zero }
-        let angle = (from - turn) * .pi / 180
-        return CGSize(width: -sin(angle) * size * 0.055, height: cos(angle) * size * 0.075)
+    @ViewBuilder private func center(_ weather: WeatherSnapshot?, _ heading: Double?) -> some View {
+        // Les rafales ; sans elles, le vent moyen, et le mot affiché le dit.
+        let speed = (weather?.windGustMs ?? weather?.windSpeedMs).map { WatchTheme.number(WindMath.kmh(from_ms: $0)) }
+        VStack(spacing: -size * 0.045) {
+            Text(speed ?? heading.map(CompassDial.cardinal) ?? "–")
+                .font(.system(size: size * (speed == nil ? 0.29 : 0.33), weight: .bold, design: .rounded)).foregroundStyle(.white)
+            Text(speed != nil ? (weather?.windGustMs == nil ? "VENT" : "RAFALES") : heading.map { "\(Int($0.rounded()) % 360)°" } ?? "CAP")
+                .font(.system(size: size * (speed == nil ? 0.17 : 0.125), weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.75))
+        }
+        .monospacedDigit().lineLimit(1).fixedSize()
     }
 }
 
@@ -172,6 +195,7 @@ fileprivate struct CompassDial: View {
     let reliable: Bool
     let wind: Double?
     let speed: Double?
+    let isGust: Bool
     @State private var turn = 0.0
 
     var body: some View {
@@ -191,9 +215,9 @@ fileprivate struct CompassDial: View {
                     Circle().trim(from: 0, to: 0.22).rotation(.degrees(-129.6))
                         .stroke(side.color, style: StrokeStyle(lineWidth: size * 0.061, lineCap: .round))
                         .frame(width: size * 0.673, height: size * 0.673).rotationEffect(.degrees(wind - turn))
-                    WindArrow().fill(side.color).stroke(.black, lineWidth: size * 0.008)
-                        .frame(width: size * 0.2, height: size * 0.14)
-                        .offset(y: -size * 0.292).rotationEffect(.degrees(wind - turn))
+                    WindArrow(color: side.color)
+                        .frame(width: size * 0.13, height: size * 0.145)
+                        .offset(y: -size * 0.278).rotationEffect(.degrees(wind - turn))
                 }
                 if let wind, let side {
                     let angle = (wind - turn) * .pi / 180
@@ -201,8 +225,8 @@ fileprivate struct CompassDial: View {
                         Text(heading.map { "\(Self.cardinal($0)) \(reliable ? "" : "~")\(Int($0.rounded()) % 360)°" } ?? "")
                             .font(.system(size: size * 0.085, weight: .medium)).monospacedDigit()
                         Text(side.rawValue).font(.system(size: size * (side == .front || side == .back ? 0.165 : 0.115), weight: .black, design: .rounded))
-                        Text(speed.map { "\(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h" } ?? "Vent")
-                            .font(.system(size: size * 0.09, weight: .bold, design: .rounded)).monospacedDigit()
+                        Text(speed.map { "\(isGust ? "Raf. " : "")\(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h" } ?? "Vent")
+                            .font(.system(size: size * 0.07, weight: .bold, design: .rounded)).monospacedDigit()
                     }
                     .foregroundStyle(.black).lineLimit(1).fixedSize()
                     .offset(x: -sin(angle) * size * 0.045, y: cos(angle) * size * 0.05)

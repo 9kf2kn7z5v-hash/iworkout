@@ -88,12 +88,8 @@ public struct DayBoard: Codable, Equatable, Sendable {
     /// Santé ne donne aucun anneau : l'accès « Activité » est absent ou refusé.
     public var needsRings: Bool?
     public var energy: DayEnergy?
-    public var fatigue: Double?
-    public var fatigueRatio: Double?
     public var imperial = false
 
     public init(read: Date) { self.read = read }
 
-    /// Même repère que dans l'app : fatigue rapportée au fond.
-    public var fatigueWord: String? { fatigueRatio.map { $0 < 0.8 ? "légère" : $0 <= 1.3 ? "habituelle" : "élevée" } }
 }

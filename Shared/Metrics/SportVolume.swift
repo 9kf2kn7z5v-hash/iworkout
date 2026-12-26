@@ -86,7 +86,7 @@ public struct SportVolume: Identifiable, Sendable, Equatable {
         return value.contains("marche") ? "Marche" : sport
     }
 
-    /// Sports pratiqués sur l'une des deux périodes, du plus au moins de temps passé.
+    /// Sports pratiqués sur l'une des deux périodes, du plus au moins de temps passé sur la période en cours, puis sur la précédente.
     public static func compute(_ activities: [Activity], period: Period, now: Date = Date(), calendar: Calendar = .current) -> [SportVolume] {
         let span = span(period, now: now, calendar: calendar)
         guard let start = span.previous.first?.start, let middle = span.current.first?.start else { return [] }
@@ -112,7 +112,7 @@ public struct SportVolume: Identifiable, Sendable, Equatable {
             return SportVolume(sport: sport, usesDistance: usesDistance, buckets: buckets, previousSeconds: seconds.0, currentSeconds: seconds.1, previousToDate: before)
         }
         .sorted { a, b in
-            let left = a.previousSeconds + a.currentSeconds, right = b.previousSeconds + b.currentSeconds
+            let left = (a.currentSeconds, a.previousSeconds), right = (b.currentSeconds, b.previousSeconds)
             return left == right ? a.sport < b.sport : left > right
         }
     }

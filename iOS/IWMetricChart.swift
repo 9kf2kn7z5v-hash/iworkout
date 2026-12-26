@@ -267,7 +267,7 @@ struct MetricPlot: View {
                             .overlay(Circle().stroke(.white, lineWidth: 1.5))
                             .position(x: position, y: (1 - (style.ordinate(selected.value) - drawing.lower) / drawing.span) * plotHeight)
                     }
-                    ChartTouchSurface(scrubbing: scrubbing) { x in
+                    ChartTouchSurface(scrubbing: scrubbing, release: { selection = nil }) { x in
                         guard width > 0 else { return }
                         select(min(1, max(0, x / width)) * total)
                     }
@@ -338,7 +338,7 @@ private struct DateMetricInteraction: ViewModifier {
                                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                                 .position(x: min(max(x, 38), max(38, plot.width - 38)), y: 12)
                         }
-                        ChartTouchSurface { location in
+                        ChartTouchSurface(release: { selected = nil }) { location in
                                 guard let date = proxy.value(atX: min(max(0, location), plot.width), as: Date.self),
                                       let nearest = samples.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }),
                                       nearest.timestamp != selected?.timestamp else { return }
@@ -377,7 +377,7 @@ private struct CategoryMetricInteraction: ViewModifier {
                                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         }
-                        ChartTouchSurface { location in
+                        ChartTouchSurface(release: { selected = nil }) { location in
                                 guard let label = proxy.value(atX: min(max(0, location), plot.width), as: String.self),
                                       label != selected, values.contains(where: { $0.label == label }) else { return }
                                 selected = label

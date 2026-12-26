@@ -89,17 +89,17 @@ struct SportVolumeTests {
     }()
     private func date(_ year: Int, _ month: Int, _ day: Int) -> Date { calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 10))! }
 
-    @Test("La marche de l'an dernier compte entière, et les sports sont classés par temps")
+    @Test("La marche de l'an dernier compte entière, et les sports sont classés par temps de la période en cours")
     func years() {
         let now = date(2026, 12, 25)
         var all = (1...12).map { SportVolume.Activity(sport: "Marche", date: date(2025, $0, 10), seconds: 90_000, meters: 130_000) }
         all += [.init(sport: "Marche", date: date(2026, 2, 3), seconds: 3_600, meters: 5_000), .init(sport: "Course en extérieur", date: date(2026, 8, 3), seconds: 7_200, meters: 20_000),
                 .init(sport: "Yoga", date: date(2026, 8, 4), seconds: 1_800, meters: nil), .init(sport: "Marche", date: date(2024, 8, 4), seconds: 9_999, meters: 9_999)]
         let volumes = SportVolume.compute(all, period: .year, now: now, calendar: calendar)
-        #expect(volumes.map(\.sport) == ["Marche", "Course à pied", "Yoga"])
-        #expect(volumes[0].previous == 1_560_000 && volumes[0].current == 5_000)
-        #expect(volumes[0].buckets[0].previous == 130_000 && volumes[0].buckets[1].current == 5_000)
-        #expect(volumes[0].previousToDate == 1_560_000)
+        #expect(volumes.map(\.sport) == ["Course à pied", "Marche", "Yoga"])
+        #expect(volumes[1].previous == 1_560_000 && volumes[1].current == 5_000)
+        #expect(volumes[1].buckets[0].previous == 130_000 && volumes[1].buckets[1].current == 5_000)
+        #expect(volumes[1].previousToDate == 1_560_000)
         #expect(!volumes[2].usesDistance && volumes[2].current == 1_800)
         let half = SportVolume.compute(all, period: .year, now: date(2026, 3, 1), calendar: calendar)
         #expect(half[0].previousToDate == 260_000)

@@ -744,7 +744,7 @@ struct SleepNightCard: View {
             unit = "/min"
             format = { "\(Formatters.number_string($0, decimals: 0)) /min" }
         } else if selectedMeasure == .spo2 {
-            samples = detail.spo2Samples
+            samples = detail.oxygenSamples
             unit = "%"
             format = { "\(Formatters.number_string($0, decimals: 0)) %" }
         } else {

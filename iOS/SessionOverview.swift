@@ -21,7 +21,7 @@ struct SessionOverview: View {
     /// Blocs déjà construits sous l'en-tête. Ils sont préparés un par un après l'ouverture : construits
     /// pendant le défilement, les graphiques faisaient sauter des images.
     @State private var built = 0
-    private static let blocks = 14
+    private static let blocks = 15
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -45,7 +45,7 @@ struct SessionOverview: View {
 
     @ViewBuilder private func block(_ index: Int) -> some View {
         switch index {
-        case 0: SessionMemories(session: session)
+        case 0: SessionGearCard(session: session)
         case 1:
             if !session.mediaEvents.isEmpty { SessionMediaPanel(session: session) }
             SessionContextCard(detail: detail)
@@ -69,7 +69,9 @@ struct SessionOverview: View {
         case 10: energy_and_load
         case 11: environment
         case 12: sleep
-        default: signal
+        case 13: signal
+        // Tout en bas : ce qu'on ajoute soi-même vient après les mesures.
+        default: SessionMemories(session: session)
         }
     }
 
@@ -381,6 +383,7 @@ struct SessionOverview: View {
         }
         OverviewPanel {
             OverviewRow(title: "Source", value: source)
+            if let provenance { OverviewRow(title: "Provenance", value: provenance) }
             if let version = versions?.watch ?? session.deviceInfo?.watchOSVersion { OverviewRow(title: "Système de la montre", value: "watchOS \(version)") }
             if let version = versions?.phone { OverviewRow(title: "Système de l’iPhone", value: "iOS \(version)") }
         }
@@ -392,17 +395,35 @@ struct SessionOverview: View {
     /// Versions au jour de la séance, enregistrées une fois pour toutes.
     private var versions: SystemVersions? { model.versions.known[session.id] }
 
-    /// App ou appareil qui a enregistré la séance.
+    /// Appareil qui a enregistré la séance.
     private var source: String {
         if let merge = model.merges.item(session.id) { return "Fusion de \(merge.count) activités" }
+        if let model = versions?.watchModel { return SystemVersions.watchName(model) }
         switch session.sourceDevice {
-        case "watch": return "iWorkout sur Apple Watch"
-        case "phone": return "iWorkout sur iPhone"
-        case HealthWorkoutImporter.sourceDevice:
-            let prefix = "Importée depuis "
-            return session.name.flatMap { $0.hasPrefix(prefix) ? "Santé · " + $0.dropFirst(prefix.count) : nil } ?? "Santé"
+        case "watch": return "Apple Watch"
+        case "phone": return "iPhone"
+        case HealthWorkoutImporter.sourceDevice: return importedName.map { $0.localizedCaseInsensitiveContains("apple watch") ? "Apple Watch" : $0 } ?? "Santé"
         default: return session.sourceDevice
         }
+    }
+
+    /// App d'où vient la séance.
+    private var provenance: String? {
+        guard model.merges.item(session.id) == nil else { return nil }
+        switch session.sourceDevice {
+        case "watch", "phone": return "iWorkout"
+        case HealthWorkoutImporter.sourceDevice:
+            // Une autre app garde son nom ; celui de la montre n'apprend rien de plus.
+            guard let name = importedName, versions?.watchModel != nil, !name.localizedCaseInsensitiveContains("apple watch") else { return "Application Santé" }
+            return "Application Santé · \(name)"
+        default: return nil
+        }
+    }
+
+    /// Nom de la source donné par Santé. Il contient parfois une espace insécable.
+    private var importedName: String? {
+        let prefix = "Importée depuis "
+        return session.name.flatMap { $0.hasPrefix(prefix) ? $0.dropFirst(prefix.count).replacingOccurrences(of: "\u{a0}", with: " ") : nil }
     }
 
     @ViewBuilder private var sleep: some View {

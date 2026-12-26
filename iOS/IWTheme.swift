@@ -31,9 +31,9 @@ enum IWTheme {
     /// Fond des blocs posés dans une carte, et de l'écran en design simple.
     static var background: Color { choice(colors.background, Glass.block) }
     /// Surface des cartes.
-    static var surface: Color { choice(colors.surface, Glass.surface) }
+    static var surface: Color { isUnifiedInk ? inkCard : choice(colors.surface, Glass.surface) }
     /// Ligne d'une liste ou d'un formulaire.
-    static var row: Color { choice(colors.surface, Glass.row) }
+    static var row: Color { isUnifiedInk ? inkCard : choice(colors.surface, Glass.row) }
     static var textPrimary: Color { colors.text }
     /// Sur le verre, le texte secondaire reste plus dense pour garder son contraste.
     static var textSecondary: Color { choice(colors.secondary, colors.glassSecondary) }

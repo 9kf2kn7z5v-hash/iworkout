@@ -30,6 +30,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
     /// Séance guidée : alerte hors de la cible (oui par défaut) et annonces parlées (non par défaut).
     public var guidedAlerts: Bool?
     public var guidedVoice: Bool?
+    /// Écrans de la montre pendant une séance (nil : affichage d'origine).
+    public var watchLayouts: WatchLayouts?
 
     public init(
         maxGPSErrorMeters: Double = 30,
@@ -77,6 +79,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
         self.unitSystem = try container.decodeIfPresent(UnitSystem.self, forKey: .unitSystem) ?? .metric
         self.guidedAlerts = try container.decodeIfPresent(Bool.self, forKey: .guidedAlerts)
         self.guidedVoice = try container.decodeIfPresent(Bool.self, forKey: .guidedVoice)
+        // Un affichage illisible ne doit pas faire perdre les autres réglages.
+        self.watchLayouts = (try? container.decodeIfPresent(WatchLayouts.self, forKey: .watchLayouts)) ?? nil
     }
 }
 

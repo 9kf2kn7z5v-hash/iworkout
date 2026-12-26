@@ -13,6 +13,8 @@ public struct ActivityFacts: Sendable {
     public var isFavorite = false
     public var hasPhoto = false
     public var hasNotes = false
+    /// Paire portée, choisie sur la séance ou utilisée par défaut ce jour-là.
+    public var shoes: UUID?
 
     public init(sport: String, start: Date, meters: Double?, seconds: Double, pace: Double?, conditions: SessionConditions? = nil, place: String? = nil) {
         self.sport = SportVolume.family(sport)
@@ -55,7 +57,7 @@ public struct Bounds: Hashable, Sendable {
 }
 
 /// Critères de recherche d'une séance. Tous les critères renseignés doivent être remplis ; dans une
-/// même liste (sports, villes, ciel), une seule réponse suffit.
+/// même liste (sports, villes, ciel, chaussures), une seule réponse suffit.
 public struct ActivityFilter: Hashable, Sendable {
     public enum Sky: String, CaseIterable, Identifiable, Sendable {
         case clear = "Soleil", cloudy = "Nuages", rain = "Pluie", snow = "Neige", fog = "Brouillard"
@@ -97,19 +99,23 @@ public struct ActivityFilter: Hashable, Sendable {
     public var favorites = false
     public var photos = false
     public var notes = false
+    public var shoes: Set<UUID> = []
 
     public init() {}
 
     /// Nombre de critères renseignés.
     public var count: Int {
         [!sports.isEmpty, distance.isActive, duration.isActive, pace.isActive, temperature.isActive, hours.isActive,
-         !skies.isEmpty, highPollen, !cities.isEmpty, favorites, photos, notes].filter { $0 }.count
+         !skies.isEmpty, highPollen, !cities.isEmpty, favorites, photos, notes, !shoes.isEmpty].filter { $0 }.count
     }
     public var isActive: Bool { count > 0 }
 
     public func matches(_ facts: ActivityFacts, calendar: Calendar = .current) -> Bool {
         if favorites && !facts.isFavorite || photos && !facts.hasPhoto || notes && !facts.hasNotes { return false }
         if !sports.isEmpty && !sports.contains(facts.sport) { return false }
+        if !shoes.isEmpty {
+            guard let worn = facts.shoes, shoes.contains(worn) else { return false }
+        }
         guard distance.contains(facts.meters), duration.contains(facts.seconds), pace.contains(facts.pace),
               temperature.contains(facts.conditions?.weather?.temperatureCelsius), starts(facts.start, calendar) else { return false }
         if !skies.isEmpty {

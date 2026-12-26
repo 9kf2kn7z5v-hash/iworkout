@@ -423,8 +423,8 @@ struct SessionEditorView: View {
             journal.tags = saved.tags
             journal.exertion = saved.effort
             journal.feeling = saved.feeling
-            journal.shoes = annotations.equipment.first { $0.id == saved.equipment }?.name ?? ""
         }
+        if parent == nil, journal.shoes.isEmpty { journal.shoes = model.gear.locker.gear(.shoes, for: s)?.name ?? "" }
         let content = await Task.detached(priority: .userInitiated) {
             let fixes = TrackSeries.normalized_points(s.gpsPoints)
             let spacing = max(1, fixes.count / 1_500)

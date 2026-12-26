@@ -12,7 +12,6 @@ struct JournalView: View {
     @State private var date = Date()
     @State private var goalText = ""
     @State private var query = ""
-    @State private var gear: SessionJournal.Equipment?
     @State private var errorText: String?
     @State private var busy = false
     @State private var confirmReset = false
@@ -54,12 +53,6 @@ struct JournalView: View {
             } catch { errorText = error.localizedDescription }
             if session == nil { await model.refresh_statistics_catalog() }
         }
-        .sheet(item: $gear) { current in
-            EquipmentForm(initial: current, factor: factor, unit: unit) { updated in
-                self.journal = updated
-                if self.session != nil { self.entry?.equipment = current.id }
-            }
-        }
         .alert("Journal", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
             Button("Fermer", role: .cancel) { if journal == nil { dismiss() } }
         } message: { Text(errorText ?? "") }
@@ -99,14 +92,8 @@ struct JournalView: View {
                     LabeledContent("Effort × minutes actives", value: Formatters.number_string(load, decimals: 0) + " u.a.")
                 }
             }
-            Section("Équipement") {
-                Picker("Chaussures", selection: fields.equipment) {
-                    Text("Aucune").tag(UUID?.none)
-                    ForEach(journal.equipment.filter { !$0.retired || $0.id == fields.wrappedValue.equipment }) {
-                        Text($0.name).tag(Optional($0.id))
-                    }
-                }
-                Button("Ajouter une paire") { gear = .init(name: "") }
+            if SessionGearRows.isUseful(session, model.gear.locker) {
+                Section("Équipement") { SessionGearRows(session: session) }
             }
             Section {
                 Button("Enregistrer mes notes") {
@@ -122,7 +109,6 @@ struct JournalView: View {
 
     private func dashboard(_ journal: SessionJournal) -> some View {
         let sessions = model.statistics_sessions
-        let mileage = journal.mileage(sessions)
         let calendar = Calendar.current
         let range = calendar.dateInterval(of: period.component, for: date)
         let current = journal.totals(sessions, period: period, on: date)
@@ -157,17 +143,8 @@ struct JournalView: View {
             }
             summary(current, previous: previous)
             goals(current, journal: journal)
-            Section {
-                ForEach(journal.equipment) { item in
-                    Button { gear = item } label: {
-                        EquipmentRow(item: item, meters: mileage[item.id] ?? item.initialMeters, unit: unit, factor: factor)
-                    }
-                }
-                Button { gear = .init(name: "") } label: { Label("Ajouter une paire", systemImage: "plus.circle") }
-            } header: {
-                Text("Chaussures")
-            } footer: {
-                Text("Kilométrage initial et courses associées sur tout l’historique disponible. Le seuil de rappel est personnel.")
+            Section("Équipement") {
+                NavigationLink { GearListView() } label: { Label("Chaussures et vélos", systemImage: "shoe.2") }
             }
             Section("Courses de la période") {
                 if runs.isEmpty { Text("Aucune course correspondante.").foregroundStyle(.secondary) }
@@ -263,96 +240,6 @@ private struct JournalRow: View {
                 let parts = [entry.intent?.label, entry.feeling, entry.effort.map { "Effort \($0)/10" }, entry.tags].compactMap { $0 }.filter { !$0.isEmpty }
                 if !parts.isEmpty { Text(parts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
             }
-        }
-    }
-}
-
-private struct EquipmentRow: View {
-    let item: SessionJournal.Equipment
-    let meters: Double
-    let unit: String
-    let factor: Double
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            LabeledContent(item.name, value: Formatters.number_string(meters / factor) + " " + unit)
-            if item.retired { Text("Paire retirée").font(.caption).foregroundStyle(.secondary) }
-            else if let reminder = item.reminderMeters, reminder > 0 {
-                ProgressView(value: min(meters, reminder), total: reminder)
-                if meters >= reminder { Label("Seuil de suivi atteint", systemImage: "bell.fill").font(.footnote).foregroundStyle(.orange) }
-            }
-        }
-    }
-}
-
-private struct EquipmentForm: View {
-    @Environment(\.dismiss) private var dismiss
-    let initial: SessionJournal.Equipment
-    let factor: Double
-    let unit: String
-    let onSave: (SessionJournal) -> Void
-    @State private var name = ""
-    @State private var base = ""
-    @State private var reminder = ""
-    @State private var retired = false
-    @State private var problem: String?
-    @State private var saving = false
-
-    var body: some View {
-        NavigationStack {
-            ThemedForm {
-                TextField("Marque et modèle", text: $name)
-                Section("Distance déjà parcourue hors journal (\(unit))") {
-                    TextField("Distance", text: $base).keyboardType(.decimalPad)
-                }
-                Section("Seuil de suivi facultatif (\(unit))") {
-                    TextField("Distance de rappel dans le journal", text: $reminder).keyboardType(.decimalPad)
-                }
-                if !initial.name.isEmpty { Toggle("Paire retirée", isOn: $retired) }
-                if let problem { Text(problem).foregroundStyle(.red) }
-            }
-            .navigationTitle("Chaussures")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer") { save() }.disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .onAppear {
-                name = initial.name
-                base = Formatters.number_string(initial.initialMeters / factor, decimals: 2)
-                reminder = initial.reminderMeters.map { Formatters.number_string($0 / factor, decimals: 2) } ?? ""
-                retired = initial.retired
-            }
-        }
-    }
-
-    private func save() {
-        func meters(_ text: String) -> Double? {
-            guard let d = Double(text.replacingOccurrences(of: ",", with: ".")), d.isFinite, d >= 0, d * factor < 100_000_000 else { return nil }
-            return d * factor
-        }
-        guard let start = meters(base.isEmpty ? "0" : base), reminder.isEmpty || (meters(reminder) ?? 0) > 0 else {
-            problem = "Vérifie les distances en " + unit + "."
-            return
-        }
-        var copy = initial
-        copy.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        copy.initialMeters = start
-        copy.reminderMeters = meters(reminder)
-        copy.retired = retired
-        let equipment = copy
-        saving = true
-        Task {
-            defer { saving = false }
-            do {
-                let saved = try await SessionJournalStore.shared.update {
-                    $0.equipment.removeAll { $0.id == equipment.id }
-                    $0.equipment.append(equipment)
-                }
-                onSave(saved)
-                dismiss()
-            } catch { problem = error.localizedDescription }
         }
     }
 }

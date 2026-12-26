@@ -39,6 +39,28 @@ struct ActivityFilterTests {
         #expect(!filter.matches(facts()))
     }
 
+    @Test func shoes_worn_or_used_by_default() {
+        let pair = Gear(kind: .shoes, model: "A", startDate: Date(timeIntervalSince1970: 1_000_000)), other = Gear(kind: .shoes, model: "B")
+        var locker = GearLocker()
+        locker.save(pair, sports: ["Course à pied"])
+        locker.save(other, sports: [])
+        let key = UUID(), date = Date(timeIntervalSince1970: 2_000_000)
+        #expect(locker.gear(.shoes, key: nil, activity: "Course en extérieur", on: date)?.id == pair.id)
+        #expect(locker.gear(.shoes, key: key, activity: "Marche", on: date) == nil)
+        locker.assign(other.id, kind: .shoes, to: [key])
+        #expect(locker.gear(.shoes, key: key, activity: "Course en extérieur", on: date)?.id == other.id)
+
+        var filter = ActivityFilter()
+        filter.shoes = [pair.id]
+        #expect(filter.count == 1)
+        var value = facts()
+        #expect(!filter.matches(value))
+        value.shoes = other.id
+        #expect(!filter.matches(value))
+        filter.shoes.insert(other.id)
+        #expect(filter.matches(value))
+    }
+
     @Test func an_unknown_value_never_matches() {
         var filter = ActivityFilter()
         filter.distance = Bounds(high: 20_000)

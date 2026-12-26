@@ -3,7 +3,7 @@ import HealthKit
 import Observation
 import iWorkoutShared
 
-/// Versions de watchOS et d'iOS de chaque séance, enregistrées une fois pour toutes.
+/// Versions de watchOS et d'iOS de chaque séance, et modèle de la montre, enregistrés une fois pour toutes.
 ///
 /// Santé note le système qui a écrit chaque mesure : les anciennes séances retrouvent ainsi leur
 /// vraie version, sans rien supposer. La version actuelle de l'iPhone ne sert que le jour même.
@@ -22,6 +22,8 @@ final class SystemVersionsCenter {
         let start: Date
         let end: Date
         let recordedWatch: String?
+        /// Séance enregistrée par iWorkout sur la montre.
+        let isFromWatch: Bool
     }
 
     func load() async {
@@ -40,7 +42,7 @@ final class SystemVersionsCenter {
     /// Séance ouverte : complétée aussitôt, même si la passe de fond ne l'a pas encore atteinte.
     func complete(_ session: RunningSession) async {
         await load()
-        if let versions = known[session.id], versions.watch != nil, versions.phone != nil { return }
+        if let versions = known[session.id], versions.watch != nil, versions.phone != nil, versions.watchModel != nil { return }
         if await complete(Self.request(session)) { save() }
     }
 
@@ -64,7 +66,7 @@ final class SystemVersionsCenter {
     private func complete(_ request: Request) async -> Bool {
         let found: SystemVersions
         #if DEBUG
-        found = LaunchArguments.is_demo_mode ? SystemVersions(watch: request.recordedWatch, phone: Self.current_phone(on: request.start))
+        found = LaunchArguments.is_demo_mode ? SystemVersions(watch: request.recordedWatch, phone: Self.current_phone(on: request.start), watchModel: "Watch6,9")
             : await Self.find(request)
         #else
         found = await Self.find(request)
@@ -82,14 +84,15 @@ final class SystemVersionsCenter {
     private static func request(_ session: RunningSession) -> Request {
         let isImported = session.sourceDevice == HealthWorkoutImporter.sourceDevice
         return Request(id: session.id, original: session.healthKitUUID.flatMap(UUID.init(uuidString:)) ?? (isImported ? session.id : nil),
-                       start: session.startDate, end: session.endDate, recordedWatch: session.deviceInfo?.watchOSVersion)
+                       start: session.startDate, end: session.endDate, recordedWatch: session.deviceInfo?.watchOSVersion,
+                       isFromWatch: session.sourceDevice == "watch")
     }
 
     private static func request(_ entry: HistoryEntry) -> Request? {
         switch entry {
         case .session(let session): request(session)
         case .healthWorkout(let workout):
-            entry.sessionID.map { Request(id: $0, original: $0, start: workout.startDate, end: workout.endDate, recordedWatch: nil) }
+            entry.sessionID.map { Request(id: $0, original: $0, start: workout.startDate, end: workout.endDate, recordedWatch: nil, isFromWatch: false) }
         }
     }
 
@@ -97,30 +100,38 @@ final class SystemVersionsCenter {
 
     nonisolated private static func find(_ request: Request) async -> SystemVersions {
         let store = HKHealthStore()
-        var watch = request.recordedWatch, phone: String?
-        if watch == nil, let original = request.original {
+        var watch = request.recordedWatch, phone: String?, model: String?
+        if let original = request.original {
             let descriptor = HKSampleQueryDescriptor<HKWorkout>(predicates: [.workout(HKQuery.predicateForObject(with: original))], sortDescriptors: [], limit: 1)
             if let workout = try? await descriptor.result(for: store).first {
-                watch = version(workout, of: "Watch")
+                watch = watch ?? version(workout, of: "Watch")
+                model = watch_model(workout)
                 phone = version(workout, of: "iPhone")
             }
         }
-        if watch == nil {
-            // À défaut, le système de la montre qui mesurait le cœur pendant la séance.
-            watch = await sample(.heartRate, model: "Watch", from: request.start, to: request.end, newestFirst: false, store)
+        if watch == nil || (model == nil && request.isFromWatch) {
+            // À défaut, la montre qui mesurait le cœur pendant la séance. Son modèle n'est retenu que si
+            // c'est bien elle qui a enregistré : une autre app a pu le faire à sa place.
+            let beat = await sample(.heartRate, model: "Watch", from: request.start, to: request.end, newestFirst: false, store)
+            watch = watch ?? beat.flatMap { version($0, of: "Watch") }
+            if request.isFromWatch { model = model ?? beat.flatMap(watch_model) }
         }
         if phone == nil {
             // Les pas comptés par l'iPhone portent sa version : la mesure la plus proche dans la journée.
             let calendar = Calendar.current, day = calendar.startOfDay(for: request.start)
             let next = calendar.date(byAdding: .day, value: 1, to: day) ?? request.end
-            phone = await sample(.stepCount, model: "iPhone", from: day, to: request.start, newestFirst: true, store)
-            if phone == nil { phone = await sample(.stepCount, model: "iPhone", from: request.start, to: next, newestFirst: false, store) }
+            phone = await sample(.stepCount, model: "iPhone", from: day, to: request.start, newestFirst: true, store).flatMap { version($0, of: "iPhone") }
+            if phone == nil { phone = await sample(.stepCount, model: "iPhone", from: request.start, to: next, newestFirst: false, store).flatMap { version($0, of: "iPhone") } }
         }
-        return SystemVersions(watch: watch, phone: phone ?? current_phone(on: request.start))
+        return SystemVersions(watch: watch, phone: phone ?? current_phone(on: request.start), watchModel: model)
     }
 
     nonisolated private static func current_phone(on date: Date) -> String? {
         Calendar.current.isDateInToday(date) ? SystemVersions.text(ProcessInfo.processInfo.operatingSystemVersion) : nil
+    }
+
+    nonisolated private static func watch_model(_ sample: HKSample) -> String? {
+        sample.sourceRevision.productType.flatMap { $0.hasPrefix("Watch") ? $0 : nil }
     }
 
     nonisolated private static func version(_ sample: HKSample, of product: String) -> String? {
@@ -129,7 +140,7 @@ final class SystemVersionsCenter {
     }
 
     nonisolated private static func sample(_ identifier: HKQuantityTypeIdentifier, model: String, from start: Date, to end: Date,
-                                           newestFirst: Bool, _ store: HKHealthStore) async -> String? {
+                                           newestFirst: Bool, _ store: HKHealthStore) async -> HKQuantitySample? {
         guard end > start else { return nil }
         let filter = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForSamples(withStart: start, end: end),
@@ -137,7 +148,7 @@ final class SystemVersionsCenter {
         ])
         let descriptor = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(identifier), predicate: filter)],
                                                  sortDescriptors: [SortDescriptor(\.startDate, order: newestFirst ? .reverse : .forward)], limit: 1)
-        return (try? await descriptor.result(for: store).first).flatMap { version($0, of: model) }
+        return try? await descriptor.result(for: store).first
     }
 
     // MARK: - Disque

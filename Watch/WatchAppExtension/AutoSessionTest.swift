@@ -45,6 +45,10 @@ enum AutoSessionTest {
         Task { @MainActor in
             var steps: [[String: Any]] = []
             var finalState = ""
+            let discards = ProcessInfo.processInfo.arguments.contains("--discard")
+            var published: [String] = []
+            let publish = engine.on_live_snapshot
+            engine.on_live_snapshot = { published.append($0.state); publish?($0) }
 
             // 1. Démarrage de la séance (autorisation HealthKit incluse).
             let sport = WorkoutSport.allCases.first { ProcessInfo.processInfo.arguments.contains("--" + $0.rawValue) } ?? .run
@@ -63,7 +67,7 @@ enum AutoSessionTest {
             steps.append(step("resume", engine: engine))
 
             // 4. Arrêt et finalisation (session HealthKit + persistance locale).
-            await engine.end_session()
+            if discards { await engine.discard_session() } else { await engine.end_session() }
             try? await Task.sleep(for: .seconds(20))
             steps.append(step("end", engine: engine))
             finalState = describe_state(engine.state)
@@ -71,6 +75,7 @@ enum AutoSessionTest {
             var report: [String: Any] = [
                 "generatedAt": ISO8601DateFormatter().string(from: Date()),
                 "finalState": finalState,
+                "publishedStates": published,
                 "steps": steps
             ]
             if let session = engine.lastCompletedSession {
@@ -82,6 +87,14 @@ enum AutoSessionTest {
                 report["activeDuration"] = session.activeDuration
                 report["heartRateSampleCount"] = session.heartRateSamples.count
                 report["gpsPointCount"] = session.gpsPoints.count
+                report["healthRoutePointCount"] = await HealthRouteWriter.shared.saved_points(session)
+                if ProcessInfo.processInfo.arguments.contains("--delete-after"), let copy = session.healthKitUUID.flatMap(UUID.init(uuidString:)) {
+                    let deleter = HealthSessionDeleter.shared
+                    report["healthBeforeDeletion"] = await deleter.present([copy]).count
+                    report["healthDeletion"] = "\(await deleter.erase([copy])[copy] ?? .failed)"
+                    report["healthAfterDeletion"] = await deleter.present([copy]).count
+                    report["pendingAfterDeletion"] = PendingHealthDeletions().ids.count
+                }
                 report["isInterrupted"] = session.isInterrupted
                 report["completedAtPresent"] = session.completedAt != nil
             }

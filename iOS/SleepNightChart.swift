@@ -37,18 +37,6 @@ enum SleepStage: Int, CaseIterable, Identifiable {
     }
 }
 
-extension SleepStage {
-    /// Teintes éclaircies pour le fond de nuit.
-    var nightColor: Color {
-        switch self {
-        case .awake: Color(red: 1.00, green: 0.60, blue: 0.40)
-        case .rem: Color(red: 0.30, green: 0.83, blue: 0.84)
-        case .core: Color(red: 0.40, green: 0.62, blue: 1.00)
-        case .deep: Color(red: 0.66, green: 0.47, blue: 0.96)
-        }
-    }
-}
-
 /// Une phase continue : les mesures voisines d'un même stade n'en forment qu'une.
 struct SleepPhase: Identifiable, Equatable {
     let id: Int
@@ -74,16 +62,16 @@ struct SleepPhase: Identifiable, Equatable {
     }
 }
 
-private enum SleepFormat {
-    static func hour(_ date: Date) -> String { date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute()) }
+enum SleepFormat {
+    static func hour(_ date: Date) -> String { date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
     static func span(_ seconds: TimeInterval) -> String {
         let minutes = Int((seconds / 60).rounded())
         return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(String(format: "%02d", minutes % 60))"
     }
 }
 
-/// Nuit complète, sur un ciel nocturne : une seule ligne descend et remonte entre les phases,
-/// puis le temps passé dans chacune.
+/// Nuit complète, sur le modèle de Santé : des blocs pleins, un étage par phase, reliés par une enveloppe
+/// pâle continue ; puis le temps passé dans chacune.
 struct HypnogramChart: View {
     private let phases: [SleepPhase]
     private let start: Date
@@ -94,9 +82,10 @@ struct HypnogramChart: View {
     @State private var focus: SleepStage?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let laneHeight: CGFloat = 44
-    private let line: CGFloat = 11
-    private let gutter: CGFloat = 66
+    private let laneHeight: CGFloat = 30
+    private let block: CGFloat = 16
+    /// Débord de l'enveloppe autour des blocs ; une liaison en fait deux fois la largeur.
+    private let margin: CGFloat = 1.25
 
     init(segments: [SleepRecoveryMath.SleepSegment], episodeStart: Date, episodeEnd: Date) {
         phases = SleepPhase.phases(segments, from: episodeStart, to: episodeEnd)
@@ -117,9 +106,6 @@ struct HypnogramChart: View {
                 headline
                 if hasStages { plot.iw_draw() }
             }
-            .padding(16)
-            .background { sky }
-            .clipShape(RoundedRectangle(cornerRadius: 18))
             if hasStages { breakdown }
             if unstaged >= 60 {
                 Text(hasStages ? "\(SleepFormat.span(unstaged)) de sommeil sans phase dans Santé : comptées dans le total, absentes du graphique."
@@ -129,38 +115,23 @@ struct HypnogramChart: View {
         }
     }
 
-    /// Fond de nuit, identique en clair et en sombre : les couleurs des phases y sont vérifiées.
-    private var sky: some View {
-        LinearGradient(colors: [Color(red: 0.13, green: 0.11, blue: 0.30), Color(red: 0.06, green: 0.07, blue: 0.19), Color(red: 0.03, green: 0.04, blue: 0.11)],
-                       startPoint: .top, endPoint: .bottom)
-            .overlay {
-                Canvas { context, size in
-                    // Étoiles fixes, seulement dans le ciel de l'en-tête.
-                    for index in 0..<26 {
-                        let x = CGFloat((index * 73 + 19) % 100) / 100 * size.width, y = CGFloat((index * 37 + 11) % 100) / 100 * 74
-                        let radius = index % 5 == 0 ? 1.1 : 0.6
-                        context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 2 * radius, height: 2 * radius)), with: .color(.white.opacity(index % 3 == 0 ? 0.45 : 0.22)))
-                    }
-                }
-            }
-            .accessibilityHidden(true)
-    }
-
     // MARK: - En-tête : la nuit, ou la phase touchée
 
     private var headline: some View {
         HStack(alignment: .lastTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    if let selected { Circle().fill(selected.stage.nightColor).frame(width: 9, height: 9) }
-                    Text(selected?.stage.label ?? "Temps de sommeil").font(.subheadline).foregroundStyle(.white.opacity(0.75))
+                    if let selected { Circle().fill(selected.stage.color).frame(width: 9, height: 9) }
+                    Text(selected?.stage.label ?? "Temps de sommeil").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                 }
                 Text(SleepFormat.span(selected?.seconds ?? asleep))
-                    .font(.system(.largeTitle, design: IWTheme.numbers).weight(.bold)).monospacedDigit().foregroundStyle(.white)
+                    .font(.system(.largeTitle, design: IWTheme.numbers).weight(.bold)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
             }
             Spacer()
-            Text("\(SleepFormat.hour(selected?.start ?? start)) – \(SleepFormat.hour(selected?.end ?? end))")
-                .font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(.white.opacity(0.75))
+            if let selected {
+                Text("\(SleepFormat.hour(selected.start)) – \(SleepFormat.hour(selected.end))")
+                    .font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+            }
         }
         .contentTransition(.opacity)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: selected)
@@ -171,38 +142,25 @@ struct HypnogramChart: View {
 
     private var plot: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    ForEach(stages) { stage in
-                        Text(stage.label).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                            .foregroundStyle(.white.opacity(focus == nil || focus == stage ? 0.8 : 0.4))
-                            .frame(width: gutter, height: laneHeight, alignment: .leading)
-                    }
-                }
-                GeometryReader { proxy in
-                    ZStack {
-                        Canvas { context, size in draw(context, size) }
-                        ChartTouchSurface { x in
-                            let date = start.addingTimeInterval(end.timeIntervalSince(start) * Double(min(1, max(0, x / max(1, proxy.size.width)))))
-                            let hit = phases.first { $0.start <= date && date < $0.end }
-                            guard hit != selected else { return }
-                            selected = hit
-                            ChartSelectionFeedback.shared.changed()
-                        }
+            GeometryReader { proxy in
+                ZStack {
+                    Canvas { context, size in draw(context, size) }
+                    ChartTouchSurface(release: { selected = nil }) { x in
+                        let date = start.addingTimeInterval(end.timeIntervalSince(start) * Double(min(1, max(0, x / max(1, proxy.size.width)))))
+                        let hit = phases.first { $0.start <= date && date < $0.end }
+                        guard hit != selected else { return }
+                        selected = hit
+                        ChartSelectionFeedback.shared.changed()
                     }
                 }
             }
             .frame(height: CGFloat(stages.count) * laneHeight)
-            HStack(spacing: 0) {
-                Color.clear.frame(width: gutter)
-                GeometryReader { proxy in
-                    ForEach(ticks, id: \.self) { tick in
-                        Text(tick.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)))).font(.caption2).monospacedDigit().foregroundStyle(.white.opacity(0.7))
-                            .position(x: min(max(12, x(tick, proxy.size.width)), max(12, proxy.size.width - 12)), y: 7)
-                    }
-                }
+            HStack {
+                Text(SleepFormat.hour(start))
+                Spacer()
+                Text(SleepFormat.hour(end))
             }
-            .frame(height: 14)
+            .font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Phases du sommeil")
@@ -210,50 +168,78 @@ struct HypnogramChart: View {
     }
 
     private func draw(_ context: GraphicsContext, _ size: CGSize) {
-        func level(_ stage: SleepStage) -> CGFloat { (CGFloat(stages.firstIndex(of: stage) ?? 0) + 0.5) * laneHeight }
-        for stage in stages {
-            var guide = Path()
-            guide.move(to: CGPoint(x: 0, y: level(stage)))
-            guide.addLine(to: CGPoint(x: size.width, y: level(stage)))
-            context.stroke(guide, with: .color(.white.opacity(0.09)), style: StrokeStyle(lineWidth: 1, dash: [1, 5]))
-        }
-        func dimmed(_ phase: SleepPhase) -> Bool { selected.map { $0 != phase } ?? (focus.map { $0 != phase.stage } ?? false) }
-        func span(_ phase: SleepPhase) -> CGRect {
-            let left = x(phase.start, size.width), width = max(4, x(phase.end, size.width) - left)
-            return CGRect(x: min(left, size.width - width), y: level(phase.stage) - line / 2, width: width, height: line)
-        }
-        // Lueur sous la ligne : plus la phase est profonde, plus la colonne est courte.
-        for phase in phases {
-            let rect = span(phase), color = phase.stage.nightColor
-            context.fill(Path(CGRect(x: rect.minX, y: rect.midY, width: rect.width, height: size.height - rect.midY)),
-                         with: .linearGradient(Gradient(colors: [color.opacity(dimmed(phase) ? 0.06 : 0.30), color.opacity(0)]),
-                                               startPoint: CGPoint(x: 0, y: rect.midY), endPoint: CGPoint(x: 0, y: size.height)))
-        }
-        for (previous, next) in zip(phases, phases.dropFirst()) where next.start.timeIntervalSince(previous.end) < 90 {
-            let from = level(previous.stage), to = level(next.stage), position = min(max(1.5, x(next.start, size.width)), size.width - 1.5)
-            var link = Path()
-            link.move(to: CGPoint(x: position, y: from))
-            link.addLine(to: CGPoint(x: position, y: to))
-            let opacity = selected == nil && focus == nil ? 0.85 : 0.22
-            context.stroke(link, with: .linearGradient(Gradient(colors: [previous.stage.nightColor.opacity(opacity), next.stage.nightColor.opacity(opacity)]),
-                                                       startPoint: CGPoint(x: position, y: from), endPoint: CGPoint(x: position, y: to)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+        // Une couleur par étage, qui glisse de l'une à l'autre le long des liaisons.
+        let colors = Gradient(stops: stages.flatMap { stage in
+            [-block / 2, block / 2].map { Gradient.Stop(color: stage.color, location: (level(stage) + $0) / max(1, size.height)) }
+        })
+        context.drawLayer { layer in
+            layer.opacity = selected == nil && focus == nil ? 0.38 : 0.2
+            // Morceaux opaques peints un à un, puis éclaircis ensemble : leurs recouvrements restent invisibles.
+            layer.drawLayer { inner in
+                for piece in envelope(size.width) { inner.fill(piece, with: .linearGradient(colors, startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height))) }
+            }
         }
         for phase in phases {
-            let rect = span(phase)
-            context.fill(Path(roundedRect: rect, cornerRadius: min(line, rect.width) / 2), with: .color(phase.stage.nightColor.opacity(dimmed(phase) ? 0.3 : 1)))
+            let bounds = frame(phase, size.width), dimmed = selected.map { $0 != phase } ?? (focus.map { $0 != phase.stage } ?? false)
+            context.fill(Path(roundedRect: bounds, cornerRadius: min(3.5, bounds.width / 2)), with: .color(phase.stage.color.opacity(dimmed ? 0.25 : 1)))
         }
     }
+
+    private func level(_ stage: SleepStage) -> CGFloat { (CGFloat(stages.firstIndex(of: stage) ?? 0) + 0.5) * laneHeight }
+
+    private func frame(_ phase: SleepPhase, _ width: CGFloat) -> CGRect {
+        let left = margin + x(phase.start, width - 2 * margin), right = margin + x(phase.end, width - 2 * margin)
+        return CGRect(x: left, y: level(phase.stage) - block / 2, width: max(1, right - left), height: block)
+    }
+
+    /// Une seule forme : les blocs élargis de `margin`, les liaisons entre voisins, et un petit quart de cercle
+    /// creux là où une liaison rejoint un bloc.
+    private func envelope(_ width: CGFloat) -> [Path] {
+        let frames = phases.map { frame($0, width) }
+        /// 1 : la voisine est plus bas, -1 : plus haut, 0 : même étage ou mesures interrompues.
+        func side(_ index: Int, _ next: Int) -> CGFloat {
+            guard phases.indices.contains(next), linked(min(index, next)), phases[index].stage != phases[next].stage else { return 0 }
+            return frames[next].minY > frames[index].minY ? 1 : -1
+        }
+        var pieces: [Path] = []
+        for (index, bounds) in frames.enumerated() {
+            let outer = bounds.insetBy(dx: -margin, dy: -margin), before = side(index, index - 1), after = side(index, index + 1)
+            let round = min(4.5, outer.width / 2)
+            pieces.append(Path(roundedRect: outer, cornerRadii: RectangleCornerRadii(
+                topLeading: before < 0 ? 0 : round, bottomLeading: before > 0 ? 0 : round,
+                bottomTrailing: after > 0 ? 0 : round, topTrailing: after < 0 ? 0 : round), style: .circular))
+            // Bords intérieurs des deux liaisons : l'espace libre entre eux, ou jusqu'au coin arrondi d'en face.
+            let left = before == 0 ? outer.minX : max(outer.minX, frames[index - 1].maxX + margin)
+            let right = after == 0 ? outer.maxX : min(outer.maxX, frames[index + 1].minX - margin)
+            func fillet(_ edge: CGFloat, _ side: CGFloat, inward: CGFloat, room: CGFloat) {
+                let radius = min(5, room), y = side > 0 ? outer.maxY : outer.minY
+                guard side != 0, radius > 0.3 else { return }
+                var path = Path()
+                path.move(to: CGPoint(x: edge - inward * 0.3, y: y - side))
+                path.addLine(to: CGPoint(x: edge + inward * radius, y: y - side))
+                path.addLine(to: CGPoint(x: edge + inward * radius, y: y))
+                path.addQuadCurve(to: CGPoint(x: edge, y: y + side * radius), control: CGPoint(x: edge, y: y))
+                path.addLine(to: CGPoint(x: edge - inward * 0.3, y: y + side * radius))
+                path.closeSubpath()
+                pieces.append(path)
+            }
+            let both = before != 0 && before == after
+            fillet(left, before, inward: 1, room: both ? (right - left) / 2 : outer.maxX - left - round)
+            fillet(right, after, inward: -1, room: both ? (right - left) / 2 : right - outer.minX - round)
+            guard index + 1 < frames.count, linked(index) else { continue }
+            let next = frames[index + 1], from = min(next.minX - margin, outer.maxX - 2 * margin), to = max(outer.maxX, next.minX + margin)
+            let top = min(bounds.midY, next.midY), bottom = max(bounds.midY, next.midY)
+            // Même étage : l'enveloppe continue sous la courte coupure.
+            pieces.append(Path(after == 0 ? CGRect(x: from, y: outer.minY, width: to - from, height: outer.height) : CGRect(x: from, y: top, width: to - from, height: bottom - top)))
+        }
+        return pieces
+    }
+
+    /// Une coupure de plus de 90 s dans les mesures n'est pas reliée.
+    private func linked(_ index: Int) -> Bool { phases[index + 1].start.timeIntervalSince(phases[index].end) < 90 }
 
     private func x(_ date: Date, _ width: CGFloat) -> CGFloat {
         width * CGFloat(min(1, max(0, date.timeIntervalSince(start) / end.timeIntervalSince(start))))
-    }
-
-    private var ticks: [Date] {
-        let calendar = Calendar.current
-        let step = end.timeIntervalSince(start) / 3_600 > 6 ? 2 : 1
-        var date = calendar.dateInterval(of: .hour, for: start)?.end ?? start
-        while step == 2, calendar.component(.hour, from: date) % 2 != 0 { date = date.addingTimeInterval(3_600) }
-        return Array(stride(from: date, to: end, by: Double(step) * 3_600).prefix(9))
     }
 
     // MARK: - Répartition

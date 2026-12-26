@@ -34,6 +34,30 @@
 - Vent : repère bleu dans l'anneau noir, du côté d'où il vient. Données Open-Meteo.
 - Écran de 41 mm contrôlé dans une zone réduite, pas sur l'appareil. Montre de l'utilisateur : Series 7 cellulaire.
 
+## Retouches de la montre et suppression dans Santé, installées le 26 décembre à 0 h 01
+
+- Abandon sur la montre (26 décembre) : l'iPhone reçoit maintenant la fin de séance (`discard_session` ne publiait rien). La fin est remise en file si l'envoi direct échoue, et `LiveSessionSnapshot.supersedes` écarte les messages en retard.
+- Vibrations (26 décembre) : départ, pause, reprise, fin et erreur (`WorkoutEngine.vibrate`, au changement d'état réel, donc aussi depuis l'iPhone), abandon, changement d'écran vertical, début et arrêt du son sur l'écran de musique. Celui-ci appartient à Apple et ne transmet pas ses touches : la vibration suit le son, avec un court décalage. `StrongHaptic` : signal de notification, le plus fort de watchOS, 1 fois (écran, musique, décompte), 2 fois (départ, reprise), 3 fois (pause, fin, abandon, erreur) ; les signaux `.click`, `.start` et `.stop` ne se sentaient pas.
+- Zones cardiaques : repère blanc au-dessus de la zone en cours, placé selon la FC ; zone active plus lumineuse, les autres atténuées.
+- Boussoles : la vitesse affichée est celle des rafales. Sans rafale fournie, le vent moyen est affiché avec « VENT ». La donnée « Vent » des écrans de mesures reste le vent moyen.
+- Flèche du vent redessinée (aiguille à deux facettes), sur les deux boussoles.
+- Toucher la pastille de zone, ou la jauge en musculation, ouvre l'écran des zones s'il n'est pas masqué.
+- Marche : temps, distance, FC et les trois anneaux natifs (`rings`) avec « fait/objectif » à droite, sans libellé ni boussole.
+- Allures : libellés raccourcis en « ALL. ACTU » et « ALL. MOY ».
+- Données « Les trois anneaux » (`rings`) et « Anneau Bouger » (`moveRing`, « 412/600 (68 %) ») au choix pour tous les sports ; cœur qui bat à la place du libellé de FC.
+- Suppression d'une séance : sa copie et son tracé sont aussi effacés de Santé, donc de Forme (`HealthSessionDeleter`). L'iPhone et la montre essaient chacun ; `PendingHealthDeletions` garde la demande jusqu'à la réussite. Réglages › Santé propose d'effacer les copies des séances supprimées avant cette version. Une séance d'une autre app ne peut pas être effacée par iWorkout.
+- Réglages : l'iPhone les renvoie à chaque ouverture et quand l'app est réinstallée sur la montre (`SyncCoordinator`).
+- Déploiement : une vieille app de montre restait dans `PlugIns/` de l'app iPhone. `deploy-devices.sh` repart d'un bundle neuf et refuse toute copie en trop.
+
+## Écrans de la montre (25 décembre, soir)
+
+- « … » d'un exercice : page d'options (démarrer, séances guidées, écrans prévus), pour les quatre sports. Avant, le bouton ne menait qu'aux séances guidées, donc à une page sans choix quand l'iPhone n'en avait envoyé aucune.
+- Réglages › Apple Watch (`iOS/WatchSettings.swift`) : par sport, écrans affichés, ordre, données (5 au plus), mini boussole, écrans ajoutés, retour à l'origine. Les réglages des séances guidées y sont regroupés.
+- Modèle : `Shared/Models/WatchScreen.swift`, enregistré dans `AppSettings.watchLayouts`. Un écran ou une donnée inconnus de la montre sont ignorés.
+- Montre : `MetricsPage` dessine toute donnée ; `LiveWorkoutView` suit la liste reçue.
+- Mini boussole redessinée : repère fixe pour la direction de course, nord et vent sur la couronne, chiffre seul au centre.
+- Non vérifié : l'envoi iPhone → montre des écrans, resté sans effet entre simulateurs. À contrôler sur les vrais appareils.
+
 ## Défauts connus
 
 - Séance : les deux dernières étiquettes de kilomètres se chevauchent sur l'axe.
@@ -136,7 +160,7 @@
 - **Synchronisation** : la montre envoie elle-même les séances sans accusé avec `transferFile` ; l'iPhone ouvre la liaison dès `init` et compare le manifeste à chaque ouverture. Le simulateur ne transporte pas ces fichiers : à vérifier sur les appareils.
 - **Limite connue** : profils gratuits sans plateforme watchOS, valables 7 jours. L'installation depuis l'app Watch avait été refusée (« not trusted ») les 15 et 20 décembre ; non retestée avec le nouvel emplacement.
 - Huit icônes ajoutées (`Brand/icones/14` à `21`).
-- **Suppression** : « Supprimer la séance » (menu du détail) note l’identifiant et celui de la copie Santé dans `deleted-sessions.plist`, puis efface ; l’iPhone redemande l’effacement à la montre tant que son manifeste la contient. Santé n’est pas modifiée.
+- **Suppression** : « Supprimer la séance » (menu du détail) note l’identifiant et celui de la copie Santé dans `deleted-sessions.plist`, puis efface ; l’iPhone redemande l’effacement à la montre tant que son manifeste la contient. Depuis le 25/12 au soir, la copie dans Santé est effacée aussi.
 - **Boussole du vent** : `TravelHeading` choisit entre déplacement GPS (au moins 0,7 m/s) et boussole, avec un délai de 3 à 4 s ; avant, la dérive du GPS à l’arrêt faisait sauter la flèche.
 - **Barre du bas** : jamais masquée ; `folds_tab_bar()` la replie au défilement dans les pages de détail (iOS 26 et plus).
 - **Suivi live (iPhone)** : carte en premier avec le tracé reçu, puis temps, distance et allure, allure moyenne, commandes, effort (cœur, zone, cadence, puissance). Vitesse, vitesse moyenne et pas retirés. Le chronomètre avance entre deux réceptions et s'arrête après 15 s sans nouvelle ; une coupure de plus de 30 s n'est pas reliée sur le tracé.
@@ -178,3 +202,62 @@ Rapport iOS : 1 Go écrit en 5 h 45 (`diskwrites_resource`, build 3).
 - Open-Meteo donne parfois 0 % de pluie avec un code « pluie » : `isWet` retient l'un ou l'autre, et la quantité remplace alors la probabilité.
 - Charge de la semaine : barres des 7 derniers jours et comparaison aux 7 précédents.
 - Huit icônes en relief (27 à 34, noms en « 3D ») ajoutées à côté des versions plates ; `prepare-app-icons.py` recadre ces images sans cadre (`FULL`).
+
+## 25 décembre 2026 — chaussures, vélos et périodes des statistiques
+
+- Réglages > « Chaussures et vélos » : `Gear` et `GearLocker` (logique, testée), `GearStore` (`Gear-v1.plist`), `GearCenter` (kilométrage, notification), photos dans `GearPhotos` (deux au plus).
+- **Affectation par défaut** : calculée à partir de périodes (`Gear.Rule`), rien n'est écrit par séance. Une seule paire par défaut et par sport ; la suivante ferme la période de la précédente, qui garde ses kilomètres. Un choix fait sur une séance l'emporte, chaussures et vélo séparément.
+- Les chaussures saisies dans l'ancien journal sont reprises tant que `Gear-v1.plist` n'existe pas.
+- Le fichier est lisible iPhone verrouillé, pour que la notification puisse partir quand la montre envoie la séance. Une activité d'une autre app n'est comptée qu'à l'ouverture d'iWorkout.
+- Dans un formulaire, un interrupteur doit retirer le focus (`focus = nil`) : sinon iOS ressort le clavier sous le doigt.
+- Statistiques : quatre périodes (`StatsPeriod`), 7 derniers jours, semaine depuis lundi, mois et année en cours. « Tout » retiré.
+
+## 25 décembre 2026 — Encre unifié, source et souvenirs d'une séance
+
+- Encre (à l'essai) : un seul rendu pour Simple et Liquid Glass, cartes blanc cassé `0xFFFCF6`. Trois jaunes plus foncés ont été refusés. Les deux anciens rendus restent derrière `triesInk` jusqu'à validation.
+- Tendances : « À pied, toute la journée » en premier, puis les sports par temps passé ; la valeur lue s'efface quand le doigt se lève.
+- Carte Source : modèle de la montre lu dans Santé à l'ouverture de la séance (`SystemVersions.watchName`), puis « Provenance ». Modèle inconnu : « Apple Watch ».
+- « Souvenirs de la séance » (`SessionMemories`) est le dernier bloc de la fiche. Les tests d'écran (`reveal`) acceptent un élément en fin de page.
+
+## 25 décembre 2026 — pièces de vélo et accessoires
+
+- `Gear.Kind.accessory` : rattaché (`parent`) à un vélo ou à une paire, il compte leurs séances depuis sa date de début ; sans rattachement, il suit ses sports par défaut ou les séances cochées. Les accessoires se cumulent sur une séance.
+- `Gear.limit` : km, heures, séances ou mois, pour tout l'équipement. Une limite en mois est programmée auprès d'iOS (10 h) et annulée à l'archivage ou à la suppression.
+- « Remplacé ou entretenu » (`GearLocker.replace`) : note l'usage dans l'historique et repart de zéro.
+- Les champs ajoutés à `Gear` sont facultatifs : un `Gear-v1.plist` plus ancien doit toujours se relire (`formerFile`).
+
+## 25 décembre 2026 — sauvegarde et export des données
+
+- Le journal, les séances corrigées et les parcours étaient exclus de la sauvegarde de l'iPhone. Ils y sont remis ; `DeviceBackup` retire aussi la marque des fichiers déjà écrits, à chaque ouverture. Seules les données recalculables restent exclues (`DigestStore`).
+- Réglages > « Mes données » : archive ZIP (`DataExport`). Tout le dossier de données est copié, sauf une liste d'exclusions : un nouveau stockage est donc exporté d'office. Un fichier illisible arrête l'export. Les jetons Strava restent dans le trousseau.
+- L'app ne sait pas encore relire cette archive.
+- Sur Mac, retirer la marque d'un dossier échoue au hasard (Time Machine) : le test correspondant ne tourne que sur iOS.
+
+## 25 décembre 2026 — tracé GPS dans Santé
+
+- Les séances enregistrées par la montre n'avaient pas leur parcours dans Santé. `HealthRouteWriter` l'ajoute après l'enregistrement de la séance, jamais avant : un échec ne touche pas la séance.
+- Un tracé non écrit reste dans `health-routes-pending` (réglages de la montre) et repart à l'ouverture suivante. Un tracé déjà présent n'est pas réécrit.
+- Nouvelle autorisation d'écriture « Parcours d'exercice ». Les séances antérieures ne sont pas reprises (choix de l'utilisateur).
+- Une séance « interrompue », sans exercice dans Santé, n'a pas de tracé dans Santé non plus.
+
+## 26 décembre 2026 — garder l'app valable au-delà de 7 jours
+
+- Un compte gratuit signe pour 7 jours, et iOS et watchOS le vérifient eux-mêmes : rien dans l'app ne peut l'allonger. `scripts/renew-signature.py` renouvelle donc avant la fin, depuis le Mac.
+- Il reprend la dernière version installée (gardée dans `~/Library/Application Support/iWorkout-signature`), change les profils et réinstalle par-dessus, sans recompiler : un chantier en cours n'est jamais installé.
+- **Toujours installer avec `deploy-devices.sh` ou `install-watch.sh`** : ils gardent la version pour le renouvellement. Après une installation faite autrement, le script refuse d'écraser et le signale.
+- Il n'installe pas pendant une séance (`.in-progress.json` sur la montre), ni si la montre ne répond pas, ni si l'app a été retirée.
+- Xcode réutilise un profil tant qu'il est valable : le script l'écarte pour en obtenir un neuf, et le remet en cas de refus.
+- **Quota** : 10 identifiants par période de 7 jours pour tout le compte. iWorkout en prend 4, CookNote 2, Grape 2 ; les tests d'écran sur l'iPhone physique en prennent 2 de plus. Atteint le 26/12.
+- CookNote et Grape sont renouvelées par le même script ; les installer avec `renew-signature.py install CookNote` (ou `Grape`).
+- Commandes : `status`, `renew`, `install`, `enable` et `disable` (contrôle toutes les heures). Dans le Terminal, `renew` lance tout de suite les trois apps. Journal : `~/Library/Logs/iWorkout-signature.log`.
+
+## 26 décembre 2026 — carte Sommeil
+
+- Accueil : `SleepCard`, juste après « Énergie du jour ». Le détail (`SleepView`) couvre score, horaires, phases, réveils, FC, respiration, troubles respiratoires, VFC, SpO₂, température du poignet, dette et tendances, pour les 30 dernières nuits.
+- La carte se limite à une barre plate des phases (`SleepBar`) et à six valeurs : couché, réveil, temps de sommeil, FC min, FC moyenne, score (choix de l'utilisateur). Tout le reste va dans le détail.
+- `SleepCenter` lit Santé avec les mêmes fenêtres que le widget (21 jours de nuits, 30 de VFC) : le score doit rester identique des deux côtés. Les calculs sont dans `SleepFigures`.
+- Widget « Ma journée » : l'anneau de la nuit ouvre `iworkout-action://sleep`. `HomeRouter` revient à la racine de l'accueil et place la carte en haut ; carte masquée : la page s'ouvre à la place.
+- Nouvelles lectures dans Santé, iOS 18 et iPhone seulement : troubles respiratoires et signalements d'apnée. Pas sur la montre, où la demande s'ouvrirait au départ d'une séance.
+- Corrigé : la SpO₂ était lue de 0 à 1 et affichée « 1 % ». `NightDetail.oxygenSamples` convertit aussi les nuits déjà enregistrées. Les minutes ont toujours deux chiffres.
+- Grand widget (choix de l'utilisateur) : énergie en « restant/départ », sans la fatigue ; stress avec la même barre que l'énergie ; distance, pas et pouls en dernier ; tous les chiffres à la même taille, sauf le score de la nuit.
+- Graphique 2D du sommeil sur le modèle de Santé (demande de l'utilisateur, capture à l'appui) : blocs pleins, enveloppe pâle continue, ni fond noir ni halo. La barre de l'accueil et l'anneau du widget restent nets : ne pas les fondre.

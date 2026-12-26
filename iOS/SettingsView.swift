@@ -6,12 +6,29 @@ import iWorkoutShared
 /// Synchronisation et Informations application. Chaque modification est
 /// persistée puis poussée immédiatement vers la montre.
 struct SettingsView: View {
+    @State private var confirmsLeftovers = false
     @Environment(PhoneAppModel.self) private var model
 
     var body: some View {
         NavigationStack {
             ThemedForm {
                 AppearanceSettings()
+                Section {
+                    NavigationLink { WatchSettingsView() } label: { Label("Apple Watch", systemImage: "applewatch") }
+                        .accessibilityIdentifier("watch-settings")
+                } header: {
+                    Text("Montre")
+                } footer: {
+                    Text("Choisis les écrans et les données affichés pendant tes exercices.")
+                }
+                Section {
+                    NavigationLink { GearListView() } label: { Label("Chaussures, vélos et accessoires", systemImage: "shoe.2") }
+                        .accessibilityIdentifier("gear-settings")
+                } header: {
+                    Text("Équipement")
+                } footer: {
+                    Text("Suis l’usure de tes chaussures et de tes vélos, et reçois une notification à la limite choisie.")
+                }
                 preferences_section
                 heart_zones_section
                 training_section
@@ -27,31 +44,16 @@ struct SettingsView: View {
                 }
                 WorkoutLiveSettings()
                 MediaSettings()
-                Section {
-                    Toggle("Annonces vocales", isOn: guided_binding(\.guidedVoice, default: false))
-                    Toggle("Alerte hors de la cible", isOn: guided_binding(\.guidedAlerts, default: true))
-                } header: {
-                    Text("Séances guidées sur la montre")
-                } footer: {
-                    Text("La montre vibre à chaque changement d’étape. La voix passe par tes écouteurs ou par le haut-parleur de la montre.")
-                }
                 Section("Aide") {
                     NavigationLink { GuideLibrary() } label: { Label("Comprendre mes métriques", systemImage: "text.book.closed") }
                         .accessibilityIdentifier("guide-library")
                 }
                 sync_section
+                DataExportSettings()
                 about_section
             }
             .navigationTitle("Réglages")
         }
-    }
-
-    private func guided_binding(_ key: WritableKeyPath<AppSettings, Bool?>, default value: Bool) -> Binding<Bool> {
-        Binding(get: { model.settings[keyPath: key] ?? value }, set: { on in
-            var settings = model.settings
-            settings[keyPath: key] = on
-            model.save_settings(settings)
-        })
     }
 
     // MARK: - Préférences
@@ -156,6 +158,7 @@ struct SettingsView: View {
     private var health_section: some View {
         Section {
             DetailRow(title: "HealthKit", value: healthkit_status)
+                .task { await model.find_health_leftovers() }
             DetailRow(title: "VO2max (dernière mesure)", value: vo2max_status)
             if let age = model.healthAgeYears {
                 DetailRow(title: "Âge déclaré", value: "\(age) ans")
@@ -168,6 +171,17 @@ struct SettingsView: View {
                 }
             }
             .accessibilityIdentifier("hide-removed")
+            if !model.health_leftovers.isEmpty {
+                let count = model.health_leftovers.count
+                Button(role: .destructive) { confirmsLeftovers = true } label: {
+                    Label("Effacer de Santé \(count) séance\(count > 1 ? "s" : "") déjà supprimée\(count > 1 ? "s" : "")", systemImage: "trash")
+                }
+                .accessibilityIdentifier("erase-leftovers")
+                .confirmationDialog("Effacer de Santé et de Forme ?", isPresented: $confirmsLeftovers, titleVisibility: .visible) {
+                    Button("Effacer définitivement", role: .destructive) { Task { await model.erase_health_leftovers() } }
+                    Button("Annuler", role: .cancel) {}
+                } message: { Text("Ce sont les séances que tu as supprimées d’iWorkout et dont la copie est restée dans Santé.") }
+            }
             Button {
                 request_health_access_task()
             } label: {
@@ -177,7 +191,7 @@ struct SettingsView: View {
         } header: {
             Text("Santé et autorisations")
         } footer: {
-            Text("iWorkout lit tes mesures de sport et de sommeil, et ta date de naissance. L’app n’écrit que tes séances.")
+            Text("iWorkout lit tes mesures de sport et de sommeil, et ta date de naissance. L’app n’écrit que tes séances et leur parcours.")
         }
     }
 

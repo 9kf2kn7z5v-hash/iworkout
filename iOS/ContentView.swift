@@ -58,6 +58,8 @@ struct ContentView: View {
                 }
                 .tag(4)
         }
+        // Une carte demandée par un widget se trouve sur l'accueil.
+        .onChange(of: HomeRouter.shared.target, initial: true) { _, card in if card != nil { selectedTab = 0 } }
         .tint(IWTheme.accent)
         .modifier(FoldingTabBar())
     }

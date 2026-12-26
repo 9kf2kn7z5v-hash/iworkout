@@ -2,6 +2,23 @@ import SwiftUI
 import Charts
 import iWorkoutShared
 
+/// Carte de l'accueil demandée depuis un widget.
+@Observable @MainActor
+final class HomeRouter {
+    static let shared = HomeRouter()
+    var target: HomeCard?
+}
+
+/// Signale que l'utilisateur fait défiler la page lui-même (iOS 18 et plus).
+private struct NotesTouch: ViewModifier {
+    @Binding var touched: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.onScrollPhaseChange { _, phase in if phase == .interacting { touched = true } }
+        } else { content }
+    }
+}
+
 /// Écran d'accueil : conditions du jour, forme, progression, séances récentes et bandeau live
 /// quand une séance est en cours sur la montre.
 struct HomeView: View {
@@ -13,6 +30,12 @@ struct HomeView: View {
     @State private var progressionPeriod: ProgressionPeriod = .week
     @AppStorage("homeLayout") private var layout = HomeLayout()
     @State private var editsLayout = false
+    @State private var router = HomeRouter.shared
+    /// Changé pour revenir à la racine de l'accueil quand un widget demande une carte.
+    @State private var root = UUID()
+    @State private var opensSleep = false
+    /// L'utilisateur fait défiler lui-même : la page ne se replace plus.
+    @State private var isTouched = false
 
     private enum ProgressionPeriod: String, CaseIterable {
         case week = "Semaine", month = "Mois", year = "Année"
@@ -28,6 +51,7 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
+            ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
                     if let snapshot = model.liveSnapshot, snapshot.state != "ended" {
@@ -39,6 +63,7 @@ struct HomeView: View {
                         case .conditions: LocalConditionsCard()
                         case .progress: progression_card
                         case .readiness: ReadinessCard()
+                        case .sleep: SleepCard()
                         case .fitness: FitnessCard()
                         case .observations: ObservationsCard(limit: 2)
                         case .level: level_card
@@ -46,6 +71,7 @@ struct HomeView: View {
                         case .favorites: if !model.favorites.items.isEmpty { favorites_card }
                         case .recent: recent_sessions_card
                         } }
+                        .id(card)
                     }
                     tools_card
                     Button { editsLayout = true } label: {
@@ -58,17 +84,49 @@ struct HomeView: View {
                 .padding(.horizontal, IWTheme.marginH)
                 .padding(.vertical, IWTheme.cardPadding)
             }
+            .modifier(NotesTouch(touched: $isTouched))
+            .task(id: router.target) { await reach(reader) }
+            }
             .screen_background()
             .navigationTitle("Accueil")
+            .navigationDestination(isPresented: $opensSleep) { SleepView() }
             .navigationDestination(for: HistoryEntry.self) { HistoryEntryDetail(entry: $0) }
             .sheet(isPresented: $editsLayout) { HomeLayoutEditor(layout: $layout) }
             .refreshable {
                 async let local: Void = model.refresh_local(force: true)
                 await model.refresh_statistics_catalog()
                 await model.refresh_wellness()
+                await SleepCenter.shared.refresh(force: true)
                 await local
             }
         }
+        .id(root)
+        .onChange(of: router.target, initial: true) { _, card in
+            // Une fiche ouverte sur l'accueil cacherait la carte demandée.
+            if card != nil { path = []; opensSleep = false; root = UUID() }
+        }
+    }
+
+    /// Amène la carte demandée en haut de l'écran. Les cartes placées au-dessus se remplissent
+    /// peu à peu : la position est reprise un court moment, sauf si l'utilisateur touche la page.
+    private func reach(_ reader: ScrollViewProxy) async {
+        guard let card = router.target else { return }
+        isTouched = false
+        guard layout.visible.contains(card) else {
+            // Carte masquée dans « Mon accueil » : sa page s'ouvre à la place.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            opensSleep = card == .sleep
+            router.target = nil
+            return
+        }
+        for step in 0..<12 {
+            try? await Task.sleep(for: .milliseconds(step == 0 ? 50 : 250))
+            guard !Task.isCancelled else { return }
+            if isTouched { break }
+            reader.scrollTo(card, anchor: .top)
+        }
+        router.target = nil
     }
 
     private var tools_card: some View {

@@ -43,10 +43,16 @@ class ScreenCase: XCTestCase {
 
     /// Place le centre de l'élément dans la partie dégagée de l'écran.
     func reveal(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        var last: CGFloat?
         for _ in 0..<30 {
             if element.exists {
                 let middle = element.frame.midY / app.frame.height
                 if middle > 0.17, middle < 0.8 { return }
+                // Fin de page : l'élément ne monte plus, mais il est entier au-dessus des onglets.
+                let bar = app.tabBars.firstMatch
+                if middle >= 0.8, let last, abs(last - element.frame.midY) < 2, element.isHittable,
+                   !bar.exists || element.frame.maxY <= bar.frame.minY { return }
+                last = element.frame.midY
                 scroll(middle <= 0.17 ? -250 : min(420, max(120, element.frame.midY - app.frame.height * 0.5)))
             } else {
                 scroll(420)

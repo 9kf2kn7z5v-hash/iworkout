@@ -19,6 +19,7 @@ public struct SessionJournal: Codable, Sendable {
         }
     }
 
+    /// Ancien format des chaussures, relu une fois par `GearStore`. Le suivi actuel est `GearLocker`.
     public struct Equipment: Identifiable, Codable, Hashable, Sendable {
         public let id: UUID
         public var name: String
@@ -104,18 +105,6 @@ public struct SessionJournal: Codable, Sendable {
         }
         return result
     }
-
-    public func mileage(_ sessions: [RunningSession]) -> [UUID: Double] {
-        var result = Dictionary(equipment.map { ($0.id, $0.initialMeters) }, uniquingKeysWith: { first, _ in first })
-        var seen = Set<UUID>()
-        for s in sessions where s.dataSource != "iworkout-edit" && s.distanceMeters.isFinite && s.distanceMeters > 0 {
-            let key = Self.key(s)
-            if let gear = entries[key]?.equipment, seen.insert(key).inserted {
-                result[gear, default: 0] += s.distanceMeters
-            }
-        }
-        return result
-    }
 }
 
 public actor SessionJournalStore {
@@ -143,10 +132,6 @@ public actor SessionJournalStore {
         options.insert(.completeFileProtection)
         #endif
         try encoder.encode(journal).write(to: file, options: options)
-        var resource = URLResourceValues()
-        resource.isExcludedFromBackup = true
-        var url = file
-        try url.setResourceValues(resource)
         return journal
     }
 }

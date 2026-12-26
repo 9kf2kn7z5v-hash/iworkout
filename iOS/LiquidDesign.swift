@@ -1,7 +1,12 @@
 import SwiftUI
 
 extension IWTheme {
-    static var isLiquid: Bool { AppLook.shared.design == .liquid }
+    static var isLiquid: Bool { AppLook.shared.design == .liquid || isUnifiedInk }
+    /// Thème Encre commun aux deux designs, à l'essai sur l'iPhone : `false` rend les deux anciens rendus.
+    static let triesInk = true
+    static var isUnifiedInk: Bool { triesInk && isEditorial }
+    /// Blanc cassé des cartes de l'Encre simple : les crèmes 0xFAF2E3 et 0xFDF8EE ont été jugés trop foncés.
+    static let inkCard = dynamic(light: 0xFFFCF6, dark: 0x1E3A55)
     static var colors: AppPalette.Colors { AppLook.shared.palette.colors }
 
     static func choice(_ simple: Color, _ liquid: Color) -> Color { isLiquid ? liquid : simple }
@@ -78,7 +83,12 @@ private struct BackdropArtwork: View {
 
     /// Simple : lignes de relief sur le crème, quadrillage sur le bleu nuit. Liquide : couloirs de piste.
     @ViewBuilder private var ink: some View {
-        if liquid {
+        if IWTheme.isUnifiedInk {
+            ZStack {
+                LinearGradient(colors: dark ? colors.deep : [Color(red: 0.85, green: 0.91, blue: 0.95), Color(red: 0.73, green: 0.83, blue: 0.90)], startPoint: .top, endPoint: .bottom)
+                Relief().stroke(dark ? colors.gleam.opacity(0.16) : .white.opacity(0.55), lineWidth: 1.6)
+            }
+        } else if liquid {
             ZStack {
                 LinearGradient(colors: dark ? colors.deep : colors.pale, startPoint: .top, endPoint: .bottom)
                 RadialGradient(colors: [colors.glow.opacity(dark ? 0.16 : 0.8), .clear], center: .init(x: 0.05, y: 0.02), startRadius: 0, endRadius: 300)
@@ -196,7 +206,7 @@ private struct CardSurface: ViewModifier {
         let glass = IWTheme.isLiquid && !opaque
         content
             .background {
-                shape.fill(glass ? IWTheme.colors.card(dark: dark) : IWTheme.colors.surface)
+                shape.fill(IWTheme.isUnifiedInk ? IWTheme.inkCard : glass ? IWTheme.colors.card(dark: dark) : IWTheme.colors.surface)
                     .shadow(color: .black.opacity(dark ? 0.38 : 0.09), radius: dark ? 7 : 8, y: 3)
             }
             .overlay {

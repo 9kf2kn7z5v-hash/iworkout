@@ -9,14 +9,17 @@ struct LiveWorkoutView: View {
     @Environment(WorkoutEngine.self) private var engine
 
     private enum Panel: String { case controls, metrics, music }
-    private enum Page: String { case guide, run, zones, rings, elevation, power, compass, partner, splits, dynamics, map }
+    /// Page de la séance guidée, ajoutée devant les écrans choisis.
+    private static let guide = "guide"
     private enum Confirmation: String, Identifiable {
         case end, discard
         var id: String { rawValue }
     }
 
+    @Environment(\.isLuminanceReduced) private var dimmed
     @State private var panel: Panel = .metrics
-    @State private var page: Page = .run
+    /// Identifiant de l'écran affiché ; vide : le premier.
+    @State private var page = ""
     @State private var showsMap = false
     @State private var confirmation: Confirmation?
     @State private var lastSplit: SessionSplit?
@@ -33,7 +36,7 @@ struct LiveWorkoutView: View {
         let args = ProcessInfo.processInfo.arguments
         if let index = args.firstIndex(of: "--watch-preview-panel"), index + 1 < args.count {
             _panel = State(initialValue: Panel(rawValue: args[index + 1]) ?? .metrics)
-            _page = State(initialValue: Page(rawValue: args[index + 1]) ?? .run)
+            _page = State(initialValue: args[index + 1])
             _showsMap = State(initialValue: args[index + 1] == "guidemap")
         }
         #endif
@@ -66,7 +69,7 @@ struct LiveWorkoutView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--watch-preview") && page == .partner {
+            if ProcessInfo.processInfo.arguments.contains("--watch-preview") && page == "partner" {
                 course = Self.previewCourse(session?.gpsPoints ?? [], meters: live.distanceMeters)
                 updatePartner()
                 return
@@ -77,7 +80,6 @@ struct LiveWorkoutView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name(ActiveCourse.key))) { _ in
             course = CourseStorage.active()?.plan
-            if course == nil, page == .partner { page = .run }
             updatePartner()
         }
         .onChange(of: Int(live.elapsedActiveSeconds)) { updatePartner() }
@@ -87,9 +89,10 @@ struct LiveWorkoutView: View {
             courseProfile = await Task.detached { plan.flatMap(CourseProfile.init) }.value
         }
         .task { await rings.follow() }
+        .task(id: panel == .music && !dimmed) { if panel == .music, !dimmed { await follow_music() } }
         .task(id: Int(live.distanceMeters / 1000)) { update_last_split() }
         .onChange(of: engine.guided == nil, initial: true) { _, none in
-            if none { if page == .guide { page = .run } } else { page = .guide }
+            if !none { page = Self.guide } else if page == Self.guide { page = "" }
         }
         // Comme dans l'app Exercice : une pause ou une reprise ramène aux mesures.
         .onChange(of: live.isPaused) { withAnimation { panel = .metrics } }
@@ -99,6 +102,7 @@ struct LiveWorkoutView: View {
             if confirmation == .discard {
                 Button("Abandonner", role: .destructive) {
                     Task {
+                        StrongHaptic.halt.play()
                         await engine.discard_session()
                         engine.reset()
                     }
@@ -116,48 +120,79 @@ struct LiveWorkoutView: View {
 
     // MARK: - Mesures
 
+    /// Écrans choisis dans les réglages. Le partenaire attend un parcours actif.
+    private var screens: [WatchScreen] {
+        engine.screens(for: engine.sport).filter { $0.kind != .partner || (course != nil && partner != nil) }
+    }
+
+    /// Un écran retiré pendant la séance laisse la place au premier.
+    private func selection(_ screens: [WatchScreen]) -> Binding<String> {
+        let ids = (engine.guided == nil ? [] : [Self.guide]) + screens.map(\.id)
+        return Binding(get: { ids.contains(page) ? page : ids.first ?? "" }, set: { page = $0 })
+    }
+
+    @ViewBuilder private func content(_ screen: WatchScreen, compass: String?, zones: String?) -> some View {
+        let openZones = zones.map { id in { withAnimation { page = id } } }
+        switch screen.kind {
+        case .metrics: metrics { MetricsPage(screen: screen, last: lastSplit, openCompass: compass.map { id in { withAnimation { page = id } } }, openZones: openZones) }
+        case .strength: metrics { StrengthPage(reader: rings, openZones: openZones) }
+        case .zones: metrics { HeartZonesPage(metrics: screen.metrics, last: lastSplit) }
+        case .rings: metrics { ActivityRingsPage(reader: rings) }
+        case .elevation: metrics { ElevationPage(metrics: screen.metrics, last: lastSplit) }
+        case .power: metrics { PowerPage(metrics: screen.metrics, last: lastSplit) }
+        case .compass: WorkoutCompassPage()
+        case .partner: if let course, let partner { metrics { partnerPanel(course, partner) } }
+        case .map:
+            TrackMapView(points: session?.gpsPoints ?? [], showUserMarker: true,
+                         region: GPSMath.bounding_region(points: session?.gpsPoints ?? []),
+                         course: course, elapsed: live.elapsedActiveSeconds)
+                .ignoresSafeArea()
+                .overlay(alignment: .bottom) { WayBackBadge() }
+        }
+    }
+
     private var pages: some View {
-        TabView(selection: $page) {
-            if let guided = engine.guided { metrics { GuidedPanel(run: guided) }.tag(Page.guide) }
-            metrics { mainPage }.tag(Page.run)
-            metrics { HeartZonesPage() }.tag(Page.zones)
-            metrics { ActivityRingsPage(reader: rings) }.tag(Page.rings)
-            if !engine.isIndoor { metrics { ElevationPage() }.tag(Page.elevation) }
-            if engine.sport.isRun { metrics { PowerPage() }.tag(Page.power) }
-            if !engine.isIndoor { WorkoutCompassPage().tag(Page.compass) }
-            if engine.sport.isRun, let course, let partner { metrics { partnerPanel(course, partner) }.tag(Page.partner) }
-            if engine.sport.hasDistance { metrics { SplitsPage(last: lastSplit) }.tag(Page.splits) }
-            if engine.sport.isRun { metrics { DynamicsPage() }.tag(Page.dynamics) }
-            if !engine.isIndoor {
-                TrackMapView(points: session?.gpsPoints ?? [], showUserMarker: true,
-                             region: GPSMath.bounding_region(points: session?.gpsPoints ?? []),
-                             course: course, elapsed: live.elapsedActiveSeconds)
-                    .ignoresSafeArea()
-                    .overlay(alignment: .bottom) { WayBackBadge() }
-                    .tag(Page.map)
-            }
+        let screens = self.screens, selected = selection(screens), compass = screens.first { $0.kind == .compass }?.id
+        let zones = screens.first { $0.kind == .zones }?.id
+        let onCompass = compass != nil && selected.wrappedValue == compass
+        return TabView(selection: selected) {
+            if let guided = engine.guided { metrics { GuidedPanel(run: guided) }.tag(Self.guide) }
+            ForEach(screens) { content($0, compass: compass, zones: zones).tag($0.id) }
         }
         .tabViewStyle(.verticalPage)
+        .onChange(of: selected.wrappedValue) { StrongHaptic.tap.play() }
+        .environment(rings)
         // Deux touches sur l'écran, sur n'importe quelle page : la carte des rues autour de soi.
         .simultaneousGesture(TapGesture(count: 2).onEnded { if !showsMap { toggle_map() } }, including: engine.isIndoor ? .subviews : .all)
         .accessibilityAction(named: "Carte") { if !engine.isIndoor { toggle_map() } }
         .overlay(alignment: .topLeading) {
-            WorkoutBadge().padding(.leading, page == .compass ? 12 : 16).padding(.top, page == .compass ? 12 : 16)
+            WorkoutBadge().padding(.leading, onCompass ? 12 : 16).padding(.top, onCompass ? 12 : 16)
                 .ignoresSafeArea()
+        }
+    }
+
+    /// L'écran « À l'écoute » appartient à Apple et ne transmet pas ses touches : la montre vibre
+    /// quand le son démarre ou s'arrête vraiment, tant que cet écran est affiché.
+    private func follow_music() async {
+        let opened = Date()
+        var known: Bool?, tick = 0
+        while !Task.isCancelled {
+            // Le son de l'iPhone se demande chaque seconde ; celui de la montre se lit sur place.
+            if tick % 4 == 0 { engine.request_phone_media?() }
+            tick += 1
+            let playing = engine.isMusicPlaying
+            // L'état de départ n'est sûr qu'après la première réponse de l'iPhone, s'il est à portée.
+            if engine.phoneMediaDate.map({ $0 > opened }) ?? false || Date().timeIntervalSince(opened) > 1.5 {
+                if let known, known != playing { StrongHaptic.tap.play() }
+                known = playing
+            }
+            try? await Task.sleep(for: .milliseconds(250))
         }
     }
 
     private func toggle_map() {
         withAnimation(.easeOut(duration: 0.2)) { showsMap.toggle() }
-        WKInterfaceDevice.current().play(.click)
-    }
-
-    @ViewBuilder private var mainPage: some View {
-        switch engine.sport {
-        case .run, .treadmill: MainMetricsPage { withAnimation { page = .compass } }
-        case .walk: WalkPage { withAnimation { page = .compass } }
-        case .strength: StrengthPage(reader: rings)
-        }
+        StrongHaptic.tap.play()
     }
 
     private func metrics(@ViewBuilder _ content: () -> some View) -> some View {

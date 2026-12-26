@@ -3,7 +3,7 @@ import SwiftUI
 import iWorkoutShared
 
 /// Volume par sport, comparé à la période précédente. L'ancienne période est toujours à gauche,
-/// dans les totaux comme dans les barres. Les sports sont classés par temps passé.
+/// dans les totaux comme dans les barres. Les kilomètres à pied de la journée d'abord, puis les sports par temps passé.
 struct SportVolumeView: View {
     @Environment(PhoneAppModel.self) private var model
     @State var period: SportVolume.Period = .year
@@ -19,6 +19,7 @@ struct SportVolumeView: View {
                 }
                 .pickerStyle(.segmented)
                 Text(subtitle).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                if period == .year || period == .rolling, !model.daily_walking.isEmpty { DailyWalkingCard(months: model.daily_walking) }
                 if let volumes, !volumes.isEmpty {
                     let span = SportVolume.span(period, now: Date())
                     ForEach(volumes) { SportVolumeCard(volume: $0, span: span, comparesToDate: period == .year || period == .month) }
@@ -27,7 +28,6 @@ struct SportVolumeView: View {
                 } else {
                     UnavailableNote(message: "Aucune activité sur ces deux périodes.", systemImage: "figure.run", unlock: "choisir une période plus longue.")
                 }
-                if period == .year || period == .rolling, !model.daily_walking.isEmpty { DailyWalkingCard(months: model.daily_walking) }
             }
             .padding(IWTheme.cardPadding)
         }
@@ -107,7 +107,7 @@ private struct SportVolumeCard: View {
             .chartOverlay { proxy in
                 GeometryReader { geometry in
                     if let frame = proxy.plotFrame.map({ geometry[$0] }) {
-                        ChartTouchSurface { x in
+                        ChartTouchSurface(release: { selected = nil }) { x in
                             let index = min(volume.buckets.count - 1, max(0, Int((x - frame.minX) / max(1, frame.width) * CGFloat(volume.buckets.count))))
                             guard index != selected else { return }
                             selected = index
@@ -162,7 +162,7 @@ private struct DailyWalkingCard: View {
     var body: some View {
         let year = Calendar.current.component(.year, from: Date())
         let sums = Dictionary(grouping: months) { Calendar.current.component(.year, from: $0.month) }.mapValues { $0.reduce(0) { $0 + $1.meters } }
-        SectionCard(title: "À pied, toute la journée", systemImage: "shoeprints.fill", tint: IWTheme.metricElevation) {
+        SectionCard(title: "À pied, toute la journée", systemImage: "shoeprints.fill", tint: IWTheme.accent) {
             HStack {
                 ForEach([year - 1, year], id: \.self) { value in
                     VStack(alignment: value == year ? .trailing : .leading, spacing: 2) {
@@ -172,9 +172,9 @@ private struct DailyWalkingCard: View {
                     if value != year { Spacer() }
                 }
             }
-            PeriodBarChart(bars: months.map { PeriodBar(date: $0.month, value: model.units.length($0.meters)) }, unit: .month, tint: IWTheme.metricElevation,
+            PeriodBarChart(bars: months.map { PeriodBar(date: $0.month, value: model.units.length($0.meters)) }, unit: .month, tint: IWTheme.accent,
                            format: { "\(model.units.number($0)) \(model.units.lengthUnit)" }, height: 140, identifier: "daily-walking", currentIsPartial: true)
-            Text("Tous tes pas comptés par Santé, marche et course, même sans séance lancée. Les cartes au-dessus ne comptent que les séances enregistrées.")
+            Text("Tous tes pas comptés par Santé, marche et course, même sans séance lancée. Les cartes en dessous ne comptent que les séances enregistrées.")
                 .font(.caption).foregroundStyle(IWTheme.textSecondary)
         }
     }

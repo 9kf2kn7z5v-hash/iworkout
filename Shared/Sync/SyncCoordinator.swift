@@ -91,7 +91,12 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
     /// À chaque ouverture de l'app, et quand l'autre appareil revient à portée.
     public func refresh() {
         guard isActivated else { return start() }
-        if isPhone { _ = force_sync() } else {
+        if isPhone {
+            _ = force_sync()
+            publish_settings()
+            // Suppressions que Santé n'a pas encore appliquées : la montre essaie aussi.
+            request_deletion([])
+        } else {
             publish_manifest()
             push_sessions()
         }
@@ -151,6 +156,11 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
         return true
     }
 
+    /// Renvoie les réglages courants : une montre réinstallée repart sans aucun réglage.
+    private func publish_settings() {
+        if isPhone, let settingsProvider { push_settings(settingsProvider()) }
+    }
+
     /// Pousse les paramètres vers la montre (source de vérité : iPhone).
     public func push_settings(_ settings: AppSettings) {
         if isActivated {
@@ -174,6 +184,18 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
         // `@Sendable` est indispensable : WatchConnectivity répond sur son propre fil. Sans lui, la fermeture
         // hérite de l'acteur principal et Swift arrête l'app à la première réponse.
         WCSession.default.sendMessage([SyncKeys.message: base64], replyHandler: { @Sendable [weak self] reply in
+            let media = (reply[SyncKeys.media] as? Data).flatMap { try? JSONDecoder().decode(NowPlaying.self, from: $0) }
+            Task { @MainActor in self?.on_media_received?(media) }
+        }, errorHandler: { @Sendable [weak self] _ in
+            // La fin de séance ne doit pas se perdre : watchOS la garde et la remet dès que possible.
+            if snapshot.state == "ended" { Task { @MainActor in self?.send_message(envelope) } }
+        })
+    }
+
+    /// Demande à l'iPhone ce qu'il joue (côté montre) ; sans iPhone à portée, rien n'est envoyé.
+    public func request_media() {
+        guard isActivated, !isPhone, WCSession.default.isReachable else { return }
+        WCSession.default.sendMessage([SyncKeys.media: true], replyHandler: { @Sendable [weak self] reply in
             let media = (reply[SyncKeys.media] as? Data).flatMap { try? JSONDecoder().decode(NowPlaying.self, from: $0) }
             Task { @MainActor in self?.on_media_received?(media) }
         }, errorHandler: nil)
@@ -343,8 +365,11 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
         }
     }
 
-    /// Efface de la montre des séances supprimées sur l'iPhone.
+    /// Efface de la montre des séances supprimées sur l'iPhone. Chaque demande remplace la précédente :
+    /// elle reprend donc toutes les copies encore à effacer de Santé.
     public func request_deletion(_ ids: [UUID]) {
+        let health = PendingHealthDeletions().ids
+        let ids = ids + health.filter { !ids.contains($0) }
         guard isActivated, isPhone, !ids.isEmpty else { return }
         send_latest(SyncEnvelope(kind: .sessionDelete, payload: .sessionDelete(ids: ids)))
     }
@@ -481,10 +506,12 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
         Task { @MainActor in
             self.isActivated = completed
             if completed {
+                // Côté téléphone, les paramètres courants partent aussi vers la montre.
                 self.refresh()
-                // Côté téléphone : les paramètres courants partent vers la montre.
-                if let provider = self.settingsProvider {
-                    self.push_settings(provider())
+                // Côté montre : relit les derniers réglages reçus, au cas où leur livraison aurait été manquée.
+                if !self.isPhone, let base64 = WCSession.default.receivedApplicationContext[SyncKeys.settings] as? String,
+                   let envelope = SyncEnvelope.decode(base64: base64) {
+                    self.handle_envelope(envelope)
                 }
                 // Lien disponible : synchronisation différée possible + actualisation historique.
                 self.on_link_activated?()
@@ -498,6 +525,12 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
         Task { @MainActor in
             self.isActivated = false
         }
+    }
+
+    /// App installée ou réinstallée sur la montre pendant que l'iPhone tourne.
+    public nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        guard session.isWatchAppInstalled else { return }
+        Task { @MainActor in if self.isActivated { self.publish_settings() } }
     }
 
     public nonisolated func sessionDidDeactivate(_ session: WCSession) {

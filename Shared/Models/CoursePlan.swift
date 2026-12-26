@@ -271,9 +271,5 @@ public enum CourseStorage {
     }
     private static func prepare() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var url = folder
-        var flags = URLResourceValues()
-        flags.isExcludedFromBackup = true
-        try url.setResourceValues(flags)
     }
 }

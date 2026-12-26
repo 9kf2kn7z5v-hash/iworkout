@@ -26,9 +26,9 @@ public enum HealthKitUnits {
         HealthKitSafeUnits.double_value(quantity, in: HKUnit(from: "ms"))
     }
 
-    /// Saturation en % (unité canonique « % »).
+    /// Saturation de 0 à 100 : l'unité « % » de Santé va de 0 à 1.
     public static func percent_value(_ quantity: HKQuantity) -> Double? {
-        HealthKitSafeUnits.double_value(quantity, in: .percent())
+        HealthKitSafeUnits.double_value(quantity, in: .percent()).map { $0 * 100 }
     }
 
     /// Température du poignet (sommeil) en °C (IW-UI-01-C02).

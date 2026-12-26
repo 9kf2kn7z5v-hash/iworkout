@@ -88,7 +88,7 @@ final class RecoveryService: Sendable {
             end: sessionEnd.addingTimeInterval(SleepRecoveryMath.searchWindowEndOffset))
         let selection = SleepRecoveryMath.select_night(session_end: sessionEnd, episodes: SleepRecoveryMath.episodes_from_segments(segments))
         guard let episode = selection.selected else { return (nil, selection.others) }
-        return (await night_detail(episode: episode, segments: segments), selection.others)
+        return (await Self.night_detail(episode: episode, segments: segments, reader: reader), selection.others)
     }
 
     /// Fenêtre de recherche de la nuit précédente : [début − 36 h, début + 2 h].
@@ -98,11 +98,11 @@ final class RecoveryService: Sendable {
             end: sessionStart.addingTimeInterval(SleepRecoveryMath.previousWindowEndOffset))
         guard let episode = SleepRecoveryMath.select_previous_night(session_start: sessionStart,
                                                                     episodes: SleepRecoveryMath.episodes_from_segments(segments)) else { return nil }
-        return await night_detail(episode: episode, segments: segments)
+        return await Self.night_detail(episode: episode, segments: segments, reader: reader)
     }
 
     /// Résumé, stades rognés à l'épisode, réveils et séries nocturnes allégées.
-    private func night_detail(episode: SleepRecoveryMath.Episode, segments: [SleepRecoveryMath.SleepSegment]) async -> NightDetail {
+    static func night_detail(episode: SleepRecoveryMath.Episode, segments: [SleepRecoveryMath.SleepSegment], reader: HealthKitRecoveryReader, lightens: Bool = true) async -> NightDetail {
         async let heart = reader.fetch_heart_rate_samples(start: episode.start, end: episode.end)
         async let hrv = reader.fetch_hrv_sdnn_samples(start: episode.start, end: episode.end)
         async let breathing = reader.fetch_respiratory_rate_samples(start: episode.start, end: episode.end)
@@ -112,7 +112,7 @@ final class RecoveryService: Sendable {
         let clipped = SleepRecoveryMath.segments_in_episode(segments, episode: episode)
         let wakes = SleepRecoveryMath.wake_statistics(segments: clipped)
         func lighten(_ samples: [MetricSample]) -> [MetricSample] {
-            SampleSeriesMath.downsample(samples, targetCount: Self.nightSeriesTargetCount)
+            lightens ? SampleSeriesMath.downsample(samples, targetCount: Self.nightSeriesTargetCount) : samples
         }
         return NightDetail(
             report: SleepRecoveryMath.night_report(episode: episode, heartRateSamples: heartRate, hrvSdnnSamples: variability,

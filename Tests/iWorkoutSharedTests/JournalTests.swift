@@ -18,18 +18,14 @@ struct JournalTests {
         local.healthKitUUID = id.uuidString
         let imported = run(local.startDate, id: id)
         var journal = SessionJournal()
-        let equipment = SessionJournal.Equipment(name: "Paire 1", initialMeters: 3_000)
-        journal.equipment = [equipment]
         var fields = SessionJournal.Entry(session: local)
         fields.intent = .race
         fields.title = "Compétition"
-        fields.equipment = equipment.id
         fields.effort = 8
         journal.entries[SessionJournal.key(local)] = fields
         #expect(journal.annotated(imported).name == "Compétition")
         #expect(journal.annotated(local).intent == .race)
         #expect(local.intent == nil)
-        #expect(journal.mileage([local, imported])[equipment.id] == 8_000)
         let totals = journal.totals([local, imported], period: .year, on: local.startDate)
         #expect(totals.races == 1)
         #expect(totals.effortLoad == 240)

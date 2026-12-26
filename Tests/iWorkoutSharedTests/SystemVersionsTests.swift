@@ -30,4 +30,17 @@ struct SystemVersionsTests {
         #expect(SystemVersions.text(.init(majorVersion: 27, minorVersion: 0, patchVersion: 0)) == "27.0")
         #expect(SystemVersions.text(.init(majorVersion: 0, minorVersion: 0, patchVersion: 0)) == nil)
     }
+
+    @Test("Le modèle de la montre donne son nom, sans rien deviner")
+    func watchNames() {
+        #expect(SystemVersions.watchName("Watch6,9") == "Apple Watch Series 7 cellulaire")
+        #expect(SystemVersions.watchName("Watch6,7") == "Apple Watch Series 7")
+        #expect(SystemVersions.watchName("Watch6,18") == "Apple Watch Ultra")
+        #expect(SystemVersions.watchName("Watch99,1") == "Apple Watch")
+        #expect(SystemVersions.watchName("iPhone17,1") == "Apple Watch")
+        // Une séance déjà réglée reçoit son modèle sans perdre ses versions.
+        var versions = SystemVersions(watch: "26.6.1", phone: "27.4")
+        versions.complete(with: SystemVersions(watch: "27.0", watchModel: "Watch6,9"), sessionStart: Date())
+        #expect(versions.watch == "26.6.1" && versions.watchModel == "Watch6,9")
+    }
 }

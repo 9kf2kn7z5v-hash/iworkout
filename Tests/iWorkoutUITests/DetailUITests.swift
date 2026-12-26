@@ -30,7 +30,9 @@ final class DetailUITests: ScreenCase {
         pace.tap()
         let plot = expect(any("detail-metric-chart"))
         plot.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.5)).tap()
+        // Un toucher montre la valeur, puis elle s'efface d'elle-même.
         expect(any("metric-selection-value"), 5)
+        XCTAssertTrue(any("metric-selection-value").waitForNonExistence(timeout: 6))
     }
 
     /// Glisser lentement lit une valeur ; balayer vite change de courbe.
@@ -44,8 +46,9 @@ final class DetailUITests: ScreenCase {
         reveal(chart)
         chart.coordinate(withNormalizedOffset: .init(dx: 0.75, dy: 0.5))
             .press(forDuration: 0.35, thenDragTo: chart.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.5)))
-        expect(any("preview-selection-heart"), 5)
-        shot("Valeur lue sur la courbe")
+        // La courbe n'a pas changé de page, et la valeur s'efface dès que le doigt se lève.
+        XCTAssertTrue(any("preview-selection-heart").waitForNonExistence(timeout: 3))
+        XCTAssertEqual(heart.value as? String, "Sélectionné")
         relief.tap()
         XCTAssertEqual(relief.value as? String, "Sélectionné")
         let reliefChart = expect(any("preview-chart-elevation"))

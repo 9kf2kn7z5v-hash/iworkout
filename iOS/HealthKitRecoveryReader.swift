@@ -100,6 +100,40 @@ public final class HealthKitRecoveryReader: Sendable {
         return result
     }
 
+    /// FC la plus basse, moyenne et la plus haute de chaque nuit, calculées par Santé.
+    func fetch_heart_ranges(_ nights: [DateInterval]) async -> [Date: SleepHeart] {
+        guard HealthKitAuthorization.is_available() else { return [:] }
+        let store = self.store
+        return await withTaskGroup(of: (Date, SleepHeart?).self) { group in
+            for night in nights {
+                group.addTask {
+                    let predicate = HKSamplePredicate.quantitySample(type: HKQuantityType(.heartRate),
+                                                                     predicate: HKQuery.predicateForSamples(withStart: night.start, end: night.end, options: .strictStartDate))
+                    let query = HKStatisticsQueryDescriptor(predicate: predicate, options: [.discreteMin, .discreteAverage, .discreteMax])
+                    guard let result = try? await query.result(for: store),
+                          let low = result.minimumQuantity().flatMap(HealthKitUnits.heart_rate_bpm), let mean = result.averageQuantity().flatMap(HealthKitUnits.heart_rate_bpm),
+                          let high = result.maximumQuantity().flatMap(HealthKitUnits.heart_rate_bpm) else { return (night.end, nil) }
+                    return (night.end, SleepHeart(low: low, mean: mean, high: high))
+                }
+            }
+            var result: [Date: SleepHeart] = [:]
+            for await (end, heart) in group { result[end] = heart }
+            return result
+        }
+    }
+
+    /// Perturbations respiratoires de la nuit et signalements d'apnée du sommeil (iOS 18, montre compatible).
+    func fetch_sleep_breathing(start: Date, end: Date) async -> SleepBreathing? {
+        guard #available(iOS 18, *), HealthKitAuthorization.is_available() else { return nil }
+        let sample = await fetch_quantities(.appleSleepingBreathingDisturbances, start: start, end: end).last
+        // Un signalement porte sur plusieurs semaines : il est cherché sur les 30 jours qui précèdent le réveil.
+        let alerts = await fetch_category_samples(HKCategoryType(.sleepApneaEvent), start: end.addingTimeInterval(-30 * 86_400), end: end)
+        guard let sample, let value = HealthKitSafeUnits.double_value(sample.quantity, in: .count()) else {
+            return alerts.isEmpty ? nil : SleepBreathing(disturbances: nil, isElevated: nil, alerts: alerts.count)
+        }
+        return SleepBreathing(disturbances: value, isElevated: HKAppleSleepingBreathingDisturbancesClassification(classifying: sample.quantity).map { $0 == .elevated }, alerts: alerts.count)
+    }
+
     /// Paires horodatage + quantité brutes d'un type sur une fenêtre, triées par date croissante.
     private struct RawQuantity {
         let timestamp: Date

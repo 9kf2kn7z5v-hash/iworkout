@@ -69,6 +69,9 @@ final class DigestCenter {
 
     /// Les réglages cardiaques changent charge et repères, pas les empreintes.
     func use(_ settings: AppSettings) {
+        // L'affichage de la montre ne change aucun calcul.
+        var settings = settings
+        settings.watchLayouts = nil
         guard settings != self.settings else { return }
         self.settings = settings
         synthesize()

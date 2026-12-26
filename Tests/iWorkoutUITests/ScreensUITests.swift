@@ -111,6 +111,19 @@ final class ScreensUITests: ScreenCase {
         app.segmentedControls.buttons["Métrique"].tap()
     }
 
+    /// L'archive est créée, puis proposée dans la feuille de partage.
+    func testDataExport() {
+        launch("settings")
+        let export = any("export-data")
+        reveal(export)
+        shot("Réglages, mes données")
+        export.tap()
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'iWorkout-20'")).firstMatch
+        expect(file, 30, "Archive absente de la feuille de partage")
+        shot("Partage de l’archive")
+        XCTAssertFalse(app.alerts["Export impossible"].exists)
+    }
+
     func testLargeText() {
         launch("home", extra: ["--demo-large-text"])
         expect(any("workout-tools"))
@@ -125,6 +138,15 @@ final class ScreensUITests: ScreenCase {
         for key in ["stats-distance", "pace-trend-chart"] { expect(any(key)) }
         for name in ["Semi-marathon", "15 km"] { reveal(any("record.\(name)")) }
         shot("Records")
+    }
+
+    func testStatisticsPeriods() {
+        launch("stats")
+        for (name, title) in [("7 jours", "7 derniers jours"), ("Semaine", "Cette semaine, depuis lundi"), ("Mois", "Ce mois-ci"), ("Année", "Depuis le 1er janvier")] {
+            expect(app.segmentedControls.buttons[name], 10, name).tap()
+            expect(app.staticTexts[title].firstMatch, 5, title)
+            shot("Statistiques \(name)")
+        }
     }
 
     /// Un geste vertical commencé sur un graphique fait défiler la page.

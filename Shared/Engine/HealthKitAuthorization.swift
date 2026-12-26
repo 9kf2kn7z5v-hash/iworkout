@@ -35,6 +35,14 @@ public enum HealthKitAuthorization {
                 types.insert(quantityType)
             }
         }
+        #if os(iOS)
+        // Respiration pendant le sommeil. Demandée sur l'iPhone seulement : sur la montre, une nouvelle
+        // autorisation s'ouvrirait au départ d'une séance.
+        if #available(iOS 18, *) {
+            types.insert(HKQuantityType(.appleSleepingBreathingDisturbances))
+            types.insert(HKCategoryType(.sleepApneaEvent))
+        }
+        #endif
         // Sommeil (stades) pour l'analyse de la nuit suivant une séance.
         types.insert(HKCategoryType(.sleepAnalysis))
         // Activités importées (app native de la montre, etc.).
@@ -51,9 +59,9 @@ public enum HealthKitAuthorization {
         return types
     }
 
-    /// Types écrits : la séance elle-même (HKWorkout).
+    /// Types écrits : la séance elle-même (HKWorkout) et son tracé GPS.
     public static func write_types() -> Set<HKSampleType> {
-        [HKQuantityType.workoutType()]
+        [HKQuantityType.workoutType(), HKSeriesType.workoutRoute()]
     }
 
     /// Disponibilité de HealthKit sur l'appareil (false sur certains simulateurs).

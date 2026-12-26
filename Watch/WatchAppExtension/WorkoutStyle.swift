@@ -40,7 +40,8 @@ struct MetricLine: View {
     var unit = ""
     var label = ""
     var color: Color = .white
-    var symbol: String?
+    /// Cœur qui bat à côté de la valeur.
+    var heart = false
     var size: CGFloat = 34
 
     var body: some View {
@@ -51,7 +52,7 @@ struct MetricLine: View {
                 Text(unit).font(.system(size: size * 0.5, weight: .medium, design: .rounded)).foregroundStyle(color)
                     .lineLimit(1)
             }
-            if let symbol { Image(systemName: symbol).font(.system(size: size * 0.45)).foregroundStyle(WatchTheme.heart) }
+            if heart { BeatingHeart(size: size * 0.45) }
             if !label.isEmpty {
                 Text(label).font(.system(size: max(10, size * 0.32), weight: .semibold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.75)).lineLimit(2).minimumScaleFactor(0.8)
@@ -61,6 +62,24 @@ struct MetricLine: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Cœur rouge qui bat au rythme mesuré. Immobile sans mesure, en pause ou écran atténué.
+struct BeatingHeart: View {
+    @Environment(WorkoutEngine.self) private var engine
+    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.accessibilityReduceMotion) private var still
+    let size: CGFloat
+
+    var body: some View {
+        let image = Image(systemName: "heart.fill").font(.system(size: size)).foregroundStyle(WatchTheme.heart)
+        if let rate = engine.liveMetrics.heartRateBpm, rate > 0, engine.state == .running, !dimmed, !still {
+            let beat = 60 / min(200, max(40, rate))
+            image.phaseAnimator([0.86, 1.14]) { heart, scale in heart.scaleEffect(scale) } animation: { scale in
+                scale > 1 ? .easeOut(duration: beat * 0.35) : .easeInOut(duration: beat * 0.65)
+            }
+        } else { image }
     }
 }
 

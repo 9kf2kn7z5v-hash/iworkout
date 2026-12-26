@@ -18,13 +18,28 @@ struct ActivityFilterSheet: View {
         return counts.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map(\.key)
     }
 
+    /// Paires portées ou encore en service, les plus utilisées d'abord. Une paire archivée reste cherchable par ses séances.
+    private var shoes: [Gear] {
+        let worn = facts.compactMap(\.shoes).reduce(into: [UUID: Int]()) { $0[$1, default: 0] += 1 }
+        return model.gear.locker.items
+            .filter { $0.kind == .shoes && (!$0.isArchived || worn[$0.id] != nil || filter.shoes.contains($0.id)) }
+            .sorted { (worn[$0.id] ?? 0, $1.name) > (worn[$1.id] ?? 0, $0.name) }
+    }
+
     var body: some View {
+        let shoes = self.shoes
         let cities = ranked(facts.flatMap(\.cities), keeping: filter.cities)
         NavigationStack {
             ThemedForm {
                 Section("Type d’exercice") {
                     ChipGrid(options: ranked(facts.map(\.sport), keeping: filter.sports), selection: $filter.sports, title: { $0 },
                              symbol: { ActivityTypePresentation.icon(for: $0) }, identifier: "filter-sport")
+                }
+                if !shoes.isEmpty {
+                    Section("Chaussures") {
+                        ChipGrid(options: shoes.map(\.id), selection: $filter.shoes, title: { id in shoes.first { $0.id == id }?.name ?? "" },
+                                 symbol: { _ in Gear.Kind.shoes.symbol }, identifier: "filter-shoes", minimum: 240)
+                    }
                 }
                 Section("Mesures") {
                     BoundsRow(title: "Distance", bounds: $filter.distance, options: distances, identifier: "filter-distance")
@@ -155,14 +170,21 @@ struct ChipGrid<Value: Hashable>: View {
     let title: (Value) -> String
     let symbol: (Value) -> String
     let identifier: String
+    /// Largeur d'une pastille : les noms longs prennent toute la ligne.
+    var minimum: CGFloat = 128
+    /// Même place pour tous les symboles : les noms commencent au même endroit.
+    @ScaledMetric(relativeTo: .subheadline) private var symbolSide: CGFloat = 20
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 8)], alignment: .leading, spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 8)], alignment: .leading, spacing: 8) {
             ForEach(options, id: \.self) { option in
                 let active = selection.contains(option)
                 Button { selection.formSymmetricDifference([option]) } label: {
-                    Label(title(option), systemImage: symbol(option))
-                        .font(.subheadline.weight(active ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
+                    HStack(spacing: 8) {
+                        Image(systemName: symbol(option)).resizable().scaledToFit().frame(width: symbolSide, height: symbolSide).accessibilityHidden(true)
+                        Text(title(option)).font(.subheadline.weight(active ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer(minLength: 0)
+                    }
                         .foregroundStyle(active ? IWTheme.onAccent : IWTheme.textPrimary)
                         .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 38)
                         .background(active ? IWTheme.accent : IWTheme.background, in: Capsule())

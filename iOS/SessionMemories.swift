@@ -22,14 +22,16 @@ struct SessionMemories: View {
         Group {
             if !isPrinted || !isEmpty {
                 OverviewPanel {
-                    Label("Commentaire et photos", systemImage: "text.below.photo").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
-                        .accessibilityAddTraits(.isHeader)
-                    if !comment.isEmpty {
-                        Text(comment).font(.body).foregroundStyle(IWTheme.textPrimary).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("session-comment")
+                    HStack {
+                        Label("Souvenirs de la séance", systemImage: "photo.on.rectangle.angled").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 8)
+                        if !photos.isEmpty {
+                            Text(photos.count == 1 ? "1 photo" : "\(photos.count) photos").font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+                        }
                     }
-                    if !photos.isEmpty { gallery }
-                    if !isPrinted { actions }
+                    if !comment.isEmpty { note } else if !isPrinted { emptyNote }
+                    gallery
                 }
             }
         }
@@ -47,36 +49,95 @@ struct SessionMemories: View {
         } message: { Text(failure ?? "") }
     }
 
+    // MARK: - Commentaire
+
+    private var note: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Capsule().fill(IWTheme.accent).frame(width: 3)
+            Text(comment).font(.body).foregroundStyle(IWTheme.textPrimary).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("session-comment")
+            if !isPrinted {
+                Button("Modifier le commentaire", systemImage: "pencil") { writing = true }
+                    .labelStyle(.iconOnly).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                    .frame(width: IWTheme.touchTarget, height: IWTheme.touchTarget).contentShape(Rectangle())
+                    .buttonStyle(.plain).padding(.vertical, -11).padding(.trailing, -10)
+                    .accessibilityIdentifier("session-comment-edit")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 2)
+    }
+
+    private var emptyNote: some View {
+        Button { writing = true } label: {
+            HStack {
+                Text("Comment s’est passée ta séance ?").foregroundStyle(IWTheme.textSecondary)
+                Spacer(minLength: 8)
+                Image(systemName: "pencil").foregroundStyle(IWTheme.accent)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 14).frame(minHeight: IWTheme.touchTarget)
+            .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ajouter un commentaire")
+        .accessibilityIdentifier("session-comment-edit")
+    }
+
+    // MARK: - Photos
+
+    /// Cases visibles avant « +N » ; la dernière case de la grille sert à ajouter.
+    private static let shown = 5
+
     @ViewBuilder private var gallery: some View {
-        let thumbnails = ForEach(photos) { photo in
-            Button { opened = photo } label: { PhotoThumbnail(photo: photo) }.buttonStyle(.plain)
-                .accessibilityLabel("Photo de la séance").accessibilityIdentifier("session-photo")
-        }
-        if isPrinted {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) { thumbnails }
+        if photos.isEmpty {
+            if !isPrinted { picker { emptyPhotos } }
         } else {
-            ScrollView(.horizontal, showsIndicators: false) { LazyHStack(spacing: 8) { thumbnails } }.frame(height: PhotoThumbnail.side)
+            let visible = isPrinted ? photos : Array(photos.prefix(Self.shown)), rest = photos.count - visible.count
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                ForEach(visible) { photo in
+                    let hidden = photo == visible.last ? rest : 0
+                    Button { opened = photo } label: {
+                        PhotoThumbnail(photo: photo).overlay {
+                            if hidden > 0 {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.5))
+                                Text("+\(hidden)").font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(.white)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(hidden > 0 ? "Photo de la séance, et \(hidden) de plus" : "Photo de la séance").accessibilityIdentifier("session-photo")
+                }
+                if !isPrinted { picker { addTile } }
+            }
         }
     }
 
-    private var actions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons }
-            VStack(alignment: .leading, spacing: 8) { buttons }
-        }
-        .font(.footnote.weight(.semibold))
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(IWTheme.accent)
+    /// Le sélecteur du système ne donne accès qu'aux photos choisies : aucune autorisation à demander.
+    private func picker<Content: View>(@ViewBuilder _ label: () -> Content) -> some View {
+        PhotosPicker(selection: $picked, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images, label: label)
+            .buttonStyle(.plain).disabled(adding)
+            .accessibilityLabel("Ajouter des photos")
+            .accessibilityIdentifier("session-photo-add")
     }
 
-    @ViewBuilder private var buttons: some View {
-        Button(comment.isEmpty ? "Commenter" : "Modifier", systemImage: "square.and.pencil") { writing = true }
-            .accessibilityIdentifier("session-comment-edit")
-        // Le sélecteur du système ne donne accès qu'aux photos choisies : aucune autorisation à demander.
-        PhotosPicker(selection: $picked, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
-            if adding { ProgressView().controlSize(.small) } else { Label("Ajouter des photos", systemImage: "photo.badge.plus") }
+    @ViewBuilder private var addSymbol: some View {
+        if adding { ProgressView() } else { Image(systemName: "photo.badge.plus").font(.title3).foregroundStyle(IWTheme.accent) }
+    }
+
+    private var addTile: some View {
+        Color.clear.aspectRatio(1, contentMode: .fit).overlay { addSymbol }.modifier(DashedTile())
+    }
+
+    private var emptyPhotos: some View {
+        HStack(spacing: 10) {
+            addSymbol
+            Text(adding ? "Ajout en cours…" : "Ajouter des photos").font(.subheadline.weight(.medium)).foregroundStyle(IWTheme.accent)
         }
-        .disabled(adding)
-        .accessibilityIdentifier("session-photo-add")
+        .frame(maxWidth: .infinity, minHeight: 76)
+        .modifier(DashedTile())
     }
 
     private func load() async {
@@ -113,7 +174,18 @@ struct SessionMemories: View {
     }
 }
 
-private struct PhotoThumbnail: View {
+/// Emplacement libre, en pointillés.
+private struct DashedTile: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        content
+            .background(IWTheme.accent.opacity(0.06), in: shape)
+            .overlay { shape.strokeBorder(IWTheme.accent.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
+            .contentShape(Rectangle())
+    }
+}
+
+struct PhotoThumbnail: View {
     static let side: CGFloat = 104
     let photo: SessionPhoto
     @State private var image: UIImage?
@@ -166,7 +238,7 @@ private struct CommentEditor: View {
 }
 
 /// Photos en plein écran, avec partage et retrait.
-private struct PhotoViewer: View {
+struct PhotoViewer: View {
     let photos: [SessionPhoto]
     @State var selection: String
     let remove: (SessionPhoto) async throws -> Void
@@ -190,7 +262,7 @@ private struct PhotoViewer: View {
                     Button("Retirer la photo", systemImage: "trash", role: .destructive) { confirms = true }.accessibilityIdentifier("session-photo-delete")
                 }
             }
-            .confirmationDialog("Retirer cette photo de la séance ?", isPresented: $confirms, titleVisibility: .visible) {
+            .confirmationDialog("Retirer cette photo ?", isPresented: $confirms, titleVisibility: .visible) {
                 Button("Retirer", role: .destructive) {
                     guard let current else { return }
                     Task {
@@ -218,6 +290,6 @@ private struct FullPhoto: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task { image = await SessionPhotoStore.image(photo, side: SessionPhotoStore.largestSide) }
-        .accessibilityLabel("Photo de la séance")
+        .accessibilityLabel("Photo")
     }
 }

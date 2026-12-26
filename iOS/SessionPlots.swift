@@ -735,7 +735,7 @@ struct NightSummary: View {
             average(samples).map { Vital(id: name, value: Formatters.number_string($0, decimals: decimals), unit: unit) }
         }
         return [mean("FC", detail.heartRateSamples, "bpm"), mean("VFC", detail.hrvSdnnSamples, "ms"),
-                mean("Respiration", detail.respiratoryRateSamples, "/min", 1), mean("SpO₂", detail.spo2Samples, "%")].compactMap { $0 }
+                mean("Respiration", detail.respiratoryRateSamples, "/min", 1), mean("SpO₂", detail.oxygenSamples, "%")].compactMap { $0 }
     }
 
     private func average(_ samples: [MetricSample]) -> Double? { RunningMath.mean(samples.map(\.value).filter(\.isFinite)) }

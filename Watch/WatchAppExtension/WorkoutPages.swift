@@ -2,69 +2,11 @@ import Charts
 import SwiftUI
 import iWorkoutShared
 
-/// Première page : temps, distance, allure actuelle, allure moyenne, FC et zone en bas à droite.
-struct MainMetricsPage: View {
-    @Environment(WorkoutEngine.self) private var engine
-    /// Toucher la mini boussole ouvre la grande.
-    var openCompass: () -> Void = {}
-
-    var body: some View {
-        let live = engine.liveMetrics
-        GeometryReader { area in
-            let size = min(area.size.height / 5.6, area.size.width / 5)
-            VStack(alignment: .leading, spacing: 0) {
-                WorkoutClock(size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(live.distanceMeters / 1_000, decimals: 2), unit: "KM", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.pace(live.currentPaceSecPerKm), unit: "/KM", label: "ALLURE\nACTUELLE", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.pace(live.avgPaceSecPerKm), unit: "/KM", label: "ALLURE\nMOYENNE", size: size).frame(maxHeight: .infinity)
-                HStack(spacing: 4) {
-                    MetricLine(value: WatchTheme.number(live.heartRateBpm), unit: "BPM", symbol: "heart.fill", size: size)
-                    ZoneBadge(zone: live.zoneIndex, size: size)
-                }
-                .frame(maxHeight: .infinity)
-            }
-            .overlay(alignment: .topTrailing) {
-                if !engine.isIndoor {
-                    // À droite de la distance, seul espace libre de la page.
-                    let compass = min(area.size.width * 0.37, area.size.height * 0.37)
-                    Button(action: openCompass) { MiniCompass(size: compass) }.buttonStyle(.plain)
-                        .offset(y: max(0, area.size.height * 0.4 - compass)).accessibilityIdentifier("mini-compass")
-                }
-            }
-        }
-    }
-}
-
-/// Première page de la marche, comme dans l'app Exercice : temps, FC, calories, allure
-/// moyenne et distance. La mini boussole s'y ajoute pour le vent.
-struct WalkPage: View {
-    @Environment(WorkoutEngine.self) private var engine
-    var openCompass: () -> Void = {}
-
-    var body: some View {
-        let live = engine.liveMetrics
-        GeometryReader { area in
-            let size = min(area.size.height / 5.6, area.size.width / 5)
-            VStack(alignment: .leading, spacing: 0) {
-                WorkoutClock(size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(live.heartRateBpm), unit: "BPM", symbol: "heart.fill", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(live.activeEnergyKcal), label: "CAL\nACTIVES", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.pace(live.avgPaceSecPerKm), unit: "/KM", label: "ALLURE\nMOYENNE", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(live.distanceMeters / 1_000, decimals: 2), unit: "KM", size: size).frame(maxHeight: .infinity)
-            }
-            .overlay(alignment: .topTrailing) {
-                let compass = min(area.size.width * 0.37, area.size.height * 0.37)
-                Button(action: openCompass) { MiniCompass(size: compass) }.buttonStyle(.plain)
-                    .offset(y: max(0, area.size.height * 0.4 - compass)).accessibilityIdentifier("mini-compass")
-            }
-        }
-    }
-}
-
 /// Cadran de la musculation : le temps, les anneaux du jour et l'intensité du moment.
 struct StrengthPage: View {
     @Environment(WorkoutEngine.self) private var engine
     let reader: ActivitySummaryReader
+    var openZones: (() -> Void)?
 
     var body: some View {
         let live = engine.liveMetrics
@@ -75,12 +17,16 @@ struct StrengthPage: View {
                 HStack(spacing: 8) {
                     ActivityRing(summary: reader.summary).frame(width: ring, height: ring).accessibilityLabel("Anneaux d’activité du jour")
                     VStack(alignment: .leading, spacing: 2) {
-                        MetricLine(value: WatchTheme.number(live.heartRateBpm), symbol: "heart.fill", size: size)
+                        MetricLine(value: WatchTheme.number(live.heartRateBpm), heart: true, size: size)
                         MetricLine(value: WatchTheme.number(live.activeEnergyKcal), unit: "CAL", size: size * 0.8)
                     }
                 }
                 .frame(maxHeight: .infinity)
-                IntensityGauge(zones: engine.currentSession?.heartRateZones.zones ?? [], heart: live.heartRateBpm, zone: live.zoneIndex)
+                Button { openZones?() } label: {
+                    IntensityGauge(zones: engine.currentSession?.heartRateZones.zones ?? [], heart: live.heartRateBpm, zone: live.zoneIndex)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).allowsHitTesting(openZones != nil).accessibilityHint("Ouvre les zones cardiaques")
             }
         }
     }
@@ -105,10 +51,15 @@ struct IntensityGauge: View {
 
     /// Position de la FC sur la jauge, de 0 à 1 : chaque zone occupe un cinquième.
     private var position: Double? {
-        guard let heart, let zone, let index = zones.firstIndex(where: { $0.index == zone }), !zones.isEmpty else { return nil }
-        let upper = zones[index].upperBoundBpm, lower = index > 0 ? zones[index - 1].upperBoundBpm : upper - 40
-        let inside = upper > lower ? min(1, max(0, (heart - lower) / (upper - lower))) : 0.5
+        guard let index = zones.firstIndex(where: { $0.index == zone }), let inside = Self.inside(zones, heart: heart, zone: zone) else { return nil }
         return (Double(index) + inside) / Double(zones.count)
+    }
+
+    /// Place de la FC dans sa zone, de 0 (entrée) à 1 (sortie).
+    static func inside(_ zones: [HeartRateZone], heart: Double?, zone: Int?) -> Double? {
+        guard let heart, let zone, let index = zones.firstIndex(where: { $0.index == zone }) else { return nil }
+        let upper = zones[index].upperBoundBpm, lower = index > 0 ? zones[index - 1].upperBoundBpm : upper - 40
+        return upper > lower ? min(1, max(0, (heart - lower) / (upper - lower))) : 0.5
     }
 
     var body: some View {
@@ -151,18 +102,16 @@ struct ZoneBadge: View {
     }
 }
 
-/// Deuxième page : les cinq zones, la FC actuelle et moyenne, le temps dans la zone actuelle.
+/// Les cinq zones et le temps passé dans chacune, puis les données choisies.
 struct HeartZonesPage: View {
     @Environment(WorkoutEngine.self) private var engine
+    let metrics: [WatchMetric]
+    var last: SessionSplit?
 
     var body: some View {
         let live = engine.liveMetrics, session = engine.currentSession
         let zones = session?.heartRateZones.zones ?? []
-        let seconds = session.map {
-            ZoneCalculator.accumulate_zone_seconds(heart_rate_samples: $0.heartRateSamples, zones: $0.heartRateZones,
-                                                   end: Date(), start: $0.startDate, pauses: $0.pauses)
-        } ?? [:]
-        let current = zones.first { $0.index == live.zoneIndex }
+        let seconds = session.map(MetricRow.zone_seconds) ?? [:]
         GeometryReader { area in
             let size = min(area.size.height / 5.2, area.size.width / 5)
             VStack(alignment: .leading, spacing: 3) {
@@ -171,11 +120,14 @@ struct HeartZonesPage: View {
                         let active = zone.index == live.zoneIndex
                         VStack(spacing: 2) {
                             ZStack {
-                                RoundedRectangle(cornerRadius: 7).fill(WatchTheme.zone(zone.index).opacity(active ? 1 : 0.4))
+                                RoundedRectangle(cornerRadius: 7).fill(WatchTheme.zone(zone.index).opacity(active ? 1 : 0.25))
+                                    .brightness(active ? 0.08 : 0)
+                                    .shadow(color: active ? WatchTheme.zone(zone.index).opacity(0.8) : .clear, radius: 5)
                                 Text("Z\(zone.index)").font(.system(size: active ? 17 : 12, weight: .bold, design: .rounded))
-                                    .foregroundStyle(active ? .black : .white)
+                                    .foregroundStyle(active ? .black : .white.opacity(0.6))
                             }
                             .frame(height: area.size.height * 0.2)
+                            .overlay { if active { cursor(zones) } }
                             Text(WorkoutClock.text(seconds[zone.index] ?? 0, precise: false))
                                 .font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                                 .foregroundStyle(active ? .white : .white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.6)
@@ -185,14 +137,21 @@ struct HeartZonesPage: View {
                         .accessibilityLabel("Zone \(zone.index)\(active ? ", actuelle" : "") : \(Formatters.duration_string(seconds: seconds[zone.index] ?? 0))")
                     }
                 }
-                MetricLine(value: WatchTheme.number(live.heartRateBpm), unit: "BPM", label: "FC\nACTUELLE", symbol: "heart.fill", size: size)
-                    .frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(session.flatMap { RunningMath.mean($0.heartRateSamples.map(\.value)) }), unit: "BPM",
-                           label: "FC\nMOYENNE", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: current.map { WorkoutClock.text(seconds[$0.index] ?? 0, precise: false) } ?? "--:--",
-                           label: current.map { "DANS LA\nZONE \($0.index)" } ?? "HORS\nZONE", color: WatchTheme.zone(live.zoneIndex), size: size)
-                    .frame(maxHeight: .infinity)
+                .padding(.top, 9)
+                ForEach(metrics) { MetricRow(metric: $0, size: size, last: last, showsZone: false).frame(maxHeight: .infinity) }
             }
+        }
+    }
+
+    /// Repère blanc au-dessus de la zone en cours ; il avance avec la FC, de l'entrée à la sortie de la zone.
+    private func cursor(_ zones: [HeartRateZone]) -> some View {
+        let live = engine.liveMetrics
+        let inside = IntensityGauge.inside(zones, heart: live.heartRateBpm, zone: live.zoneIndex) ?? 0.5
+        return GeometryReader { area in
+            Image(systemName: "arrowtriangle.down.fill").font(.system(size: 11)).foregroundStyle(.white)
+                .shadow(color: .black, radius: 1)
+                .position(x: 6 + (area.size.width - 12) * inside, y: -4)
+                .animation(.smooth, value: inside)
         }
     }
 }
@@ -255,81 +214,40 @@ private struct RecentChart: View {
     }
 }
 
-/// Quatrième page : profil, dénivelé positif, altitude.
+/// Profil du terrain, puis les données choisies.
 struct ElevationPage: View {
     @Environment(WorkoutEngine.self) private var engine
+    let metrics: [WatchMetric]
+    var last: SessionSplit?
 
     var body: some View {
-        let live = engine.liveMetrics
         GeometryReader { area in
             let size = min(area.size.height / 5.2, area.size.width / 5)
             VStack(alignment: .leading, spacing: 2) {
                 RecentChart((engine.currentSession?.gpsPoints ?? []).filter(\.hasValidAltitude).map { ($0.timestamp, $0.altitude) },
                             color: WatchTheme.elevation, span: 10, unit: "mètres", empty: "Le profil apparaît dès que l’altitude est mesurée.")
                     .frame(height: area.size.height * 0.5)
-                MetricLine(value: WatchTheme.number(live.elevationGainMeters), unit: "M", label: "DÉNIVELÉ\nPOSITIF", color: WatchTheme.elevation, size: size)
-                    .frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(live.lastPosition.flatMap { $0.hasValidAltitude ? $0.altitude : nil }), unit: "M",
-                           label: "ALTITUDE\nACTUELLE", size: size).frame(maxHeight: .infinity)
+                ForEach(metrics) { MetricRow(metric: $0, size: size, last: last).frame(maxHeight: .infinity) }
             }
         }
     }
 }
 
-/// Cinquième page : courbe de puissance, valeur actuelle et moyenne.
+/// Courbe de puissance, puis les données choisies.
 struct PowerPage: View {
     @Environment(WorkoutEngine.self) private var engine
+    let metrics: [WatchMetric]
+    var last: SessionSplit?
 
     var body: some View {
-        let session = engine.currentSession, samples = session?.powerSamples ?? []
-        let average = session.flatMap {
-            RunningMath.covered_statistics(samples: samples, start: $0.startDate, end: Date(), pauses: $0.pauses).mean
-        } ?? RunningMath.mean(samples.map(\.value))
+        let samples = engine.currentSession?.powerSamples ?? []
         GeometryReader { area in
             let size = min(area.size.height / 5.2, area.size.width / 5)
             VStack(alignment: .leading, spacing: 2) {
                 RecentChart(samples.map { ($0.timestamp, $0.value) }, color: WatchTheme.power, span: 40, unit: "watts",
                             empty: engine.isIndoor ? "Aucune puissance mesurée sur tapis pour l’instant." : "La puissance apparaît après quelques foulées.")
                     .frame(height: area.size.height * 0.5)
-                MetricLine(value: WatchTheme.number(engine.liveMetrics.powerWatts), unit: "W", label: "PUISSANCE\nACTUELLE", color: WatchTheme.power, size: size)
-                    .frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(average), unit: "W", label: "PUISSANCE\nMOYENNE", size: size).frame(maxHeight: .infinity)
-            }
-        }
-    }
-}
-
-/// Kilomètre en cours et dernier kilomètre complet.
-struct SplitsPage: View {
-    @Environment(WorkoutEngine.self) private var engine
-    let last: SessionSplit?
-
-    var body: some View {
-        let live = engine.liveMetrics
-        GeometryReader { area in
-            let size = min(area.size.height / 5.2, area.size.width / 5)
-            VStack(alignment: .leading, spacing: 0) {
-                MetricLine(value: "\(Int(live.distanceMeters / 1_000) + 1)", label: "KILOMÈTRE\nEN COURS", color: WatchTheme.lime, size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.pace(last?.paceSecPerKm), unit: "/KM", label: "DERNIER\nKM", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(live.currentPaceSecPerKm.flatMap { $0 > 0 ? 3_600 / $0 : nil }, decimals: 1), unit: "KM/H", label: "VITESSE\nACTUELLE", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(live.activeEnergyKcal), unit: "KCAL", label: "ACTIVES", size: size).frame(maxHeight: .infinity)
-            }
-        }
-    }
-}
-
-struct DynamicsPage: View {
-    @Environment(WorkoutEngine.self) private var engine
-
-    var body: some View {
-        let session = engine.currentSession
-        GeometryReader { area in
-            let size = min(area.size.height / 5.2, area.size.width / 5)
-            VStack(alignment: .leading, spacing: 0) {
-                MetricLine(value: WatchTheme.number(engine.liveMetrics.cadenceSpm), unit: "PPM", label: "CADENCE", color: WatchTheme.wind, size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(session?.strideLengthSamples.last?.value, decimals: 2), unit: "M", label: "LONGUEUR\nDE FOULÉE", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(session?.groundContactTimeMsSamples.last?.value), unit: "MS", label: "CONTACT\nAU SOL", size: size).frame(maxHeight: .infinity)
-                MetricLine(value: WatchTheme.number(session?.verticalOscillationCmSamples.last?.value, decimals: 1), unit: "CM", label: "OSCILLATION\nVERTICALE", size: size).frame(maxHeight: .infinity)
+                ForEach(metrics) { MetricRow(metric: $0, size: size, last: last).frame(maxHeight: .infinity) }
             }
         }
     }

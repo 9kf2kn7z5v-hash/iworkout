@@ -6,32 +6,7 @@ import iWorkoutShared
 /// charge et repères. Une valeur absente est nommée, jamais remplacée par « -- ».
 struct StatsDashboardView: View {
     @Environment(PhoneAppModel.self) private var model
-    @State private var period = LaunchArguments.value("--demo-period").flatMap(Period.init) ?? .week
-
-    enum Period: String, CaseIterable, Identifiable {
-        case week = "Semaine", month = "Mois", year = "Année", all = "Tout"
-        var id: String { rawValue }
-
-        var title: String {
-            switch self {
-            case .week: "7 derniers jours"
-            case .month: "Un mois glissant"
-            case .year: "Depuis le 1er janvier"
-            case .all: "Tout l’historique"
-            }
-        }
-
-        func start(_ now: Date, _ calendar: Calendar) -> Date? {
-            let today = calendar.startOfDay(for: now)
-            switch self {
-            case .week: return calendar.date(byAdding: .day, value: -6, to: today)
-            case .month: return calendar.date(byAdding: .month, value: -1, to: today)
-            case .year: return calendar.dateInterval(of: .year, for: now)?.start
-            case .all: return nil
-            }
-        }
-        var daily: Bool { self == .week || self == .month }
-    }
+    @State private var period = LaunchArguments.value("--demo-period").flatMap(StatsPeriod.init) ?? .lastDays
 
     /// Valeurs de la période, calculées une seule fois par affichage.
     private struct Figures {
@@ -44,13 +19,12 @@ struct StatsDashboardView: View {
         let heart: [DatedValue]
         let range: ClosedRange<Date>
 
-        init(_ sessions: [RunningSession], period: Period, units: UnitText, now: Date = Date(), calendar: Calendar = .current) {
+        init(_ sessions: [RunningSession], period: StatsPeriod, units: UnitText, now: Date = Date(), calendar: Calendar = .current) {
             let start = period.start(now, calendar)
-            let used = sessions.filter { $0.startDate <= now && $0.startDate >= start ?? .distantPast }
+            let used = sessions.filter { $0.startDate <= now && $0.startDate >= start }
             stats = FleetStatsCalculator.compute(sessions: used)
-            let first = start ?? used.map(\.startDate).min() ?? now
-            range = min(first, now)...now
-            let buckets = used.isEmpty ? [] : RunVolume.buckets(used, from: first, until: now, daily: period.daily)
+            range = min(start, now)...now
+            let buckets = used.isEmpty ? [] : RunVolume.buckets(used, from: start, until: now, daily: period.daily)
             distance = buckets.map { PeriodBar(date: $0.id, value: units.length($0.meters)) }
             hours = buckets.map { PeriodBar(date: $0.id, value: $0.seconds / 3_600) }
             let ordered = used.sorted { $0.startDate < $1.startDate }
@@ -68,7 +42,7 @@ struct StatsDashboardView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
                     Picker("Période", selection: $period) {
-                        ForEach(Period.allCases) { Text($0.rawValue).tag($0) }
+                        ForEach(StatsPeriod.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     if model.statistics_catalog_failed {

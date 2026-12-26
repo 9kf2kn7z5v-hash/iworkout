@@ -4,11 +4,11 @@ import SwiftUI
 import iWorkoutShared
 
 enum WorkoutDestination: String, AppEnum, Identifiable, Sendable {
-    case training, routes, journal, live
+    case training, routes, journal, live, gear
     var id: String { rawValue }
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Outil" }
     static var caseDisplayRepresentations: [Self: DisplayRepresentation] {
-        [.training: "Entraînements", .routes: "Parcours", .journal: "Journal", .live: "Suivi live"]
+        [.training: "Entraînements", .routes: "Parcours", .journal: "Journal", .live: "Suivi live", .gear: "Chaussures et vélos"]
     }
 }
 
@@ -17,6 +17,11 @@ enum WorkoutDestination: String, AppEnum, Identifiable, Sendable {
     var destination: WorkoutDestination?
     /// Le widget ne reçoit pas les anneaux : seul Santé peut rendre cet accès.
     var asksForRings = false
+}
+
+extension WorkoutDestination {
+    /// Ouvre l'outil par-dessus l'écran affiché.
+    @MainActor func open() { WorkoutAccess.shared.destination = self }
 }
 
 struct ShowWorkoutTool: AppIntent {
@@ -68,6 +73,11 @@ private struct WorkoutEntryModifier: ViewModifier {
         content
             .onOpenURL { url in
                 if url.scheme == "iworkout-action", url.host == "rings" { access.asksForRings = true; return }
+                if url.scheme == "iworkout-action", url.host == "sleep" {
+                    access.destination = nil
+                    HomeRouter.shared.target = .sleep
+                    return
+                }
                 guard url.scheme == "iworkout-action", let name = url.host,
                       let tool = WorkoutDestination(rawValue: name) else { return }
                 access.destination = tool
@@ -86,6 +96,7 @@ private struct WorkoutEntryModifier: ViewModifier {
                         case .routes: RouteWorkshop(session: nil)
                         case .journal: JournalView(session: nil)
                         case .live: LiveSessionView()
+                        case .gear: GearListView()
                         }
                     }
                     .toolbar {

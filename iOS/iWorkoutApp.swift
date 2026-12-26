@@ -10,6 +10,7 @@ struct iWorkoutApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        GearAlerts.shared.listen()
         if !LaunchArguments.is_demo_mode { model.connect_watch() }
     }
 
@@ -40,6 +41,7 @@ struct iWorkoutApp: App {
                     // pour capturer un écran déterministe.
                     if !LaunchArguments.is_demo_mode {
                         model.start_sync()
+                        Task.detached(priority: .utility) { DeviceBackup.include() }
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in

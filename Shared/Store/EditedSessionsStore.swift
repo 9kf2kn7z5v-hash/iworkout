@@ -72,10 +72,6 @@ public actor EditedSessionsStore {
         #endif
         try encoder.encode(edition).write(to: staging.appendingPathComponent("content.plist"), options: options)
         try encoder.encode(edition.summary).write(to: staging.appendingPathComponent("summary.plist"), options: options)
-        var folder = staging
-        var resource = URLResourceValues()
-        resource.isExcludedFromBackup = true
-        try folder.setResourceValues(resource)
         try files.moveItem(at: staging, to: path(edition.id, archived: false))
     }
 

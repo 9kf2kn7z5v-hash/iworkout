@@ -44,6 +44,7 @@ struct SessionDetailIOSView: View {
     @State private var showTools = false
     @State private var confirmsSplit = false
     @State private var confirmsDelete = false
+    @State private var healthPending = false
     @Environment(\.dismiss) private var dismiss
 
     /// `readOnly` : version éditée ou séance étrangère à l'app, jamais réécrite.
@@ -94,7 +95,12 @@ struct SessionDetailIOSView: View {
             Button("Supprimer", role: .destructive) { delete() }
             Button("Annuler", role: .cancel) {}
         } message: {
-            Text("Ses mesures et les photos que tu y as jointes seront effacées d’iWorkout, sur l’iPhone et la montre. C’est définitif. Si elle existe dans Santé, elle y reste.")
+            Text("Ses mesures et les photos que tu y as jointes seront effacées d’iWorkout, sur l’iPhone et la montre. Elle disparaît aussi de Santé et de Forme. C’est définitif.")
+        }
+        .alert("Séance supprimée d’iWorkout", isPresented: $healthPending) {
+            Button("OK") { dismiss() }
+        } message: {
+            Text("Sa copie dans Santé n’a pas encore pu être effacée. iWorkout réessaie à chaque ouverture, sur l’iPhone et sur la montre.")
         }
         .alert("Action impossible", isPresented: Binding(get: { exportFailure != nil }, set: { if !$0 { exportFailure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -158,8 +164,7 @@ struct SessionDetailIOSView: View {
     private func delete() {
         Task {
             do {
-                try await model.delete_session(detail.session)
-                dismiss()
+                if try await model.delete_session(detail.session) { dismiss() } else { healthPending = true }
             } catch { exportFailure = "La séance n’a pas pu être supprimée. Déverrouille l’iPhone puis réessaie." }
         }
     }

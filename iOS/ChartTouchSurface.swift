@@ -11,6 +11,8 @@ struct ChartTouchSurface: UIViewRepresentable {
     /// Présent lorsque le graphique vit dans un carrousel : un balayage vif change
     /// alors de page ; un glissement posé ou un maintien explore la courbe.
     var scrubbing: Binding<Bool>? = nil
+    /// Efface la lecture : dès que le doigt quitte l'écran, ou peu après un simple toucher.
+    let release: () -> Void
     let select: (CGFloat) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -36,7 +38,7 @@ struct ChartTouchSurface: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) { context.coordinator.surface = self }
 
     /// La vue peut disparaître pendant une exploration : la page doit rester défilable.
-    static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) { coordinator.resume_scroll() }
+    static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) { coordinator.leave() }
 
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
@@ -45,6 +47,8 @@ struct ChartTouchSurface: UIViewRepresentable {
         private var outcome = ChartGestureRules.HoldOutcome.undecided
         /// Défilement suspendu pendant une exploration, toujours rendu à la fin du geste.
         private var suspended: [UIScrollView] = []
+        /// Un toucher bref laisse le temps de lire la valeur avant de l'effacer.
+        private var fading: Task<Void, Never>?
 
         init(_ surface: ChartTouchSurface) { self.surface = surface }
 
@@ -80,12 +84,19 @@ struct ChartTouchSurface: UIViewRepresentable {
         }
 
         @objc func tap(_ gesture: UITapGestureRecognizer) {
-            if gesture.state == .ended { surface.select(gesture.location(in: gesture.view).x) }
+            guard gesture.state == .ended else { return }
+            surface.select(gesture.location(in: gesture.view).x)
+            fading?.cancel()
+            fading = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { self?.clear() }
+            }
         }
 
         @objc func pan(_ gesture: UIPanGestureRecognizer) {
             switch gesture.state {
             case .began:
+                fading?.cancel()
                 surface.scrubbing?.wrappedValue = true
                 surface.select(gesture.location(in: gesture.view).x)
             case .changed: surface.select(gesture.location(in: gesture.view).x)
@@ -98,6 +109,7 @@ struct ChartTouchSurface: UIViewRepresentable {
             let position = gesture.location(in: nil)
             switch gesture.state {
             case .began:
+                fading?.cancel()
                 origin = position
                 outcome = .undecided
                 surface.scrubbing?.wrappedValue = true
@@ -124,6 +136,14 @@ struct ChartTouchSurface: UIViewRepresentable {
             resume_scroll()
             origin = nil
             outcome = .undecided
+            clear()
+        }
+
+        private func clear() { withAnimation(.easeOut(duration: 0.2)) { surface.release() } }
+
+        func leave() {
+            fading?.cancel()
+            resume_scroll()
         }
 
         func resume_scroll() {
@@ -159,7 +179,7 @@ extension View {
             GeometryReader { geometry in
                 if let anchor = proxy.plotFrame {
                     let plot = geometry[anchor]
-                    ChartTouchSurface(scrubbing: scrubbing) { location in
+                    ChartTouchSurface(scrubbing: scrubbing, release: { selection.wrappedValue = nil }) { location in
                         guard plot.width > 0,
                               let raw = proxy.value(atX: min(max(0, location), plot.width), as: Value.self),
                               let value = snap(raw), value != selection.wrappedValue else { return }

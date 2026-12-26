@@ -12,6 +12,7 @@ APP=".deploy-derived/Build/Products/Debug-watchos/iWorkout.app"
 cd "$(dirname "$0")/.."
 
 xcrun devicectl device install app --device "$DEVICE" --timeout 240 "$APP"
+/usr/bin/python3 scripts/renew-signature.py save montre || echo "Version non gardée pour le renouvellement."
 sleep 3
 xcrun devicectl device process launch --device "$DEVICE" fr.belmokhtar.iworkout.watchapp
 echo "App watch installée et lancée."

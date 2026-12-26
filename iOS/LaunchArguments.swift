@@ -42,6 +42,9 @@ enum LaunchArguments {
         return arguments[index + 1]
     }
 
+    /// Les tests d'écran ne déclenchent pas la demande de notifications, sauf avec `--demo-notify 1`.
+    static var hides_permissions: Bool { is_demo_mode && value("--demo-notify") == nil }
+
     static func demo_metric() -> String? { value("--demo-metric") }
 
     /// Vrai si le jeu de séances de test doit être semé (`--demo-sessions seed`) :

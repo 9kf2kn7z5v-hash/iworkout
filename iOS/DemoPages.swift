@@ -65,6 +65,8 @@ struct DemoPages: View {
         case "planner": TrainingPlannerView()
         case "goals": TrainingGoalsView()
         case "journal": JournalView()
+        case "gear": GearListView()
+        case "watch": WatchSettingsView()
         case "library": EditedSessionsLibrary()
         case "workshop": RouteWorkshop(session: nil)
         case "tools": WorkoutTools(session: nil)
@@ -76,6 +78,7 @@ struct DemoPages: View {
         case "stats": StatsDashboardView()
         case "picture": first(complete) { DemoPicture(session: $0) }.task(id: model.sessions.count) { await findTrack() }
         case "session-journal": first(session) { JournalView(session: $0) }
+        case "sleep": SleepView()
         case "night": ScrollView { VStack(spacing: 14) {
             OverviewPanel { NightSummary(detail: Self.night) }
             SleepNightCard(title: "Nuit précédente", systemImage: "bed.double", detail: Self.night, isWindowClosed: true, noEpisodeMessage: "") {}

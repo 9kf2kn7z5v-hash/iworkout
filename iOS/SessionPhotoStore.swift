@@ -14,6 +14,8 @@ struct SessionPhoto: Identifiable, Hashable, Sendable {
 /// entre Santé, l'import et la montre. Les originaux de la photothèque ne sont jamais touchés.
 actor SessionPhotoStore {
     static let shared = SessionPhotoStore()
+    /// Photos des chaussures et des vélos, un dossier par équipement.
+    static let gear = SessionPhotoStore(root: StorageLocation.support.appendingPathComponent("GearPhotos", isDirectory: true))
     /// Assez pour un écran d'iPhone, environ 1 Mo par photo.
     static let largestSide = 2_048
 
@@ -55,6 +57,13 @@ actor SessionPhotoStore {
     nonisolated static func image(_ photo: SessionPhoto, side: Int) async -> UIImage? {
         await Task.detached(priority: .userInitiated) {
             CGImageSourceCreateWithURL(photo.url as CFURL, nil).flatMap { reduced($0, side: side) }.map { UIImage(cgImage: $0) }
+        }.value
+    }
+
+    /// Aperçu d'une photo choisie, avant son enregistrement.
+    nonisolated static func preview(_ data: Data, side: Int) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) {
+            CGImageSourceCreateWithData(data as CFData, nil).flatMap { reduced($0, side: side) }.map { UIImage(cgImage: $0) }
         }.value
     }
 

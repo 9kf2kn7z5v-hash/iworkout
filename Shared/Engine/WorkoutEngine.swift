@@ -159,7 +159,11 @@ public final class WorkoutEngine: NSObject {
         live.activeEnergyKcal = 260
         live.elevationGainMeters = 12
         live.lastPosition = sample.gpsPoints.last
-        heading = HeadingReading(headingDegrees: 177, isReliable: true)
+        // `--preview-heading 60` : autre cap, pour voir la boussole sous tous les vents.
+        let course = ProcessInfo.processInfo.arguments.firstIndex(of: "--preview-heading").flatMap { index in
+            ProcessInfo.processInfo.arguments.dropFirst(index + 1).first.flatMap(Double.init)
+        }
+        heading = HeadingReading(headingDegrees: course ?? 177, isReliable: true)
         direction = heading
         let arguments = ProcessInfo.processInfo.arguments
         sport = arguments.contains("--indoor") ? .treadmill : arguments.contains("--walk") ? .walk : arguments.contains("--strength") ? .strength : .run
@@ -216,6 +220,7 @@ public final class WorkoutEngine: NSObject {
     public func request_permissions() async {
         try? await HealthKitAuthorization.request_access()
         locationService.request_permission()
+        await HealthRouteWriter.shared.flush(store)
     }
 
     /// Démarre une séance (autorisation HealthKit incluse).
@@ -423,6 +428,8 @@ public final class WorkoutEngine: NSObject {
         guard state.is_active else { return }
         set_state(.ending)
         stop_background_tasks()
+        // L'iPhone suit la séance en direct : sans ce dernier message, il la croit encore en cours.
+        publish_live_snapshot()
         locationService.stop()
         compassService.stop()
         stop_weather_task()
@@ -460,6 +467,11 @@ public final class WorkoutEngine: NSObject {
         settings = newSettings
     }
 
+    /// Écrans choisis sur l'iPhone. Un changement s'applique aussi à la séance en cours.
+    public func screens(for sport: WorkoutSport) -> [WatchScreen] {
+        (settings.watchLayouts ?? WatchLayouts()).shown(for: sport)
+    }
+
     /// Accusé de réception d'une séance par l'iPhone (synchro) : la séance n'est
     /// plus « en attente de transfert » et redevient éligible au trim local.
     public func mark_session_acked(_ id: UUID) {
@@ -484,6 +496,7 @@ public final class WorkoutEngine: NSObject {
 
     /// Abandonne le snapshot en attente.
     public func discard_pending_snapshot() {
+        if let session = pending_snapshot { publish_final_live_snapshot(session: session, end: Date()) }
         SessionSnapshotStore.remove()
         unsavedFinalSession = nil
         hasPendingSnapshot = false
@@ -510,6 +523,7 @@ public final class WorkoutEngine: NSObject {
                 unsavedFinalSession = nil
                 hasPendingSnapshot = false
                 on_session_persisted?()
+                publish_final_live_snapshot(session: session, end: Date())
                 result = session
             } catch {
                 // Aucun effacement : l'utilisateur peut retenter la récupération.
@@ -915,6 +929,12 @@ public final class WorkoutEngine: NSObject {
         observe_media()
     }
 
+    /// Demande à l'iPhone ce qu'il joue ; la réponse arrive par `receive_media`.
+    @ObservationIgnored public var request_phone_media: (() -> Void)?
+    public var phoneMediaDate: Date? { phoneMedia?.date }
+    /// Un son est joué par l'iPhone ou par la montre.
+    public var isMusicPlaying: Bool { phoneMedia?.media != nil || AVAudioSession.sharedInstance().isOtherAudioPlaying }
+
     private func observe_media(now: Date = Date()) {
         guard state == .running || state == .paused, currentSession != nil else { return }
         var media: NowPlaying?
@@ -1130,7 +1150,18 @@ public final class WorkoutEngine: NSObject {
 
     private func set_state(_ newState: WorkoutState) {
         if WorkoutStateMachine.can_transition(from: state, to: newState) {
+            let old = state
             state = newState
+            vibrate(from: old, to: newState)
+        }
+    }
+
+    /// Confirme au poignet un changement réel de la séance, qu'il vienne de la montre ou de l'iPhone.
+    private func vibrate(from old: WorkoutState, to new: WorkoutState) {
+        switch (old, new) {
+        case (.preparing, .running), (.resuming, .running): StrongHaptic.go.play()
+        case (.running, .paused), (_, .completed), (_, .error): StrongHaptic.halt.play()
+        default: break
         }
     }
 
@@ -1197,6 +1228,7 @@ public final class WorkoutEngine: NSObject {
                 currentSession = nil
                 workoutService = nil
                 set_state(.error(message: "Séance non sauvegardée. Récupération disponible."))
+                publish_final_live_snapshot(session: session, end: end)
                 return
             }
             // Règle de la montre : 20 séances consultables, sans jamais supprimer
@@ -1214,6 +1246,8 @@ public final class WorkoutEngine: NSObject {
                 set_state(.completed)
             }
             publish_final_live_snapshot(session: session, end: end)
+            let store = store
+            Task { await HealthRouteWriter.shared.add(session, in: store) }
         } else {
             // Séance absente (échec précoce) : on quitte l'état actif sans données.
             if interrupted {

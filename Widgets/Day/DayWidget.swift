@@ -66,9 +66,6 @@ struct DayReader: Sendable {
         if let share {
             board.imperial = share.imperial
             board.energy = share.energy(fresh: fresh, now: now)
-            let fatigue = share.fatigue(now: now)
-            board.fatigue = fatigue?.value
-            board.fatigueRatio = fatigue?.ratio
         }
         if board.heart != nil { DayShareStore.save(board) }
         return board

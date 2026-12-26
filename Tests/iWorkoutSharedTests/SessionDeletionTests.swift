@@ -46,4 +46,20 @@ struct SessionDeletionTests {
         guard case .sessionDelete(let ids) = back.payload else { Issue.record("mauvais message"); return }
         #expect(back.kind == .sessionDelete && ids == [id])
     }
+
+    @Test("Une copie à effacer de Santé reste en attente jusqu'à la réussite, ou deux jours si elle est introuvable")
+    func pending() throws {
+        let name = "suppression-" + UUID().uuidString, defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let list = PendingHealthDeletions(defaults: defaults), first = UUID(), second = UUID(), now = Date(timeIntervalSince1970: 1_780_000_000)
+        list.add([first, second], now: now)
+        list.add([first], now: now.addingTimeInterval(86_400))
+        #expect(Set(PendingHealthDeletions(defaults: defaults).ids) == [first, second])
+        list.missing(first, now: now.addingTimeInterval(86_400))
+        #expect(list.ids.contains(first))
+        list.missing(first, now: now.addingTimeInterval(PendingHealthDeletions.settlingDelay + 1))
+        #expect(list.ids == [second])
+        list.finish(second)
+        #expect(list.ids.isEmpty)
+    }
 }

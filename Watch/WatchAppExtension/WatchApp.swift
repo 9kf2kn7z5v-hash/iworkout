@@ -132,6 +132,7 @@ struct RootView: View {
         history.start_observer()
         Task {
             if !engine.state.is_active && !AutoSessionTest.is_requested { await engine.request_permissions() }
+            await HealthSessionDeleter.shared.flush()
             await history.refresh()
         }
     }
@@ -162,6 +163,7 @@ struct RootView: View {
             detail.apply_received_analysis(sessionID: id, analysis: analysis)
         }
         sync.on_media_received = { [engine] in engine.receive_media($0) }
+        engine.request_phone_media = { [sync] in sync.request_media() }
         engine.on_live_snapshot = { [sync] snapshot in
             sync.publish_live_update(snapshot)
         }
@@ -173,7 +175,10 @@ struct RootView: View {
         }
         sync.on_sessions_deleted = { [history] ids in
             for id in ids { SessionAnalysisStore().delete(sessionID: id) }
-            Task { await history.refresh() }
+            Task {
+                await HealthSessionDeleter.shared.erase(ids)
+                await history.refresh()
+            }
         }
         sync.on_link_activated = { [history] in
             Task {

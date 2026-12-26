@@ -3,7 +3,7 @@ import SwiftUI
 /// Cartes de l'accueil, dans l'ordre choisi. Une carte ajoutée plus tard par l'app
 /// prend sa place sans toucher au choix déjà fait.
 enum HomeCard: String, CaseIterable, Identifiable, Codable {
-    case conditions, readiness, fitness, progress, observations, level, load, favorites, recent
+    case conditions, readiness, sleep, fitness, progress, observations, level, load, favorites, recent
 
     var id: String { rawValue }
     var title: String {
@@ -11,6 +11,7 @@ enum HomeCard: String, CaseIterable, Identifiable, Codable {
         case .conditions: "Météo et pollens"
         case .progress: "Progression"
         case .readiness: "Énergie du jour"
+        case .sleep: "Sommeil"
         case .fitness: "Condition physique"
         case .observations: "Ce que disent tes données"
         case .level: "Niveau et projection"

@@ -221,6 +221,10 @@ public struct NightDetail: Codable, Hashable, Sendable {
     public let hrvSdnnSamples: [MetricSample]
     public let respiratoryRateSamples: [MetricSample]
     public let spo2Samples: [MetricSample]
+    /// Saturation de 0 à 100. Les nuits enregistrées avant le 26 décembre 2026 la gardaient de 0 à 1.
+    public var oxygenSamples: [MetricSample] {
+        spo2Samples.map { $0.value <= 1 ? MetricSample(timestamp: $0.timestamp, value: $0.value * 100) : $0 }
+    }
     public let wristTemperatureCelsiusSamples: [MetricSample]
 
     public init(

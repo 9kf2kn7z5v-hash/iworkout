@@ -170,6 +170,18 @@ check_signing_stability() {
     return 0
 }
 
+# L'app iPhone ne doit contenir qu'UNE app de montre, dans Watch/. Une ancienne copie
+# restée dans PlugIns/ (même bundle ID, build antérieur) a été livrée le 25/12.
+check_single_watch_app() {
+    local app_bundle="$1"
+    local found
+    found="$(cd "$app_bundle" && find . -mindepth 1 -type d -name '*.app' -prune | sort)"
+    if [ "$found" != "./Watch/iWorkout.app" ]; then
+        fail "apps embarquées inattendues dans $app_bundle (attendu : ./Watch/iWorkout.app seul) : ${found:-aucune}. Relancez ./scripts/deploy-devices.sh build"
+    fi
+    echo "Une seule app de montre embarquée : Watch/iWorkout.app"
+}
+
 stage_check() {
     banner "AUDIT ENVIRONNEMENT"
     if xcodebuild -version >/dev/null 2>&1; then
@@ -200,6 +212,11 @@ stage_build() {
     watch_icon="$("$ROOT/scripts/watch-icon.sh" "$(fetch_device_id iPhone)")"
     echo "Icône de la montre : $watch_icon"
 
+    # Xcode n'efface pas ce qui n'est plus embarqué : on repart d'un bundle iOS neuf.
+    rm -rf "$DERIVED/Build/Products/$CONFIG-iphoneos/iWorkout.app"
+    # Index de liens parfois périmé après l'ajout d'un type partagé : « Undefined symbols ». Xcode le recrée.
+    rm -rf "$DERIVED/Build/Intermediates.noindex/EagerLinkingTBDs"
+
     banner "BUILD iOS ($SCHEME_IOS, Debug, signature automatique)"
     xcodebuild \
         -project "$ROOT/iWorkout.xcodeproj" \
@@ -229,6 +246,8 @@ stage_build() {
     [ -d "$app_bundle" ] || fail "bundle iOS absent : $app_bundle"
     [ -d "$watch_standalone" ] || fail "bundle watch autonome absent : $watch_standalone"
     [ -d "$watch_embedded" ] || fail "compagnon watch absent de Watch/ dans le bundle iOS : $watch_embedded"
+
+    check_single_watch_app "$app_bundle"
 
     banner "VÉRIFICATION DES SIGNATURES"
     codesign --verify --deep --strict "$app_bundle" || fail "signature du bundle iOS invalide : $app_bundle"
@@ -294,6 +313,7 @@ stage_install() {
     watch_standalone="$DERIVED/Build/Products/$CONFIG-watchos/iWorkout.app"
     [ -d "$app_bundle" ] || fail "bundle iOS absent : lancez d'abord ./scripts/deploy-devices.sh build"
     [ -d "$watch_standalone" ] || fail "bundle watch absent : lancez d'abord ./scripts/deploy-devices.sh build"
+    check_single_watch_app "$app_bundle"
 
     banner "INSTALLATION SUR L'IPHONE ($iphone_id)"
     note_install_mode "$iphone_id" "$BUNDLE_IOS" "l'iPhone"
@@ -312,6 +332,10 @@ stage_install() {
     else
         fail "app watch absente de la liste des apps après installation."
     fi
+
+    # Version de référence pour le renouvellement des 7 jours (scripts/renew-signature.py).
+    /usr/bin/python3 "$ROOT/scripts/renew-signature.py" save \
+        || echo "AVERTISSEMENT : version non gardée, le renouvellement automatique ne la connaît pas."
 
     banner "LANCEMENT"
     xcrun devicectl device process launch --device "$iphone_id" "$BUNDLE_IOS" \

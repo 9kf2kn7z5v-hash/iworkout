@@ -313,7 +313,8 @@ struct FlowLayout: Layout {
         var frames: [CGRect] = [], origin = CGPoint.zero, line: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
             let size = view.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
-            if origin.x > 0, origin.x + size.width > width {
+            // Demi-point toléré : la largeur reçue est arrondie, le dernier élément passerait dessous sans raison.
+            if origin.x > 0, origin.x + size.width > width + 0.5 {
                 origin = CGPoint(x: 0, y: origin.y + line + spacing)
                 line = 0
             }

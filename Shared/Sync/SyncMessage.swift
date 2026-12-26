@@ -111,6 +111,15 @@ public struct LiveSessionSnapshot: Codable, Hashable, Sendable {
         self.temperatureCelsius = temperatureCelsius
         self.sport = sport
     }
+
+    /// Vrai si cet instantané doit remplacer `current` à l'écran. Un message retardé ne rouvre pas
+    /// une séance finie, et la fin d'une ancienne séance ne ferme pas la suivante.
+    public func supersedes(_ current: LiveSessionSnapshot?) -> Bool {
+        guard let current else { return true }
+        guard timestamp >= current.timestamp else { return false }
+        if sessionID == current.sessionID { return current.state != "ended" }
+        return state != "ended" || current.state == "ended"
+    }
 }
 
 /// Charge utile d'un message de synchronisation.

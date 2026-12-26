@@ -73,9 +73,6 @@ extension DayBoard {
             }
         }
         board.sleep = SleepNight(segments, now: now)
-        let fatigue = share.fatigue(now: now)
-        board.fatigue = fatigue?.value
-        board.fatigueRatio = fatigue?.ratio
         return board
     }
 }

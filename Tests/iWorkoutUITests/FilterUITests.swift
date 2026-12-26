@@ -55,9 +55,10 @@ final class FilterUITests: ScreenCase {
         expect(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'VFC 48 ms'")).firstMatch)
         shot("Badges")
         // Tout en bas d'une longue fiche.
-        let source = app.staticTexts["iWorkout sur Apple Watch"].firstMatch
+        let source = app.staticTexts["Apple Watch Series 7 cellulaire"].firstMatch
         for _ in 0..<14 where !(source.exists && source.isHittable) { app.swipeUp(velocity: .fast) }
         XCTAssertTrue(source.isHittable)
+        expect(app.staticTexts["iWorkout"].firstMatch, 5)
         // Version de l'iPhone au jour de la séance.
         expect(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'iOS '")).firstMatch, 5)
         shot("Source")

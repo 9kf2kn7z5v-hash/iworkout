@@ -1,0 +1,71 @@
+import XCTest
+
+/// Carte Sommeil, sa page et le lien du widget.
+final class SleepUITests: ScreenCase {
+    private let link = URL(string: "iworkout-action://sleep")!
+
+    func testCardOpensDetail() {
+        launch("home")
+        reveal(any("sleep-card"))
+        shot("Carte sommeil")
+        reveal(any("sleep-open"))
+        shot("Carte sommeil bas")
+        reveal(any("sleep-card"))
+        any("sleep-card").tap()
+        let title = expect(any("sleep-night-title"))
+        XCTAssertEqual(title.label, "Cette nuit")
+        for name in ["Horaires", "Phases", "Réveils", "Fréquence cardiaque", "Respiration", "Troubles respiratoires", "Variabilité cardiaque", "Oxygène dans le sang", "Température du poignet", "Besoin et dette", "Tes dernières nuits"] {
+            reveal(app.staticTexts[name].firstMatch)
+            shot("Sommeil \(name)")
+        }
+        // Une heure ronde ou courte garde ses deux chiffres de minutes.
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "\\d{2}:\\d")).firstMatch.exists)
+        reveal(any("sleep-trend-kind"))
+        any("sleep-trend-kind").tap()
+        expect(app.buttons["Horaires"]).tap()
+        app.swipeUp()
+        shot("Sommeil graphique des horaires")
+    }
+
+    func testOtherNight() {
+        launch("home", page: "sleep")
+        let title = expect(any("sleep-night-title"))
+        XCTAssertFalse(app.buttons["Nuit suivante"].isEnabled)
+        app.buttons["Nuit précédente"].tap()
+        XCTAssertTrue(title.label.hasPrefix("Nuit du"))
+        expect(app.staticTexts["Horaires"])
+        app.buttons["Nuit suivante"].tap()
+        XCTAssertEqual(title.label, "Cette nuit")
+    }
+
+    /// Depuis une page ouverte sur l'accueil, puis depuis un autre onglet.
+    func testWidgetLinkShowsCard() {
+        launch("home")
+        reveal(any("sleep-card"))
+        any("sleep-card").tap()
+        expect(any("sleep-night-title"))
+        app.open(link)
+        expectCard("Lien depuis une page")
+        tab("Réglages")
+        app.open(link)
+        expectCard("Lien depuis un onglet")
+    }
+
+    func testWidgetLinkOpensPageWhenCardIsHidden() {
+        // Entre guillemets : sans eux, iOS lirait les accolades comme une liste de propriétés.
+        let layout = #""{\"order\":[\"conditions\",\"sleep\"],\"hidden\":[\"sleep\"],\"version\":2}""#
+        launch("home", extra: ["-homeLayout", layout])
+        expect(any("workout-tools"))
+        XCTAssertFalse(any("sleep-card").exists)
+        app.open(link)
+        expect(any("sleep-night-title"))
+    }
+
+    private func expectCard(_ name: String) {
+        let card = expect(any("sleep-card"))
+        XCTAssertTrue(app.navigationBars["Accueil"].waitForExistence(timeout: 5))
+        sleep(4)
+        shot(name)
+        XCTAssertTrue(card.isHittable && card.frame.midY < app.frame.height * 0.35, "\(card.frame)")
+    }
+}
