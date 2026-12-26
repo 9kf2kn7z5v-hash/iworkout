@@ -258,4 +258,40 @@ struct GearTests {
         #expect(saved.item(old.id)?.isArchived == true)
         #expect(saved.usage([run])[old.id]?.meters == 13_000)
     }
+
+    @Test func wearAgainstTheLimit() throws {
+        let now = Date(timeIntervalSince1970: 1_780_000_000)
+        var gear = Gear(kind: .shoes, model: "Test", startDate: now.addingTimeInterval(-100 * 86_400), initialMeters: 100_000)
+        var usage = GearLocker.Usage(meters: 500_000)
+        usage.count = 40
+        #expect(gear.wear(usage, now: now) == nil)
+
+        gear.limitMeters = 800_000
+        let wear = try #require(gear.wear(usage, now: now))
+        #expect(wear.share == 0.625)
+        #expect(wear.left == 300_000)
+        // 400 km en 40 séances : le kilométrage de départ n'entre pas dans la moyenne.
+        #expect(wear.perSession == 10_000)
+        #expect(wear.sessionsLeft == 30)
+        let expected = try #require(wear.expected)
+        #expect(abs(expected.timeIntervalSince(now) - 75 * 86_400) < 1)
+
+        usage.meters = 900_000
+        let worn = try #require(gear.wear(usage, now: now))
+        #expect(worn.share > 1)
+        #expect(worn.left == 0)
+        #expect(worn.expected == nil)
+    }
+
+    @Test func wearWithoutEnoughHistoryGivesNoDate() throws {
+        let now = Date(timeIntervalSince1970: 1_780_000_000)
+        let gear = Gear(kind: .shoes, model: "Neuve", startDate: now.addingTimeInterval(-3 * 86_400), limitMeters: 700_000)
+        let fresh = try #require(gear.wear(GearLocker.Usage(), now: now))
+        #expect(fresh.share == 0)
+        #expect(fresh.perSession == nil)
+        #expect(fresh.sessionsLeft == nil)
+        var usage = GearLocker.Usage(meters: 30_000)
+        usage.count = 3
+        #expect(gear.wear(usage, now: now)?.expected == nil)
+    }
 }

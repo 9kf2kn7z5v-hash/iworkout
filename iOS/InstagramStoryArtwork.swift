@@ -107,7 +107,7 @@ struct StoryContent {
 }
 
 enum StoryTemplate: Int, CaseIterable, Identifiable {
-    case classic, strama, morning, target, race, redTrack, orangeEvent, terracotta, cycling, whiteTrack
+    case classic, strama, morning, target, race, redTrack, orangeEvent, terracotta, cycling, whiteTrack, emptyTrack
     var id: Int { rawValue }
     var name: String {
         switch self {
@@ -121,13 +121,14 @@ enum StoryTemplate: Int, CaseIterable, Identifiable {
         case .terracotta: "Terracotta"
         case .cycling: "Parcours vert"
         case .whiteTrack: "Running blanc"
+        case .emptyTrack: "Piste vide"
         }
     }
 
     enum Layout { case poster, panel, column }
     var layout: Layout {
         switch self {
-        case .classic, .race, .redTrack, .whiteTrack: .poster
+        case .classic, .race, .redTrack, .whiteTrack, .emptyTrack: .poster
         case .strama, .orangeEvent, .terracotta: .panel
         case .morning, .target, .cycling: .column
         }
@@ -137,14 +138,14 @@ enum StoryTemplate: Int, CaseIterable, Identifiable {
         switch self {
         case .classic: Color(red: 0.35, green: 0.86, blue: 1)
         case .strama: Color(red: 1, green: 0.47, blue: 0.12)
-        case .morning, .whiteTrack: .white
+        case .morning, .whiteTrack, .emptyTrack: .white
         case .target, .race, .cycling: Color(red: 0.76, green: 1, blue: 0.10)
         case .redTrack, .terracotta: Color(red: 1, green: 0.91, blue: 0.24)
         case .orangeEvent: Color(red: 1, green: 0.55, blue: 0.20)
         }
     }
 
-    var isCondensed: Bool { [.race, .terracotta, .whiteTrack, .morning].contains(self) }
+    var isCondensed: Bool { [.race, .terracotta, .whiteTrack, .emptyTrack, .morning].contains(self) }
 }
 
 /// Composition en 1080 × 1920. Les blocs se resserrent quand un élément est retiré.
@@ -179,9 +180,11 @@ struct InstagramStoryArtwork: View {
         } else {
             Image("StoryPlate\(template.rawValue)").resizable().scaledToFill().frame(width: 1080, height: 1920).clipped()
             // Voile : les textes restent lisibles sur les zones claires des photos.
+            // La piste vide est déjà assombrie : la moitié du voile suffit.
             LinearGradient(stops: [.init(color: .black.opacity(0.72), location: 0), .init(color: .black.opacity(0.30), location: 0.34),
                                    .init(color: .black.opacity(0.38), location: 0.58), .init(color: .black.opacity(0.84), location: 1)],
                            startPoint: .top, endPoint: .bottom)
+                .opacity(template == .emptyTrack ? 0.5 : 1)
         }
     }
 
@@ -404,6 +407,9 @@ struct InstagramStoryExportView: View {
     @AppStorage("storyHiddenElements") private var storedHidden = ""
     @FocusState private var editing: Bool
 
+    /// Assez petit pour que les données à cocher soient visibles dès l'ouverture.
+    private static let preview: CGFloat = 0.165
+
     private struct SharedImage: Identifiable {
         let id = UUID()
         let image: UIImage
@@ -443,8 +449,8 @@ struct InstagramStoryExportView: View {
         ThemedForm {
             Section {
                 InstagramStoryArtwork(content: content, template: template)
-                    .scaleEffect(0.235, anchor: .topLeading)
-                    .frame(width: 1080 * 0.235, height: 1920 * 0.235, alignment: .topLeading)
+                    .scaleEffect(Self.preview, anchor: .topLeading)
+                    .frame(width: 1080 * Self.preview, height: 1920 * Self.preview, alignment: .topLeading)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
@@ -455,19 +461,7 @@ struct InstagramStoryExportView: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
             .listRowSeparator(.hidden)
-            Section {
-                ForEach(StoryElement.allCases) { element in
-                    let available = content.is_available(element)
-                    Toggle(isOn: Binding(get: { available && !content.hidden.contains(element) }, set: { set(element, $0) })) {
-                        Label {
-                            Text(element.label)
-                            if !available { Text(missing(element)).font(.caption).foregroundStyle(.secondary) }
-                        } icon: { Image(systemName: element.icon) }
-                    }
-                    .disabled(!available)
-                    .accessibilityIdentifier("story-element-\(element.rawValue)")
-                }
-            } header: { Text("Éléments affichés") }
+            elements(content)
             corrections(content)
         }
         .safeAreaInset(edge: .bottom) {
@@ -481,6 +475,40 @@ struct InstagramStoryExportView: View {
                 .accessibilityIdentifier("story-share")
             }
         }
+    }
+
+    /// Une pastille par donnée, cochée ou non : un appui l'ajoute à l'image ou l'en retire aussitôt.
+    private func elements(_ content: StoryContent) -> some View {
+        let available = StoryElement.allCases.filter(content.is_available)
+        let absent = StoryElement.allCases.filter { !content.is_available($0) }
+        return Section {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Touche pour cocher ou décocher.").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                FlowLayout {
+                    ForEach(available) { element in
+                        let shown = content.shows(element)
+                        Button { set(element, !shown) } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: shown ? "checkmark.circle.fill" : "circle").foregroundStyle(shown ? IWTheme.accent : IWTheme.textSecondary)
+                                Text(element.label).foregroundStyle(shown ? IWTheme.textPrimary : IWTheme.textSecondary)
+                            }
+                            .font(.subheadline.weight(.medium)).lineLimit(1)
+                            .padding(.horizontal, 12).frame(minHeight: 44)
+                            .background(shown ? IWTheme.accent.opacity(0.14) : .clear, in: Capsule())
+                            .overlay { Capsule().strokeBorder(shown ? IWTheme.accent.opacity(0.5) : IWTheme.separator, lineWidth: 1) }
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(shown ? .isSelected : [])
+                        .accessibilityIdentifier("story-element-\(element.rawValue)")
+                    }
+                }
+                ForEach(Set(absent.map(missing)).sorted(), id: \.self) { reason in
+                    Text("\(absent.filter { missing($0) == reason }.map(\.label).joined(separator: ", ")) : \(reason)").font(.caption).foregroundStyle(IWTheme.textSecondary)
+                }
+            }
+            .padding(.vertical, 4)
+        } header: { Text("Données sur l’image · \(available.filter(content.shows).count) sur \(available.count)") }
     }
 
     private func gallery(_ content: StoryContent) -> some View {
@@ -542,9 +570,9 @@ struct InstagramStoryExportView: View {
 
     private func missing(_ element: StoryElement) -> String {
         switch element {
-        case .city, .weather, .temperature, .humidity: "À renseigner dans « Corriger »"
-        case .route: "Séance sans parcours GPS"
-        default: "Non mesuré pendant cette séance"
+        case .city, .weather, .temperature, .humidity: "à renseigner dans « Corriger »"
+        case .route: "séance sans parcours GPS"
+        default: "non mesuré pendant cette séance"
         }
     }
 

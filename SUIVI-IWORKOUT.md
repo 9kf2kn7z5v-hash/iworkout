@@ -261,3 +261,8 @@ Rapport iOS : 1 Go écrit en 5 h 45 (`diskwrites_resource`, build 3).
 - Corrigé : la SpO₂ était lue de 0 à 1 et affichée « 1 % ». `NightDetail.oxygenSamples` convertit aussi les nuits déjà enregistrées. Les minutes ont toujours deux chiffres.
 - Grand widget (choix de l'utilisateur) : énergie en « restant/départ », sans la fatigue ; stress avec la même barre que l'énergie ; distance, pas et pouls en dernier ; tous les chiffres à la même taille, sauf le score de la nuit.
 - Graphique 2D du sommeil sur le modèle de Santé (demande de l'utilisateur, capture à l'appui) : blocs pleins, enveloppe pâle continue, ni fond noir ni halo. La barre de l'accueil et l'anneau du widget restent nets : ne pas les fondre.
+
+## 26 décembre 2026 — story et usure de l'équipement
+
+- Story : modèle « Piste vide » (`StoryPlate10`, fourni par l'utilisateur), même piste que « Running blanc » sans le coureur. Les données se cochent par pastilles, juste sous les modèles.
+- Usure (`Gear.wear`) : affichée sous la paire ou le vélo dans la fiche d'une séance ; un appui ouvre la fiche de l'équipement (usage sur limite, pourcentage, reste, moyenne par séance, séances restantes, date estimée). Le kilométrage de départ n'entre ni dans la moyenne ni dans le rythme.

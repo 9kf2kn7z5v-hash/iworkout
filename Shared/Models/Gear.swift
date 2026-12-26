@@ -111,6 +111,37 @@ public struct Gear: Identifiable, Codable, Hashable, Sendable {
         }
     }
 
+    /// Usure par rapport à la limite, dans l'unité de celle-ci. Nil sans limite.
+    public struct Wear: Equatable, Sendable {
+        public let limit: Limit
+        public let used: Double
+        /// 1 à la limite, davantage au-delà.
+        public let share: Double
+        public let left: Double
+        /// Usage moyen d'une séance, pour une limite en distance ou en heures.
+        public let perSession: Double?
+        /// Séances possibles avant la limite, à cette moyenne.
+        public let sessionsLeft: Int?
+        /// Date où la limite serait atteinte au rythme tenu depuis le début d'utilisation.
+        public let expected: Date?
+    }
+
+    public func wear(_ usage: GearLocker.Usage, now: Date = Date()) -> Wear? {
+        guard let limit, limit.value > 0 else { return nil }
+        let used = max(0, self.used(usage, unit: limit.unit, now: now)), left = max(0, limit.value - used)
+        // Le kilométrage de départ ne vient pas des séances : il fausserait la moyenne et le rythme.
+        let gained = limit.unit == .distance ? used - initialMeters : used
+        let average = usage.count > 0 && gained > 0 && (limit.unit == .distance || limit.unit == .hours) ? gained / Double(usage.count) : nil
+        var expected = left > 0 ? due_date() : nil
+        if limit.unit != .months, left > 0, gained > 0, usage.count >= 3, let startDate {
+            let elapsed = now.timeIntervalSince(startDate), wait = left / gained * elapsed
+            // Moins de deux semaines de recul, ou une échéance à plus de cinq ans : rien de sérieux à annoncer.
+            if elapsed >= 14 * 86_400, wait < 5 * 365 * 86_400 { expected = now.addingTimeInterval(wait) }
+        }
+        return Wear(limit: limit, used: used, share: used / limit.value, left: left, perSession: average,
+                    sessionsLeft: average.map { Int((left / $0).rounded(.down)) }, expected: expected)
+    }
+
     fileprivate func counts(_ date: Date) -> Bool {
         if let countedFrom, date < countedFrom { return false }
         return parent == nil || startDate.map { date >= $0 } ?? true

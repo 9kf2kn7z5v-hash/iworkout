@@ -76,11 +76,26 @@ final class DetailUITests: ScreenCase {
         expect(any("card-summary"), 10)
     }
 
+    /// Une donnée se décoche d'un appui et se recoche de même ; le choix est gardé.
+    func testStoryElements() {
+        launch("detail")
+        option("Story Instagram")
+        expect(app.buttons["story-share"])
+        let time = expect(app.buttons["story-element-time"])
+        if !time.isSelected { time.tap() }
+        XCTAssertTrue(time.isSelected)
+        time.tap()
+        XCTAssertFalse(time.isSelected)
+        shot("Story sans le temps")
+        time.tap()
+        XCTAssertTrue(time.isSelected)
+    }
+
     func testStoryTemplates() {
         launch("detail")
         option("Story Instagram")
         let share = expect(app.buttons["story-share"])
-        for index in 0..<10 {
+        for index in 0..<11 {
             let template = app.buttons["story-template-\(index)"]
             expect(template, 5, "Modèle \(index)")
             func visible() -> Bool { app.frame.insetBy(dx: 24, dy: 0).contains(CGPoint(x: template.frame.midX, y: template.frame.midY)) }
@@ -92,7 +107,7 @@ final class DetailUITests: ScreenCase {
             XCTAssertTrue(visible(), "Modèle \(index) hors d'atteinte")
             template.tap()
             XCTAssertTrue(share.waitForExistence(timeout: 10))
-            if index == 3 || index == 8 { shot("Story \(index)") }
+            if index == 3 || index == 8 || index == 10 { shot("Story \(index)") }
         }
     }
 }

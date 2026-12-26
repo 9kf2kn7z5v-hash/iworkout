@@ -154,17 +154,20 @@ struct SessionGearRows: View {
         let locker = model.gear.locker, current = locker.gear(kind, for: session), choice = locker.choice(kind, key: SessionJournal.key(session))
         let usual = locker.default_gear(kind, sport: Gear.sport(session.activityTypeName), on: session.startDate)
         let slot = Binding<Slot>(get: { choice.map { $0.gear.map(Slot.gear) ?? .none } ?? .automatic }, set: { select($0, kind) })
-        return HStack {
-            title(kind)
-            Spacer(minLength: 8)
-            Menu {
-                Picker(kind.title, selection: slot) {
-                    Text(usual.map { "Par défaut : \($0.name)" } ?? "Par défaut : \(kind.none.lowercased())").tag(Slot.automatic)
-                    ForEach(locker.items.filter { $0.kind == kind && (!$0.isArchived || $0.id == current?.id) }) { Text($0.name).tag(Slot.gear($0.id)) }
-                    Text(kind.none).tag(Slot.none)
-                }
-            } label: { value(current?.name ?? kind.none) }
-            .accessibilityLabel(kind.title).accessibilityValue(current?.name ?? kind.none).accessibilityIdentifier("session-gear-" + kind.rawValue)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                title(kind)
+                Spacer(minLength: 8)
+                Menu {
+                    Picker(kind.title, selection: slot) {
+                        Text(usual.map { "Par défaut : \($0.name)" } ?? "Par défaut : \(kind.none.lowercased())").tag(Slot.automatic)
+                        ForEach(locker.items.filter { $0.kind == kind && (!$0.isArchived || $0.id == current?.id) }) { Text($0.name).tag(Slot.gear($0.id)) }
+                        Text(kind.none).tag(Slot.none)
+                    }
+                } label: { value(current?.name ?? kind.none) }
+                .accessibilityLabel(kind.title).accessibilityValue(current?.name ?? kind.none).accessibilityIdentifier("session-gear-" + kind.rawValue)
+            }
+            if let current { SessionGearWear(gear: current) }
         }
     }
 

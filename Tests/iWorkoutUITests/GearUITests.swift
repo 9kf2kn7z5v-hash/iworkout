@@ -81,6 +81,37 @@ final class GearUITests: ScreenCase {
         XCTAssertGreaterThan(Int(count.label.prefix { $0.isNumber }) ?? 0, 0, count.label)
     }
 
+    /// Depuis une séance : l'usure de la paire, puis sa fiche.
+    func testSessionWear() {
+        let name = "Usure\(Int.random(in: 1_000...9_999))"
+        launch("settings", page: "gear")
+        open("gear-add-shoes")
+        fill("gear-model", name)
+        fill("gear-initial", "400")
+        fill("gear-limit", "800")
+        any("gear-keyboard-done").tap()
+        any("gear-save").tap()
+        expect(app.staticTexts[name].firstMatch)
+
+        launch("detail")
+        expect(any("card-summary"))
+        let choice = any("session-gear-shoes")
+        reveal(choice)
+        choice.tap()
+        expect(app.buttons[name].firstMatch).tap()
+        let wear = expect(any("session-gear-wear-shoes"))
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '/ 800'"), object: wear)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 10), .completed, wear.label)
+        XCTAssertTrue(wear.label.contains("%"), wear.label)
+        shot("Usure sur la séance")
+        wear.tap()
+        XCTAssertTrue(expect(any("gear-distance")).label.contains("/ 800"))
+        XCTAssertTrue(expect(any("gear-wear")).label.contains("reste"))
+        shot("Fiche usure")
+        app.buttons["Fermer"].firstMatch.tap()
+        expect(choice)
+    }
+
     func testAddBike() {
         launch("settings", page: "gear")
         reveal(any("gear-add-bike"))

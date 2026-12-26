@@ -80,10 +80,10 @@ private struct GearWear: View {
     let units: UnitSystem
 
     var body: some View {
-        if let limit = gear.limit {
-            let used = gear.used(usage, unit: limit.unit), share = max(0, used / limit.value), tint = share >= 1 ? Color.red : share >= 0.85 ? .orange : IWTheme.accent
+        if let wear = gear.wear(usage) {
+            let limit = wear.limit, used = wear.used
             VStack(alignment: .leading, spacing: 5) {
-                ProgressView(value: min(share, 1)).tint(gear.isArchived ? IWTheme.textSecondary : tint)
+                ProgressView(value: min(wear.share, 1)).tint(gear.isArchived ? IWTheme.textSecondary : wear.tint)
                 ViewThatFits(in: .horizontal) {
                     HStack { total(used, limit); Spacer(minLength: 8); left(used, limit) }
                     VStack(alignment: .leading) { total(used, limit); left(used, limit) }
@@ -110,6 +110,54 @@ private struct GearWear: View {
     }
 }
 
+extension Gear.Wear {
+    var tint: Color { share >= 1 ? .red : share >= 0.85 ? .orange : IWTheme.accent }
+    /// Arrondi vers le bas : 100 % n'apparaît qu'une fois la limite atteinte.
+    var percent: String { "\(Int((share * 100).rounded(.down))) %" }
+
+    /// « 412 / 800 km »
+    func ratio(_ units: UnitSystem) -> String {
+        guard limit.unit == .distance else { return "\(Int(used.rounded(.down))) / \(GearText.amount(limit.value, limit.unit, units))" }
+        return "\(GearText.distance(used, units).replacingOccurrences(of: " " + GearText.unit(units), with: "")) / \(GearText.distance(limit.value, units))"
+    }
+}
+
+/// Usure de l'équipement d'une séance ; un appui ouvre sa fiche complète.
+struct SessionGearWear: View {
+    let gear: Gear
+    @Environment(PhoneAppModel.self) private var model
+    @State private var isOpen = false
+
+    var body: some View {
+        let usage = model.gear.used(gear), units = model.settings.unitSystem, wear = gear.wear(usage)
+        Button { isOpen = true } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 5) {
+                    if let wear { ProgressView(value: min(wear.share, 1)).tint(gear.isArchived ? IWTheme.textSecondary : wear.tint) }
+                    HStack {
+                        Text(wear?.ratio(units) ?? GearText.distance(usage.meters, units))
+                        Spacer(minLength: 8)
+                        Text(wear.map { "\($0.percent) d’usure" } ?? "Aucune limite")
+                    }
+                    .font(.footnote).monospacedDigit().foregroundStyle(IWTheme.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(IWTheme.textSecondary).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Ouvre le détail de l’usure")
+        .accessibilityIdentifier("session-gear-wear-" + gear.kind.rawValue)
+        .sheet(isPresented: $isOpen) {
+            NavigationStack {
+                GearDetailView(id: gear.id)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { isOpen = false } } }
+            }
+        }
+    }
+}
+
 struct GearDetailView: View {
     let id: UUID
     @Environment(PhoneAppModel.self) private var model
@@ -132,14 +180,14 @@ struct GearDetailView: View {
     }
 
     private func page(_ gear: Gear) -> some View {
-        let usage = model.gear.used(gear), units = model.settings.unitSystem
+        let usage = model.gear.used(gear), units = model.settings.unitSystem, wear = gear.wear(usage)
         let parts = model.gear.locker.attached(to: id), headline = gear.limit?.unit ?? (usage.meters > 0 || gear.kind != .accessory ? .distance : .sessions)
         return ThemedList {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(GearText.amount(gear.used(usage, unit: headline), headline, units)).font(.system(.largeTitle, design: IWTheme.numbers).weight(.semibold))
-                        .monospacedDigit().foregroundStyle(IWTheme.textPrimary).accessibilityIdentifier("gear-distance")
-                    if gear.limit != nil { GearWear(gear: gear, usage: usage, units: units) }
+                    Text(wear?.ratio(units) ?? GearText.amount(gear.used(usage, unit: headline), headline, units)).font(.system(.largeTitle, design: IWTheme.numbers).weight(.semibold))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(IWTheme.textPrimary).accessibilityIdentifier("gear-distance")
+                    if let wear { wear_summary(gear, wear, units) }
                     if !photos.isEmpty {
                         HStack(spacing: 8) {
                             ForEach(photos) { photo in
@@ -150,6 +198,24 @@ struct GearDetailView: View {
                     }
                 }
                 .padding(.vertical, 4)
+                if let wear {
+                    if let average = wear.perSession {
+                        LabeledContent("Moyenne par séance", value: wear.limit.unit == .distance ? Formatters.number_string(average / GearText.factor(units), decimals: 1) + " " + GearText.unit(units)
+                                       : Formatters.duration_string(seconds: average * 3_600))
+                    }
+                    if !gear.isArchived, wear.left > 0 {
+                        if let count = wear.sessionsLeft { LabeledContent("Séances restantes", value: "environ \(count)") }
+                        if let date = wear.expected {
+                            LabeledContent(wear.limit.unit == .months ? "Échéance" : "Limite atteinte vers", value: wear.limit.unit == .months ? date.formatted(date: .long, time: .omitted) : date.formatted(.dateTime.month(.wide).year()))
+                        }
+                    }
+                } else if !gear.isArchived {
+                    Button { editing = true } label: { Label("Fixer une limite", systemImage: "gauge.with.dots.needle.67percent") }.accessibilityIdentifier("gear-set-limit")
+                }
+            } footer: {
+                if !model.statistics_catalog_loaded { Text("Kilométrage partiel : l’historique de Santé n’est pas encore lu.") }
+                else if wear == nil, !gear.isArchived { Text("Avec une limite, l’app calcule l’usure et ce qu’il reste.") }
+                else if wear?.expected != nil, wear?.limit.unit != .months, !gear.isArchived { Text("Estimations au rythme tenu depuis le début d’utilisation.") }
             }
             Section {
                 if let start = gear.startDate { LabeledContent("Début d’utilisation", value: start.formatted(date: .long, time: .omitted)) }
@@ -233,6 +299,20 @@ struct GearDetailView: View {
             }
             Button("Annuler", role: .cancel) {}
         } message: { Text((parts.isEmpty ? "" : "Ses accessoires seront supprimés aussi. ") + "Son kilométrage, ses notes et ses photos seront perdus. Tes séances restent. Pour garder l’historique, archive plutôt.") }
+    }
+
+    private func wear_summary(_ gear: Gear, _ wear: Gear.Wear, _ units: UnitSystem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ProgressView(value: min(wear.share, 1)).tint(gear.isArchived ? IWTheme.textSecondary : wear.tint)
+            HStack {
+                Text("\(wear.percent) d’usure").foregroundStyle(IWTheme.textPrimary)
+                Spacer(minLength: 8)
+                if wear.left > 0 { Text("reste \(GearText.amount(wear.left.rounded(.up), wear.limit.unit, units))").foregroundStyle(IWTheme.textSecondary) }
+                else { Text("Limite atteinte").foregroundStyle(.red) }
+            }
+            .font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier("gear-wear")
     }
 
     private func change(then finish: @escaping @MainActor () async -> Void = {}, _ change: @escaping @Sendable (inout GearLocker) -> Void) {
