@@ -5,7 +5,7 @@ import Foundation
 /// Règles documentées :
 /// - La « nuit suivante » n'est PAS la première période de sommeil de la journée :
 ///   les épisodes candidats sont ceux qui chevauchent [fin de séance − 2 h, fin + 36 h],
-///   et l'épisode le plus long démarrant après la fin de la séance est privilégié.
+///   et la première nuit démarrant après la fin de la séance est retenue (voir `select_night`).
 /// - Les échantillons de FC hors de l'épisode ne comptent pas ; les horodatages
 ///   dupliqués sont dédupliqués. La moyenne pondérée par le temps est proposée en
 ///   complément quand l'échantillonnage est irrégulier.
@@ -15,7 +15,7 @@ import Foundation
 ///   alcool, maladie, chaleur et autres facteurs influencent ces mesures.
 public enum SleepRecoveryMath {
 
-    public static let formulaVersion = 2
+    public static let formulaVersion = 3
 
     /// Fenêtre de recherche de la nuit : de fin de séance − 2 h à fin + 36 h.
     public static let searchWindowStartOffset: TimeInterval = -2 * 3600
@@ -46,8 +46,10 @@ public enum SleepRecoveryMath {
         }
     }
 
-    /// Tolérance de continuité entre deux segments d'une même nuit (secondes).
-    public static let segmentMergeToleranceSeconds: TimeInterval = 60
+    /// Tolérance de continuité entre deux segments d'une même nuit (secondes). Un lever ou une montre
+    /// retirée un moment laisse un trou dans les mesures : à une minute, il coupait la nuit en deux et
+    /// seule la plus longue moitié était comptée. Le trou lui-même n'est jamais compté comme du sommeil.
+    public static let segmentMergeToleranceSeconds: TimeInterval = 45 * 60
 
     /// Partition des mesures en intervalles disjoints. « Au lit » ne prouve
     /// pas le sommeil. Les stades détaillés priment sur le sommeil générique ;
@@ -231,7 +233,11 @@ public enum SleepRecoveryMath {
         }
     }
 
-    /// Sélectionne l'épisode « nuit suivante » et liste les autres nuits consultables.
+    /// Écart maximal entre une sieste longue et la nuit qui la suit, pour préférer la nuit.
+    static let sameNightSpanSeconds: TimeInterval = 12 * 3600
+
+    /// Sélectionne l'épisode « nuit suivante » et liste les autres nuits consultables. La fenêtre de
+    /// 36 h peut contenir deux nuits : c'est la première qui suit la séance, même plus courte.
     public static func select_night(session_end sessionEnd: Date, episodes: [Episode]) -> (selected: Episode?, others: [Episode]) {
         let windowStart = sessionEnd.addingTimeInterval(searchWindowStartOffset)
         let windowEnd = sessionEnd.addingTimeInterval(searchWindowEndOffset)
@@ -243,10 +249,11 @@ public enum SleepRecoveryMath {
             }
         }
         var selected: Episode?
-        // Priorité : l'épisode le plus long démarrant APRÈS la fin de la séance.
+        // Priorité : la première nuit APRÈS la séance, soit l'épisode le plus long parmi ceux qui
+        // commencent dans les 12 h du premier (une sieste de l'après-midi ne remplace pas la nuit).
         let afterSession = candidates.filter { $0.start >= sessionEnd }
-        if !afterSession.isEmpty {
-            selected = afterSession.max { $0.duration < $1.duration }
+        if let first = afterSession.map(\.start).min() {
+            selected = afterSession.filter { $0.start.timeIntervalSince(first) < sameNightSpanSeconds }.max { $0.duration < $1.duration }
         } else {
             // Sinon : le plus long chevauchant la fenêtre (séance tardive, endormissement proche).
             selected = candidates.max { $0.duration < $1.duration }
@@ -467,10 +474,11 @@ public enum SleepRecoveryMath {
     /// Échantillons dont l'horodatage tombe dans l'épisode, triés, horodatages dupliqués retirés.
     private static func in_episode(_ samples: [MetricSample], episode: Episode) -> [MetricSample] {
         var result: [MetricSample] = []
-        let sorted = samples.sorted { $0.timestamp < $1.timestamp }
+        // Filtrer avant de trier : la même série de 28 jours est relue pour chaque nuit.
+        let sorted = samples.filter { $0.timestamp >= episode.start && $0.timestamp <= episode.end }.sorted { $0.timestamp < $1.timestamp }
         var previousTimestamp: Date?
         for sample in sorted {
-            if sample.value.isFinite && sample.value > 0 && sample.timestamp >= episode.start && sample.timestamp <= episode.end {
+            if sample.value.isFinite && sample.value > 0 {
                 if let previousTimestamp {
                     // Un même horodatage ne compte qu'une fois (le dernier, le plus récent).
                     if sample.timestamp == previousTimestamp {

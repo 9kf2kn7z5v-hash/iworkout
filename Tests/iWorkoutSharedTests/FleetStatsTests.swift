@@ -65,14 +65,14 @@ struct FleetStatsTests {
         #expect(stats.longestDistanceDate == long.startDate)
     }
 
-    @Test("FC moyenne : moyenne simple des séances qui en ont une")
+    @Test("FC moyenne pondérée par la durée des séances qui en ont une")
     func avg_heart_rate() {
         let withHr = make_session(distanceMeters: 5000, activeSeconds: 2400, avgHeartRate: 150)
         let withoutHr = make_session(distanceMeters: 3000, activeSeconds: 1800)
         let other = make_session(distanceMeters: 4000, activeSeconds: 2000, avgHeartRate: 170)
         let stats = FleetStatsCalculator.compute(sessions: [withHr, withoutHr, other])
         if let avg = stats.avgHeartRateBpm {
-            #expect(abs(avg - 160) < 0.001)
+            #expect(abs(avg - (150 * 2400 + 170 * 2000) / 4400) < 0.001)
         } else {
             Issue.record("FC moyenne attendue")
         }

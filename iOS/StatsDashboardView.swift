@@ -2,8 +2,8 @@ import SwiftUI
 import Charts
 import iWorkoutShared
 
-/// Statistiques : synthèse, volume et évolution sur la période choisie, records,
-/// charge et repères. Une valeur absente est nommée, jamais remplacée par « -- ».
+/// Statistiques : synthèse, volume et évolution sur la période choisie, puis records.
+/// La charge et le niveau sont dans Tendances. Une valeur absente est nommée, jamais remplacée par « -- ».
 struct StatsDashboardView: View {
     @Environment(PhoneAppModel.self) private var model
     @State private var period = LaunchArguments.value("--demo-period").flatMap(StatsPeriod.init) ?? .lastDays
@@ -56,8 +56,6 @@ struct StatsDashboardView: View {
                     trends(figures)
                     RunningRecordsDashboard()
                     longest
-                    load
-                    physiology
                 }
                 .padding(.horizontal, IWTheme.marginH)
                 .padding(.vertical, IWTheme.cardPadding)
@@ -118,7 +116,7 @@ struct StatsDashboardView: View {
             ChartStateView(phase: isReading && figures.hours.isEmpty ? .loading : .ready, isEmpty: !figures.hours.contains { $0.value > 0 }, height: 180,
                            emptyMessage: "Aucune course sur cette période.", systemImage: "timer") {
                 PeriodBarChart(bars: figures.hours, unit: unit, tint: IWTheme.accent, format: { Formatters.duration_string(seconds: $0 * 3_600) },
-                               identifier: "stats-duration", currentIsPartial: !period.daily)
+                               identifier: "stats-duration", currentIsPartial: !period.daily, isDuration: true)
             }
         }
     }
@@ -183,67 +181,6 @@ struct StatsDashboardView: View {
                                      caption: row.session.startDate.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))))
                 }
                 .buttonStyle(.plain)
-            }
-        }
-    }
-
-    // MARK: - Charge et repères
-
-    private var load: some View {
-        AthleteCard(title: "Charge et régularité", systemImage: "scalemass", tint: IWTheme.metricPower, guide: .load, identifier: "stats-load") {
-            LoadPage()
-        } content: {
-            AthleteState(rows: 4, label: "Calcul de la charge") { athlete in
-                let load = athlete.runLoad, units = model.units
-                if let week = load.window(7), let month = load.window(28), month.sessions > 0 {
-                    row("7 jours", week)
-                    Divider()
-                    row("28 jours", month)
-                    Divider()
-                    if let ratio = load.ratio {
-                        LabeledContent("Fatigue / fond", value: units.number(ratio, 2)).font(.subheadline)
-                    }
-                    LabeledContent("Semaines avec course, sur 8", value: "\(activeWeeks(load))").font(.subheadline)
-                } else {
-                    UnavailableNote(message: "Aucune course sur les 28 derniers jours.", systemImage: "calendar", unlock: "reprendre avec une sortie facile.")
-                }
-            }
-        }
-    }
-
-    private func row(_ title: String, _ window: TrainingLoad.Window) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(title).font(.subheadline.weight(.semibold))
-                Spacer()
-                Text(window.load.map { "charge \(model.units.number($0))" } ?? "sans charge cardiaque").font(.subheadline).monospacedDigit()
-            }
-            .foregroundStyle(IWTheme.textPrimary)
-            Text("\(window.sessions) course\(window.sessions > 1 ? "s" : "") · \(model.units.distance(window.meters)) · \(Formatters.duration_string(seconds: window.seconds))\(window.estimated > 0 ? " · en partie estimée" : "")")
-                .font(IWTheme.label()).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func activeWeeks(_ load: TrainingLoad) -> Int {
-        let days = load.days.suffix(56).map(\.sessions)
-        return stride(from: 0, to: days.count, by: 7).filter { index in days[index..<min(days.count, index + 7)].contains { $0 > 0 } }.count
-    }
-
-    private var physiology: some View {
-        AthleteCard(title: "Indicateurs physiologiques", systemImage: "lungs.fill", tint: IWTheme.metricPower, identifier: "stats-physiology") {
-            LevelPage()
-        } content: {
-            AthleteState(rows: 3, label: "Estimation du niveau") { athlete in
-                LevelSummary(athlete: athlete, height: 110)
-            }
-            if let value = model.vo2maxMlPerKgMin {
-                HStack {
-                    Text("VO₂max Apple, dernière valeur de Santé").font(.subheadline)
-                    Spacer()
-                    Text(model.units.number(value, 1)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                    GuideButton(guide: .appleVO2, value: model.units.number(value, 1))
-                }
             }
         }
     }

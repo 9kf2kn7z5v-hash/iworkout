@@ -20,6 +20,8 @@ struct PeriodBarChart: View {
     /// Dernière barre en cours : exclue de la moyenne.
     var currentIsPartial = false
     var showsMean = true
+    /// Valeurs en heures : graduations « 30 min », « 1 h 30 ».
+    var isDuration = false
     @State private var selection: Date?
 
     private var selected: PeriodBar? {
@@ -34,6 +36,8 @@ struct PeriodBarChart: View {
     }
 
     var body: some View {
+        // Lus une fois : la barre touchée était recherchée de nouveau pour chaque barre.
+        let selected = self.selected, fill = self.fill, readout = self.readout
         VStack(alignment: .leading, spacing: 6) {
             Text(readout)
                 .font(IWTheme.labelMedium()).monospacedDigit()
@@ -52,18 +56,19 @@ struct PeriodBarChart: View {
                 }
             }
             .chartXAxis {
-                AxisMarks(values: ticks) { value in
-                    AxisValueLabel(centered: unit != .day || bars.count <= 8) {
-                        if let date = value.as(Date.self) { Text(label(date)).font(.caption2).foregroundStyle(IWTheme.textSecondary) }
+                // Un libellé par barre, vide au besoin : le système centre chacun entre deux libellés présents.
+                AxisMarks(values: marks) { value in
+                    AxisValueLabel(centered: true, collisionResolution: .disabled) {
+                        Text(bars.indices.contains(value.index) && value.index % step == 0 ? label(bars[value.index].date) : " ")
+                            .font(.caption2).foregroundStyle(IWTheme.textSecondary).fixedSize()
                     }
                 }
             }
             .chartYAxis {
-                AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
-                    AxisGridLine().foregroundStyle(IWTheme.separator)
-                    AxisValueLabel {
-                        if let raw = value.as(Double.self) { Text(Formatters.number_string(raw, decimals: raw < 10 && raw != raw.rounded() ? 1 : 0)).font(.caption2).foregroundStyle(IWTheme.textSecondary) }
-                    }
+                if isDuration {
+                    AxisMarks(position: .trailing, values: Formatters.hour_ticks(max: bars.map(\.value).max() ?? 0)) { level($0) }
+                } else {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { level($0) }
                 }
             }
             .inspectChart($selection)
@@ -78,19 +83,35 @@ struct PeriodBarChart: View {
         }
     }
 
+    @AxisMarkBuilder private func level(_ value: AxisValue) -> some AxisMark {
+        AxisGridLine().foregroundStyle(IWTheme.separator)
+        AxisValueLabel {
+            if let raw = value.as(Double.self) {
+                Text(isDuration ? Formatters.short_hours(raw) : Formatters.number_string(raw, decimals: raw < 10 && raw != raw.rounded() ? 1 : 0))
+                    .font(.caption2).foregroundStyle(IWTheme.textSecondary).lineLimit(1).fixedSize()
+            }
+        }
+    }
+
     private var fill: AnyShapeStyle {
         IWTheme.isLiquid ? AnyShapeStyle(LinearGradient(colors: [tint, tint.opacity(0.45)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(tint)
     }
 
     private var readout: String {
         if let selected { return "\(period(selected.date)) · \(format(selected.value))" }
-        return mean.map { "Moyenne · \(format($0))" } ?? "Toucher une barre pour lire sa valeur"
+        return mean.map { "Moyenne · \(format($0))" } ?? "Touche une barre pour lire sa valeur"
     }
 
-    private var ticks: [Date] {
-        guard bars.count > 8 else { return bars.map(\.date) }
-        let step = unit == .day ? 7 : max(1, Int((Double(bars.count) / 8).rounded(.up)))
-        return bars.enumerated().filter { $0.offset % step == 0 }.map(\.element.date)
+    /// Début de chaque barre, puis fin de la dernière, pour centrer aussi son libellé.
+    private var marks: [Date] {
+        let dates = bars.map(\.date)
+        guard let last = dates.last, let end = Calendar.current.dateInterval(of: unit, for: last)?.end else { return dates }
+        return dates + [end]
+    }
+
+    /// Une barre sur `step` porte un libellé.
+    private var step: Int {
+        bars.count <= 8 || (unit == .month && bars.count <= 12) ? 1 : unit == .day ? 7 : max(1, Int((Double(bars.count) / 8).rounded(.up)))
     }
 
     private func label(_ date: Date) -> String {
@@ -128,6 +149,16 @@ struct DatedValue: Identifiable, Equatable, Sendable {
     let value: Double
 }
 
+extension DatedValue {
+    /// Mesure d'un jour, sans séance. L'identifiant vient de la date : tiré au hasard à chaque affichage,
+    /// il faisait redessiner toute la courbe et effaçait la valeur lue sous le doigt.
+    init(date: Date, value: Double) {
+        let bits = date.timeIntervalSinceReferenceDate.bitPattern.bigEndian
+        let half = withUnsafeBytes(of: bits) { Array($0) }
+        self.init(id: UUID(uuid: (half[0], half[1], half[2], half[3], half[4], half[5], half[6], half[7], 0, 0, 0, 0, 0, 0, 0, 0)), date: date, value: value)
+    }
+}
+
 /// Mesures par séance et moyenne mobile sur 28 jours. Les points restent visibles :
 /// la courbe ne remplace pas les données.
 struct TrendPlot: View {
@@ -144,6 +175,12 @@ struct TrendPlot: View {
         let all = values.map(\.value) + average.map(\.value)
         guard let low = all.min(), let high = all.max() else { return [] }
         return reversed ? PaceTicks.values(low, high) : []
+    }
+    /// Étendue des valeurs : une plage étroite demande des décimales, sinon la même graduation se répète.
+    private var decimals: Int {
+        let all = values.map(\.value) + average.map(\.value)
+        guard let low = all.min(), let high = all.max() else { return 0 }
+        return Formatters.axis_decimals(span: high - low)
     }
     var height: CGFloat = 150
     var identifier = "trend-plot"
@@ -187,6 +224,7 @@ struct TrendPlot: View {
     }
 
     var body: some View {
+        let selected = self.selected, ticks = self.ticks, readout = self.readout
         VStack(alignment: .leading, spacing: 6) {
             Text(readout).font(IWTheme.labelMedium()).monospacedDigit()
                 .foregroundStyle(selected == nil ? IWTheme.textSecondary : IWTheme.textPrimary)
@@ -216,10 +254,11 @@ struct TrendPlot: View {
                 }
             }
             .chartYAxis {
+                let decimals = self.decimals
                 if ticks.isEmpty {
-                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { level($0) }
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { level($0, decimals) }
                 } else {
-                    AxisMarks(position: .trailing, values: ticks) { level($0) }
+                    AxisMarks(position: .trailing, values: ticks) { level($0, decimals) }
                 }
             }
             .inspectChart($selection)
@@ -230,10 +269,10 @@ struct TrendPlot: View {
         .onChange(of: values) { selection = nil }
     }
 
-    @AxisMarkBuilder private func level(_ value: AxisValue) -> some AxisMark {
+    @AxisMarkBuilder private func level(_ value: AxisValue, _ decimals: Int) -> some AxisMark {
         AxisGridLine().foregroundStyle(IWTheme.separator)
         AxisValueLabel {
-            if let raw = value.as(Double.self) { Text(tick?(raw) ?? Formatters.number_string(raw, decimals: 0)).font(.caption2).foregroundStyle(IWTheme.textSecondary) }
+            if let raw = value.as(Double.self) { Text(tick?(raw) ?? Formatters.number_string(raw, decimals: decimals)).font(.caption2).foregroundStyle(IWTheme.textSecondary).lineLimit(1).fixedSize() }
         }
     }
 
@@ -241,7 +280,7 @@ struct TrendPlot: View {
         if let selected {
             return "\(selected.date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))) · \(format(selected.value))"
         }
-        return average.last.map { "Tendance récente · \(format($0.value))" } ?? "\(values.count) séances, toucher un point pour le lire"
+        return average.last.map { "Tendance récente · \(format($0.value))" } ?? "\(values.count) séances, touche un point pour le lire"
     }
 }
 

@@ -30,8 +30,8 @@ struct SleepRecoveryTests {
         }
     }
 
-    @Test("Plusieurs épisodes : le plus long gagne, les autres restent consultables")
-    func select_longest_episode() {
+    @Test("Deux nuits dans la fenêtre : la première après la séance, même plus courte ; l'autre reste consultable")
+    func select_first_night() {
         let shortNight = SleepRecoveryMath.Episode(
             start: sessionEnd.addingTimeInterval(3 * 3600),
             end: sessionEnd.addingTimeInterval(7 * 3600),
@@ -45,11 +45,36 @@ struct SleepRecoveryTests {
             sourceName: "test"
         )
         let result = SleepRecoveryMath.select_night(session_end: sessionEnd, episodes: [shortNight, longNight])
-        #expect(result.selected?.start == longNight.start)
-        #expect(result.others.count == 1)
-        if let other = result.others.first {
-            #expect(other.start == shortNight.start)
+        #expect(result.selected?.start == shortNight.start)
+        #expect(result.others == [longNight])
+    }
+
+    @Test("Séance du matin : une longue sieste ne remplace pas la nuit du même jour")
+    func long_nap_does_not_replace_night() {
+        func episode(_ from: Double, _ to: Double) -> SleepRecoveryMath.Episode {
+            .init(start: sessionEnd.addingTimeInterval(from * 3600), end: sessionEnd.addingTimeInterval(to * 3600), stageSeconds: [:], sourceName: "test")
         }
+        let nap = episode(5, 8.2), night = episode(15, 22), next = episode(34, 43)
+        let result = SleepRecoveryMath.select_night(session_end: sessionEnd, episodes: [next, night, nap])
+        #expect(result.selected == night)
+        #expect(result.others == [nap, next])
+    }
+
+    @Test("Un trou de mesure de vingt minutes ne coupe pas la nuit et ne compte pas comme du sommeil")
+    func short_gap_keeps_one_night() throws {
+        func part(_ from: Double, _ to: Double) -> SleepRecoveryMath.SleepSegment {
+            .init(start: sessionEnd.addingTimeInterval(from * 60), end: sessionEnd.addingTimeInterval(to * 60), stageName: "essentiel", sourceName: "Montre")
+        }
+        let episodes = SleepRecoveryMath.episodes_from_segments([part(0, 200), part(220, 460)])
+        let night = try #require(episodes.first)
+        #expect(episodes.count == 1)
+        #expect(night.duration == 460 * 60 && night.totalSleepSeconds == 440 * 60)
+        #expect(SleepRecoveryMath.episodes_from_segments([part(0, 200), part(250, 460)]).count == 2)
+        // Le trou pèse sur la continuité du sommeil.
+        let whole = try #require(SleepNight([part(0, 460)], now: sessionEnd.addingTimeInterval(500 * 60)))
+        let broken = try #require(SleepNight([part(0, 200), part(240, 460)], now: sessionEnd.addingTimeInterval(500 * 60)))
+        func continuity(_ night: SleepNight) -> Double { night.criteria?.first { $0.kind == .efficiency }?.value ?? -1 }
+        #expect(continuity(whole) == 1 && continuity(broken) < 1)
     }
 
     @Test("Sommeil avant la séance (hors fenêtre) : non sélectionné")

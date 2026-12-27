@@ -51,7 +51,7 @@ DEVICES = {
 # Ce qui se renouvelle ensemble. La première copie contient tous les profils du groupe.
 # iWorkout passe d'abord : le quota d'identifiants est commun aux trois apps.
 GROUPS = {"iWorkout": ("iphone", "montre"), "CookNote": ("cooknote",), "Grape": ("grape",)}
-WORKOUT_PRODUCTS = {"iphone": "Debug-iphoneos/iWorkout.app", "montre": "Debug-watchos/iWorkout.app"}
+WORKOUT_PRODUCTS = {"iphone": "Release-iphoneos/iWorkout.app", "montre": "Release-watchos/iWorkout.app"}
 DAY = 86400
 RENEW_BELOW = 3 * DAY
 WARN_BELOW = 1.5 * DAY

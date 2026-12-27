@@ -496,12 +496,13 @@ struct LiquidPicker<Value: Hashable>: View {
     @Binding var selection: Value
     let title: (Value) -> String
     @Namespace private var space
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.self) { option in
                 let active = option == selection
-                Button { withAnimation(.bouncy(duration: 0.45, extraBounce: 0.08)) { selection = option } } label: {
+                Button { withAnimation(reduceMotion ? nil : .bouncy(duration: 0.45, extraBounce: 0.08)) { selection = option } } label: {
                     Text(title(option)).font(.subheadline.weight(active ? .semibold : .regular)).foregroundStyle(IWTheme.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: 30)
                         .background {

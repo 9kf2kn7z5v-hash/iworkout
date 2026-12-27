@@ -10,7 +10,7 @@ public struct FleetStats: Sendable {
     public let longestDistanceMeters: Double
     /// Date de début de la séance la plus longue (nil si aucune séance).
     public let longestDistanceDate: Date?
-    /// Moyenne simple des FC moyennes des séances qui en ont une.
+    /// FC moyenne des séances qui en ont une, pondérée par leur durée active.
     public let avgHeartRateBpm: Double?
     /// Somme des calories actives des séances qui en ont (nil si aucune donnée).
     public let totalCaloriesKcal: Double?
@@ -46,7 +46,7 @@ public enum FleetStatsCalculator {
         var longest = 0.0
         var longestDate: Date?
         var hrSum = 0.0
-        var hrCount = 0
+        var hrSeconds = 0.0
         var kcalSum = 0.0
         var kcalCount = 0
         var seen: Set<UUID> = []
@@ -65,9 +65,9 @@ public enum FleetStatsCalculator {
                 longest = distance
                 longestDate = session.startDate
             }
-            if let heartRate = session.avgHeartRate, heartRate.isFinite, heartRate > 0 {
-                hrSum += heartRate
-                hrCount += 1
+            if let heartRate = session.avgHeartRate, heartRate.isFinite, heartRate > 0, active > 0 {
+                hrSum += heartRate * active
+                hrSeconds += active
             }
             if let calories = session.activeEnergyKcal, calories.isFinite, calories >= 0 {
                 kcalSum += calories
@@ -76,8 +76,8 @@ public enum FleetStatsCalculator {
         }
         let pace = RunningMath.pace_sec_per_km(active_seconds: paceActive, distance_meters: paceDistance)
         var avgHr: Double?
-        if hrCount > 0 {
-            avgHr = hrSum / Double(hrCount)
+        if hrSeconds > 0 {
+            avgHr = hrSum / hrSeconds
         }
         var kcal: Double?
         if kcalCount > 0 {

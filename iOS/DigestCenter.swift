@@ -31,6 +31,8 @@ final class DigestCenter {
     private(set) var athlete: AthleteSnapshot?
 
     var isWorking: Bool { total > 0 && done < total }
+    /// L'historique est encore en cours de lecture : une valeur absente n'est pas une donnée qui manque.
+    var isReading: Bool { phase.isLoading || isWorking }
     /// Vraie préparation, à montrer. Une ou deux séances récentes se complètent en silence.
     var isPreparing: Bool { isWorking && total >= Self.visiblePass }
     private static let visiblePass = 6

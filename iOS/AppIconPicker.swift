@@ -62,7 +62,7 @@ struct AppIconRow: View {
                 AppIconThumbnail(icon: current, size: 34)
                 Text("Icône de l’app")
                 Spacer()
-                Text(current.title).foregroundStyle(.secondary)
+                Text(current.title).foregroundStyle(IWTheme.textSecondary)
             }
         }
         .accessibilityIdentifier("app-icon")
@@ -107,7 +107,7 @@ struct AppIconPicker: View {
             }
             .padding()
             Text("La montre prendra cette icône à sa prochaine installation depuis le Mac. watchOS ne permet pas de la changer à distance.")
-                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(.footnote).foregroundStyle(IWTheme.textSecondary).multilineTextAlignment(.center)
                 .padding(.horizontal, 24).padding(.bottom)
         }
         .screen_background()

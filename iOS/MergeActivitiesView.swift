@@ -25,7 +25,7 @@ struct MergeActivitiesView: View {
                             Text(entry.startDate.formatted(date: .abbreviated, time: .shortened)).font(.subheadline.weight(.semibold))
                             Text([entry.distanceMeters.map { Formatters.distance_string(meters: $0, unitSystem: model.settings.unitSystem) },
                                   Formatters.duration_string(seconds: entry.activeSeconds)].compactMap { $0 }.joined(separator: " · "))
-                                .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                                .font(.subheadline).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -39,12 +39,12 @@ struct MergeActivitiesView: View {
                     if let edit {
                         EditionStats(session: edit.session)
                         if !edit.tracks.isEmpty { map(edit.tracks) }
-                        ForEach(edit.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                        ForEach(edit.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
                     } else if let problem {
                         Text(problem)
                         Button("Réessayer") { attempt += 1 }
                     } else {
-                        HStack(spacing: 10) { ProgressView(); Text("Lecture des mesures…").foregroundStyle(.secondary) }
+                        HStack(spacing: 10) { ProgressView(); Text("Lecture des mesures…").foregroundStyle(IWTheme.textSecondary) }
                     }
                 }
                 Section {} footer: {

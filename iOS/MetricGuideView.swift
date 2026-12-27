@@ -99,11 +99,13 @@ struct GuideLibrary: View {
     @State private var search = ""
 
     var body: some View {
-        List(MetricGuide.all.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) || $0.definition.localizedCaseInsensitiveContains(search) }) { guide in
-            NavigationLink { GuideView(guide: guide) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(guide.title)
-                    Text(guide.nature.rawValue).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+        ThemedList {
+            ForEach(MetricGuide.all.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) || $0.definition.localizedCaseInsensitiveContains(search) }) { guide in
+                NavigationLink { GuideView(guide: guide) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(guide.title)
+                        Text(guide.nature.rawValue).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                    }
                 }
             }
         }

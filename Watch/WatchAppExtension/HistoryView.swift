@@ -19,7 +19,7 @@ struct HistoryView: View {
                         }
                     }
                 } header: {
-                    // Date de dernière actualisation (+ mention cache) et bouton
+                    // Date de dernière actualisation (+ mention « Copie ») et bouton
                     // d'actualisation manuelle (pas de toolbar disponible sur watchOS).
                     HStack(spacing: 6) {
                         Text(last_updated_text)
@@ -32,9 +32,12 @@ struct HistoryView: View {
                             }
                         } label: {
                             Image(systemName: "arrow.clockwise")
-                                .font(.caption2)
+                                .font(.body)
+                                .frame(minWidth: 40, minHeight: 36)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Actualiser")
                         .disabled(history.isRefreshing)
                     }
                 }
@@ -52,14 +55,11 @@ struct HistoryView: View {
         }
     }
 
-    /// Date de la dernière actualisation réussie (+ mention « cache » si repli hors ligne).
+    /// Date de la dernière actualisation réussie (« Copie » si la lecture récente a échoué).
     private var last_updated_text: String {
         var result = "Jamais actualisé"
         if let updated = history.lastUpdated {
-            result = "Actualisé le \(updated.formatted(date: .abbreviated, time: .shortened))"
-        }
-        if history.isFromCache {
-            result += " · cache"
+            result = (history.isFromCache ? "Copie · " : "") + Formatters.session_date(updated)
         }
         return result
     }
@@ -70,44 +70,24 @@ struct HistoryView: View {
         SessionDetailView(entry: entry)
     }
 
-    /// Ligne de liste : date, source, distance, durée, allure moyenne.
+    /// Ligne de liste : date, distance, durée, allure moyenne. L'app d'origine est dans la fiche.
     private func history_row(_ entry: HistoryEntry) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(entry.startDate.formatted(date: .abbreviated, time: .omitted))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                source_badge(entry)
-            }
+            Text(Formatters.session_date(entry.startDate))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(distance_text(entry))
+                .font(.system(.title3, design: .rounded, weight: .semibold))
             HStack(spacing: 8) {
-                Text(distance_text(entry))
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                Spacer()
                 Text(duration_text(entry))
-                    .font(.system(size: 11, design: .rounded))
-                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
                 Text(pace_text(entry))
-                    .font(.system(size: 11, design: .rounded))
-                    .foregroundStyle(.secondary)
             }
+            .font(.system(.footnote, design: .rounded))
+            .monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.8)
         }
         .padding(.vertical, 2)
-    }
-
-    /// Application d'origine de l'activité (« iWorkout » pour les séances locales).
-    private func source_badge(_ entry: HistoryEntry) -> some View {
-        var label = "iWorkout"
-        if case .healthWorkout(let workout) = entry {
-            label = workout.sourceName
-        }
-        return Text(label)
-            .font(.system(size: 9))
-            .lineLimit(1)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(Color.gray.opacity(0.25), in: Capsule())
-            .foregroundStyle(.secondary)
     }
 
     private func distance_text(_ entry: HistoryEntry) -> String {

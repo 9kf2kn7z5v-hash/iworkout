@@ -241,16 +241,12 @@ struct StravaMark: View {
             let w = geo.size.width
             let h = geo.size.height
             Path { p in
-                p.move(to: CGPoint(x: w * 0.39, y: h * 0.03))
-                p.addLines([CGPoint(x: w * 0.03, y: h * 0.66), CGPoint(x: w * 0.24, y: h * 0.66),
-                            CGPoint(x: w * 0.39, y: h * 0.39), CGPoint(x: w * 0.54, y: h * 0.66),
-                            CGPoint(x: w * 0.75, y: h * 0.66)])
-                p.closeSubpath()
-                p.move(to: CGPoint(x: w * 0.65, y: h * 0.53))
-                p.addLines([CGPoint(x: w * 0.82, y: h * 0.96), CGPoint(x: w, y: h * 0.53),
-                            CGPoint(x: w * 0.86, y: h * 0.53), CGPoint(x: w * 0.82, y: h * 0.68),
-                            CGPoint(x: w * 0.77, y: h * 0.53)])
-                p.closeSubpath()
+                func polygon(_ points: [(Double, Double)]) {
+                    p.addLines(points.map { CGPoint(x: w * $0.0 / 24, y: h * $0.1 / 24) })
+                    p.closeSubpath()
+                }
+                polygon([(10.46, 0), (3.46, 13.83), (7.63, 13.83), (10.46, 8.23), (13.3, 13.83), (17.47, 13.83)])
+                polygon([(13.3, 13.83), (10.23, 13.83), (15.39, 24), (20.54, 13.83), (17.47, 13.83), (15.39, 17.94)])
             }.fill(Color(red: 0.99, green: 0.30, blue: 0.02))
         }
         .accessibilityHidden(true)

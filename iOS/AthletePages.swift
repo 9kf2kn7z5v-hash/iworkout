@@ -104,8 +104,10 @@ struct LevelSummary: View {
             }
             if history.count >= 3 {
                 TrendPlot(values: [], average: history, tint: IWTheme.metricPower, format: { model.units.number($0, 1) },
-                          tick: { model.units.number($0, 0) }, height: height, identifier: "fitness-history")
+                          height: height, identifier: "fitness-history")
             }
+        } else if model.digests.isReading {
+            RowsSkeleton(rows: 3, label: "Estimation du niveau")
         } else {
             UnavailableNote(message: "Pas encore assez de sorties pour estimer ton niveau.", systemImage: "lungs",
                             unlock: "trois sorties dehors avec fréquence cardiaque en six semaines, ou une course de plus de 3 km.")
@@ -351,7 +353,15 @@ struct LoadPage: View {
                 .accessibilityElement(children: .combine)
                 if window.id != load.windows.last?.id { Divider() }
             }
+            Divider()
+            LabeledContent("Semaines actives, sur les 8 dernières", value: "\(active_weeks(load))").font(.subheadline)
         }
+    }
+
+    /// Semaines avec au moins une séance, par tranches de sept jours jusqu'à aujourd'hui.
+    private func active_weeks(_ load: TrainingLoad) -> Int {
+        let days = load.days.suffix(56).map(\.sessions)
+        return stride(from: 0, to: days.count, by: 7).filter { index in days[index..<min(days.count, index + 7)].contains { $0 > 0 } }.count
     }
 
     private func weeks(_ load: TrainingLoad) -> [PeriodBar] {

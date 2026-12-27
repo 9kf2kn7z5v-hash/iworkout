@@ -51,7 +51,7 @@ struct CourseInsights: View {
                     }
                 }.font(.subheadline)
                 if profile.climbs.isEmpty {
-                    Text("Aucune montée d’au moins 15 m et 3 % sur ce parcours.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Aucune montée d’au moins 15 m et 3 % sur ce parcours.").font(.footnote).foregroundStyle(IWTheme.textSecondary)
                 }
                 ForEach(profile.climbs) { climb in
                     LabeledContent {
@@ -64,12 +64,12 @@ struct CourseInsights: View {
                 Text(plan.modeledTerrain == true
                      ? "Altitudes estimées par un modèle de terrain à mailles de 90 m : un pont, un tunnel ou une butte courte peuvent manquer."
                      : "Altitudes du fichier ou du GPS, lissées sur une centaine de mètres.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(IWTheme.textSecondary)
             } else {
-                Text("Ce tracé n’a pas d’altitude.").foregroundStyle(.secondary)
+                Text("Ce tracé n’a pas d’altitude.").foregroundStyle(IWTheme.textSecondary)
                 Button(action: addTerrain) { Label("Ajouter le relief", systemImage: "mountain.2") }
                     .accessibilityIdentifier("course-terrain")
-                Text("Des positions du parcours sont envoyées à Open-Meteo pour lire l’altitude du terrain.").font(.footnote).foregroundStyle(.secondary)
+                Text("Des positions du parcours sont envoyées à Open-Meteo pour lire l’altitude du terrain.").font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }
         } header: { Text("Relief") }
         .task(id: plan.pins) {
@@ -80,7 +80,7 @@ struct CourseInsights: View {
 
     private func figure(_ title: String, _ value: String, _ symbol: String) -> some View {
         VStack(spacing: 2) {
-            HStack(spacing: 4) { Image(systemName: symbol); Text(title) }.font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 4) { Image(systemName: symbol); Text(title) }.font(.caption).foregroundStyle(IWTheme.textSecondary)
             Text(value).font(.headline).monospacedDigit()
         }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
     }
@@ -113,7 +113,7 @@ struct CourseInsights: View {
                 LabeledContent("Glucides pendant la course", value: "\(units.number(carbs.lowerBound)) à \(units.number(carbs.upperBound)) g")
             }
             if needs.usualSeconds == nil, needs.raceSeconds == nil {
-                Text("Trois sorties d’au moins 2 km permettront d’estimer ton temps sur ce parcours.").foregroundStyle(.secondary)
+                Text("Trois sorties d’au moins 2 km permettront d’estimer ton temps sur ce parcours.").foregroundStyle(IWTheme.textSecondary)
             }
         } header: { Text("Effort et besoins") } footer: { Text(note(needs)) }
     }
@@ -265,7 +265,7 @@ struct LoopBuilder: View {
                 } footer: {
                     Text("Plans reçoit le départ et des étapes\(terrain == .any ? "" : " ; Open-Meteo reçoit des positions du tracé pour lire le relief"). Le revêtement et l’éclairage ne sont pas connus : vérifie la boucle avant de partir.")
                 }
-                if let problem { Text(problem).foregroundStyle(.secondary) }
+                if let problem { Text(problem).foregroundStyle(IWTheme.textSecondary) }
                 ForEach(candidates) { item in
                     Section {
                         Map(interactionModes: []) { MapPolyline(coordinates: item.pins.map(\.coordinate)).stroke(IWTheme.accent, lineWidth: 4) }
@@ -376,7 +376,7 @@ struct CourseLibraryPage: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(course.title).font(.headline)
                             Text("\(model.units.distance(course.total)) · \(Formatters.duration_string(seconds: course.duration)) · \(course.strategy.rawValue)")
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                             if course.id == activeID { Label("Partenaire actif", systemImage: "figure.run").font(.caption).foregroundStyle(.green) }
                         }
                     }

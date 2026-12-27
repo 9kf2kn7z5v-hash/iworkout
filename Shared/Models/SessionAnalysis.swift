@@ -14,7 +14,8 @@ import CryptoKit
 /// enrichissement d'une séance importée) invalide le sidecar au premier accès.
 public struct SessionAnalysis: Codable, Hashable, Sendable {
     /// v12 : empreinte calculée sur les valeurs brutes, sans encoder toute la séance.
-    public static let currentVersion = 13
+    /// v14 : pentes lissées sur 60 m, moyennes des kilomètres pondérées par le temps.
+    public static let currentVersion = 14
 
     public let sessionId: UUID
     public var version: Int

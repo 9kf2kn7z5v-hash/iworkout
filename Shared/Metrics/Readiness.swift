@@ -8,7 +8,7 @@ public struct WellnessDay: Identifiable, Codable, Hashable, Sendable {
     public var deepSeconds: Double?
     public var remSeconds: Double?
     public var awakeSeconds: Double?
-    /// Variabilité SDNN pendant la nuit, à défaut sur la journée (ms).
+    /// Variabilité SDNN pendant la nuit (ms). Mesures de la journée seulement pour qui ne porte pas la montre la nuit.
     public var hrv: Double?
     public var restingHeart: Double?
     public var nightHeart: Double?
@@ -100,7 +100,8 @@ public struct SleepBalance: Sendable {
         var total = 0.0
         for (_, seconds) in recent.sorted(by: { $0.0 < $1.0 }) { total = max(0, total + need - seconds) }
         debt = total
-        lastNight = known.last.flatMap { now.timeIntervalSince($0.0) < 36 * 3_600 ? $0.1 : nil }
+        // `day` est le minuit du réveil : au-delà de 28 h, ce serait l'avant-dernière nuit.
+        lastNight = known.max { $0.0 < $1.0 }.flatMap { now.timeIntervalSince($0.0) < 28 * 3_600 ? $0.1 : nil }
     }
 }
 

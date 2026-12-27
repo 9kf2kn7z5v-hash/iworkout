@@ -148,6 +148,8 @@ public enum SampleSeriesMath {
             let anchors = cumulative_anchors(steps: steps, sessionStart: sessionStart)
             if anchors.count >= 2 {
                 let lastAnchor = anchors[anchors.count - 1].timestamp
+                // Les trous sont relevés une fois, pas à chaque fenêtre.
+                let gaps = zip(anchors, anchors.dropFirst()).filter { $0.1.timestamp.timeIntervalSince($0.0.timestamp) > 90 }
                 var windowEnd = sessionStart.addingTimeInterval(windowSeconds)
                 while windowEnd <= lastAnchor {
                     let windowStart = windowEnd.addingTimeInterval(-windowSeconds)
@@ -156,10 +158,7 @@ public enum SampleSeriesMath {
                         continue
                     }
                     // Une fenêtre traversant un trou ne représente pas une cadence mesurée.
-                    let hasGap = zip(anchors, anchors.dropFirst()).contains {
-                        $0.1.timestamp > windowStart && $0.0.timestamp < windowEnd &&
-                        $0.1.timestamp.timeIntervalSince($0.0.timestamp) > 90
-                    }
+                    let hasGap = gaps.contains { $0.1.timestamp > windowStart && $0.0.timestamp < windowEnd }
                     if hasGap {
                         windowEnd = windowEnd.addingTimeInterval(windowSeconds)
                         continue
@@ -218,20 +217,15 @@ public enum SampleSeriesMath {
         if date >= anchors.last!.timestamp {
             result = anchors.last!.value
         } else {
-            for index in 1..<anchors.count {
-                if anchors[index].timestamp >= date {
-                    let lower = anchors[index - 1]
-                    let upper = anchors[index]
-                    let span = upper.timestamp.timeIntervalSince(lower.timestamp)
-                    if span > 0 {
-                        let fraction = date.timeIntervalSince(lower.timestamp) / span
-                        result = lower.value + (upper.value - lower.value) * fraction
-                    } else {
-                        result = upper.value
-                    }
-                    break
-                }
+            // Première ancre à partir de `date`, par dichotomie : les ancres sont triées.
+            var low = 1, high = anchors.count - 1
+            while low < high {
+                let middle = (low + high) / 2
+                if anchors[middle].timestamp >= date { high = middle } else { low = middle + 1 }
             }
+            let lower = anchors[low - 1], upper = anchors[low]
+            let span = upper.timestamp.timeIntervalSince(lower.timestamp)
+            result = span > 0 ? lower.value + (upper.value - lower.value) * date.timeIntervalSince(lower.timestamp) / span : upper.value
         }
         return result
     }

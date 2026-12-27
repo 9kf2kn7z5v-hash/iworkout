@@ -278,9 +278,13 @@ struct ThemedForm<Content: View>: View {
 }
 
 extension View {
-    /// Titres et notes de section : le gris du système se perd sur un fond coloré.
-    @ViewBuilder fileprivate func readable_sections() -> some View {
-        if IWTheme.hasBackdrop { foregroundStyle(IWTheme.textPrimary, IWTheme.textSecondary) } else { self }
+    /// Titres et notes de section : le gris du système se perd sur un fond coloré. Le troisième niveau
+    /// colore le fond des boutons − et + : sans lui, ils devenaient presque noirs.
+    /// Sans « if » : une branche recréait la liste au changement de thème et la ramenait tout en haut.
+    fileprivate func readable_sections() -> some View {
+        let themed = IWTheme.hasBackdrop
+        return foregroundStyle(themed ? IWTheme.textPrimary : .primary, themed ? IWTheme.textSecondary : .secondary,
+                               themed ? IWTheme.textPrimary.opacity(0.3) : Color(uiColor: .tertiaryLabel))
     }
 
     /// Faire défiler range le clavier et retire le curseur : sans cela, iOS ressort le clavier
@@ -296,7 +300,28 @@ extension View {
 
     /// Bouton principal, au texte lisible sur l'accent en clair comme en sombre.
     func iw_prominent() -> some View {
-        buttonStyle(.borderedProminent).foregroundStyle(IWTheme.onAccent)
+        modifier(ProminentLook())
+    }
+}
+
+/// Inactif, le bouton perd son fond d'accent : un texte clair y disparaîtrait.
+private struct ProminentLook: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    @ViewBuilder func body(content: Content) -> some View {
+        if isEnabled {
+            content.buttonStyle(.borderedProminent).foregroundStyle(IWTheme.onAccent)
+        } else {
+            content.buttonStyle(InactiveProminentStyle())
+        }
+    }
+}
+
+/// Le style du système estompe encore le texte d'un bouton inactif, jusqu'à le rendre illisible.
+private struct InactiveProminentStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.foregroundStyle(IWTheme.textSecondary)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(IWTheme.textPrimary.opacity(0.1), in: Capsule())
     }
 }
 

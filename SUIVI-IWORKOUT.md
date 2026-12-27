@@ -266,3 +266,28 @@ Rapport iOS : 1 Go écrit en 5 h 45 (`diskwrites_resource`, build 3).
 
 - Story : modèle « Piste vide » (`StoryPlate10`, fourni par l'utilisateur), même piste que « Running blanc » sans le coureur. Les données se cochent par pastilles, juste sous les modèles.
 - Usure (`Gear.wear`) : affichée sous la paire ou le vélo dans la fiche d'une séance ; un appui ouvre la fiche de l'équipement (usage sur limite, pourcentage, reste, moyenne par séance, séances restantes, date estimée). Le kilométrage de départ n'entre ni dans la moyenne ni dans le rythme.
+
+## 26 décembre 2026 — revue de l'interface
+
+Consignes et tableau des changements : `missions/revue-interface/PROMPT.md`.
+
+- **Accueil** : carte « Mes outils » (Entraînements, Parcours, Journal, Équipement) ; choix de la période au-dessus des chiffres.
+- **Activités** : menu « … » (comparer, fusionner, synchroniser), tirer pour actualiser, totaux par mois.
+- **Fiche de séance** : blocs regroupés sous des titres ; la distance n'est plus répétée ; « Souvenirs » reste en dernier.
+- **Statistiques et Tendances** : la charge et la physiologie ne figurent plus que dans Tendances.
+- **Réglages** : zones et profil cardiaque sur leur propre page (`iOS/HeartProfileSettings.swift`).
+- **Partout** : dates relatives (« Hier · 09:36 »), axes de durée en heures, libellés centrés sous les barres, silhouettes d'attente pendant la lecture de l'historique.
+- **Montre** : historique en plus grand, source déplacée dans le détail.
+
+À savoir : `scripts/run-host-tests.sh` échoue (« module 'iWorkoutShared' was not compiled for testing »), le script ne compile pas avec `-enable-testing`. Les mêmes tests passent sur simulateur.
+
+## 27 décembre 2026 — ordre des écrans, calculs, fluidité
+
+- **Accueil** : météo, énergie, sommeil, activités récentes, progression, condition physique, observations, niveau, charge, favoris, outils. `HomeLayout` version 3 : un ordre personnalisé est gardé. « Mes outils » est aussi en haut à droite.
+- **Équipement** : retiré de l'accueil et du Journal. Il est dans Réglages, « Mes outils » et la fiche d'une séance.
+- **Réglages** : montre et équipement, entraînement, puis le reste ; Tendances : synthèse, travail, résultat, terrain.
+- **Calculs** : règles revues dans `PERFORMANCE.md`. `SessionAnalysis` passe en version 14, chaque séance est recalculée à sa première ouverture.
+- **Installation en Release** (`deploy-devices.sh`, `install-watch.sh`, `renew-signature.py`) : code optimisé. Les écrans de démonstration n'existent qu'en Debug.
+- **Accueil** : bandeau en direct, avancement et progression sont des vues séparées ; une mesure de la montre ne redessine plus toute la page.
+- **Courbes** : identifiants stables (`DatedValue(date:value:)`). Ne pas créer d'`UUID()` dans un `body`.
+- **Changement de thème** : la page des Réglages remontait tout en haut. Une branche `if` autour de la liste la recréait. Ne pas remettre de condition autour d'une `List` ou d'un `Form` selon le thème.

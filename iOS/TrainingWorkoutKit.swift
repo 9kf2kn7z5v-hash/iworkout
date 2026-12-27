@@ -107,11 +107,11 @@ struct TrainingWatchPreview: View {
                 Button("Aperçu dans Exercice", systemImage: "applewatch") { presenting = true }
                     .workoutPreview(workout, isPresented: $presenting)
             case .failure(let issue):
-                Text(issue.localizedDescription).font(.footnote).foregroundStyle(.secondary)
+                Text(issue.localizedDescription).font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }
         } else {
             Label("Associe une Apple Watch compatible pour utiliser Exercice.", systemImage: "applewatch.slash")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(IWTheme.textSecondary)
         }
     }
 }

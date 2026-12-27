@@ -181,7 +181,7 @@ struct SessionEditorView: View {
                 }.disabled(found == nil).accessibilityIdentifier("race-\(Int(meters))")
             }
             if axis != nil, (axis?.total ?? 0) < 5_000 {
-                Text("La séance fait moins de 5 km. Place toi-même le départ et l’arrivée.").foregroundStyle(.secondary)
+                Text("La séance fait moins de 5 km. Place toi-même le départ et l’arrivée.").foregroundStyle(IWTheme.textSecondary)
             }
         } header: { Text("Distance officielle") } footer: {
             Text("La portion proposée est la plus rapide sur cette distance, arrêts compris. Une montre mesure souvent un peu plus que la distance officielle : ajuste les bornes au départ et à l’arrivée réels, puis corrige la distance finale si besoin.")
@@ -278,7 +278,7 @@ struct SessionEditorView: View {
         return VStack {
             Stepper(value: value, in: 0...max(1, maximum), step: 1) {
                 Text(label + " · " + time(date)).font(.subheadline.monospacedDigit())
-                if let subtitle { Text(subtitle).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                if let subtitle { Text(subtitle).font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary) }
             }
             Slider(value: value, in: 0...max(1, maximum))
                 .accessibilityLabel(label)
@@ -306,7 +306,7 @@ struct SessionEditorView: View {
                 }
             }
             if detected.isEmpty {
-                Text("Aucun arrêt enregistré ou détecté avec ces seuils. Essaie le retrait manuel.").foregroundStyle(.secondary)
+                Text("Aucun arrêt enregistré ou détecté avec ces seuils. Essaie le retrait manuel.").foregroundStyle(IWTheme.textSecondary)
             } else {
                 Button(removing.count == detected.count ? "Tout conserver" : "Tout retirer") {
                     removing = removing.count == detected.count ? [] : Set(detected)
@@ -602,7 +602,7 @@ private struct MergeCandidates: View {
     var body: some View {
         ThemedList {
             Section("Même sport · dates les plus proches") {
-                if candidates.isEmpty { Text("Aucune autre activité compatible dans la liste chargée.").foregroundStyle(.secondary) }
+                if candidates.isEmpty { Text("Aucune autre activité compatible dans la liste chargée.").foregroundStyle(IWTheme.textSecondary) }
                 ForEach(candidates) { entry in
                     Button {
                         if selected[entry.id] == nil { selected[entry.id] = entry } else { selected[entry.id] = nil }
@@ -610,7 +610,7 @@ private struct MergeCandidates: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(entry.startDate.formatted(date: .abbreviated, time: .shortened))
-                                Text(details(entry)).font(.caption).foregroundStyle(.secondary)
+                                Text(details(entry)).font(.caption).foregroundStyle(IWTheme.textSecondary)
                             }
                             Spacer()
                             Image(systemName: selected[entry.id] == nil ? "circle" : "checkmark.circle.fill")

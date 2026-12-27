@@ -13,7 +13,7 @@ struct TrainingGoalsView: View {
                     date: Calendar.current.date(byAdding: .weekOfYear, value: 8, to: Date()) ?? Date()))
             } label: { Label("Nouvel objectif", systemImage: "plus.circle.fill") }
             Section("Mes compétitions") {
-                if goals.isEmpty { Text("Ajoute une course et choisis ton chrono cible.").foregroundStyle(.secondary) }
+                if goals.isEmpty { Text("Ajoute une course et choisis ton chrono cible.").foregroundStyle(IWTheme.textSecondary) }
                 ForEach(goals) { goal in
                     NavigationLink {
                         RacePreparationView(goal: goal)
@@ -22,7 +22,7 @@ struct TrainingGoalsView: View {
                             Text(goal.name).font(.headline)
                             Text(goal.date.formatted(date: .abbreviated, time: .shortened))
                             Text("\(Formatters.distance_string(meters: goal.meters)) · \(Formatters.duration_string(seconds: goal.seconds))")
-                                .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
                         }
                     }
                 }
@@ -86,7 +86,7 @@ private struct RacePreparationView: View {
                 Section("Aperçu · \(Plural.text(proposal.events.count, "séance"))") {
                     ForEach(proposal.events) { event in
                         VStack(alignment: .leading) {
-                            Text(event.date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                            Text(event.date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(IWTheme.textSecondary)
                             Text(event.program.name).font(.headline)
                             if let forecast = try? event.program.forecast(zones: event.zones) {
                                 Text("\(Plural.text(forecast.steps.count, "étape")) · \(Formatters.duration_string(seconds: forecast.seconds))")
@@ -103,7 +103,7 @@ private struct RacePreparationView: View {
                 Text("La proposition couvre les 12 dernières semaines avant la course. Elle laisse au moins un jour entre deux sorties, saute les créneaux occupés et réduit la durée de 40 % la dernière semaine. La compétition est exclue de ces plafonds.")
                 Text("Ces choix de calendrier sont des règles de l’application. Le chrono est ton objectif personnel, sans garantie de faisabilité. L’envoi à la montre est optionnel depuis l’agenda.")
                 Link("Repères du NHS sur la récupération entre sorties", destination: URL(string: "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/")!)
-            }.font(.footnote).foregroundStyle(.secondary)
+            }.font(.footnote).foregroundStyle(IWTheme.textSecondary)
             if isSaved {
                 Button("Retirer cet objectif", role: .destructive) { removing = true }.disabled(locked || library.syncing)
             }

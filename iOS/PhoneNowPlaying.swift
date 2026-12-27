@@ -39,18 +39,18 @@ struct MediaSettings: View {
                 LabeledContent("App Musique") { Label("Autorisée", systemImage: "checkmark.circle.fill").foregroundStyle(IWTheme.metricElevation) }
             case .notDetermined:
                 Button { MPMediaLibrary.requestAuthorization { value in Task { @MainActor in status = value } } } label: {
-                    Label("Noter les titres écoutés", systemImage: "music.note")
+                    Label("Noter les titres écoutés", systemImage: "music.note").foregroundStyle(IWTheme.accent)
                 }
                 .accessibilityIdentifier("media-authorize")
             default:
                 Button { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } } label: {
-                    Label("Autoriser dans Réglages iOS", systemImage: "gear")
+                    Label("Autoriser dans Réglages iOS", systemImage: "gear").foregroundStyle(IWTheme.accent)
                 }
             }
         } header: {
             Text("Musique pendant les séances")
         } footer: {
-            Text("Les titres viennent de l’app Musique de l’iPhone, qui doit rester à portée de la montre. Spotify, Podcasts et les vidéos ne communiquent pas leurs titres : iWorkout note seulement qu’un son est joué.")
+            Text("Les titres viennent de l’app Musique de l’iPhone, à garder près de la montre. Les autres apps ne donnent pas leurs titres.")
         }
     }
 }

@@ -45,9 +45,9 @@ struct RouteWorkshop: View {
                 courseMap
                     .frame(height: 265).listRowInsets(EdgeInsets())
                 if let moveIndex {
-                    Text("Touche la nouvelle position du point \(moveIndex + 1).").foregroundStyle(.secondary)
+                    Text("Touche la nouvelle position du point \(moveIndex + 1).").foregroundStyle(IWTheme.textSecondary)
                 } else {
-                    Text("Touche la carte pour ajouter une étape. Les traits directs ne tiennent pas compte des obstacles.").font(.caption).foregroundStyle(.secondary)
+                    Text("Touche la carte pour ajouter une étape. Les traits directs ne tiennent pas compte des obstacles.").font(.caption).foregroundStyle(IWTheme.textSecondary)
                 }
                 HStack {
                     TextField("Ville, adresse ou lieu", text: $locationSearch)
@@ -86,14 +86,14 @@ struct RouteWorkshop: View {
                             Label("\(weather.temperatureCelsius, specifier: "%.1f") °C · \(weather.observedAt.formatted(date: .abbreviated, time: .shortened))", systemImage: weather.displaySymbol)
                             if let wind = weather.windSpeedMs { Text("Vent de \(wind * 3.6, specifier: "%.0f") km/h") }
                         }
-                        Text("Envoie le point de départ à Open-Meteo pour cette prévision.").font(.caption).foregroundStyle(.secondary)
+                        Text("Envoie le point de départ à Open-Meteo pour cette prévision.").font(.caption).foregroundStyle(IWTheme.textSecondary)
                     }.onChange(of: selectedDate) { weather = nil }
                 }
                 Section("Utiliser ce plan") {
                     Button { save(plan) } label: { Label("Enregistrer dans mes parcours", systemImage: "bookmark") }.accessibilityIdentifier("save-course")
                     Button { activate(plan) } label: { Label("Activer le partenaire virtuel", systemImage: "figure.run") }
                         .accessibilityIdentifier("activate-course")
-                    Text("Le plan actif est utilisé pour les courses iWorkout jusqu’à sa désactivation. Vérifie sa réception sur la montre avant de partir.").font(.caption).foregroundStyle(.secondary)
+                    Text("Le plan actif est utilisé pour les courses iWorkout jusqu’à sa désactivation. Vérifie sa réception sur la montre avant de partir.").font(.caption).foregroundStyle(IWTheme.textSecondary)
                     if !plan.pins.isEmpty {
                         Button("Rechercher mes passages sur ce parcours") { findMatches(plan) }
                         ForEach(matched, id: \.id) { other in
@@ -110,7 +110,7 @@ struct RouteWorkshop: View {
                     }
                 }
             } else {
-                Text("Vérifie la distance et la durée. Pour utiliser un tracé, place au moins deux points distincts puis choisis une stratégie disponible.").foregroundStyle(.secondary)
+                Text("Vérifie la distance et la durée. Pour utiliser un tracé, place au moins deux points distincts puis choisis une stratégie disponible.").foregroundStyle(IWTheme.textSecondary)
             }
         }
         .scrollDismissesKeyboard(.immediately)
@@ -223,7 +223,7 @@ struct RouteWorkshop: View {
         }
         if (2...20).contains(draft.waypoints.count) {
             Button("Calculer l’itinéraire à pied avec Plans") { Task { await route() } }
-            Text("Plans reçoit les étapes. La distance réelle peut différer de l’objectif.").font(.caption).foregroundStyle(.secondary)
+            Text("Plans reçoit les étapes. La distance réelle peut différer de l’objectif.").font(.caption).foregroundStyle(IWTheme.textSecondary)
         }
     }
 

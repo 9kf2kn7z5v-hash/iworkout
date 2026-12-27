@@ -36,16 +36,9 @@ public struct HeartRateZones: Codable, Hashable, Sendable {
         ])
     }
 
-    /// Estimation historique de la FC max, indépendante de la configuration Santé :
-    /// 208 − 0,7 × âge sous 40 ans, 208 − 0,9 × âge à partir de 40 ans.
+    /// Estimation de la FC max depuis l'âge : 208 − 0,7 × âge (Tanaka et coll., 2001), à tout âge.
     public static func estimated_max_heart_rate_bpm(age_years: Int) -> Double {
-        var coefficient: Double
-        if age_years < 40 {
-            coefficient = 0.7
-        } else {
-            coefficient = 0.9
-        }
-        return 208.0 - coefficient * Double(age_years)
+        208.0 - 0.7 * Double(age_years)
     }
 
     /// Les cinq zones calculées depuis une FC max : bornes à 60 / 70 / 80 / 90 / 100 %.

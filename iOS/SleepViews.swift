@@ -498,7 +498,7 @@ private struct SleepTrends: View {
             switch kind {
             case .duration:
                 PeriodBarChart(bars: nights.map { PeriodBar(date: Calendar.current.startOfDay(for: $0.end), value: $0.totalSleepSeconds / 3_600) }, unit: .day, tint: IWTheme.accent,
-                               format: { SleepFormat.span($0 * 3_600) }, identifier: "sleep-trend-duration")
+                               format: { SleepFormat.span($0 * 3_600) }, identifier: "sleep-trend-duration", isDuration: true)
             case .schedule: SleepScheduleChart(nights: nights)
             case .heart: curve(nights.compactMap { night in hearts[night.end].map { (night.end, $0.mean) } }, IWTheme.metricHeartRate, "bpm")
             case .lowest: curve(nights.compactMap { night in hearts[night.end].map { (night.end, $0.low) } }, IWTheme.metricHeartRate, "bpm")
@@ -515,7 +515,7 @@ private struct SleepTrends: View {
 
     @ViewBuilder private func curve(_ points: [(Date, Double)], _ tint: Color, _ unit: String, _ decimals: Int = 0) -> some View {
         if points.count >= 2 {
-            NightTrend(values: points.map { DatedValue(id: UUID(), date: $0.0, value: $0.1) }, tint: tint) { number($0, unit, decimals) }
+            NightTrend(values: points.map { DatedValue(date: $0.0, value: $0.1) }, tint: tint) { number($0, unit, decimals) }
         } else { UnavailableNote(message: "Moins de deux nuits avec cette mesure.", systemImage: "moon.zzz", unlock: "porter la montre la nuit.") }
     }
 }

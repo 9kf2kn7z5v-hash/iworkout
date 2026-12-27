@@ -71,3 +71,21 @@ Depuis les outils d’une activité, ouvrir **Analyse de performance**. Les donn
 | Terrain | Segments GPS d’environ 100 m, sans pause ni trou de plus de 30 s, précision horizontale au plus 30 m. Montée ou descente au-delà de 2 % et de l’incertitude verticale, sinon plat. Les tronçons incomplets sont exclus. Vitesse ascensionnelle calculée sur le temps des montées. |
 
 Les tests hôte `RunningRecordsTests`, `RacePredictionTests`, `SessionRecordsTests` et `PerformanceLabTests` couvrent les calculs avec des données synthétiques. Ils ne valident pas les autorisations Santé, la précision des capteurs ni la pertinence physiologique individuelle. Les scores de préparation, d’énergie, de seuil lactique, d’acclimatation, d’EPOC et les mesures gauche/droite ne sont pas déduits des données disponibles.
+
+## Règles de calcul revues le 27 décembre 2026
+
+| Donnée | Règle |
+| --- | --- |
+| Nuit après une séance | Première nuit qui suit, jamais la plus longue des nuits suivantes. Deux sommeils séparés de moins de 45 min forment une seule nuit. |
+| Éveil de la nuit | Au moins la durée de la nuit moins le sommeil et le temps indéterminé, même si Santé n'a noté aucun réveil. |
+| Dette et balance de sommeil | La dernière nuit compte si elle date de moins de 28 h. |
+| VFC de référence | Dès 14 nuits mesurées, les mesures de jour ne servent plus à combler une nuit absente. |
+| Stress | Comparé aux mesures prises à la même heure (± 3 h) quand il y en a 20 sur 7 jours, sinon à toute la période. |
+| FC et cadence moyennes | Pondérées par le temps si les mesures couvrent 80 % de la durée active, sinon moyenne simple. Même règle pour chaque kilomètre. |
+| FC moyenne d'une période | Pondérée par la durée des séances. |
+| Pentes et terrain | Calculés sur des tranches lissées d'environ 60 m : le bruit d'altitude ne crée plus de fausses côtes. |
+| Vitesse maximale (montre) | Mesurée sur cinq secondes au moins. |
+
+## Mode de compilation
+
+`deploy-devices.sh` installe désormais en Release. Sur simulateur, analyser les séances de `SessionDigestTests` prend 1,0 s au lieu de 4,0 s, et `SessionFiguresTests/longSession` 0,7 s au lieu de 3,2 s. Le défilement était déjà à 60 images/s dans les deux modes. Rien n'a été mesuré sur l'iPhone.

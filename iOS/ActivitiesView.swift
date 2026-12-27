@@ -27,6 +27,15 @@ struct ActivitiesView: View {
     @State private var pictured: Set<UUID> = []
     @State private var path: [HistoryEntry] = []
     @State private var syncMessage: String?
+    @State private var compares = false
+    /// Nombre et durée des activités de chaque mois, sur tout l'historique.
+    @State private var months: [Date: MonthTotal] = [:]
+
+    private struct MonthTotal: Sendable {
+        var count = 0
+        var seconds: TimeInterval = 0
+        mutating func add(_ entry: HistoryEntry) { count += 1; seconds += entry.activeSeconds }
+    }
     /// Sélection multiple, ouverte par un appui long. Nil hors sélection.
     @State private var selection: [String: HistoryEntry]?
     /// L'appui long vient de sélectionner cette carte : le relâcher ne doit pas la désélectionner.
@@ -54,7 +63,7 @@ struct ActivitiesView: View {
                     filter_bar
                     if search.isActive { search_summary(entries.count) }
                     ForEach(groups, id: \.month) { group in
-                        month_header(group.month)
+                        month_header(group)
                         ForEach(Array(group.entries.enumerated()), id: \.element.id) { offset, entry in
                             activity_card(entry)
                                 .onAppear {
@@ -83,6 +92,7 @@ struct ActivitiesView: View {
                 .padding(.horizontal, IWTheme.marginH)
                 .padding(.vertical, IWTheme.cardPadding)
             }
+            .refreshable { _ = await model.force_sync() }
             .screen_background()
             .navigationTitle(selection == nil ? "Activités" : "Sélection")
             .safeAreaInset(edge: .bottom) { if let selection { selection_bar(selection) } }
@@ -90,23 +100,14 @@ struct ActivitiesView: View {
             .sheet(item: $merging) { request in
                 MergeActivitiesView(entries: request.entries) { selection = nil }
             }
-            .sheet(isPresented: $editsSearch) { ActivityFilterSheet(filter: $search, facts: model.all_entries.filter(in_period).map(facts)) }
+            .sheet(isPresented: $editsSearch) { ActivityFilterSheet(filter: $search, facts: in_period(model.all_entries).map(facts)) }
             .task(id: editsSearch) { await load_additions() }
+            .task(id: model.all_entries.count) { months = await Self.totals(model.all_entries) }
             .toolbar {
                 if selection != nil {
                     ToolbarItem(placement: .topBarTrailing) { Button("Annuler") { selection = nil }.accessibilityIdentifier("selection-cancel") }
                 } else {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        Task { syncMessage = await model.force_sync() }
-                    } label: {
-                        if model.force_sync_running { ProgressView() }
-                        else { Label("Forcer la synchronisation", systemImage: "arrow.triangle.2.circlepath") }
-                    }
-                    .disabled(model.force_sync_running)
-                    .help("Actualiser Santé et demander les séances de la montre")
-                }
-                comparison_toolbar
+                    ToolbarItem(placement: .topBarTrailing) { options }
                 }
             }
             .alert("Synchronisation", isPresented: Binding(get: { syncMessage != nil }, set: { if !$0 { syncMessage = nil } })) {
@@ -115,6 +116,7 @@ struct ActivitiesView: View {
                 Text(syncMessage ?? "")
             }
             .navigationDestination(for: HistoryEntry.self) { HistoryEntryDetail(entry: $0) }
+            .navigationDestination(isPresented: $compares) { SessionComparisonView() }
             .onAppear {
                 open_first_session_if_requested()
             }
@@ -237,17 +239,22 @@ struct ActivitiesView: View {
         }
     }
 
-    /// Comparaison de deux séances.
-    @ToolbarContentBuilder
-    private var comparison_toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            NavigationLink {
-                SessionComparisonView()
-            } label: {
-                Label("Comparer", systemImage: "arrow.left.arrow.right")
+    /// Actions sur la liste, en toutes lettres.
+    private var options: some View {
+        Menu {
+            Button("Comparer des séances", systemImage: "arrow.left.arrow.right") { compares = true }
+                .disabled(model.digests.digests.count < 2)
+            Button("Fusionner des activités", systemImage: "arrow.triangle.merge") { selection = [:] }
+                .disabled(model.history_entries.count < 2)
+            Divider()
+            Button("Synchroniser avec Santé et la montre", systemImage: "arrow.triangle.2.circlepath") {
+                Task { syncMessage = await model.force_sync() }
             }
-            .disabled(model.digests.digests.count < 2)
+            .disabled(model.force_sync_running)
+        } label: {
+            if model.force_sync_running { ProgressView() } else { Label("Plus d’actions", systemImage: "ellipsis.circle") }
         }
+        .accessibilityIdentifier("activity-options")
     }
 
     // MARK: - Groupement par mois
@@ -264,12 +271,14 @@ struct ActivitiesView: View {
     private static func month_groups(_ filtered: [HistoryEntry]) -> [MonthGroup] {
         var groups: [MonthGroup] = []
         let calendar = Calendar.current
-        var index = 0
+        var index = 0, month: DateInterval?
         for entry in filtered {
-            if let last = groups.last, calendar.isDate(last.month, equalTo: entry.startDate, toGranularity: .month) {
+            // Le calendrier n'est consulté qu'au changement de mois, pas pour chaque activité.
+            if let month, entry.startDate >= month.start, entry.startDate < month.end {
                 groups[groups.count - 1].entries.append(entry)
             } else {
-                let monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: entry.startDate)) ?? entry.startDate
+                month = calendar.dateInterval(of: .month, for: entry.startDate)
+                let monthStart = month?.start ?? entry.startDate
                 groups.append(MonthGroup(month: monthStart, entries: [entry], startIndex: index))
             }
             index += 1
@@ -292,11 +301,15 @@ struct ActivitiesView: View {
     }
 
     private var filtered_entries: [HistoryEntry] {
-        guard search.isActive else { return model.history_entries.filter(in_period) }
-        return model.all_entries.filter { in_period($0) && search.matches(facts($0)) }
+        guard search.isActive else { return in_period(model.history_entries) }
+        return in_period(model.all_entries).filter { search.matches(facts($0)) }
     }
 
-    private func in_period(_ entry: HistoryEntry) -> Bool { filter_start.map { entry.startDate >= $0 } ?? true }
+    /// Le début de la période est calculé une fois, pas pour chaque activité.
+    private func in_period(_ entries: [HistoryEntry]) -> [HistoryEntry] {
+        guard let start = filter_start else { return entries }
+        return entries.filter { $0.startDate >= start }
+    }
 
     private static let monthHeaderFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -305,11 +318,35 @@ struct ActivitiesView: View {
         return formatter
     }()
 
-    private func month_header(_ month: Date) -> some View {
-        Text(Self.monthHeaderFormatter.string(from: month))
-            .font(IWTheme.sectionTitle())
-            .foregroundStyle(IWTheme.textPrimary)
-            .padding(.top, 4)
+    private func month_header(_ group: MonthGroup) -> some View {
+        let name = Self.monthHeaderFormatter.string(from: group.month)
+        // Une semaine ou une recherche ne montre qu'une partie du mois : on compte ce qui est affiché.
+        let partial = search.isActive || filter == .week
+        let total = partial ? group.entries.reduce(into: MonthTotal()) { $0.add($1) } : months[group.month]
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(name.prefix(1).uppercased() + name.dropFirst())
+                .font(IWTheme.sectionTitle())
+                .foregroundStyle(IWTheme.textPrimary)
+            if let total {
+                Text("\(total.count) activité\(total.count > 1 ? "s" : "") · \(Formatters.short_hours(total.seconds / 3_600))")
+                    .font(IWTheme.label()).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+            }
+        }
+        .padding(.top, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private static func totals(_ entries: [HistoryEntry]) async -> [Date: MonthTotal] {
+        await Task.detached(priority: .utility) {
+            let calendar = Calendar.current
+            var result: [Date: MonthTotal] = [:]
+            for entry in entries {
+                let month = calendar.date(from: calendar.dateComponents([.year, .month], from: entry.startDate)) ?? entry.startDate
+                result[month, default: MonthTotal()].add(entry)
+            }
+            return result
+        }.value
     }
 
     // MARK: - Carte activité (IW-UI-01-C01)
@@ -320,7 +357,7 @@ struct ActivitiesView: View {
         return Button { tap(entry) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 Label {
-                    Text(Self.rowDateFormatter.string(from: entry.startDate)).foregroundStyle(IWTheme.textSecondary)
+                    Text(Formatters.session_date(entry.startDate)).foregroundStyle(IWTheme.textSecondary)
                 } icon: {
                     Image(systemName: ActivityTypePresentation.icon(for: entry.activityTypeName)).foregroundStyle(IWTheme.accent)
                         .accessibilityLabel(entry.activityTypeName)
@@ -385,7 +422,7 @@ struct ActivitiesView: View {
 
     private func selection_bar(_ chosen: [String: HistoryEntry]) -> some View {
         let sports = Set(chosen.values.map { SportVolume.family($0.activityTypeName) })
-        let hint = chosen.count < 2 ? "Touche les autres activités à réunir." : sports.count > 1 ? "Choisis des activités du même sport." : nil
+        let hint = chosen.isEmpty ? "Touche les activités à réunir." : chosen.count < 2 ? "Touche les autres activités à réunir." : sports.count > 1 ? "Choisis des activités du même sport." : nil
         return VStack(spacing: 8) {
             Text(hint ?? "\(chosen.count) activités sélectionnées").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             Button { merging = MergeRequest(entries: chosen.values.sorted { $0.startDate < $1.startDate }) } label: {
@@ -423,13 +460,6 @@ struct ActivitiesView: View {
     }
 
     // MARK: - Libellés
-
-    private static let rowDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "d MMM yyyy · HH:mm"
-        return formatter
-    }()
 
     private func is_interrupted_session(_ entry: HistoryEntry) -> Bool {
         var interrupted = false

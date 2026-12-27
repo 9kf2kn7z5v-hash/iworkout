@@ -141,7 +141,7 @@ struct TrainingPlannerView: View {
     var body: some View {
         ThemedList {
             if library.unreadable {
-                Text("Bibliothèque inaccessible. Tes programmes sont préservés.").foregroundStyle(.secondary)
+                Text("Bibliothèque inaccessible. Tes programmes sont préservés.").foregroundStyle(IWTheme.textSecondary)
             }
             if let session {
                 Section {
@@ -223,7 +223,7 @@ struct TrainingPlannerView: View {
             Section("Ma bibliothèque") {
                 TextField("Rechercher un modèle", text: $query)
                 Toggle("Favoris uniquement", isOn: $onlyFavorites)
-                if sorted.isEmpty { Text("Aucun modèle correspondant").foregroundStyle(.secondary) }
+                if sorted.isEmpty { Text("Aucun modèle correspondant").foregroundStyle(IWTheme.textSecondary) }
                 ForEach(sorted) { program in
                     link(program, template: false)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -259,7 +259,7 @@ struct TrainingPlannerView: View {
                     if let summary = try? program.forecast(zones: model.settings.heartRateZones) {
                         let time = Formatters.duration_string(seconds: summary.seconds)
                         Text("\(summary.steps.count) étapes · \(time)\(summary.unknown > 0 ? " +" : "")")
-                            .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
                     }
                 }
             }.padding(.vertical, 4)
@@ -270,12 +270,12 @@ struct TrainingPlannerView: View {
         Section {
             DatePicker("Jour", selection: $date, displayedComponents: .date).datePickerStyle(.graphical)
             let current = calendar.filter { Calendar.current.isDate($0.date, inSameDayAs: date) }
-            if current.isEmpty { Text("Aucune séance ce jour.").foregroundStyle(.secondary) }
+            if current.isEmpty { Text("Aucune séance ce jour.").foregroundStyle(IWTheme.textSecondary) }
             ForEach(current) { event in eventRow(event) }
         }
         Section("À venir") {
             let future = calendar.filter { $0.date > Date() && $0.sessionID == nil && !$0.watchCompleted }
-            if future.isEmpty { Text("Sélectionne un modèle pour planifier une séance.").foregroundStyle(.secondary) }
+            if future.isEmpty { Text("Sélectionne un modèle pour planifier une séance.").foregroundStyle(IWTheme.textSecondary) }
             ForEach(future) { event in eventRow(event) }
         }
     }
@@ -283,7 +283,7 @@ struct TrainingPlannerView: View {
     @ViewBuilder private var history: some View {
         Section("Séances passées ou associées") {
             let past = calendar.reversed().filter { $0.date <= Date() || $0.sessionID != nil || $0.watchCompleted }
-            if past.isEmpty { Text("Aucune séance passée.").foregroundStyle(.secondary) }
+            if past.isEmpty { Text("Aucune séance passée.").foregroundStyle(IWTheme.textSecondary) }
             ForEach(past) { event in eventRow(event) }
         }
     }
@@ -300,7 +300,7 @@ struct TrainingPlannerView: View {
                         .foregroundStyle(IWTheme.metricElevation).font(.caption)
                 } else {
                     Label(event.watchScheduled ? "Programmé via Exercice" : "Calendrier local",
-                          systemImage: event.watchScheduled ? "applewatch" : "calendar").font(.caption).foregroundStyle(.secondary)
+                          systemImage: event.watchScheduled ? "applewatch" : "calendar").font(.caption).foregroundStyle(IWTheme.textSecondary)
                 }
             }
         }.swipeActions(allowsFullSwipe: false) {
@@ -340,7 +340,7 @@ private struct TrainingProgramDetail: View {
         ThemedList {
             Section {
                 Text(current.name).font(.title2.bold())
-                if let event { Text(event.date.formatted(date: .complete, time: .shortened)).foregroundStyle(.secondary) }
+                if let event { Text(event.date.formatted(date: .complete, time: .shortened)).foregroundStyle(IWTheme.textSecondary) }
                 TrainingForecastView(program: current, zones: zones)
                 Button(template && addedProgram == nil || event != nil ? "Personnaliser une copie" : "Modifier",
                        systemImage: "pencil") {
@@ -364,7 +364,7 @@ private struct TrainingProgramDetail: View {
                         Button("Envoyer à iWorkout sur la montre", systemImage: "applewatch.radiowaves.left.and.right") { sendToWatch() }
                             .accessibilityIdentifier("training-send-watch")
                     }
-                    if let watchMessage { Text(watchMessage).font(.footnote).foregroundStyle(.secondary) }
+                    if let watchMessage { Text(watchMessage).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
                 }
                 TrainingWatchPreview(program: current, zones: zones)
                 if let event, event.date > Date(), event.sessionID == nil, !event.watchCompleted {

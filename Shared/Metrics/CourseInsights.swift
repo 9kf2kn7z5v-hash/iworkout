@@ -22,6 +22,8 @@ public struct CourseProfile: Sendable {
     /// Distance plate demandant le même effort, cumulée à chaque échantillon.
     private let equivalents: [Double]
 
+    /// Altitudes de `samples`, à part : lues à chaque position pendant une course suivie.
+    private let altitudes: [Double]
     public var total: Double { samples.last?.meters ?? 0 }
     public var equivalentMeters: Double { equivalents.last ?? 0 }
     public var flatMeters: Double { max(0, total - uphillMeters - downhillMeters) }
@@ -45,6 +47,7 @@ public struct CourseProfile: Sendable {
             let window = raw[(index - near)...(index + near)]
             return window.reduce(0, +) / Double(window.count)
         }
+        self.altitudes = smooth
         samples = smooth.enumerated().map { Sample(meters: min(plan.total, Double($0.offset) * step), altitude: $0.element) }
 
         // Cumuls avec un seuil de 2 m : une ondulation plus faible n'est pas du dénivelé.
@@ -82,7 +85,7 @@ public struct CourseProfile: Sendable {
         return series[low] + (position - Double(low)) * (series[low + 1] - series[low])
     }
 
-    public func altitude(at meters: Double) -> Double { value(samples.map(\.altitude), at: meters) }
+    public func altitude(at meters: Double) -> Double { value(altitudes, at: meters) }
 
     /// Mètres plats demandant le même effort entre deux positions.
     public func equivalent(from start: Double, to end: Double) -> Double {

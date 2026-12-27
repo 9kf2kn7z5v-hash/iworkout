@@ -12,14 +12,14 @@ struct TrendsDashboardView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
                     if model.digests.isPreparing { IndexingNote(done: model.digests.done, total: model.digests.total) }
+                    // La synthèse, puis le travail fourni, puis ce qu'il a produit, puis le terrain.
                     FitnessCard()
+                    ObservationsCard()
                     load_card
                     volume_card
+                    level_card
                     efficiency_card
                     technique_card
-                    ReadinessCard()
-                    ObservationsCard()
-                    level_card
                     terrain_card
                     routes_card
                     tools_card
@@ -45,15 +45,15 @@ struct TrendsDashboardView: View {
         AthleteCard(title: "Niveau et seuils", systemImage: "lungs.fill", tint: IWTheme.metricPower, identifier: "level-card") {
             LevelPage()
         } content: {
-            PlainHint("La taille de ton moteur, et la ligne rouge à ne pas dépasser longtemps : ton seuil.")
-            AthleteState(rows: 4, label: "Estimation du niveau") { athlete in
-                LevelSummary(athlete: athlete, height: 120)
+            PlainHint("Tes deux vitesses repères : le seuil, que tu tiens environ une heure, et la VMA, que tu tiens environ six minutes.")
+            AthleteState(rows: 2, label: "Estimation du niveau") { athlete in
+                // L'indice et sa courbe sont déjà dans « Condition physique », en tête de page.
                 if athlete.profile.index != nil {
                     LazyVGrid(columns: guidedColumns, spacing: IWTheme.cardSpacing) {
                         GuidedValue(title: "Allure au seuil", value: athlete.profile.thresholdSpeed.map { model.units.pace(ofSpeed: $0) }, guide: .threshold, note: "la plus rapide que tu tiendrais 1 h")
                         GuidedValue(title: "VMA", value: athlete.profile.aerobicSpeed.map { Formatters.speed_string(kmh: $0 * 3.6, unitSystem: model.settings.unitSystem) }, guide: .aerobicSpeed, note: "à fond pendant 6 min environ")
                     }
-                }
+                } else { waiting("Pas encore assez de sorties pour estimer tes seuils.", "lungs", "trois sorties dehors avec fréquence cardiaque en six semaines.") }
             }
         }
     }
@@ -95,7 +95,7 @@ struct TrendsDashboardView: View {
             PlainHint("Les mètres parcourus à chaque battement de cœur. Si la courbe monte, tu vas aussi loin en te fatiguant moins.")
             if values.count >= 4 {
                 TrendPlot(values: values, average: TrendPlot.average(values), tint: IWTheme.metricHeartRate,
-                          format: { "\(model.units.number($0, 2)) m par battement" }, tick: { model.units.number($0, 1) }, height: 120, identifier: "efficiency-trend")
+                          format: { "\(model.units.number($0, 2)) m par battement" }, height: 120, identifier: "efficiency-trend")
             } else { waiting("Moins de quatre sorties dehors avec fréquence cardiaque.", "heart.slash", "courir avec la montre au poignet.") }
         }
     }
@@ -204,19 +204,17 @@ struct TrendsDashboardView: View {
     // MARK: - Outils
 
     private var tools_card: some View {
-        SectionCard(title: "Aller plus loin", systemImage: "wrench.and.screwdriver", tint: IWTheme.accent) {
+        SectionCard(title: "Aller plus loin", systemImage: "ellipsis.circle", tint: IWTheme.accent) {
             VStack(spacing: 0) {
-                tool("Objectifs et bilans", "target") { JournalView() }
-                Divider()
-                tool("Planifier une préparation", "calendar") { TrainingPlannerView() }
-                Divider()
-                tool("Parcours et objectif chrono", "point.topleft.down.to.point.bottomright.curvepath") { RouteWorkshop(session: nil) }
+                tool("Comparer des séances", "arrow.left.arrow.right") { SessionComparisonView() }
                 Divider()
                 tool("Musique et allure", "music.note") { MediaPacePage() }
                 Divider()
-                tool("Comparer des séances", "rectangle.split.2x1") { SessionComparisonView() }
+                tool("Énergie du jour et récupération", "battery.75percent") { ReadinessView() }
                 Divider()
                 tool("Comprendre mes métriques", "text.book.closed") { GuideLibrary() }
+                Divider()
+                tool("Tous mes outils", "wrench.and.screwdriver") { WorkoutTools(session: nil) }
             }
         }
     }

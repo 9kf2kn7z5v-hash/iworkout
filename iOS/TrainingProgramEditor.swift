@@ -22,7 +22,7 @@ struct TrainingForecastView: View {
         case .success(let forecast):
             VStack(alignment: .leading, spacing: 10) {
                 Text("\(forecast.steps.count) étapes · \(forecast.unknown == 0 ? "Estimation" : "Estimation partielle")")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                 if forecast.seconds > 0 {
                     let distance = model.settings.unitSystem == .imperial
                         ? Formatters.distance_string_imperial(meters: forecast.meters)
@@ -55,10 +55,10 @@ struct TrainingForecastView: View {
                 if forecast.unknown > 0 {
                     Text("\(Plural.text(forecast.unknown, "étape")) sans durée connue (manuelle, kcal ou D+), hors totaux.").font(.footnote)
                 }
-                Text("Une barre par étape. Sa hauteur traduit la difficulté visée sur 10. Charge = somme des minutes × difficulté. Allure au milieu de la plage ou allure de référence.").font(.caption).foregroundStyle(.secondary)
+                Text("Une barre par étape. Sa hauteur traduit la difficulté visée sur 10. Charge = somme des minutes × difficulté. Allure au milieu de la plage ou allure de référence.").font(.caption).foregroundStyle(IWTheme.textSecondary)
             }.padding(.vertical, 6)
         case .failure(let error):
-            Label(error.localizedDescription, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+            Label(error.localizedDescription, systemImage: "info.circle").font(.footnote).foregroundStyle(IWTheme.textSecondary)
         }
     }
 }
@@ -167,7 +167,7 @@ private struct TrainingBlockList: View {
                 guides(row.depth + 1)
                 VStack(alignment: .leading, spacing: 4) {
                     if row.block.children.isEmpty {
-                        Text("Série vide. Glisse une étape ici ou ajoutes-en une.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Série vide. Glisse une étape ici ou ajoutes-en une.").font(.footnote).foregroundStyle(IWTheme.textSecondary)
                     }
                     add("Ajouter à \(row.block.iterations) × \(row.block.title)", to: row.block.id, depth: row.depth + 1).font(.subheadline)
                 }
@@ -247,11 +247,11 @@ struct TrainingBlockRow: View {
                     }
                     if block.recoverySeconds > 0, block.iterations > 1 {
                         Text("\(Formatters.duration_string(seconds: block.recoverySeconds)) entre les répétitions")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(IWTheme.textSecondary)
                     }
                 } else {
                     Text("\(block.title) · \(block.goalText)").font(.headline)
-                    Text("\(block.targetText) · \(block.rpe)/10").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(block.targetText) · \(block.rpe)/10").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                 }
             }
             Spacer(minLength: 0)
@@ -316,7 +316,7 @@ private struct TrainingBlockEditor: View {
                     goalSection
                     targetSection
                 }
-                if let validation { Text(validation).font(.footnote).foregroundStyle(.secondary) }
+                if let validation { Text(validation).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
             }
             .navigationTitle(block.role.rawValue).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -383,7 +383,7 @@ private struct TrainingBlockEditor: View {
             } else if block.target == .heartZone {
                 if let zone = block.range(model.settings.heartRateZones) {
                     Text("Selon tes réglages · \(Int(zone.lowerBound)) à \(Int(zone.upperBound)) bpm")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(IWTheme.textSecondary)
                 }
             } else if block.target != .none {
                 if block.target == .powerZone {
@@ -392,14 +392,14 @@ private struct TrainingBlockEditor: View {
                 bounds(block.isProgressive ? "Au début" : nil, $block.lower, $block.upper)
                 let limits = block.target.allowed
                 Text("Plage admise · \(limits.lowerBound.formatted()) à \(limits.upperBound.formatted()) \(block.target.unit)")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(IWTheme.textSecondary)
             }
             if block.target.canProgress { progression }
         }
     }
 
     @ViewBuilder private func bounds(_ title: String?, _ lower: Binding<Double>, _ upper: Binding<Double>) -> some View {
-        if let title { Text(title).font(.subheadline.bold()).foregroundStyle(.secondary) }
+        if let title { Text(title).font(.subheadline.bold()).foregroundStyle(IWTheme.textSecondary) }
         if block.target == .pace {
             TimeControl(label: "Rapide / km", value: lower, bounds: 60...3600)
             TimeControl(label: "Lente / km", value: upper, bounds: 60...3600)
@@ -418,11 +418,11 @@ private struct TrainingBlockEditor: View {
                        Binding(get: { block.endUpper ?? block.upper }, set: { block.endUpper = $0 }))
                 TargetRamp(block: block, zones: model.settings.heartRateZones)
                 Text("La plage visée glisse du début à la fin de l’étape, sur la montre comme sur l’iPhone. L’app Exercice d’Apple ne connaît pas ce réglage : elle alerte sur toute la plage, du départ à l’arrivée.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(IWTheme.textSecondary)
             }
         } else {
             Text("Une cible progressive demande une fin mesurable : durée, distance, calories ou dénivelé.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(IWTheme.textSecondary)
         }
     }
 }

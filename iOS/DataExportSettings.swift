@@ -30,7 +30,7 @@ struct DataExportSettings: View {
         } header: {
             Text("Mes données")
         } footer: {
-            Text("Séances iWorkout, journal, corrections, photos, parcours, équipement et réglages, dans un fichier ZIP. Les activités de Santé restent dans Santé. Ces données font aussi partie de la sauvegarde de l’iPhone, si elle est activée.")
+            Text("Séances, journal, photos, parcours, équipement et réglages, dans un fichier ZIP. Les activités de Santé restent dans Santé.")
         }
     }
 

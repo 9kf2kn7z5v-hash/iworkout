@@ -201,6 +201,18 @@ struct ElevationAnalyzerTests {
         #expect(abs((report.maxUphillSlope ?? 0) - 0.10) < 0.01, "pente max obtenue : \(report.maxUphillSlope ?? -1)")
     }
 
+    @Test("Terrain plat et altitude bruitée : pas de fausse côte raide")
+    func noisy_flat_track() {
+        // Un point toutes les secondes, tous les 3 m, avec une erreur d'altitude de ±1 m.
+        let track = (0..<600).map { index in
+            GPSSample(timestamp: Date(timeIntervalSince1970: Double(index)), latitude: 48.85 + Double(index) * 3 / 111_195, longitude: 2,
+                      altitude: 50 + sin(Double(index) * 2.4), horizontalAccuracy: 5, speedMs: 3)
+        }
+        let report = ElevationAnalyzer.compute(points: track)
+        #expect((report.maxUphillSlope ?? 0) < 0.03 && (report.maxDownhillSlope ?? 0) > -0.03)
+        #expect(report.flatDistanceM > 0.95 * (report.flatDistanceM + report.uphillDistanceM + report.downhillDistanceM))
+    }
+
     @Test("Profil décimé : bornes conservées, nombre borné")
     func profile_downsampling() {
         let elevations = (0..<500).map { 40.0 + Double($0) * 0.1 }

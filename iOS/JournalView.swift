@@ -143,11 +143,8 @@ struct JournalView: View {
             }
             summary(current, previous: previous)
             goals(current, journal: journal)
-            Section("Équipement") {
-                NavigationLink { GearListView() } label: { Label("Chaussures et vélos", systemImage: "shoe.2") }
-            }
             Section("Courses de la période") {
-                if runs.isEmpty { Text("Aucune course correspondante.").foregroundStyle(.secondary) }
+                if runs.isEmpty { Text("Aucune course correspondante.").foregroundStyle(IWTheme.textSecondary) }
                 ForEach(runs) { run in
                     NavigationLink { JournalView(session: run) } label: {
                         JournalRow(session: run, entry: journal.entries[SessionJournal.key(run)], distance: distance(run.distanceMeters))
@@ -163,7 +160,7 @@ struct JournalView: View {
         Section {
             Text(distance(current.meters)).font(.largeTitle.bold().monospacedDigit()).foregroundStyle(.tint)
             LabeledContent("Temps actif", value: Formatters.duration_string(seconds: current.duration))
-            LabeledContent("Courses", value: "\(current.count) dont \(current.races) en compétition")
+            LabeledContent("Courses", value: current.races > 0 ? "\(current.count) dont \(current.races) en compétition" : "\(current.count)")
             LabeledContent("Jours de course", value: "\(current.days.count)")
             if current.count > 0 {
                 LabeledContent("Sortie la plus longue", value: distance(current.longest))
@@ -238,7 +235,7 @@ private struct JournalRow: View {
             Text(session.startDate.formatted(date: .abbreviated, time: .shortened) + " · " + distance).font(.subheadline)
             if let entry {
                 let parts = [entry.intent?.label, entry.feeling, entry.effort.map { "Effort \($0)/10" }, entry.tags].compactMap { $0 }.filter { !$0.isEmpty }
-                if !parts.isEmpty { Text(parts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+                if !parts.isEmpty { Text(parts.joined(separator: " · ")).font(.caption).foregroundStyle(IWTheme.textSecondary) }
             }
         }
     }

@@ -179,7 +179,13 @@ struct CoverageAndWellnessTests {
         #expect(first.restingHeart == 51)
         // Respiration : seulement pendant le sommeil.
         #expect(first.respiratoryRate == nil)
-        // Sans nuit connue, la mesure du jour reste utilisable.
+        // Avec trop peu de nuits mesurées, la mesure du jour reste utilisable.
         #expect(days.first { $0.day == calendar.date(byAdding: .day, value: 1, to: day) }?.hrv == 45)
+
+        // Dès quatorze nuits mesurées, une mesure de jour ne remplace plus la nuit manquante.
+        let long = (0..<14).map { SleepRecoveryMath.SleepSegment(start: at(Double($0) * 24 - 1), end: at(Double($0) * 24 + 6), stageName: "essentiel", sourceName: "Montre") }
+        let readings = (0..<14).map { MetricSample(timestamp: at(Double($0) * 24 + 3), value: 60) } + [MetricSample(timestamp: at(14 * 24 + 11), value: 25)]
+        let month = WellnessBuilder.days(segments: long, hrv: readings, resting: [], respiratory: [], wrist: [], calendar: calendar)
+        #expect(month.filter { $0.hrv != nil }.count == 14 && !month.contains { $0.hrv == 25 })
     }
 }

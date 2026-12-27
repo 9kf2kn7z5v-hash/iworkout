@@ -77,7 +77,7 @@ struct TrainingReviewView: View {
                             let duration = Formatters.duration_string(seconds: row.seconds)
                             let distance = row.meters.map { " · \(Formatters.distance_string(meters: $0))" } ?? ""
                             let pace = row.pace.map { " · \(Formatters.pace_string(sec_per_km: $0))" } ?? ""
-                            Text(duration + distance + pace).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            Text(duration + distance + pace).font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
                             if let change = row.heartChange {
                                 Text("Variation de FC en récupération · \(change.formatted(.number.sign(strategy: .always()).precision(.fractionLength(0)))) bpm")
                                     .font(.footnote)
@@ -203,7 +203,7 @@ struct TrainingGuide: View {
             if index < steps.count {
                 let step = steps[index]
                 Section {
-                    Text("Étape \(index + 1) sur \(steps.count)").foregroundStyle(.secondary)
+                    Text("Étape \(index + 1) sur \(steps.count)").foregroundStyle(IWTheme.textSecondary)
                     Text(step.title).font(.title.bold())
                     Text(step.goalText).font(.largeTitle.bold().monospacedDigit()).foregroundStyle(step.tint)
                     Text(step.targetText).font(.headline)
@@ -234,7 +234,7 @@ struct TrainingGuide: View {
                         .onChange(of: nativeSound) { _, enabled in
                             if enabled { Task { await authorizeNativeSound() } }
                         }
-                    if let soundIssue { Text(soundIssue).font(.footnote).foregroundStyle(.secondary) }
+                    if let soundIssue { Text(soundIssue).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
                     Toggle("Annonces vocales", isOn: $voice)
                     Toggle("Sortie de cible", isOn: $alerts)
                 }

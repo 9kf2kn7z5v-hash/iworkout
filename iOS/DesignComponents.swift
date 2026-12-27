@@ -50,11 +50,22 @@ struct SectionCard<Content: View>: View {
                     GuideButton(guide: guide).padding(.vertical, -8)
                 }
             }
-            content
+            content.labeledContentStyle(CardValueStyle())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(IWTheme.cardPadding)
         .iw_card()
+    }
+}
+
+/// Libellé et valeur dans une carte : la valeur se lit en premier. Le style du système fait l'inverse.
+struct CardValueStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            configuration.label.foregroundStyle(IWTheme.textSecondary)
+            Spacer(minLength: 0)
+            configuration.content.fontWeight(.semibold).monospacedDigit().foregroundStyle(IWTheme.textPrimary).multilineTextAlignment(.trailing)
+        }
     }
 }
 

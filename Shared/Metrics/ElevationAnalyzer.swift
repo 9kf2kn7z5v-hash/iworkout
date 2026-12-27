@@ -6,15 +6,17 @@ import Foundation
 /// - Le dénivelé positif/négatif n'est PAS la somme brute des variations GPS :
 ///   un deadband de 2 m est appliqué (algorithme à référence glissante) pour écarter
 ///   le bruit altimétrique typique du GPS de poche.
-/// - La pente par tronçon = Δaltitude / distance horizontale ; les seuils de
+/// - La pente se mesure sur des tronçons d'environ 60 m à l'altitude lissée (`GradeAdjustment.slices`) ; les seuils de
 ///   « montée » (+2 %) et « descente » (−2 %) sont documentés ci-dessous.
 public enum ElevationAnalyzer {
 
+    /// v6 : pentes et répartition du terrain sur des tronçons lissés d'environ 60 m. D'un point GPS au
+    /// suivant (3 m), une erreur d'altitude de 50 cm donnait déjà une « côte » de 17 %.
     /// v4 : filtre commun aux splits et rupture après 60 s sans mesure.
     /// v3 : précision verticale et découpage des portions valides. v2 (IW-UI-01-C02) : priorité aux métadonnées HealthKit de l'activité
     /// (HKMetadataKeyElevationAscended / Descended) pour le dénivelé ; le calcul
     /// GPS n'est plus qu'un repli documenté. Jamais l'inverse.
-    public static let formulaVersion = 5
+    public static let formulaVersion = 6
 
     /// Deadband anti-bruit en mètres (même valeur que les splits, cohérence).
     public static let deadbandMeters = 2.0
@@ -234,23 +236,17 @@ public enum ElevationAnalyzer {
                 negative += max(0, -segment.delta)
             }
             // Pentes par tronçon + distances catégorisées.
-            for index in 1..<points.count {
-                let horizontalDelta = cumulative[index] - cumulative[index - 1]
-                if horizontalDelta > 1, points[index].hasValidAltitude, points[index - 1].hasValidAltitude,
-                   points[index].timestamp.timeIntervalSince(points[index - 1].timestamp) <= maxGapSeconds {
-                    let slope = (points[index].altitude - points[index - 1].altitude) / horizontalDelta
+            for portion in points.split(whereSeparator: { !$0.hasValidAltitude }) {
+                for slice in GradeAdjustment.slices(Array(portion)) where slice.meters > 0 {
+                    let slope = slice.climb / slice.meters
                     if slope > Self.uphillSlopeThreshold {
-                        uphillDistance += horizontalDelta
-                        if maxUphill == nil || slope > maxUphill! {
-                            maxUphill = slope
-                        }
+                        uphillDistance += slice.meters
+                        maxUphill = max(maxUphill ?? slope, slope)
                     } else if slope < Self.downhillSlopeThreshold {
-                        downhillDistance += horizontalDelta
-                        if maxDownhill == nil || slope < maxDownhill! {
-                            maxDownhill = slope
-                        }
+                        downhillDistance += slice.meters
+                        maxDownhill = min(maxDownhill ?? slope, slope)
                     } else {
-                        flatDistance += horizontalDelta
+                        flatDistance += slice.meters
                     }
                 }
             }

@@ -18,6 +18,38 @@ public enum Formatters {
         return String(format: "%02d:%02d", minutes, secs)
     }
 
+    /// Durée courte d'une graduation : « 45 min », « 2 h », « 1 h 30 ».
+    public static func short_hours(_ hours: Double) -> String {
+        guard hours.isFinite else { return "--" }
+        let minutes = Int((max(0, hours) * 60).rounded())
+        if minutes < 60 { return minutes == 0 ? "0" : "\(minutes) min" }
+        return minutes % 60 == 0 ? "\(minutes / 60) h" : String(format: "%d h %02d", minutes / 60, minutes % 60)
+    }
+
+    /// Graduations rondes pour une durée en heures, de zéro au maximum : jamais « 0,8 h ».
+    public static func hour_ticks(max hours: Double) -> [Double] {
+        guard hours.isFinite, hours > 0 else { return [0] }
+        let steps = [1.0 / 12, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]
+        let step = steps.first { hours / $0 <= 4.5 } ?? (hours / 4).rounded(.up)
+        return Array(stride(from: 0, through: hours + step * 0.001, by: step))
+    }
+
+    /// Décimales utiles pour que quatre graduations d'une étendue donnée ne se répètent pas.
+    public static func axis_decimals(span: Double) -> Int { span <= 0.25 ? 2 : span <= 2.5 ? 1 : 0 }
+
+    /// Date d'une séance dans une liste : « Aujourd'hui · 09:36 », « Hier · 09:36 »,
+    /// « ven. 25 déc. · 09:36 », et l'année seulement pour les années passées.
+    public static func session_date(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let french = Locale(identifier: "fr_FR")
+        let time = date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(french))
+        if calendar.isDate(date, inSameDayAs: now) { return "Aujourd’hui · \(time)" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return "Hier · \(time)" }
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        let day = sameYear ? date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(french))
+            : date.formatted(.dateTime.day().month(.abbreviated).year().locale(french))
+        return "\(day) · \(time)"
+    }
+
     /// Allure en "M'SS\"/km" (ex. 5'24"/km"), ou "M'SS\"/mi" en impérial.
     /// Renvoie "--" si valeur absente ou nulle. L'allure est une durée par distance,
     /// distincte de la vitesse (distance par durée).

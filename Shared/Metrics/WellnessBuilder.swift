@@ -30,7 +30,8 @@ public enum WellnessBuilder {
             }
         }
         /// Médiane pendant la nuit ; à défaut, médiane des mesures du jour si `daytime` l'autorise.
-        func assign(_ samples: [MetricSample], daytime: Bool, _ keyPath: WritableKeyPath<WellnessDay, Double?>) {
+        /// `enoughNights` : à partir de ce nombre de nuits mesurées, le repli sur la journée est abandonné.
+        func assign(_ samples: [MetricSample], daytime: Bool, enoughNights: Int = .max, _ keyPath: WritableKeyPath<WellnessDay, Double?>) {
             let sorted = samples.filter { $0.value.isFinite && $0.value > 0 }.sorted { $0.timestamp < $1.timestamp }
             guard !sorted.isEmpty else { return }
             defer {
@@ -46,11 +47,13 @@ public enum WellnessBuilder {
                 if index < ordered.count, sample.timestamp >= ordered[index].value.start { night[ordered[index].key, default: []].append(sample.value) }
                 else if daytime { day[calendar.startOfDay(for: sample.timestamp), default: []].append(sample.value) }
             }
+            if night.count >= enoughNights { day = [:] }
             for key in Set(night.keys).union(day.keys) {
                 if let value = RunningMath.median(night[key] ?? day[key] ?? []) { edit(key) { $0[keyPath: keyPath] = value } }
             }
         }
-        assign(hrv, daytime: true, \.hrv)
+        // La variabilité est bien plus basse en journée : mêler les deux ferait croire à une mauvaise récupération.
+        assign(hrv, daytime: true, enoughNights: PersonalBaseline.minimumDays, \.hrv)
         assign(resting, daytime: true, \.restingHeart)
         assign(respiratory, daytime: false, \.respiratoryRate)
         assign(wrist, daytime: true, \.wristTemperature)

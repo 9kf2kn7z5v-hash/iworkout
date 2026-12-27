@@ -166,6 +166,7 @@
 		4CF3712774C811189AA48862 /* SessionDigest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCF24578CC552D2605DF1A3 /* SessionDigest.swift */; };
 		4E568856B7DFE9A41FA54BC2 /* TrainingProgramEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161E54D63BCE48B1D7355A2E /* TrainingProgramEditor.swift */; };
 		4E9F738A189EB91F7FAECF60 /* HistoryCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD6FBDF64FF6708E57C5085F /* HistoryCacheStore.swift */; };
+		4EA191805789D664785B124E /* HeartProfileSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43F7E77F1850B34B2C827045 /* HeartProfileSettings.swift */; };
 		4EC4CD824FC71E6DF482125D /* GPSPointFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFFFD2A8D6E8EED981BF2E76 /* GPSPointFilter.swift */; };
 		4F32C2C5CE90B8A19269E633 /* WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0186F3DF870FE2ACDC785CC0 /* WatchApp.swift */; };
 		4F73231DD34B779F38458810 /* RouteShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 706198FC763428CC37407ECC /* RouteShape.swift */; };
@@ -749,6 +750,7 @@
 		3FAFFA5D89943E59F37A4638 /* WeatherOutlookTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherOutlookTests.swift; sourceTree = "<group>"; };
 		3FCF24578CC552D2605DF1A3 /* SessionDigest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionDigest.swift; sourceTree = "<group>"; };
 		4132C86C13DEB698E9798E3E /* ChartSeriesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartSeriesTests.swift; sourceTree = "<group>"; };
+		43F7E77F1850B34B2C827045 /* HeartProfileSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartProfileSettings.swift; sourceTree = "<group>"; };
 		45B9F8854BA94CD11FFDF59D /* GPSQualityAssessorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPSQualityAssessorTests.swift; sourceTree = "<group>"; };
 		45E579428F31B4A6D777752B /* SplitCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitCalculator.swift; sourceTree = "<group>"; };
 		4758D1A75BF96B5DEAAA662E /* WeatherPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherPage.swift; sourceTree = "<group>"; };
@@ -1251,6 +1253,7 @@
 				A61B8E6BEB252DC9F946E89B /* HealthKitReader.swift */,
 				69116703BDADA9A6C0C2A3E4 /* HealthKitRecoveryReader.swift */,
 				151453012B6F3870CA4241C3 /* HealthKitUnits.swift */,
+				43F7E77F1850B34B2C827045 /* HeartProfileSettings.swift */,
 				B89FD9E730071537D20230F7 /* HistoryPlots.swift */,
 				B0AC0B73E8C89C42AC055E8A /* HomeLayout.swift */,
 				7E8C1C544549C1C3E5810240 /* HomeView.swift */,
@@ -2167,6 +2170,7 @@
 				949FC03683C624C6726E1C36 /* HealthKitReader.swift in Sources */,
 				1E66CC7A487F13D6A55E98C9 /* HealthKitRecoveryReader.swift in Sources */,
 				B0FD3E782FC6DA6066C30549 /* HealthKitUnits.swift in Sources */,
+				4EA191805789D664785B124E /* HeartProfileSettings.swift in Sources */,
 				1C135067443EAB0F0AECFA8F /* HistoryPlots.swift in Sources */,
 				B281CC3FA8A2673EBF74B706 /* HomeLayout.swift in Sources */,
 				03DC7C0B1A1D641DD553FA21 /* HomeView.swift in Sources */,

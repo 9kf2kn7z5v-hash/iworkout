@@ -53,10 +53,13 @@ final class MemoriesUITests: ScreenCase {
 
     func testThemesChangeInPlace() {
         launch("settings")
-        expect(any("palette-orchidee")).tap()
+        reveal(any("palette-orchidee"))
+        any("palette-orchidee").tap()
         expect(app.staticTexts["Orchidée"], 5)
+        reveal(app.buttons["Liquide"].firstMatch)
         app.buttons["Liquide"].firstMatch.tap()
         shot("Liquide Orchidée")
+        reveal(app.buttons["Sombre"].firstMatch)
         app.buttons["Sombre"].firstMatch.tap()
         shot("Liquide Orchidée sombre")
         XCTAssertTrue(any("palette-orchidee").isSelected)
@@ -64,14 +67,20 @@ final class MemoriesUITests: ScreenCase {
         shot("Accueil liquide")
         // Les réglages survivent au lancement suivant.
         launch("settings")
-        XCTAssertTrue(expect(any("palette-orchidee")).isSelected)
+        reveal(any("palette-orchidee"))
+        XCTAssertTrue(any("palette-orchidee").isSelected)
+        reveal(app.buttons["Simple"].firstMatch)
         app.buttons["Simple"].firstMatch.tap()
+        reveal(app.buttons["Système"].firstMatch)
         app.buttons["Système"].firstMatch.tap()
         for (palette, title) in [("menthe", "Menthe"), ("citron", "Citron vert"), ("encre", "Encre")] {
+            reveal(any("palette-" + palette))
             any("palette-" + palette).tap()
             expect(app.staticTexts[title], 5)
+            XCTAssertTrue(any("palette-" + palette).isHittable, "Changer de thème a fait défiler la page")
             shot(title)
         }
+        reveal(any("palette-classique"))
         any("palette-classique").tap()
         expect(app.staticTexts["Classique"], 5)
     }

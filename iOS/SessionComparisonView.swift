@@ -165,7 +165,7 @@ struct SessionComparisonView: View {
                         .map { "\(letter($0.index)) \(Formatters.pace_tick_string(secondsPerUnit: $0.pace, unitSystem: units))" }.joined(separator: "   "))
                         .font(IWTheme.labelMedium()).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
                 } else {
-                    Text("Toucher le graphique pour lire un kilomètre").font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textSecondary)
+                    Text("Touche le graphique pour lire un kilomètre").font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textSecondary)
                 }
                 Chart {
                     ForEach(points) { point in

@@ -134,12 +134,12 @@ struct WorkoutLiveSettings: View {
         Section {
             Toggle("Suivi sur l’écran verrouillé", isOn: $enabled)
             if let message = manager.issue, enabled {
-                Text(message).font(.footnote).foregroundStyle(.secondary)
+                Text(message).font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }
         } header: {
-            Text("Activités en direct")
+            Text("Pendant la course")
         } footer: {
-            Text("Ouvre iWorkout au début de la course. La durée, la distance et l’allure de la montre peuvent être visibles sur l’écran verrouillé et la Dynamic Island. Le dernier relevé est signalé comme ancien après 45 secondes sans mise à jour. Aucun tracé ni relevé cardiaque n’est transmis au widget.")
+            Text("Durée, distance et allure de la montre, sur l’écran verrouillé et la Dynamic Island. Ouvre iWorkout au début de la course.")
         }
     }
 }

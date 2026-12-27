@@ -111,6 +111,50 @@ final class ScreensUITests: ScreenCase {
         app.segmentedControls.buttons["Métrique"].tap()
     }
 
+    /// Les zones et la FC maximale ont leur page ; chaque appui change la valeur d'un battement.
+    func testHeartProfile() {
+        launch("settings")
+        reveal(any("heart-settings"))
+        open("heart-settings")
+        let row = expect(any("max-heart"))
+        let before = row.value as? String ?? ""
+        row.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", before), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed, before)
+        shot("Zones et profil cardiaque")
+        row.coordinate(withNormalizedOffset: .init(dx: 0.78, dy: 0.5)).tap()
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", before), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed, before)
+    }
+
+    /// La fusion se trouve dans le menu, et pas seulement par un appui long.
+    func testActivityMenu() {
+        launch("activities")
+        expect(app.buttons.matching(identifier: "activity-card").firstMatch)
+        open("activity-options")
+        expect(app.buttons["Synchroniser avec Santé et la montre"], 5)
+        app.buttons["Fusionner des activités"].tap()
+        XCTAssertFalse(expect(any("selection-merge")).isEnabled)
+        open("selection-cancel")
+        XCTAssertTrue(any("selection-merge").waitForNonExistence(timeout: 5))
+        open("activity-options")
+        expect(app.buttons["Comparer des séances"], 5).tap()
+        XCTAssertTrue(app.navigationBars["Activités"].waitForNonExistence(timeout: 5))
+    }
+
+    /// Les raccourcis de l'accueil ouvrent chacun leur page.
+    func testToolShortcuts() {
+        launch("home")
+        for name in ["planner", "routes", "journal"] {
+            let shortcut = any("shortcut-" + name)
+            reveal(shortcut)
+            shortcut.tap()
+            XCTAssertTrue(app.navigationBars["Accueil"].waitForNonExistence(timeout: 8), name)
+            back()
+            expect(app.navigationBars["Accueil"], 8)
+        }
+    }
+
     /// L'archive est créée, puis proposée dans la feuille de partage.
     func testDataExport() {
         launch("settings")

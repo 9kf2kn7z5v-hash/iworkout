@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Cartes de l'accueil, dans l'ordre choisi. Une carte ajoutée plus tard par l'app
-/// prend sa place sans toucher au choix déjà fait.
+/// Cartes de l'accueil, dans l'ordre choisi. Par défaut : le jour, puis les sorties, puis la forme, et
+/// les outils à la fin. Une carte ajoutée plus tard par l'app prend sa place sans toucher au choix déjà fait.
 enum HomeCard: String, CaseIterable, Identifiable, Codable {
-    case conditions, readiness, sleep, fitness, progress, observations, level, load, favorites, recent
+    case conditions, readiness, sleep, recent, progress, fitness, observations, level, load, favorites, tools
 
     var id: String { rawValue }
     var title: String {
@@ -12,6 +12,7 @@ enum HomeCard: String, CaseIterable, Identifiable, Codable {
         case .progress: "Progression"
         case .readiness: "Énergie du jour"
         case .sleep: "Sommeil"
+        case .tools: "Mes outils"
         case .fitness: "Condition physique"
         case .observations: "Ce que disent tes données"
         case .level: "Niveau et projection"
@@ -28,7 +29,9 @@ struct HomeLayout: Codable, Equatable, RawRepresentable {
 
     var visible: [HomeCard] { order.filter { !hidden.contains($0) } }
 
-    private static let version = 2
+    private static let version = 3
+    /// Ordre d'origine de la version 2 : un accueil resté tel quel prend le nouvel ordre, un ordre choisi est gardé.
+    private static let formerOrder = ["conditions", "readiness", "sleep", "tools", "fitness", "progress", "observations", "level", "load", "favorites", "recent"]
     private struct Stored: Codable { let order: [String], hidden: [String], version: Int? }
 
     init() {}
@@ -37,7 +40,7 @@ struct HomeLayout: Codable, Equatable, RawRepresentable {
         guard let data = rawValue.data(using: .utf8), let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return nil }
         hidden = Set(stored.hidden.compactMap(HomeCard.init(rawValue:)))
         // Accueil enregistré avant la carte météo : il prend le nouvel ordre, les cartes masquées le restent.
-        guard stored.version == Self.version else { return }
+        guard let version = stored.version, version >= 2, version > 2 || stored.order != Self.formerOrder else { return }
         let known = stored.order.compactMap(HomeCard.init(rawValue:))
         order = known
         // Une carte ajoutée depuis prend sa place d'origine, juste après celle qui la précède.

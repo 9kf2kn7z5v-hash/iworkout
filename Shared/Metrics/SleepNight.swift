@@ -89,7 +89,8 @@ public struct SleepNight: Codable, Equatable, Sendable {
         if recent.count >= 5, let bed = RunningMath.median(recent.map(bedtime)), let wake = RunningMath.median(recent.map(waking)) {
             parts.append(Criterion(kind: .regularity, weight: 20, value: part((abs(bedtime(night) - bed) + abs(waking(night) - wake)) / 2, zero: 150 * 60, full: 30 * 60)))
         }
-        let awake = night.stageSeconds["éveillé"] ?? 0
+        // Un trou de mesure au milieu de la nuit compte comme de l'éveil, pas comme du sommeil.
+        let awake = max(night.stageSeconds["éveillé"] ?? 0, night.duration - asleep - (night.stageSeconds["indéterminé"] ?? 0))
         parts.append(Criterion(kind: .efficiency, weight: 12, value: part(asleep / (asleep + awake), zero: 0.7, full: 0.92)))
         parts.append(Criterion(kind: .wakes, weight: 8, value: part(Double(phases.filter { $0.stage == .awake && $0.end.timeIntervalSince($0.start) > 300 }.count), zero: 5, full: 1)))
         let deep = night.stageSeconds["profond"] ?? 0, rem = night.stageSeconds["paradoxal"] ?? 0

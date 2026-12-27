@@ -13,7 +13,7 @@ struct EditionStats: View {
                                             Formatters.distance_string(meters: session.distanceMeters)
         VStack(alignment: .leading, spacing: 9) {
             Text(session.activityTypeName + " · " + session.startDate.formatted(date: .abbreviated, time: .shortened))
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             ViewThatFits(in: .horizontal) {
                 HStack { metrics }
                 VStack(alignment: .leading) { metrics }
@@ -54,7 +54,7 @@ struct EditionPreview: View {
                 EditionSections(version: version, saved: false)
                 Section {
                     Text("L’enregistrement crée une version sur cet appareil, sans modifier Santé ni l’original.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(IWTheme.textSecondary)
                 }
                 if let failure { Text(failure).foregroundStyle(.red) }
             }
@@ -111,10 +111,10 @@ private struct EditionComparison: View {
                     GridRow {
                         Text("").gridColumnAlignment(.leading)
                         Text("Avant"); Text("Après"); Text("Écart")
-                    }.font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }.font(.caption.weight(.semibold)).foregroundStyle(IWTheme.textSecondary)
                     ForEach(rows(session)) { row in
                         GridRow {
-                            Text(row.id).foregroundStyle(.secondary)
+                            Text(row.id).foregroundStyle(IWTheme.textSecondary)
                             Text(row.old)
                             Text(row.new).fontWeight(.semibold)
                             Text(row.change).foregroundStyle(row.change == "=" ? Color.secondary : IWTheme.accent)
@@ -207,7 +207,7 @@ struct EditedSessionsLibrary: View {
                                 Text(item.title).font(.headline)
                                 Text(item.operation + " · " + Formatters.distance_string(meters: item.meters))
                                 if item.count > 1 { Text("\(item.count) séances") }
-                                Text(item.created.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
+                                Text(item.created.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(IWTheme.textSecondary)
                             }.font(.subheadline)
                         }
                         .accessibilityIdentifier("edit-library-item")
@@ -228,7 +228,7 @@ struct EditedSessionsLibrary: View {
                 }
             }
         }
-        .navigationTitle("Mes versions")
+        .navigationTitle("Mes séances modifiées")
         .searchable(text: $query, prompt: "Nom, sport, chaussures ou mot-clé")
         .task(id: archive) { await refresh() }
         .refreshable { await refresh() }
@@ -293,7 +293,7 @@ private struct EditionSections: View {
                 EditionStats(session: edit.session)
                 if let intent = edit.session.intent { LabeledContent("Objectif", value: intent.label) }
                 if let comment = edit.session.comment, !comment.isEmpty { Text(comment) }
-                ForEach(edit.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                ForEach(edit.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
                 EditionAnalysis(edit: edit)
                 DisclosureGroup("Portions conservées (\(edit.spans.count))") {
                     ForEach(edit.spans.indices, id: \.self) { index in

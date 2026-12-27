@@ -784,17 +784,19 @@ public final class WorkoutEngine: NSObject {
             liveMetrics.distanceMeters = distance
             let relativeTime = batch.date.timeIntervalSince(startDate ?? batch.date)
             paceTracker.add_point(time: relativeTime, distance: distance)
+            // Mesurée sur cinq secondes au moins : Santé livre la distance par paquets, et deux paquets
+            // rapprochés donnaient une pointe de vitesse qui n'avait pas eu lieu.
             if let last = lastDistancePoint {
                 let interval = batch.date.timeIntervalSince(last.date)
-                if interval > 0 {
+                if interval >= 5 {
                     let speed = (distance - last.distance) / interval
-                    // Seules les vitesses plausibles comptent pour le record (sautes GPS écartés).
-                    if speed > 0 && speed <= 15 {
-                        maxSpeedMs = max(maxSpeedMs, speed)
-                    }
+                    // Seules les vitesses plausibles comptent pour le record (sauts du GPS écartés).
+                    if speed > 0, speed <= 15 { maxSpeedMs = max(maxSpeedMs, speed) }
+                    lastDistancePoint = (date: batch.date, distance: distance)
                 }
+            } else {
+                lastDistancePoint = (date: batch.date, distance: distance)
             }
-            lastDistancePoint = (date: batch.date, distance: distance)
         }
     }
 

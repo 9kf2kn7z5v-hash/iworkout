@@ -41,7 +41,7 @@ struct AthleteCard<Content: View, Page: View>: View {
                 Spacer()
                 if let guide { GuideButton(guide: guide) }
             }
-            content
+            content.labeledContentStyle(CardValueStyle())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(IWTheme.cardPadding)
@@ -193,12 +193,14 @@ struct FitnessCard: View {
                         Text(model.units.number(index, 1)).font(.title2.bold()).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
                     }
                     .accessibilityElement(children: .combine)
-                    PlainHint(trend.map { sentence($0) } ?? "Encore quelques semaines de sorties pour savoir si tu progresses.")
+                    PlainHint(trend.map { sentence($0) } ?? (model.digests.isReading ? "Première estimation : elle s’affine pendant la lecture de l’historique." : "Encore quelques semaines de sorties pour savoir si tu progresses."))
                     let history = athlete.fitness.suffix(26).map { PeriodBar(date: $0.date, value: $0.value) }
                     if history.count >= 3 {
-                        TrendPlot(values: [], average: Array(history), tint: IWTheme.metricPower, format: { model.units.number($0, 1) }, tick: { model.units.number($0) },
+                        TrendPlot(values: [], average: Array(history), tint: IWTheme.metricPower, format: { model.units.number($0, 1) },
                                   height: 90, identifier: "fitness-trend")
                     }
+                } else if model.digests.isReading {
+                    RowsSkeleton(rows: 2, label: "Calcul de la condition physique")
                 } else {
                     UnavailableNote(message: "Pas encore assez de sorties pour l’estimer.", systemImage: "figure.run",
                                     unlock: "trois sorties dehors avec fréquence cardiaque en six semaines.")
@@ -322,8 +324,8 @@ struct ReadinessView: View {
     }
 
     @ViewBuilder private func history(_ days: [WellnessDay]) -> some View {
-        let hrv = days.compactMap { day in day.hrv.map { DatedValue(id: UUID(), date: day.day, value: $0) } }
-        let rest = days.compactMap { day in day.restingHeart.map { DatedValue(id: UUID(), date: day.day, value: $0) } }
+        let hrv = days.compactMap { day in day.hrv.map { DatedValue(date: day.day, value: $0) } }
+        let rest = days.compactMap { day in day.restingHeart.map { DatedValue(date: day.day, value: $0) } }
         let sleep = days.suffix(30).compactMap { day in day.sleepSeconds.map { PeriodBar(date: day.day, value: $0 / 3_600) } }
         SectionCard(title: "Variabilité cardiaque", systemImage: "waveform.path.ecg", tint: IWTheme.metricPower) {
             if hrv.count >= 2 { NightTrend(values: hrv, tint: IWTheme.metricPower) { "\(Int($0.rounded())) ms" } }
@@ -335,7 +337,7 @@ struct ReadinessView: View {
         }
         SectionCard(title: "Sommeil sur 30 nuits", systemImage: "moon.zzz.fill", tint: IWTheme.accent) {
             if sleep.count >= 2 {
-                PeriodBarChart(bars: sleep, unit: .day, tint: IWTheme.accent, format: { Formatters.number_string($0, decimals: 1) + " h" }, identifier: "sleep-bars")
+                PeriodBarChart(bars: sleep, unit: .day, tint: IWTheme.accent, format: { Formatters.short_hours($0) }, identifier: "sleep-bars", isDuration: true)
             } else { UnavailableNote(message: "Aucune nuit mesurée.", systemImage: "moon.zzz", unlock: "porter la montre la nuit.") }
         }
     }
@@ -360,11 +362,19 @@ struct NightTrend: View {
     let format: (Double) -> String
 
     var body: some View {
-        let average = values.compactMap { item -> PeriodBar? in
-            let week = values.filter { $0.date <= item.date && item.date.timeIntervalSince($0.date) < 7 * 86_400 }
-            return week.count >= 3 ? PeriodBar(date: item.date, value: week.reduce(0) { $0 + $1.value } / Double(week.count)) : nil
+        TrendPlot(values: values, average: Self.average(values), tint: tint, format: format)
+    }
+
+    /// Fenêtre glissante, sur des valeurs triées par date.
+    private static func average(_ values: [DatedValue]) -> [PeriodBar] {
+        var result: [PeriodBar] = [], first = 0, sum = 0.0
+        for (index, item) in values.enumerated() {
+            sum += item.value
+            while item.date.timeIntervalSince(values[first].date) >= 7 * 86_400 { sum -= values[first].value; first += 1 }
+            let count = index - first + 1
+            if count >= 3 { result.append(PeriodBar(date: item.date, value: sum / Double(count))) }
         }
-        TrendPlot(values: values, average: average, tint: tint, format: format)
+        return result
     }
 }
 

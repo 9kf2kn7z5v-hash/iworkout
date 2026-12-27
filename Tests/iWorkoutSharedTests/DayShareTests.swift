@@ -19,6 +19,16 @@ struct DayShareTests {
         #expect(tense.level > 95 && tense.word == "Très élevé")
     }
 
+    @Test("Un relevé de jour se compare aux relevés de jour, pas à ceux de la nuit")
+    func stressFollowsTheClock() throws {
+        // 90 ms la nuit et 40 ms le jour, sur trente jours : 40 ms à midi est tout à fait habituel.
+        let rhythm = (1...29).flatMap { day in
+            [(-24.0, 38.0), (-23, 42), (-12, 88), (-11, 92)].map { MetricSample(timestamp: hours(Double(1 - day) * 24 + $0.0), value: $0.1) }
+        }
+        let value = try #require(StressEstimate(hrv: rhythm + [MetricSample(timestamp: hours(-0.5), value: 40)], now: noon))
+        #expect(abs(value.level - StressEstimate.usual) < 5, "\(value.level)")
+    }
+
     @Test("Sans relevé récent, sans historique ou juste après une séance : pas d'estimation")
     func stressMissing() {
         let low = MetricSample(timestamp: hours(-1), value: 28)

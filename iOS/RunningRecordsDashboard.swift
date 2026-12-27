@@ -74,7 +74,7 @@ struct RunningRecordsDashboard: View {
             }
             DisclosureGroup("Comment lire mes records ?") {
                 Text("Temps écoulé, pauses intérieures comprises. Chaque activité apporte au plus un résultat par défi. Les bornes sont interpolées sur les mesures de distance ou le GPS. Sans franchissement mesuré, une activité dépassant la cible de 0 à 0,2 % peut fournir une borne haute. Les sprints dépendent particulièrement de la fréquence des mesures. Les filtres retiennent les activités dont le type ou le lieu est renseigné. Résultats non homologués.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }.font(.subheadline)
         }
         .task(id: "\(scope.rawValue)-\(center.revision)") {
@@ -108,7 +108,7 @@ struct RunningRecordsDashboard: View {
                 LabeledContent(board.target.label, value: "Sans résultat")
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("record.\(board.target.label)")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             }
         }
         if !byDuration {
@@ -138,7 +138,7 @@ struct RunningResultRow: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.body.weight(.medium))
-                Text(caption).font(.caption).foregroundStyle(.secondary)
+                Text(caption).font(.caption).foregroundStyle(IWTheme.textSecondary)
             }
             Spacer(minLength: 0)
             Text(value).font(.headline.monospacedDigit()).foregroundStyle(IWTheme.metricPace)
@@ -235,7 +235,7 @@ struct RunningEffortDetails: View {
                     LabeledContent("Source", value: effort.source.rawValue)
                     if effort.source == .summary {
                         Text("Seule la séance entière est connue. Le temps affiché est une borne haute.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(IWTheme.textSecondary)
                     }
                 }
                 if let geometry = data?.geometry {

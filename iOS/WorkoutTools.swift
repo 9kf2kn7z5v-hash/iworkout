@@ -25,24 +25,70 @@ struct WorkoutTools: View {
             }
             Section("Suivre") {
                 NavigationLink { JournalView(session: session) } label: {
-                    Label(session == nil ? "Journal et chaussures" : "Annoter cette activité", systemImage: "book.closed")
+                    Label(session == nil ? "Journal et bilans" : "Annoter cette activité", systemImage: "book.closed")
                 }.accessibilityIdentifier("journal")
-                NavigationLink {
-                    if let session { SessionComparisonView(initial: [session.id]) } else { SessionComparisonView() }
-                } label: {
-                    Label(session == nil ? "Comparer des séances" : "Comparer à d’autres séances", systemImage: "arrow.left.arrow.right")
-                }.accessibilityIdentifier("session-comparison")
                 if session == nil {
+                    NavigationLink { GearListView() } label: { Label("Chaussures, vélos et accessoires", systemImage: "shoe.2") }
+                        .accessibilityIdentifier("tools-gear")
+                } else { comparison }
+            }
+            if session == nil {
+                Section {
+                    comparison
+                    NavigationLink { MediaPacePage() } label: { Label("Musique et allure", systemImage: "music.note") }
                     NavigationLink { EditedSessionsLibrary() } label: {
-                        Label("Mes versions", systemImage: "doc.on.doc")
+                        Label("Mes séances modifiées", systemImage: "doc.on.doc")
                     }.accessibilityIdentifier("edited-library")
-                    Text("Ouvre une activité puis touche le bouton d’outils pour la découper, supprimer les arrêts ou fusionner plusieurs sorties.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                } header: { Text("Analyser") } footer: {
+                    Text("Pour découper une séance ou retirer ses arrêts, ouvre-la, puis touche « … » et « Modifier et outils ».")
+                }
+                Section("Aide") {
+                    NavigationLink { GuideLibrary() } label: { Label("Comprendre mes métriques", systemImage: "text.book.closed") }
                 }
             }
         }
         .navigationTitle(session == nil ? "Mes outils" : "Outils de séance")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var comparison: some View {
+        NavigationLink {
+            if let session { SessionComparisonView(initial: [session.id]) } else { SessionComparisonView() }
+        } label: {
+            Label(session == nil ? "Comparer des séances" : "Comparer à d’autres séances", systemImage: "arrow.left.arrow.right")
+        }.accessibilityIdentifier("session-comparison")
+    }
+}
+
+/// Outils les plus utilisés, à un toucher de l'accueil ; le titre ouvre la liste complète.
+struct ToolsCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        AthleteCard(title: "Mes outils", systemImage: "wrench.and.screwdriver", identifier: "workout-tools") {
+            WorkoutTools(session: nil)
+        } content: {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: IWTheme.cardSpacing), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: IWTheme.cardSpacing) {
+                shortcut("Entraînements", "calendar.badge.clock", "shortcut-planner") { TrainingPlannerView() }
+                shortcut("Parcours", "point.topleft.down.to.point.bottomright.curvepath", "shortcut-routes") { RouteWorkshop(session: nil) }
+                shortcut("Journal", "book.closed", "shortcut-journal") { JournalView() }
+            }
+        }
+    }
+
+    private func shortcut<Page: View>(_ title: String, _ symbol: String, _ identifier: String, @ViewBuilder page: @escaping () -> Page) -> some View {
+        NavigationLink(destination: page) {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.title3).foregroundStyle(IWTheme.accent).frame(height: 26)
+                Text(title).font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 3)
+            }
+            .frame(maxWidth: .infinity, minHeight: 62)
+            .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(IWCardPressStyle())
+        .accessibilityIdentifier(identifier)
     }
 }
 

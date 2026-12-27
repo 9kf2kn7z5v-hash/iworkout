@@ -8,14 +8,15 @@ import Foundation
 /// - La durée d'un segment est la différence des instants de franchissement ; la durée
 ///   active exclut l'overlap avec les pauses.
 /// - L'allure utilise le temps actif ; la vitesse aussi. Le temps écoulé est conservé à part.
-/// - Les métriques instantanées (FC, cadence, puissance) sont moyennées sur les échantillons
+/// - Les métriques instantanées (FC, cadence, puissance) sont moyennées sur le temps quand les mesures
+///   couvrent au moins 80 % du segment, sinon sur les échantillons
 ///   valides dont l'horodatage tombe dans l'intervalle actif du segment.
 /// - Le dénivelé GPS utilise le filtre global (deadband de 2 m), puis est
 ///   réparti par recouvrement temporel des variations retenues.
 public enum SplitCalculator {
 
     /// Version de la formule (conservée dans chaque rapport pour traçabilité).
-    public static let formulaVersion = 3
+    public static let formulaVersion = 4
 
     /// Densité minimale d'échantillons de distance pour autoriser les splits de 100 m
     /// (un échantillon tous les ~50 m ou moins).
@@ -72,6 +73,27 @@ public enum SplitCalculator {
         }
     }
 
+    /// Séries triées une fois pour tous les segments : avec des tranches de 100 m, chaque tranche
+    /// relisait et triait la séance entière.
+    private static func prepared(_ input: Input) -> Input {
+        func sorted(_ samples: [MetricSample]) -> [MetricSample] { samples.sorted { $0.timestamp < $1.timestamp } }
+        return Input(startDate: input.startDate, endDate: input.endDate, pauses: input.pauses, distanceSamples: input.distanceSamples,
+                     stepCountSamples: SessionRecords.normalized_distance_series(input.stepCountSamples),
+                     heartRateSamples: sorted(input.heartRateSamples), cadenceSamples: sorted(input.cadenceSamples),
+                     powerSamples: sorted(input.powerSamples), gpsPoints: input.gpsPoints,
+                     totalDistanceMeters: input.totalDistanceMeters, activeDuration: input.activeDuration)
+    }
+
+    /// Premier indice dont l'horodatage atteint `date`, dans une série triée.
+    private static func first_index(_ samples: [MetricSample], from date: Date) -> Int {
+        var low = 0, high = samples.count
+        while low < high {
+            let middle = (low + high) / 2
+            if samples[middle].timestamp < date { low = middle + 1 } else { high = middle }
+        }
+        return low
+    }
+
     /// Calcule les splits kilométriques (et la fraction finale) d'une séance.
     /// Renvoie une liste vide si la série de distance est insuffisante (< 2 points ou < 100 m).
     public static func compute_kilometer_splits(_ input: Input) -> [SessionSplit] {
@@ -99,6 +121,7 @@ public enum SplitCalculator {
     /// Un segment par bloc actif (entre pause/reprise), avec distance et métriques du bloc.
     public static func compute_active_block_splits(_ input: Input) -> [SessionSplit] {
         var result: [SessionSplit] = []
+        let input = prepared(input)
         let blocks = active_intervals(start: input.startDate, end: input.endDate, pauses: input.pauses)
         let elevationSegments = ElevationAnalyzer.gps_segments(TrackSeries.normalized_points(input.gpsPoints))
         for (index, block) in blocks.enumerated() {
@@ -130,6 +153,7 @@ public enum SplitCalculator {
         guard series.count >= 2, series.first?.value == 0,
               let total = series.last?.value, total.isFinite,
               total >= stepMeters / 2, total / stepMeters <= 100_000 else { return result }
+        let input = prepared(input)
         let elevationSegments = ElevationAnalyzer.gps_segments(TrackSeries.normalized_points(input.gpsPoints))
         let kind = kind_for_step(stepMeters)
         // Seule la distance effectivement couverte par la série est découpée.
@@ -409,7 +433,8 @@ public enum SplitCalculator {
     }
 
     private static func average_in_range(_ samples: [MetricSample], from: Date, to: Date, pauses: [PauseInterval]) -> RangeStats {
-        let window = samples.filter { $0.timestamp >= from && $0.timestamp < to }
+        let lower = first_index(samples, from: from)
+        let window = Array(samples[lower..<max(lower, first_index(samples, from: to))])
         let relevant = window.filter { sample in
             sample.value.isFinite && sample.value >= 0
                 && !pauses.contains { $0.start <= sample.timestamp && sample.timestamp < $0.end }
@@ -418,14 +443,15 @@ public enum SplitCalculator {
         let active = RunningMath.active_duration(start: from, end: to, pauses: pauses)
         let observed = RunningMath.covered_statistics(samples: window, start: from, end: to, pauses: pauses)
         let coverage = active > 0 ? min(1, observed.coveredSeconds / active) : 0
-        let mean = RunningMath.mean(values).flatMap { $0.isFinite ? $0 : nil }
+        let simple = RunningMath.mean(values).flatMap { $0.isFinite ? $0 : nil }
+        let mean = coverage >= 0.8 ? observed.mean ?? simple : simple
         return RangeStats(value: mean, minValue: values.min(), maxValue: values.max(), sampleCount: relevant.count, coverage: coverage)
     }
 
     /// Nombre de pas interpolé entre deux instants (série de pas cumulés).
     private static func interpolated_steps(from: Date, to: Date, input: Input) -> Double? {
         var result: Double?
-        let series = SessionRecords.normalized_distance_series(input.stepCountSamples)
+        let series = input.stepCountSamples
         if series.count >= 2, let first = series.first, let last = series.last,
            from >= first.timestamp, to <= last.timestamp {
             let startValue = value_at_time(from, series: series)
@@ -451,22 +477,11 @@ public enum SplitCalculator {
             } else if time >= series[count - 1].timestamp {
                 result = series[count - 1].value
             } else {
-                var i = 0
-                while i + 1 < count {
-                    let lower = series[i]
-                    let upper = series[i + 1]
-                    if time >= lower.timestamp && time <= upper.timestamp {
-                        let span = upper.timestamp.timeIntervalSince(lower.timestamp)
-                        if span > 0 {
-                            let fraction = time.timeIntervalSince(lower.timestamp) / span
-                            result = lower.value + (upper.value - lower.value) * fraction
-                        } else {
-                            result = upper.value
-                        }
-                        break
-                    }
-                    i += 1
-                }
+                // `time` est strictement entre la première et la dernière mesure.
+                let index = first_index(series, from: time)
+                let lower = series[index - 1], upper = series[index]
+                let span = upper.timestamp.timeIntervalSince(lower.timestamp)
+                result = span > 0 ? lower.value + (upper.value - lower.value) * time.timeIntervalSince(lower.timestamp) / span : upper.value
             }
         }
         return result

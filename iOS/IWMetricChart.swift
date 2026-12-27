@@ -277,7 +277,7 @@ struct MetricPlot: View {
                 ZStack(alignment: .topLeading) {
                     Rectangle().fill(Color.secondary.opacity(0.4)).frame(height: 0.5)
                     ForEach(ticks, id: \.position) { tick in
-                        Text(tick.label).font(.caption).foregroundStyle(.secondary)
+                        Text(tick.label).font(.caption).foregroundStyle(IWTheme.textSecondary)
                             .dynamicTypeSize(...DynamicTypeSize.xLarge)
                             .fixedSize()
                             .position(x: min(max(25, total > 0 ? tick.position / total * width : 25), max(25, width - 25)), y: 11)

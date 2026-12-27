@@ -27,7 +27,6 @@ struct HomeView: View {
     @Binding var selectedTab: Int
 
     @State private var path: [HistoryEntry] = []
-    @State private var progressionPeriod: ProgressionPeriod = .week
     @AppStorage("homeLayout") private var layout = HomeLayout()
     @State private var editsLayout = false
     @State private var router = HomeRouter.shared
@@ -37,33 +36,20 @@ struct HomeView: View {
     /// L'utilisateur fait défiler lui-même : la page ne se replace plus.
     @State private var isTouched = false
 
-    private enum ProgressionPeriod: String, CaseIterable {
-        case week = "Semaine", month = "Mois", year = "Année"
-
-        var summaryTitle: String {
-            switch self {
-            case .week: return "Cette semaine"
-            case .month: return "Ce mois-ci"
-            case .year: return "Cette année"
-            }
-        }
-    }
-
     var body: some View {
         NavigationStack(path: $path) {
             ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
-                    if let snapshot = model.liveSnapshot, snapshot.state != "ended" {
-                        live_banner(snapshot)
-                    }
-                    if model.digests.isPreparing { IndexingNote(done: model.digests.done, total: model.digests.total) }
+                    LiveBanner()
+                    PreparationNote()
                     ForEach(layout.visible) { card in
                         Group { switch card {
                         case .conditions: LocalConditionsCard()
-                        case .progress: progression_card
+                        case .progress: ProgressionCard()
                         case .readiness: ReadinessCard()
                         case .sleep: SleepCard()
+                        case .tools: ToolsCard()
                         case .fitness: FitnessCard()
                         case .observations: ObservationsCard(limit: 2)
                         case .level: level_card
@@ -73,13 +59,11 @@ struct HomeView: View {
                         } }
                         .id(card)
                     }
-                    tools_card
                     Button { editsLayout = true } label: {
                         Label("Personnaliser l’accueil", systemImage: "rectangle.3.group").font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
                     }
                     .accessibilityIdentifier("home-layout")
-                    build_identity
                 }
                 .padding(.horizontal, IWTheme.marginH)
                 .padding(.vertical, IWTheme.cardPadding)
@@ -89,6 +73,12 @@ struct HomeView: View {
             }
             .screen_background()
             .navigationTitle("Accueil")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { WorkoutTools(session: nil) } label: { Label("Mes outils", systemImage: "wrench.and.screwdriver") }
+                        .accessibilityIdentifier("home-tools")
+                }
+            }
             .navigationDestination(isPresented: $opensSleep) { SleepView() }
             .navigationDestination(for: HistoryEntry.self) { HistoryEntryDetail(entry: $0) }
             .sheet(isPresented: $editsLayout) { HomeLayoutEditor(layout: $layout) }
@@ -129,160 +119,6 @@ struct HomeView: View {
         router.target = nil
     }
 
-    private var tools_card: some View {
-        NavigationLink { WorkoutTools(session: nil) } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "calendar.badge.clock").font(.title3).foregroundStyle(IWTheme.accent)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Mes outils").font(.subheadline.weight(.semibold))
-                    Text("Entraînements, parcours et journal").font(.footnote).foregroundStyle(IWTheme.textSecondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
-            }
-            .padding().iw_card()
-        }.buttonStyle(.plain).accessibilityIdentifier("workout-tools")
-    }
-
-    private var build_identity: some View {
-        let info = Bundle.main.infoDictionary ?? [:]
-        let version = info["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info["CFBundleVersion"] as? String ?? "?"
-        let revision = info["IWorkoutGitRevision"] as? String
-        let suffix = revision.flatMap { $0 == "unknown" ? nil : $0 }.map { " · \($0)" } ?? ""
-        return Text("iWorkout \(version) (build \(build))\(suffix)")
-            .font(.caption.monospaced())
-            .foregroundStyle(IWTheme.textSecondary)
-            .accessibilityIdentifier("home-build-identity")
-    }
-
-    // MARK: - Bandeau live (séance en cours sur la montre)
-
-    private func live_banner(_ snapshot: LiveSessionSnapshot) -> some View {
-        let title = banner_title(snapshot)
-        let icon = banner_icon(snapshot)
-        let tint = banner_tint(snapshot)
-        return NavigationLink {
-            LiveSessionView()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.title2)
-                    .foregroundStyle(tint)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(IWTheme.labelMedium())
-                        .foregroundStyle(IWTheme.textPrimary)
-                    Text("\(Formatters.duration_string(seconds: snapshot.elapsedActiveSeconds)) · \(distance_label(snapshot.distanceMeters)) · suivi depuis l'Apple Watch")
-                        .font(IWTheme.label())
-                        .monospacedDigit()
-                        .foregroundStyle(IWTheme.textSecondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(IWTheme.textSecondary)
-            }
-            .padding(IWTheme.cardPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .iw_card()
-        }
-        .buttonStyle(IWCardPressStyle())
-        // Identifiant sur le lien lui-même : le bouton XCUITest porte alors
-        // exactement cet identifiant (les enfants ne le concatènent pas).
-        .accessibilityIdentifier("live-banner")
-    }
-
-    private func banner_title(_ snapshot: LiveSessionSnapshot) -> String {
-        if snapshot.isPaused {
-            return "Séance en pause"
-        }
-        return "Séance en cours"
-    }
-
-    private func banner_icon(_ snapshot: LiveSessionSnapshot) -> String {
-        if snapshot.isPaused {
-            return "pause.circle.fill"
-        }
-        return "record.circle.fill"
-    }
-
-    private func banner_tint(_ snapshot: LiveSessionSnapshot) -> Color {
-        if snapshot.isPaused {
-            return IWTheme.metricPace
-        }
-        return IWTheme.metricHeartRate
-    }
-
-    private var week_start: Date {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        let daysSinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
-        return calendar.date(byAdding: .day, value: -daysSinceMonday, to: today) ?? today
-    }
-
-    private static let sessionDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "d MMM yyyy · HH:mm"
-        return formatter
-    }()
-
-    // MARK: - Progression
-
-    /// Période civile entière : les jours à venir restent visibles, vides.
-    private var progression_bars: (bars: [PeriodBar], runs: [RunningSession]) {
-        let calendar = Calendar.current, now = Date()
-        let span: DateInterval
-        switch progressionPeriod {
-        case .week: span = DateInterval(start: week_start, end: calendar.date(byAdding: .day, value: 7, to: week_start) ?? now)
-        case .month: span = calendar.dateInterval(of: .month, for: now) ?? DateInterval(start: now, end: now)
-        case .year: span = calendar.dateInterval(of: .year, for: now) ?? DateInterval(start: now, end: now)
-        }
-        let component: Calendar.Component = progressionPeriod == .year ? .month : .day
-        let runs = model.statistics_sessions.filter { $0.startDate >= span.start && $0.startDate <= now }
-        var meters: [Date: Double] = [:]
-        for run in runs { if let date = calendar.dateInterval(of: component, for: run.startDate)?.start { meters[date, default: 0] += run.distanceMeters } }
-        var bars: [PeriodBar] = [], date = span.start
-        while date < span.end, let next = calendar.date(byAdding: component, value: 1, to: date) {
-            bars.append(PeriodBar(date: date, value: model.units.length(meters[date] ?? 0)))
-            date = next
-        }
-        return (bars, runs)
-    }
-
-    private var progression_card: some View {
-        let (bars, runs) = progression_bars
-        return VStack(alignment: .leading, spacing: 12) {
-            Label("Progression", systemImage: "chart.line.uptrend.xyaxis").font(IWTheme.sectionTitle()).foregroundStyle(IWTheme.textPrimary)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(progressionPeriod.summaryTitle).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textSecondary)
-                RisingNumber(value: runs.reduce(0) { $0 + $1.distanceMeters }) { distance_label($0) }
-                    .font(.system(.title, design: IWTheme.numbers, weight: .semibold)).foregroundStyle(IWTheme.metricDistance).monospacedDigit()
-                HStack(spacing: IWTheme.cardSpacing) {
-                    MetricCard(title: "Courses", value: "\(runs.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
-                    MetricCard(title: "Temps de course", value: Formatters.duration_string(seconds: runs.reduce(0) { $0 + $1.activeDuration }), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
-                }
-            }
-            if IWTheme.isLiquid {
-                LiquidPicker(options: ProgressionPeriod.allCases, selection: $progressionPeriod) { $0.rawValue }
-            } else {
-                Picker("Période", selection: $progressionPeriod) {
-                    ForEach(ProgressionPeriod.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented)
-            }
-            ChartStateView(phase: !model.statistics_catalog_loaded && !model.statistics_catalog_failed && runs.isEmpty ? .loading : .ready,
-                           isEmpty: runs.isEmpty, height: 170,
-                           emptyMessage: model.statistics_catalog_failed ? "Santé est indisponible et aucune course locale n’est enregistrée sur cette période." : "Aucune course \(progressionPeriod.summaryTitle.lowercased()).",
-                           systemImage: "figure.run") {
-                PeriodBarChart(bars: bars, unit: progressionPeriod == .year ? .month : .day, tint: IWTheme.metricDistance,
-                               format: { "\(model.units.number($0, 2)) \(model.units.lengthUnit)" }, height: 145, identifier: "home-progress-chart", showsMean: false)
-            }
-        }
-        .padding(IWTheme.cardPadding)
-        .iw_card()
-    }
-
     // MARK: - Niveau et charge
 
     private var level_card: some View {
@@ -293,6 +129,8 @@ struct HomeView: View {
                 if let half = athlete.projections.first(where: { $0.target == 21_097.5 }), let index = athlete.profile.index {
                     LabeledContent("VO₂max efficace", value: model.units.number(index, 1)).font(.subheadline)
                     LabeledContent("Semi-marathon, projection réaliste", value: Formatters.duration_string(seconds: half.realistic)).font(.subheadline)
+                } else if model.digests.isReading {
+                    RowsSkeleton(rows: 2, label: "Estimation du niveau")
                 } else {
                     UnavailableNote(message: "Pas encore assez de sorties pour une projection.", systemImage: "flag", unlock: "trois sorties avec fréquence cardiaque en six semaines.")
                 }
@@ -351,7 +189,6 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: IWTheme.touchTarget)
             }
-            .padding(.top, IWTheme.cardSpacing)
         }
     }
 
@@ -382,7 +219,7 @@ struct HomeView: View {
                     .font(IWTheme.labelMedium())
                     .foregroundStyle(IWTheme.textPrimary)
                     .lineLimit(2)
-                Text(Self.sessionDateFormatter.string(from: entry.startDate))
+                Text(Formatters.session_date(entry.startDate))
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
             }
@@ -416,7 +253,7 @@ struct FavoritesPage: View {
                         ActivityThumbnail(entry: entry)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.title).font(.headline)
-                            Text(entry.startDate.formatted(date: .abbreviated, time: .shortened)).font(.subheadline).foregroundStyle(.secondary)
+                            Text(Formatters.session_date(entry.startDate)).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                         }
                         Spacer()
                         if let meters = entry.distanceMeters {
@@ -435,5 +272,166 @@ struct FavoritesPage: View {
                 ContentUnavailableView("Aucun favori", systemImage: "star", description: Text("Touche l’étoile d’une séance pour la retrouver ici."))
             }
         }
+    }
+}
+
+/// Séance en cours sur la montre. Vue à part : une mesure reçue toutes les cinq secondes ne redessine que ce bandeau.
+private struct LiveBanner: View {
+    @Environment(PhoneAppModel.self) private var model
+
+    var body: some View {
+        if let snapshot = model.liveSnapshot, snapshot.state != "ended" { live_banner(snapshot) }
+    }
+
+    private func live_banner(_ snapshot: LiveSessionSnapshot) -> some View {
+        let title = banner_title(snapshot)
+        let icon = banner_icon(snapshot)
+        let tint = banner_tint(snapshot)
+        return NavigationLink {
+            LiveSessionView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.title2)
+                    .foregroundStyle(tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(IWTheme.labelMedium())
+                        .foregroundStyle(IWTheme.textPrimary)
+                    Text("\(Formatters.duration_string(seconds: snapshot.elapsedActiveSeconds)) · \(distance_label(snapshot.distanceMeters)) · suivi depuis l'Apple Watch")
+                        .font(IWTheme.label())
+                        .monospacedDigit()
+                        .foregroundStyle(IWTheme.textSecondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(IWTheme.textSecondary)
+            }
+            .padding(IWTheme.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .iw_card()
+        }
+        .buttonStyle(IWCardPressStyle())
+        // Identifiant sur le lien lui-même : le bouton XCUITest porte alors
+        // exactement cet identifiant (les enfants ne le concatènent pas).
+        .accessibilityIdentifier("live-banner")
+    }
+
+    private func banner_title(_ snapshot: LiveSessionSnapshot) -> String {
+        if snapshot.isPaused {
+            return "Séance en pause"
+        }
+        return "Séance en cours"
+    }
+
+    private func banner_icon(_ snapshot: LiveSessionSnapshot) -> String {
+        if snapshot.isPaused {
+            return "pause.circle.fill"
+        }
+        return "record.circle.fill"
+    }
+
+    private func banner_tint(_ snapshot: LiveSessionSnapshot) -> Color {
+        if snapshot.isPaused {
+            return IWTheme.metricPace
+        }
+        return IWTheme.metricHeartRate
+    }
+
+    private func distance_label(_ meters: Double) -> String {
+        Formatters.distance_string(meters: meters, unitSystem: model.settings.unitSystem)
+    }
+}
+
+/// Avancement de la lecture de l'historique, à part pour la même raison.
+private struct PreparationNote: View {
+    @Environment(PhoneAppModel.self) private var model
+
+    var body: some View {
+        if model.digests.isPreparing { IndexingNote(done: model.digests.done, total: model.digests.total) }
+    }
+}
+
+/// Distance de la semaine, du mois ou de l'année.
+private struct ProgressionCard: View {
+    @Environment(PhoneAppModel.self) private var model
+    @State private var progressionPeriod: ProgressionPeriod = .week
+
+    private enum ProgressionPeriod: String, CaseIterable {
+        case week = "Semaine", month = "Mois", year = "Année"
+
+        var summaryTitle: String {
+            switch self {
+            case .week: return "Cette semaine"
+            case .month: return "Ce mois-ci"
+            case .year: return "Cette année"
+            }
+        }
+    }
+
+    private var week_start: Date {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let daysSinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
+        return calendar.date(byAdding: .day, value: -daysSinceMonday, to: today) ?? today
+    }
+
+    /// Période civile entière : les jours à venir restent visibles, vides.
+    private var progression_bars: (bars: [PeriodBar], runs: [RunningSession]) {
+        let calendar = Calendar.current, now = Date()
+        let span: DateInterval
+        switch progressionPeriod {
+        case .week: span = DateInterval(start: week_start, end: calendar.date(byAdding: .day, value: 7, to: week_start) ?? now)
+        case .month: span = calendar.dateInterval(of: .month, for: now) ?? DateInterval(start: now, end: now)
+        case .year: span = calendar.dateInterval(of: .year, for: now) ?? DateInterval(start: now, end: now)
+        }
+        let component: Calendar.Component = progressionPeriod == .year ? .month : .day
+        let runs = model.statistics_sessions.filter { $0.startDate >= span.start && $0.startDate <= now }
+        var meters: [Date: Double] = [:]
+        for run in runs { if let date = calendar.dateInterval(of: component, for: run.startDate)?.start { meters[date, default: 0] += run.distanceMeters } }
+        var bars: [PeriodBar] = [], date = span.start
+        while date < span.end, let next = calendar.date(byAdding: component, value: 1, to: date) {
+            bars.append(PeriodBar(date: date, value: model.units.length(meters[date] ?? 0)))
+            date = next
+        }
+        return (bars, runs)
+    }
+
+    var body: some View {
+        let (bars, runs) = progression_bars
+        return VStack(alignment: .leading, spacing: 12) {
+            Label("Progression", systemImage: "chart.line.uptrend.xyaxis").font(IWTheme.sectionTitle()).foregroundStyle(IWTheme.textPrimary)
+            // La période d'abord : elle commande les chiffres et le graphique placés dessous.
+            if IWTheme.isLiquid {
+                LiquidPicker(options: ProgressionPeriod.allCases, selection: $progressionPeriod) { $0.rawValue }
+            } else {
+                Picker("Période", selection: $progressionPeriod) {
+                    ForEach(ProgressionPeriod.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(progressionPeriod.summaryTitle).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textSecondary)
+                RisingNumber(value: runs.reduce(0) { $0 + $1.distanceMeters }) { distance_label($0) }
+                    .font(.system(.title, design: IWTheme.numbers, weight: .semibold)).foregroundStyle(IWTheme.metricDistance).monospacedDigit()
+                HStack(spacing: IWTheme.cardSpacing) {
+                    MetricCard(title: "Courses", value: "\(runs.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
+                    MetricCard(title: "Temps de course", value: Formatters.duration_string(seconds: runs.reduce(0) { $0 + $1.activeDuration }), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
+                }
+            }
+            ChartStateView(phase: !model.statistics_catalog_loaded && !model.statistics_catalog_failed && runs.isEmpty ? .loading : .ready,
+                           isEmpty: runs.isEmpty, height: 170,
+                           emptyMessage: model.statistics_catalog_failed ? "Santé est indisponible et aucune course locale n’est enregistrée sur cette période." : "Aucune course \(progressionPeriod.summaryTitle.lowercased()).",
+                           systemImage: "figure.run") {
+                PeriodBarChart(bars: bars, unit: progressionPeriod == .year ? .month : .day, tint: IWTheme.metricDistance,
+                               format: { "\(model.units.number($0, 2)) \(model.units.lengthUnit)" }, height: 145, identifier: "home-progress-chart", showsMean: false)
+            }
+        }
+        .padding(IWTheme.cardPadding)
+        .iw_card()
+    }
+
+    private func distance_label(_ meters: Double) -> String {
+        Formatters.distance_string(meters: meters, unitSystem: model.settings.unitSystem)
     }
 }

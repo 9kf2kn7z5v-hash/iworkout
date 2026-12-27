@@ -44,6 +44,17 @@ struct StatsAggregatorTests {
         #expect(session.maxCadence == 175)
     }
 
+    @Test("La FC moyenne suit le temps, pas le nombre de mesures")
+    func heart_rate_is_time_weighted() {
+        var session = make_session()
+        session.endDate = session.startDate.addingTimeInterval(200)
+        // 100 s à 120 bpm mesurées toutes les 20 s, puis 100 s à 160 bpm mesurées chaque seconde.
+        session.heartRateSamples = stride(from: 0.0, to: 100, by: 20).map { MetricSample(timestamp: session.startDate.addingTimeInterval($0), value: 120) }
+            + stride(from: 100.0, through: 200, by: 1).map { MetricSample(timestamp: session.startDate.addingTimeInterval($0), value: 160) }
+        StatsAggregator.apply_statistics(to: &session)
+        #expect(abs((session.avgHeartRate ?? 0) - 140) < 0.5)
+    }
+
     @Test("Séance sans échantillons : agrégats nuls, pas de crash")
     func empty_samples_safe() {
         var session = make_session()

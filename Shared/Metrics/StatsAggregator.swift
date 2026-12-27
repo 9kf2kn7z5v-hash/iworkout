@@ -18,13 +18,21 @@ public enum StatsAggregator {
         }
         let heartRates = valid(session.heartRateSamples, positive: true)
         let powers = valid(session.powerSamples).map(\.value)
-        let cadences = valid(session.cadenceSamples, positive: true).map(\.value).filter { $0 <= 300 }
+        let steps = valid(session.cadenceSamples, positive: true).filter { $0.value <= 300 }
+        let cadences = steps.map(\.value)
+        let active = RunningMath.active_duration(start: start, end: end, pauses: pauses)
+        /// Moyenne sur le temps, la montre ne mesurant pas à intervalle régulier. Si les mesures sont trop
+        /// espacées pour couvrir la séance, la moyenne simple reste la plus représentative.
+        func time_mean(_ samples: [MetricSample]) -> Double? {
+            let covered = RunningMath.covered_statistics(samples: samples, start: start, end: end, pauses: pauses)
+            return covered.coveredSeconds >= 0.8 * active ? covered.mean ?? finite_mean(samples.map(\.value)) : finite_mean(samples.map(\.value))
+        }
 
         // Conserver les agrégats valides déjà présents si une séance rétablie
         // ne possède plus la série brute (sans inventer un zéro).
         if !heartRates.isEmpty {
             let values = heartRates.map(\.value)
-            session.avgHeartRate = finite_mean(values)
+            session.avgHeartRate = time_mean(heartRates)
             session.maxHeartRate = values.max()
             session.minHeartRate = values.min()
             session.startHeartRate = heartRates.first?.value
@@ -40,7 +48,7 @@ public enum StatsAggregator {
             start: start, end: end, pauses: pauses).mean
         session.avgPower = powers.isEmpty ? valid_summary(session.avgPower) : (powerMean ?? finite_mean(powers))
         session.maxPower = powers.isEmpty ? valid_summary(session.maxPower) : powers.max()
-        session.avgCadence = cadences.isEmpty ? valid_summary(session.avgCadence) : finite_mean(cadences)
+        session.avgCadence = cadences.isEmpty ? valid_summary(session.avgCadence) : time_mean(steps)
         session.maxCadence = cadences.isEmpty ? valid_summary(session.maxCadence) : cadences.max()
         session.minCadence = cadences.isEmpty ? valid_summary(session.minCadence) : cadences.filter { $0 > 0 }.min()
 

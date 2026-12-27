@@ -10,7 +10,7 @@
 # (mode développeur activé), montre éveillée et déverrouillée pour l'installation.
 # Usage :
 #   ./scripts/deploy-devices.sh check    -> audit d'environnement uniquement
-#   ./scripts/deploy-devices.sh build    -> build appareils (Debug, signature auto)
+#   ./scripts/deploy-devices.sh build    -> build appareils (Release, signature auto)
 #   ./scripts/deploy-devices.sh install  -> installation + lancement sur les appareils
 #   ./scripts/deploy-devices.sh all      -> build + install + lancement
 set -euo pipefail
@@ -20,7 +20,8 @@ SCHEME_IOS="iWorkout"
 SCHEME_WATCH="iWorkout-Watch"
 BUNDLE_IOS="fr.belmokhtar.iworkout"
 BUNDLE_WATCH="fr.belmokhtar.iworkout.watchapp"
-CONFIG="Debug"
+# Release : code optimisé. En Debug, les calculs de l'app sont plusieurs fois plus lents.
+CONFIG="Release"
 DERIVED="$ROOT/.deploy-derived"
 SIGNING_STATE="$ROOT/.deploy-signing-state"
 LOCK_DIR="$ROOT/.deploy-lock"
@@ -217,7 +218,7 @@ stage_build() {
     # Index de liens parfois périmé après l'ajout d'un type partagé : « Undefined symbols ». Xcode le recrée.
     rm -rf "$DERIVED/Build/Intermediates.noindex/EagerLinkingTBDs"
 
-    banner "BUILD iOS ($SCHEME_IOS, Debug, signature automatique)"
+    banner "BUILD iOS ($SCHEME_IOS, $CONFIG, signature automatique)"
     xcodebuild \
         -project "$ROOT/iWorkout.xcodeproj" \
         -scheme "$SCHEME_IOS" \
@@ -228,7 +229,7 @@ stage_build() {
         WATCH_ICON="$watch_icon" \
         build || fail "build iOS échoué : vérifier les erreurs de signature (team, entitlements) dans la sortie ci-dessus."
 
-    banner "BUILD watchOS ($SCHEME_WATCH, Debug, signature automatique)"
+    banner "BUILD watchOS ($SCHEME_WATCH, $CONFIG, signature automatique)"
     xcodebuild \
         -project "$ROOT/iWorkout.xcodeproj" \
         -scheme "$SCHEME_WATCH" \

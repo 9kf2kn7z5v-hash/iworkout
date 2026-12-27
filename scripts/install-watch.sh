@@ -7,7 +7,7 @@
 set -euo pipefail
 
 DEVICE="00008301-489A79210E47402E"
-APP=".deploy-derived/Build/Products/Debug-watchos/iWorkout.app"
+APP=".deploy-derived/Build/Products/Release-watchos/iWorkout.app"
 
 cd "$(dirname "$0")/.."
 
