@@ -291,3 +291,12 @@ Consignes et tableau des changements : `missions/revue-interface/PROMPT.md`.
 - **Accueil** : bandeau en direct, avancement et progression sont des vues séparées ; une mesure de la montre ne redessine plus toute la page.
 - **Courbes** : identifiants stables (`DatedValue(date:value:)`). Ne pas créer d'`UUID()` dans un `body`.
 - **Changement de thème** : la page des Réglages remontait tout en haut. Une branche `if` autour de la liste la recréait. Ne pas remettre de condition autour d'une `List` ou d'un `Form` selon le thème.
+
+## 27 décembre 2026 (soir) : points info et page d'activité modulable
+
+- **Point info sur les mesures.** 50 fiches ajoutées aux 33 existantes (`Shared/Models/MetricGuideBasics.swift`) : mesures de base, cœur, relief, nuit, stress, météo, air, équipement. Chaque fiche dit en clair ce que c'est, à quoi ça sert, comment c'est calculé et ses limites. Les textes suivent les règles du code : si un calcul change, sa fiche change aussi.
+- `MetricGuide.titles` relie un libellé affiché à sa fiche. `DetailRow`, `OverviewRow`, `MetricCard`, `MetricRow`, `SectionCard` et `AthleteCard` montrent le « i » tout seuls ; un paramètre `guide` l'impose quand le libellé est ambigu.
+- Cases du sommeil sur l'accueil et sur la montre : toute la case ouvre la fiche, un « i » à part serait trop petit. Aucun point info pendant une séance en direct ni dans les widgets.
+- Fiche « Condition physique » corrigée : la tendance compare les trois dernières semaines à celles d'il y a cinq à neuf semaines.
+- **Page d'une activité modulable** (`Shared/Models/SessionLayout.swift`) : 25 cartes à masquer, réafficher et déplacer, depuis le menu « … » ou le bas de la page. Un seul réglage pour toutes les activités, repris par l'image partagée et l'export des données. Les titres de rubrique ne s'affichent que dans l'ordre d'origine.
+- L'en-tête d'un groupe de mesures est maintenant le bouton de sa page ; toucher le reste de la carte l'ouvre toujours.

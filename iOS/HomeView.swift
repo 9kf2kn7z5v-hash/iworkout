@@ -127,8 +127,8 @@ struct HomeView: View {
         } content: {
             AthleteState(rows: 2, label: "Estimation du niveau") { athlete in
                 if let half = athlete.projections.first(where: { $0.target == 21_097.5 }), let index = athlete.profile.index {
-                    LabeledContent("VO₂max efficace", value: model.units.number(index, 1)).font(.subheadline)
-                    LabeledContent("Semi-marathon, projection réaliste", value: Formatters.duration_string(seconds: half.realistic)).font(.subheadline)
+                    MetricRow("VO₂max efficace", value: model.units.number(index, 1)).font(.subheadline)
+                    MetricRow("Semi-marathon, projection réaliste", value: Formatters.duration_string(seconds: half.realistic)).font(.subheadline)
                 } else if model.digests.isReading {
                     RowsSkeleton(rows: 2, label: "Estimation du niveau")
                 } else {
@@ -145,11 +145,11 @@ struct HomeView: View {
             AthleteState(rows: 5, label: "Calcul de la charge") { athlete in
                 if let load = athlete.load.window(7)?.load {
                     let days = athlete.load.days, before = days.dropLast(7).suffix(7).reduce(0) { $0 + $1.load }
-                    LabeledContent("7 derniers jours", value: model.units.number(load)).font(.subheadline)
-                    if before > 0 { LabeledContent("7 jours d’avant", value: "\(model.units.number(before)) (\((load / before - 1).formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always(includingZero: false)))))").font(.subheadline) }
+                    MetricRow("7 derniers jours", value: model.units.number(load), guide: .load).font(.subheadline)
+                    if before > 0 { MetricRow("7 jours d’avant", value: "\(model.units.number(before)) (\((load / before - 1).formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always(includingZero: false)))))").font(.subheadline) }
                     PeriodBarChart(bars: days.suffix(7).map { PeriodBar(date: $0.date, value: $0.load) }, unit: .day, tint: IWTheme.accent,
                                    format: { model.units.number($0) }, height: 120, identifier: "home-load-chart", showsMean: false)
-                    if let day = athlete.load.today { LabeledContent("Forme", value: model.units.number(day.form)).font(.subheadline) }
+                    if let day = athlete.load.today { MetricRow("Forme", value: model.units.number(day.form)).font(.subheadline) }
                 } else { UnavailableNote(message: "Aucune charge cette semaine.", systemImage: "heart.slash") }
             }
         }

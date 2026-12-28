@@ -45,7 +45,7 @@ struct SectionCard<Content: View>: View {
                     .foregroundStyle(IWTheme.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .iw_accessibility_id(headerAccessibilityID)
-                if let guide {
+                if let guide = guide ?? .named(title) {
                     Spacer(minLength: 0)
                     GuideButton(guide: guide).padding(.vertical, -8)
                 }
@@ -95,6 +95,9 @@ struct MetricCard: View {
                 Text(title)
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                GuideDot(title: title, value: value).padding(.trailing, -10)
             }
             Text(value)
                 .font(value_font)
@@ -151,12 +154,14 @@ struct UnavailableNote: View {
 struct DetailRow: View {
     let title: String
     let value: String
+    var guide: MetricGuide? = nil
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(title)
                 .font(IWTheme.labelMedium())
                 .foregroundStyle(IWTheme.textSecondary)
+            GuideDot(title: title, value: value, guide: guide, pitch: 22)
             Spacer(minLength: 12)
             Text(value)
                 .font(IWTheme.labelMedium())

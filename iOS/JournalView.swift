@@ -89,7 +89,7 @@ struct JournalView: View {
                 }
                 if let effort = fields.wrappedValue.effort {
                     let load = Double(effort) * session.activeDuration / 60
-                    LabeledContent("Effort × minutes actives", value: Formatters.number_string(load, decimals: 0) + " u.a.")
+                    MetricRow("Effort × minutes actives", value: Formatters.number_string(load, decimals: 0) + " u.a.")
                 }
             }
             if SessionGearRows.isUseful(session, model.gear.locker) {
@@ -159,20 +159,20 @@ struct JournalView: View {
     private func summary(_ current: SessionJournal.Totals, previous: SessionJournal.Totals) -> some View {
         Section {
             Text(distance(current.meters)).font(.largeTitle.bold().monospacedDigit()).foregroundStyle(.tint)
-            LabeledContent("Temps actif", value: Formatters.duration_string(seconds: current.duration))
-            LabeledContent("Courses", value: current.races > 0 ? "\(current.count) dont \(current.races) en compétition" : "\(current.count)")
-            LabeledContent("Jours de course", value: "\(current.days.count)")
+            MetricRow("Temps actif", value: Formatters.duration_string(seconds: current.duration))
+            MetricRow("Courses", value: current.races > 0 ? "\(current.count) dont \(current.races) en compétition" : "\(current.count)")
+            MetricRow("Jours de course", value: "\(current.days.count)")
             if current.count > 0 {
-                LabeledContent("Sortie la plus longue", value: distance(current.longest))
-                LabeledContent("Allure moyenne", value: Formatters.pace_string(sec_per_km: current.avgPace, unitSystem: model.settings.unitSystem))
+                MetricRow("Sortie la plus longue", value: distance(current.longest))
+                MetricRow("Allure moyenne", value: Formatters.pace_string(sec_per_km: current.avgPace, unitSystem: model.settings.unitSystem))
             }
             if previous.count > 0 {
                 let change = current.meters - previous.meters
-                LabeledContent("Période précédente complète", value: distance(previous.meters))
-                LabeledContent("Écart", value: (change > 0 ? "+" : "") + distance(change))
+                MetricRow("Période précédente complète", value: distance(previous.meters))
+                MetricRow("Écart", value: (change > 0 ? "+" : "") + distance(change))
             }
             if current.effortCount > 0 {
-                LabeledContent("Charge perçue · \(current.effortCount) courses", value: Formatters.number_string(current.effortLoad, decimals: 0) + " u.a.")
+                MetricRow("Charge perçue · \(current.effortCount) courses", value: Formatters.number_string(current.effortLoad, decimals: 0) + " u.a.", guide: .effortLoad)
             }
         } header: { Text("Bilan") }
           footer: { Text("Bilan de toutes les courses disponibles pour la période. Charge perçue calculée sur les séances renseignées uniquement, en multipliant l’effort par les minutes actives.") }
@@ -185,7 +185,7 @@ struct JournalView: View {
                 ProgressView(value: min(current.meters, target), total: target)
                 if current.meters >= target {
                     Label("Objectif atteint · " + distance(target), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                } else { LabeledContent("Distance restante", value: distance(target - current.meters)) }
+                } else { MetricRow("Distance restante", value: distance(target - current.meters)) }
             }
             TextField("Objectif en " + unit, text: $goalText).keyboardType(.decimalPad)
             Button("Enregistrer l’objectif") {

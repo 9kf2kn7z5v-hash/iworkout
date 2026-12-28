@@ -354,7 +354,7 @@ struct LoadPage: View {
                 if window.id != load.windows.last?.id { Divider() }
             }
             Divider()
-            LabeledContent("Semaines actives, sur les 8 dernières", value: "\(active_weeks(load))").font(.subheadline)
+            MetricRow("Semaines actives, sur les 8 dernières", value: "\(active_weeks(load))").font(.subheadline)
         }
     }
 

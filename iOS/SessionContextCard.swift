@@ -242,7 +242,7 @@ struct HeartResponsePanel: View {
                 if let value = response.metersPerBeat { OverviewRow(title: "Distance par battement", value: number(value, 2) + " m") }
                 if let value = response.reservePercent { OverviewRow(title: "Réserve cardiaque utilisée", value: number(value, 0) + " %") }
                 ForEach(response.zones) { zone in
-                    OverviewRow(title: "Zone \(zone.index) atteinte à", value: Formatters.duration_string(seconds: zone.reached))
+                    OverviewRow(title: "Zone \(zone.index) atteinte à", value: Formatters.duration_string(seconds: zone.reached), guide: .zones)
                 }
                 if response.rejectedHR > 0 {
                     Text(response.rejectedHR == 1 ? "1 mesure hors de 40 à 230 bpm, écartée." : "\(response.rejectedHR) mesures hors de 40 à 230 bpm, écartées.")
@@ -262,7 +262,10 @@ struct FatigueChangesPanel: View {
     var body: some View {
         if !changes.isEmpty {
             OverviewPanel {
-                Text("Du début à la fin").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 0) {
+                    Text("Du début à la fin").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
+                    GuideDot(title: "Du début à la fin")
+                }
                 ForEach(changes) { change in
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -292,7 +295,10 @@ struct TerrainEffortPanel: View {
     var body: some View {
         if !terrain.isEmpty {
             OverviewPanel {
-                Text("Effort selon la pente").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 0) {
+                    Text("Effort selon la pente").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
+                    GuideDot(title: "Effort selon la pente")
+                }
                 ForEach(terrain) { group in
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {

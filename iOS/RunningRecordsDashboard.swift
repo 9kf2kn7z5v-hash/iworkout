@@ -168,8 +168,8 @@ private struct RunningLeaderboardView: View {
                                              caption: "Voir le segment et la séance")
                         }.buttonStyle(.plain)
                         if let previous = board.history.dropFirst().first {
-                            LabeledContent("Ancien record", value: previous.result(model.settings.unitSystem))
-                            LabeledContent("Gain", value: improvement(winner.score - previous.score))
+                            MetricRow("Ancien record", value: previous.result(model.settings.unitSystem))
+                            MetricRow("Gain", value: improvement(winner.score - previous.score))
                                 .foregroundStyle(IWTheme.metricPace)
                         }
                     }
@@ -227,12 +227,12 @@ struct RunningEffortDetails: View {
                     Text(effort.result(model.settings.unitSystem)).font(.largeTitle.bold().monospacedDigit())
                         .foregroundStyle(IWTheme.metricPace)
                     Text(effort.start.formatted(date: .long, time: .standard))
-                    LabeledContent("Allure moyenne", value: Formatters.pace_string(sec_per_km: effort.pace, unitSystem: model.settings.unitSystem))
-                    LabeledContent("Début dans la séance", value: Formatters.duration_string(seconds: effort.start.timeIntervalSince(effort.sessionDate)))
-                    LabeledContent("Fin dans la séance", value: Formatters.duration_string(seconds: effort.end.timeIntervalSince(effort.sessionDate)))
-                    if let intent = effort.intent { LabeledContent("Type", value: intent.label) }
-                    LabeledContent("Lieu", value: effort.setting.rawValue)
-                    LabeledContent("Source", value: effort.source.rawValue)
+                    MetricRow("Allure moyenne", value: Formatters.pace_string(sec_per_km: effort.pace, unitSystem: model.settings.unitSystem))
+                    MetricRow("Début dans la séance", value: Formatters.duration_string(seconds: effort.start.timeIntervalSince(effort.sessionDate)))
+                    MetricRow("Fin dans la séance", value: Formatters.duration_string(seconds: effort.end.timeIntervalSince(effort.sessionDate)))
+                    if let intent = effort.intent { MetricRow("Type", value: intent.label) }
+                    MetricRow("Lieu", value: effort.setting.rawValue)
+                    MetricRow("Source", value: effort.source.rawValue)
                     if effort.source == .summary {
                         Text("Seule la séance entière est connue. Le temps affiché est une borne haute.")
                             .font(.footnote).foregroundStyle(IWTheme.textSecondary)
@@ -246,10 +246,10 @@ struct RunningEffortDetails: View {
                     LoadFailureNote(message: "Le tracé de cette séance n’a pas pu être relu.")
                 }
                 SectionCard(title: "Données du segment", systemImage: "waveform.path.ecg") {
-                    if let mean = effort.context?.meanHeart { LabeledContent("FC moyenne", value: "\(Formatters.number_string(mean, decimals: 0)) bpm") }
-                    if let maximum = effort.context?.maxHeart { LabeledContent("FC maximale", value: "\(Formatters.number_string(maximum, decimals: 0)) bpm") }
-                    if let gain = effort.context?.ascent { LabeledContent("Dénivelé positif", value: elevation(gain)) }
-                    if let loss = effort.context?.descent { LabeledContent("Dénivelé négatif", value: elevation(loss)) }
+                    if let mean = effort.context?.meanHeart { MetricRow("FC moyenne", value: "\(Formatters.number_string(mean, decimals: 0)) bpm") }
+                    if let maximum = effort.context?.maxHeart { MetricRow("FC maximale", value: "\(Formatters.number_string(maximum, decimals: 0)) bpm") }
+                    if let gain = effort.context?.ascent { MetricRow("Dénivelé positif", value: elevation(gain)) }
+                    if let loss = effort.context?.descent { MetricRow("Dénivelé négatif", value: elevation(loss)) }
                     if effort.context?.meanHeart == nil {
                         UnavailableNote(message: "Fréquence cardiaque absente ou trop partielle sur ce segment.", systemImage: "heart.slash")
                     }

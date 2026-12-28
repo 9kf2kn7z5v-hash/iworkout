@@ -42,6 +42,8 @@ struct SessionDetailIOSView: View {
     @State private var showVideo = false
     @State private var showPicture = false
     @State private var showTools = false
+    @State private var editsLayout = false
+    @AppStorage("sessionLayout") private var layout = SessionLayout()
     @State private var confirmsSplit = false
     @State private var confirmsDelete = false
     @State private var healthPending = false
@@ -84,6 +86,7 @@ struct SessionDetailIOSView: View {
         .sheet(item: $sharedFile) { file in ShareSheet(url: file.url) }
         .sheet(isPresented: $showStrava) { StravaExportSheet(session: detail.session) }
         .sheet(isPresented: $showStory) { InstagramStoryExportView(session: detail.session, place: detail.place) }
+        .sheet(isPresented: $editsLayout) { SessionLayoutEditor(layout: $layout) }
         .sheet(isPresented: $showPicture) { SessionPictureView(detail: detail) }
         .sheet(isPresented: $showVideo) { SessionVideoView(session: detail.session, place: detail.place) }
         .navigationDestination(isPresented: $showTools) { WorkoutTools(session: detail.session) }
@@ -142,6 +145,8 @@ struct SessionDetailIOSView: View {
                 Section {
                     Button("Modifier et outils", systemImage: "slider.horizontal.3") { showTools = true }.disabled(!detail.isComplete)
                         .accessibilityIdentifier("session-tools")
+                    Button("Personnaliser cette page", systemImage: "rectangle.3.group") { editsLayout = true }
+                        .accessibilityIdentifier("session-layout-menu")
                     Button("Recalculer l’analyse", systemImage: "arrow.clockwise") { detail.recalculate(model) }
                         .disabled(!detail.isComplete || detail.phase(.analysis) != .ready)
                     if model.merges.item(detail.session.id) != nil {

@@ -18,10 +18,11 @@ struct SessionOverview: View {
     private var figures: SessionFigures? { detail.figures }
     private var analysis: SessionAnalysis? { detail.analysis }
 
-    /// Blocs déjà construits sous l'en-tête. Ils sont préparés un par un après l'ouverture : construits
+    @AppStorage("sessionLayout") private var layout = SessionLayout()
+    @State private var editsLayout = false
+    /// Cartes déjà construites sous l'en-tête, la première dès l'ouverture. Ils sont préparés un par un après l'ouverture : construits
     /// pendant le défilement, les graphiques faisaient sauter des images.
-    @State private var built = 0
-    private static let blocks = 16
+    @State private var built = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -29,65 +30,132 @@ struct SessionOverview: View {
             if let failure = detail.phase(.measures).failure {
                 LoadFailureNote(message: failure, retry: retry)
             }
-            map_and_curves
-            ForEach(0..<(isPrinted ? Self.blocks : built), id: \.self) { block($0) }
+            let headings = headings
+            ForEach(isPrinted ? layout.visible : Array(layout.visible.prefix(built))) { card in
+                if let title = headings[card] { heading(title) }
+                block(card)
+            }
+            if !isPrinted, built >= layout.visible.count {
+                Button { editsLayout = true } label: {
+                    Label("Personnaliser cette page", systemImage: "rectangle.3.group").font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
+                }
+                .accessibilityIdentifier("session-layout")
+            }
         }
+        .sheet(isPresented: $editsLayout) { SessionLayoutEditor(layout: $layout) }
         .task(id: detail.phase(.measures).isLoading) {
             guard !isPrinted, !detail.phase(.measures).isLoading else { return }
             // L'ouverture de la page se termine d'abord.
             try? await Task.sleep(for: .milliseconds(300))
-            while built < Self.blocks, !Task.isCancelled {
+            while built < SessionCard.allCases.count, !Task.isCancelled {
                 built += 1
-                try? await Task.sleep(for: .milliseconds(50))
+                try? await Task.sleep(for: .milliseconds(40))
             }
         }
     }
 
-    /// Du plus demandé au plus rare : l'effort lui-même, le cœur, la charge, les conditions, puis
-    /// l'origine des données. Ce qu'on ajoute soi-même vient après les mesures, souvenirs en dernier.
-    @ViewBuilder private func block(_ index: Int) -> some View {
-        switch index {
-        case 0: SessionContextCard(detail: detail)
-        case 1:
-            heading(session.distanceMeters > 0 ? "Allure et parcours" : "Effort")
-            if session.distanceMeters > 0 { splits }
-        case 2: pace_measures
-        case 3: running_measures
-        case 4: effort_profile
-        case 5: if !session.mediaEvents.isEmpty { SessionMediaPanel(session: session) }
-        case 6:
-            if session.avgHeartRate != nil || session.maxHeartRate != nil || detail.phase(.heart).isLoading { heading("Cœur") }
-            heart
-        case 7:
-            if let density = figures?.heartDensity, !density.isEmpty {
-                OverviewPanel {
+    /// Chaque titre de rubrique précède la première de ses cartes qui a quelque chose à montrer. Dans un
+    /// ordre personnel, les cartes d'une rubrique peuvent être séparées : leur propre titre suffit.
+    private var headings: [SessionCard: String] {
+        guard layout.isOriginalOrder else { return [:] }
+        var seen: Set<SessionCard.Section> = [], result: [SessionCard: String] = [:]
+        for card in layout.visible {
+            guard let section = card.section, !seen.contains(section), has_content(card) else { continue }
+            seen.insert(section)
+            result[card] = switch section {
+            case .effort: session.distanceMeters > 0 ? "Allure et parcours" : "Effort"
+            case .heart: "Cœur"
+            case .load: "Charge et énergie"
+            case .conditions: "Conditions et récupération"
+            case .about: "À propos de la séance"
+            }
+        }
+        return result
+    }
+
+    private func has_content(_ card: SessionCard) -> Bool {
+        switch card {
+        case .splits, .pace, .speed: session.distanceMeters > 0
+        case .power: session.avgPower != nil || figures?[.power].stats != nil
+        case .dynamics: session.avgCadence != nil || (session.totalSteps ?? 0) > 0
+        case .elevation: ascent(positive: true) != nil || ascent(positive: false) != nil || analysis?.elevation?.maxElevationM != nil
+        case .profile: false
+        case .media: !session.mediaEvents.isEmpty
+        case .heart: session.avgHeartRate != nil || session.maxHeartRate != nil || detail.phase(.heart).isLoading
+        case .heartProfile: figures?.heartDensity.isEmpty == false
+        case .recovery: !detail.afterEffort.isEmpty
+        case .zones: session.zoneSeconds.values.contains { $0 > 0 }
+        case .energy: (session.activeEnergyKcal ?? 0) > 0
+        case .load, .focus: (analysis?.trimp?.totalTrimp ?? 0) > 0
+        case .weather: !session.weather.isEmpty || (detail.phase(.weather).isLoading && detail.geometry != nil)
+        case .air: detail.air?.hasData == true || (detail.phase(.air).isLoading && detail.geometry != nil)
+        case .sleep: detail.recovery?.previousNightDetail != nil || detail.recovery?.nightDetail != nil || detail.phase(.nights).isLoading
+        case .signal: figures?.accuracyDensity.isEmpty == false
+        case .map, .context, .time, .gear, .source, .memories: true
+        }
+    }
+
+    @ViewBuilder private func block(_ card: SessionCard) -> some View {
+        switch card {
+        case .map: map_and_curves
+        case .context: SessionContextCard(detail: detail)
+        case .splits: if session.distanceMeters > 0 { splits }
+        case .time: time_measures
+        case .pace: if session.distanceMeters > 0 { pace_measures }
+        case .speed: if session.distanceMeters > 0 { speed_measures }
+        case .power: power_measures
+        case .dynamics: dynamics_measures
+        case .elevation: elevation_measures
+        case .profile: effort_profile
+        case .media: if !session.mediaEvents.isEmpty { SessionMediaPanel(session: session) }
+        case .heart: heart
+        case .heartProfile: heart_profile
+        case .recovery:
+            if !detail.afterEffort.isEmpty {
+                OverviewPanel { AfterEffortPlot(samples: detail.afterEffort, end: session.endDate, last: detail.lastHeartRate) }
+            }
+        case .zones: zones
+        case .energy: energy
+        case .load: load
+        case .focus:
+            if let trimp = analysis?.trimp, trimp.totalTrimp > 0 { OverviewPanel { TrainingFocusPanel(report: trimp) } }
+        case .weather: weather
+        case .air: air
+        case .sleep: sleep
+        case .gear: SessionGearCard(session: session)
+        case .signal: signal
+        case .source: origin
+        case .memories: SessionMemories(session: session)
+        }
+    }
+
+    @ViewBuilder private var heart_profile: some View {
+        if let density = figures?.heartDensity, !density.isEmpty {
+            OverviewPanel {
+                HStack(spacing: 0) {
                     Text("Profil de fréquence cardiaque").font(.subheadline.weight(.semibold))
-                    HeartRateDensityPlot(density: density, zones: session.heartRateZones)
+                    GuideDot(title: "Profil de fréquence cardiaque")
                 }
+                HeartRateDensityPlot(density: density, zones: session.heartRateZones)
             }
-        case 8: zones
-        case 9:
-            if (session.activeEnergyKcal ?? 0) > 0 || (analysis?.trimp?.totalTrimp ?? 0) > 0 { heading("Charge et énergie") }
-            energy_and_load
-        case 10:
-            if let trimp = analysis?.trimp, trimp.totalTrimp > 0 {
-                OverviewPanel { TrainingFocusPanel(report: trimp) }
-            }
-        case 11:
-            if has_conditions { heading("Conditions et récupération") }
-            environment
-        case 12: sleep
-        case 13:
-            heading("À propos de la séance")
-            SessionGearCard(session: session)
-        case 14: signal
-        default: SessionMemories(session: session)
         }
     }
 
-    private var has_conditions: Bool {
-        !session.weather.isEmpty || detail.air?.hasData == true || detail.recovery?.previousNightDetail != nil || detail.recovery?.nightDetail != nil
-            || (detail.geometry != nil && (detail.phase(.weather).isLoading || detail.phase(.air).isLoading)) || detail.phase(.nights).isLoading
+    /// En-tête qui ouvre une page, avec le point info à côté du nom et le chevron au bout.
+    private func linked_heading(_ title: String, icon: String, color: Color, route: SessionMetricRoute, identifier: String) -> some View {
+        HStack(spacing: 4) {
+            Button { open(route) } label: { Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(color).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(identifier)
+                .layoutPriority(1)
+            GuideDot(title: title)
+            Button { open(route) } label: {
+                HStack { Spacer(minLength: 0); DisclosureChevron() }.frame(minHeight: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+        }
     }
 
     private func heading(_ title: String) -> some View {
@@ -111,12 +179,15 @@ struct SessionOverview: View {
             if name != nil, let place = detail.place {
                 Text(place).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), alignment: .leading)], alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), alignment: .topLeading)], alignment: .leading, spacing: 12) {
                 ForEach(totals, id: \.title) { item in
                     VStack(alignment: .leading, spacing: 1) {
                         RisingNumber(value: item.value, format: item.format).font(.title3.weight(.medium).monospacedDigit()).foregroundStyle(IWTheme.textPrimary)
                             .lineLimit(1).minimumScaleFactor(0.7)
-                        Text(item.title).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                        HStack(spacing: 0) {
+                            Text(item.title).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                            GuideDot(title: item.title, value: item.format(item.value))
+                        }
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -166,26 +237,30 @@ struct SessionOverview: View {
         return result
     }
 
-    private func badges(zone: HeartRateZone?) -> [(String, String, Color)] {
-        var result: [(String, String, Color)] = []
-        if let zone { result.append(("Z\(zone.index) · \(zone.name)", "heart.fill", IWTheme.metricHeartRate)) }
+    private typealias Badge = (String, String, Color, MetricGuide?)
+
+    private func badges(zone: HeartRateZone?) -> [Badge] {
+        var result: [Badge] = []
+        if let zone { result.append(("Z\(zone.index) · \(zone.name)", "heart.fill", IWTheme.metricHeartRate, .zones)) }
         if let vo2 = session.vo2maxAtDate?.valueMlPerKgMin {
-            result.append(("VO₂ \(Formatters.number_string(vo2, decimals: 1))", "lungs.fill", .teal))
+            result.append(("VO₂ \(Formatters.number_string(vo2, decimals: 1))", "lungs.fill", .teal, .appleVO2))
         }
         if let variability = detail.variability {
-            result.append(("VFC \(Formatters.number_string(variability, decimals: 0)) ms", "waveform.path.ecg", IWTheme.metricPower))
+            result.append(("VFC \(Formatters.number_string(variability, decimals: 0)) ms", "waveform.path.ecg", IWTheme.metricPower, .variability))
         }
-        if let intent = session.intent { result.append((intent.label, "target", IWTheme.accent)) }
-        if session.isInterrupted { result.append(("Séance récupérée", "exclamationmark.triangle", IWTheme.metricPace)) }
+        if let intent = session.intent { result.append((intent.label, "target", IWTheme.accent, nil)) }
+        if session.isInterrupted { result.append(("Séance récupérée", "exclamationmark.triangle", IWTheme.metricPace, nil)) }
         return result
     }
 
-    private func badge_row(_ badges: [(String, String, Color)]) -> some View {
+    private func badge_row(_ badges: [Badge]) -> some View {
         ForEach(badges, id: \.0) { badge in
-            Label { Text(badge.0).foregroundStyle(IWTheme.textPrimary) } icon: { Image(systemName: badge.1).foregroundStyle(badge.2) }
-                .font(.caption.weight(.medium))
-                .padding(.horizontal, 9).padding(.vertical, 4.5)
-                .background(badge.2.opacity(0.14), in: Capsule())
+            GuidedArea(title: badge.0, value: badge.0, guide: badge.3) {
+                Label { Text(badge.0).foregroundStyle(IWTheme.textPrimary) } icon: { Image(systemName: badge.1).foregroundStyle(badge.2) }
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 9).padding(.vertical, 4.5)
+                    .background(badge.2.opacity(0.14), in: Capsule())
+            }
         }
     }
 
@@ -222,7 +297,10 @@ struct SessionOverview: View {
         // La comparaison n'a de sens qu'avec un passé comparable et au moins trois axes mesurés.
         if axes.count >= 3 {
             OverviewPanel {
-                Text("Profil de l’effort").font(.subheadline.weight(.semibold))
+                HStack(spacing: 0) {
+                    Text("Profil de l’effort").font(.subheadline.weight(.semibold))
+                    GuideDot(title: "Profil de l’effort")
+                }
                 EffortRadarPlot(axes: axes)
                 Text("En pointillés : la moyenne de tes \(detail.typicalCount) séances du même sport sur les six mois précédents.")
                     .font(.caption).foregroundStyle(IWTheme.textSecondary)
@@ -232,7 +310,7 @@ struct SessionOverview: View {
 
     // MARK: - Mesures
 
-    @ViewBuilder private var pace_measures: some View {
+    @ViewBuilder private var time_measures: some View {
         group("Temps", icon: "clock", color: IWTheme.accent, route: .time, rows: [
             ("Départ", session.startDate.formatted(date: .omitted, time: .shortened)),
             ("Arrivée", session.endDate.formatted(date: .omitted, time: .shortened)),
@@ -240,29 +318,36 @@ struct SessionOverview: View {
             ("Temps total", has_pauses ? Formatters.duration_string(seconds: session.totalDuration) : nil),
             ("Pauses", has_pauses ? Formatters.duration_string(seconds: session.totalDuration - session.activeDuration) : nil)
         ])
-        if session.distanceMeters > 0 {
-            let speed = figures?[.speed].stats
-            group("Allure", icon: "gauge.with.dots.needle.50percent", color: IWTheme.metricPace, route: .pace, rows: [
-                ("Allure moyenne", session.avgPaceSecPerKm.map { Formatters.pace_string(sec_per_km: $0, unitSystem: unitSystem) }),
-                ("Meilleure allure mesurée", figures?.data.paceStats.map { Formatters.pace_string(sec_per_km: $0.min, unitSystem: unitSystem) })
-            ])
-            group("Vitesse", icon: "speedometer", color: IWTheme.metricPace, route: .speed, rows: [
-                ("Vitesse moyenne", speed_text(session.avgSpeedKmh ?? speed?.mean)),
-                ("Vitesse maximale", speed_text(speed?.max ?? session.maxSpeedKmh))
-            ])
-        }
+    }
+
+    @ViewBuilder private var pace_measures: some View {
+        group("Allure", icon: "gauge.with.dots.needle.50percent", color: IWTheme.metricPace, route: .pace, rows: [
+            ("Allure moyenne", session.avgPaceSecPerKm.map { Formatters.pace_string(sec_per_km: $0, unitSystem: unitSystem) }),
+            ("Meilleure allure mesurée", figures?.data.paceStats.map { Formatters.pace_string(sec_per_km: $0.min, unitSystem: unitSystem) })
+        ])
+    }
+
+    @ViewBuilder private var speed_measures: some View {
+        let speed = figures?[.speed].stats
+        group("Vitesse", icon: "speedometer", color: IWTheme.metricPace, route: .speed, rows: [
+            ("Vitesse moyenne", speed_text(session.avgSpeedKmh ?? speed?.mean)),
+            ("Vitesse maximale", speed_text(speed?.max ?? session.maxSpeedKmh))
+        ])
     }
 
     /// Sans pause, le temps total répète le temps actif.
     private var has_pauses: Bool { session.totalDuration - session.activeDuration > 1 }
 
-    @ViewBuilder private var running_measures: some View {
-        let stride = figures?[.stride].stats, contact = figures?[.contact].stats, oscillation = figures?[.oscillation].stats
+    @ViewBuilder private var power_measures: some View {
         group("Puissance", icon: "bolt.fill", color: IWTheme.metricPower, route: .power, phase: detail.phase(.power), rows: [
             ("Puissance moyenne", number(session.avgPower ?? figures?[.power].stats?.mean, "W")),
             ("Puissance maximale", number(session.maxPower ?? figures?[.power].stats?.max, "W")),
             ("Meilleure moyenne sur 20 min", number(figures?.powerEfforts.first { $0.seconds == 1_200 }?.watts, "W"))
         ])
+    }
+
+    @ViewBuilder private var dynamics_measures: some View {
+        let stride = figures?[.stride].stats, contact = figures?[.contact].stats, oscillation = figures?[.oscillation].stats
         group("Dynamique de course", icon: "figure.run", color: IWTheme.metricCadence, route: .dynamics,
               phase: detail.phase(.steps, .stride, .contact, .oscillation), rows: [
             ("Cadence moyenne", number(session.avgCadence, "pas/min")),
@@ -274,6 +359,9 @@ struct SessionOverview: View {
             ("Temps de vol estimé", number(flight_time, "ms")),
             ("Rapport vertical estimé", number(vertical_ratio, "%", 1))
         ])
+    }
+
+    @ViewBuilder private var elevation_measures: some View {
         group("Dénivelé", icon: "mountain.2", color: IWTheme.metricElevation, route: .elevation,
               phase: detail.phase(.route), rows: [
             ("Dénivelé positif", number(ascent(positive: true), "m")),
@@ -286,17 +374,7 @@ struct SessionOverview: View {
 
     private var splits: some View {
         OverviewPanel {
-            Button { open(.splits) } label: {
-                HStack {
-                    Label("Splits de 1 km", systemImage: "chart.bar.xaxis")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.metricPace)
-                    Spacer()
-                    DisclosureChevron()
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("overview-card-splits")
+            linked_heading("Splits de 1 km", icon: "chart.bar.xaxis", color: IWTheme.metricPace, route: .splits, identifier: "overview-card-splits")
             if let analysis {
                 SplitsPlot(splits: analysis.kilometerSplits, unitSystem: unitSystem)
             } else if detail.phase(.measures).failure == nil {
@@ -315,20 +393,18 @@ struct SessionOverview: View {
             ("Dérive cardiaque", analysis?.drift.map { SignedPercentFormat.string($0.heartRateDriftPercent) }),
             ("VO₂max (Santé)", number(session.vo2maxAtDate?.valueMlPerKgMin, "mL/(kg·min)", 1))
         ])
-        if !detail.afterEffort.isEmpty {
-            OverviewPanel {
-                AfterEffortPlot(samples: detail.afterEffort, end: session.endDate, last: detail.lastHeartRate)
-            }
-        }
     }
 
-    @ViewBuilder private var energy_and_load: some View {
+    @ViewBuilder private var energy: some View {
         group("Énergie", icon: "flame.fill", color: IWTheme.metricPace, route: .energy, phase: detail.phase(.energy), rows: [
             ("Énergie active", number(session.activeEnergyKcal, "kcal")),
             ("Énergie totale", number(session.totalEnergyKcal, "kcal")),
             ("Par kilomètre", session.distanceMeters > 0 ? number(session.activeEnergyKcal.map { $0 * 1000 / session.distanceMeters }, "kcal/km", 1) : nil),
             ("Par minute", session.activeDuration > 0 ? number(session.activeEnergyKcal.map { $0 * 60 / session.activeDuration }, "kcal/min", 1) : nil)
         ])
+    }
+
+    @ViewBuilder private var load: some View {
         if let trimp = analysis?.trimp {
             group("Charge d’entraînement", icon: "chart.bar.xaxis", color: IWTheme.metricHeartRate, route: .load, rows: [
                 ("TRIMP", number(trimp.totalTrimp, "")),
@@ -341,17 +417,7 @@ struct SessionOverview: View {
     @ViewBuilder private var zones: some View {
         if session.zoneSeconds.values.contains(where: { $0 > 0 }) {
             OverviewPanel {
-                Button { open(.zones) } label: {
-                    HStack {
-                        Label("Zones de fréquence cardiaque", systemImage: "heart.circle")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.metricHeartRate)
-                        Spacer()
-                        DisclosureChevron()
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("overview-card-zones")
+                linked_heading("Zones de fréquence cardiaque", icon: "heart.circle", color: IWTheme.metricHeartRate, route: .zones, identifier: "overview-card-zones")
                 ZoneRing(zoneSeconds: session.zoneSeconds, zones: session.heartRateZones.zones)
             }
         }
@@ -359,7 +425,7 @@ struct SessionOverview: View {
 
     // MARK: - Environnement et récupération
 
-    @ViewBuilder private var environment: some View {
+    @ViewBuilder private var weather: some View {
         if let weather = session.weather.last {
             OverviewPanel {
                 Button { open(.weather) } label: {
@@ -378,6 +444,9 @@ struct SessionOverview: View {
                 RowsSkeleton(rows: 3, label: "Recherche de la météo de la séance")
             }
         }
+    }
+
+    @ViewBuilder private var air: some View {
         if let air = detail.air, air.hasData {
             AirPanel(air: air)
         } else if detail.phase(.air).isLoading, detail.geometry != nil {
@@ -391,17 +460,13 @@ struct SessionOverview: View {
     @ViewBuilder private var signal: some View {
         if let figures, !figures.accuracyDensity.isEmpty {
             OverviewPanel {
-                Button { open(.quality) } label: {
-                    HStack {
-                        Label("Signal GPS", systemImage: "location").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.metricDistance)
-                        Spacer()
-                        DisclosureChevron()
-                    }
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("overview-card-qualite")
+                linked_heading("Signal GPS", icon: "location", color: IWTheme.metricDistance, route: .quality, identifier: "overview-card-qualite")
                 AccuracyPlot(figures: figures)
             }
         }
+    }
+
+    @ViewBuilder private var origin: some View {
         OverviewPanel {
             OverviewRow(title: "Source", value: source)
             if let provenance { OverviewRow(title: "Provenance", value: provenance) }
@@ -482,13 +547,17 @@ struct SessionOverview: View {
                                     phase: LoadPhase = .ready, rows: [(String, String?)]) -> some View {
         let known = rows.compactMap { row in row.1.map { (row.0, $0) } }
         if !known.isEmpty {
-            if let route {
-                Button { open(route) } label: { group_content(title, icon: icon, color: color, rows: known, chevron: true) }
-                    .buttonStyle(IWCardPressStyle())
-                    .accessibilityIdentifier("overview-\(route.rawValue)")
-            } else {
-                group_content(title, icon: icon, color: color, rows: known, chevron: false)
+            OverviewPanel {
+                if let route {
+                    // L'en-tête est le bouton : dans un seul grand bouton, les points info des lignes seraient hors d'atteinte pour VoiceOver.
+                    Button { open(route) } label: { group_title(title, icon: icon, color: color, chevron: true) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("overview-\(route.rawValue)")
+                } else { group_title(title, icon: icon, color: color, chevron: false) }
+                ForEach(known, id: \.0) { row in OverviewRow(title: row.0, value: row.1) }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { if let route { open(route) } }
         } else if phase.isLoading {
             OverviewPanel {
                 Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(color)
@@ -502,14 +571,11 @@ struct SessionOverview: View {
         }
     }
 
-    private func group_content(_ title: String, icon: String, color: Color, rows: [(String, String)], chevron: Bool) -> some View {
-        OverviewPanel {
-            HStack {
-                Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(color)
-                Spacer()
-                if chevron { DisclosureChevron() }
-            }
-            ForEach(rows, id: \.0) { row in OverviewRow(title: row.0, value: row.1) }
+    private func group_title(_ title: String, icon: String, color: Color, chevron: Bool) -> some View {
+        HStack {
+            Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(color)
+            Spacer()
+            if chevron { DisclosureChevron() }
         }
         .contentShape(Rectangle())
     }
@@ -556,21 +622,31 @@ struct OverviewPanel<Content: View>: View {
 struct OverviewRow: View {
     let title: String
     let value: String
+    var guide: MetricGuide? = nil
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title).foregroundStyle(IWTheme.textSecondary)
-                Spacer(minLength: 4)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                name
+                Spacer(minLength: 12)
                 Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).foregroundStyle(IWTheme.textSecondary)
+                name
                 Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.subheadline)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension OverviewRow {
+    private var name: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(title).foregroundStyle(IWTheme.textSecondary)
+            GuideDot(title: title, value: value, guide: guide)
+        }
     }
 }
 

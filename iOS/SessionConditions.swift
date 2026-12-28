@@ -181,7 +181,7 @@ struct AirPanel: View {
             Label("Aucun pollen dans l’air ce jour-là", systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(IWTheme.textPrimary)
         } else {
             ForEach(present, id: \.species) { item in
-                measure(item.species.label, item.level.label, grains(item.pollen.hour), level: item.level.rawValue, count: 4, color: item.level.color)
+                measure(item.species.label, item.level.label, grains(item.pollen.hour), level: item.level.rawValue, count: 4, color: item.level.color, guide: .pollen)
             }
             if !absent.isEmpty {
                 Text("Absents : \(absent.map { $0.species.label.lowercased() }.joined(separator: ", ")).").font(.caption).foregroundStyle(IWTheme.textSecondary)
@@ -193,10 +193,13 @@ struct AirPanel: View {
         value > 0 && value < 1 ? "< 1 grain/m³" : Formatters.number_string(value, decimals: 0) + " grains/m³"
     }
 
-    private func measure(_ title: String, _ label: String, _ value: String, level: Int, count: Int, color: Color) -> some View {
+    private func measure(_ title: String, _ label: String, _ value: String, level: Int, count: Int, color: Color, guide: MetricGuide? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(title).foregroundStyle(IWTheme.textSecondary)
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(title).foregroundStyle(IWTheme.textSecondary)
+                    GuideDot(title: title, value: label, guide: guide)
+                }
                 Spacer(minLength: 4)
                 Text(label).fontWeight(.semibold).foregroundStyle(IWTheme.textPrimary)
                 Text(value).font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary)

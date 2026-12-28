@@ -62,8 +62,16 @@ struct DayEnergyTests {
 
     @Test("Chaque fiche a une explication en clair")
     func plainGuides() {
-        for guide in MetricGuide.all { #expect(MetricGuide.plainTexts[guide.id] != nil, "\(guide.id)") }
-        #expect(MetricGuide.plainTexts.count == MetricGuide.all.count)
+        for guide in MetricGuide.all { #expect(guide.plain != guide.definition, "\(guide.id)") }
+        #expect(MetricGuide.plainTexts.count + MetricGuide.basicPlainTexts.count == MetricGuide.all.count)
+        #expect(Set(MetricGuide.all.map(\.id)).count == MetricGuide.all.count)
+    }
+
+    @Test("Chaque libellé avec point info ouvre une fiche de la bibliothèque")
+    func guideTitles() {
+        for guide in MetricGuide.titles.values { #expect(MetricGuide.find(guide.id) == guide) }
+        #expect(MetricGuide.named("Distance") == .distance)
+        #expect(MetricGuide.named("Titre inconnu") == nil)
     }
 }
 

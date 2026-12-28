@@ -76,15 +76,18 @@ struct LocalConditionsPage: View {
         .refreshable { await model.refresh_local(force: true) }
     }
 
-    private func heading(_ title: String, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent).accessibilityAddTraits(.isHeader)
+    private func heading(_ title: String, _ symbol: String, guide: MetricGuide? = nil) -> some View {
+        HStack(spacing: 4) {
+            Label(title, systemImage: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent).accessibilityAddTraits(.isHeader)
+            GuideDot(title: title, guide: guide)
+        }
     }
 
     // MARK: - Maintenant
 
     private func now(_ weather: WeatherSnapshot, _ outlook: WeatherOutlook?) -> some View {
         OverviewPanel {
-            heading(model.local.place ?? "Autour de toi", "location.fill")
+            heading(model.local.place ?? "Autour de toi", "location.fill", guide: .temperature)
             HStack(spacing: 16) {
                 WeatherGlyph(symbol: weather.displaySymbol).font(.system(size: 52)).frame(width: 72)
                 VStack(alignment: .leading, spacing: 2) {
@@ -248,7 +251,10 @@ struct LocalConditionsPage: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 18) {
                 ForEach(tiles(weather, outlook)) { tile in
                     VStack(alignment: .leading, spacing: 3) {
-                        Label(tile.title, systemImage: tile.symbol).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                        HStack(spacing: 4) {
+                            Label(tile.title, systemImage: tile.symbol).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                            GuideDot(title: tile.title, value: tile.value)
+                        }
                         Text(tile.value).font(.system(.title3, design: IWTheme.numbers, weight: .semibold)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
                         if let note = tile.note { Text(note).font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary) }
                     }

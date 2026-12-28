@@ -9,6 +9,7 @@ struct GuideButton: View {
     /// Évolution personnelle, si elle est connue.
     var history: [PeriodBar] = []
     var format: (Double) -> String = { Formatters.number_string($0, decimals: 0) }
+    var height: CGFloat = 32
     @State private var shown = false
     @Environment(\.isPrinted) private var isPrinted
 
@@ -17,17 +18,78 @@ struct GuideButton: View {
     private var button: some View {
         Button { shown = true } label: {
             Image(systemName: "info.circle").font(.footnote).foregroundStyle(IWTheme.textSecondary)
-                .frame(minWidth: 32, minHeight: 32).contentShape(Rectangle())
+                .frame(minWidth: 32, minHeight: height).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Explication : \(guide.title)")
         .accessibilityIdentifier("guide-\(guide.id)")
-        .sheet(isPresented: $shown) {
+        .guide_sheet(guide, value: value, history: history, format: format, isPresented: $shown)
+    }
+}
+
+extension View {
+    /// Fiche d'une mesure, ouverte à mi-hauteur.
+    func guide_sheet(_ guide: MetricGuide, value: String? = nil, history: [PeriodBar] = [],
+                     format: @escaping (Double) -> String = { Formatters.number_string($0, decimals: 0) }, isPresented: Binding<Bool>) -> some View {
+        sheet(isPresented: isPresented) {
             NavigationStack {
                 GuideView(guide: guide, value: value, history: history, format: format)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { shown = false } } }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { isPresented.wrappedValue = false } } }
             }
             .presentationDetents([.medium, .large])
+        }
+    }
+}
+
+/// Point info collé au nom d'une mesure. Rien ne s'affiche quand le libellé n'a pas de fiche.
+struct GuideDot: View {
+    let title: String
+    var value: String? = nil
+    var guide: MetricGuide? = nil
+    /// Écart entre deux lignes voisines : leurs zones tactiles se touchent sans se recouvrir.
+    var pitch: CGFloat = 28
+
+    var body: some View {
+        if let guide = guide ?? .named(title) { GuideButton(guide: guide, value: value, height: pitch).padding(.vertical, (16 - pitch) / 2).padding(.leading, -4) }
+    }
+}
+
+/// Mesure trop serrée pour un « i » séparé : la toucher ouvre sa fiche.
+struct GuidedArea<Content: View>: View {
+    let title: String
+    var value: String? = nil
+    var guide: MetricGuide? = nil
+    @ViewBuilder let content: Content
+    @State private var shown = false
+
+    var body: some View {
+        if let guide = guide ?? .named(title) {
+            Button { shown = true } label: { content.contentShape(Rectangle()) }
+                .buttonStyle(IWCardPressStyle())
+                .accessibilityHint("Explique cette mesure")
+                .guide_sheet(guide, value: value, isPresented: $shown)
+        } else { content }
+    }
+}
+
+/// Libellé, point info et valeur, dans une carte ou une liste.
+struct MetricRow: View {
+    let title: String
+    let value: String
+    let guide: MetricGuide?
+
+    init(_ title: String, value: String, guide: MetricGuide? = nil) {
+        self.title = title
+        self.value = value
+        self.guide = guide
+    }
+
+    var body: some View {
+        LabeledContent { Text(value) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(title)
+                GuideDot(title: title, value: value, guide: guide)
+            }
         }
     }
 }

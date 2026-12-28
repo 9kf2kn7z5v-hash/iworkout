@@ -128,13 +128,13 @@ struct UsualRoutePage: View {
         if let last = route.passages.first, route.passages.count >= 3 {
             let before = Array(route.passages.dropFirst())
             let usual = RunningMath.median(before.map(\.pace)) ?? last.pace
-            LabeledContent("Dernier passage", value: "\(units.paceText(units.pace(last.pace)))").font(.subheadline)
-            LabeledContent("Habitude", value: "\(units.paceText(units.pace(usual)))").font(.subheadline)
+            MetricRow("Dernier passage", value: "\(units.paceText(units.pace(last.pace)))").font(.subheadline)
+            MetricRow("Habitude", value: "\(units.paceText(units.pace(usual)))").font(.subheadline)
             if let heart = last.meanHeart, let normal = RunningMath.median(before.compactMap(\.meanHeart)) {
-                LabeledContent("Fréquence cardiaque", value: "\(Int(heart.rounded())) bpm, habitude \(Int(normal.rounded()))").font(.subheadline)
+                MetricRow("Fréquence cardiaque", value: "\(Int(heart.rounded())) bpm, habitude \(Int(normal.rounded()))").font(.subheadline)
             }
             if let efficiency = last.efficiency, let normal = RunningMath.median(before.compactMap(\.efficiency)), normal > 0 {
-                LabeledContent("Efficacité, relief retiré", value: SignedPercentFormat.string(100 * (efficiency / normal - 1))).font(.subheadline)
+                MetricRow("Efficacité, relief retiré", value: SignedPercentFormat.string(100 * (efficiency / normal - 1))).font(.subheadline)
             }
         }
     }
@@ -172,8 +172,8 @@ struct HeatmapPage: View {
                     }
                     .pickerStyle(.segmented)
                     if let coverage {
-                        LabeledContent("Routes différentes parcourues", value: model.units.distance(coverage.distinct))
-                        LabeledContent("Nouvelles ces 30 jours", value: "\(model.units.distance(coverage.month)) sur \(model.units.distance(coverage.monthTotal))")
+                        MetricRow("Routes différentes parcourues", value: model.units.distance(coverage.distinct))
+                        MetricRow("Nouvelles ces 30 jours", value: "\(model.units.distance(coverage.month)) sur \(model.units.distance(coverage.monthTotal))")
                         if let last = coverage.discoveries.first {
                             NavigationLink { DigestDestination(id: last.id) } label: {
                                 Label("Dernière découverte : \(model.units.distance(last.meters)) le \(last.date.formatted(.dateTime.day().month(.wide)))", systemImage: "sparkles")

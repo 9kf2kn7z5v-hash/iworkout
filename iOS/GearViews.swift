@@ -200,11 +200,11 @@ struct GearDetailView: View {
                 .padding(.vertical, 4)
                 if let wear {
                     if let average = wear.perSession {
-                        LabeledContent("Moyenne par séance", value: wear.limit.unit == .distance ? Formatters.number_string(average / GearText.factor(units), decimals: 1) + " " + GearText.unit(units)
+                        MetricRow("Moyenne par séance", value: wear.limit.unit == .distance ? Formatters.number_string(average / GearText.factor(units), decimals: 1) + " " + GearText.unit(units)
                                        : Formatters.duration_string(seconds: average * 3_600))
                     }
                     if !gear.isArchived, wear.left > 0 {
-                        if let count = wear.sessionsLeft { LabeledContent("Séances restantes", value: "environ \(count)") }
+                        if let count = wear.sessionsLeft { MetricRow("Séances restantes", value: "environ \(count)") }
                         if let date = wear.expected {
                             LabeledContent(wear.limit.unit == .months ? "Échéance" : "Limite atteinte vers", value: wear.limit.unit == .months ? date.formatted(date: .long, time: .omitted) : date.formatted(.dateTime.month(.wide).year()))
                         }
@@ -218,16 +218,16 @@ struct GearDetailView: View {
                 else if wear?.expected != nil, wear?.limit.unit != .months, !gear.isArchived { Text("Estimations au rythme tenu depuis le début d’utilisation.") }
             }
             Section {
-                if let start = gear.startDate { LabeledContent("Début d’utilisation", value: start.formatted(date: .long, time: .omitted)) }
-                if gear.initialMeters > 0 { LabeledContent("Kilométrage initial", value: GearText.distance(gear.initialMeters, units)) }
-                if let parent = gear.parent.flatMap(model.gear.locker.item) { LabeledContent("Rattaché à", value: parent.name) }
-                if gear.label != nil, !gear.product.isEmpty { LabeledContent("Modèle", value: gear.product) }
-                if usage.meters > 0, headline != .distance { LabeledContent("Distance", value: GearText.distance(usage.meters, units)) }
-                LabeledContent("Séances", value: "\(usage.count)")
-                if usage.seconds > 0 { LabeledContent("Durée", value: Formatters.duration_string(seconds: usage.seconds)) }
-                if let last = usage.lastDate { LabeledContent("Dernière séance", value: last.formatted(date: .abbreviated, time: .omitted)) }
-                if !gear.defaultSports.isEmpty { LabeledContent("Par défaut pour", value: gear.defaultSports.sorted().joined(separator: ", ")) }
-                if let date = gear.archivedAt, date > .distantPast { LabeledContent("Archivé le", value: date.formatted(date: .long, time: .omitted)) }
+                if let start = gear.startDate { MetricRow("Début d’utilisation", value: start.formatted(date: .long, time: .omitted)) }
+                if gear.initialMeters > 0 { MetricRow("Kilométrage initial", value: GearText.distance(gear.initialMeters, units)) }
+                if let parent = gear.parent.flatMap(model.gear.locker.item) { MetricRow("Rattaché à", value: parent.name) }
+                if gear.label != nil, !gear.product.isEmpty { MetricRow("Modèle", value: gear.product) }
+                if usage.meters > 0, headline != .distance { MetricRow("Distance", value: GearText.distance(usage.meters, units)) }
+                MetricRow("Séances", value: "\(usage.count)")
+                if usage.seconds > 0 { MetricRow("Durée", value: Formatters.duration_string(seconds: usage.seconds)) }
+                if let last = usage.lastDate { MetricRow("Dernière séance", value: last.formatted(date: .abbreviated, time: .omitted)) }
+                if !gear.defaultSports.isEmpty { MetricRow("Par défaut pour", value: gear.defaultSports.sorted().joined(separator: ", ")) }
+                if let date = gear.archivedAt, date > .distantPast { MetricRow("Archivé le", value: date.formatted(date: .long, time: .omitted)) }
             }
             if gear.kind != .accessory {
                 Section(gear.kind == .bike ? "Pièces et entretien" : "Accessoires de cette paire") {

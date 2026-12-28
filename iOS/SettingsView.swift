@@ -81,10 +81,10 @@ struct SettingsView: View {
     private var health_section: some View {
         Section {
             if !HealthKitAuthorization.is_available() { Text("Santé n’est pas disponible sur cet appareil.") }
-            LabeledContent("Dernière VO₂max", value: vo2max_status).monospacedDigit()
+            MetricRow("Dernière VO₂max", value: vo2max_status).monospacedDigit()
                 .task { await model.find_health_leftovers() }
             if let age = model.healthAgeYears {
-                LabeledContent("Âge déclaré", value: "\(age) ans")
+                MetricRow("Âge déclaré", value: "\(age) ans")
             }
             Toggle(isOn: Binding(get: { model.hides_removed }, set: { model.hides_removed = $0 })) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -140,7 +140,7 @@ struct SettingsView: View {
 
     private var about_section: some View {
         Section {
-            LabeledContent("Version", value: Self.version).accessibilityIdentifier("app-version")
+            MetricRow("Version", value: Self.version).accessibilityIdentifier("app-version")
         } header: {
             Text("À propos")
         } footer: {

@@ -20,18 +20,59 @@ struct DetailSectionCard<Content: View>: View {
     }
 }
 
+/// Nom d'une mesure, suivi d'un « i » quand elle a une fiche.
+private struct DetailLabel: View {
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Text(text).lineLimit(1).minimumScaleFactor(0.75)
+            if MetricGuide.named(text) != nil { Image(systemName: "info.circle").imageScale(.small).accessibilityHidden(true) }
+        }
+        .font(.system(size: size))
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// Toute la case ouvre l'explication : un « i » seul serait trop petit pour le doigt.
+private struct GuidedMetric<Content: View>: View {
+    let title: String
+    let value: String
+    @ViewBuilder let content: Content
+    @State private var shown = false
+
+    var body: some View {
+        if let guide = MetricGuide.named(title) {
+            Button { shown = true } label: { content.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Explique cette mesure")
+                .sheet(isPresented: $shown) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(guide.title).font(.headline)
+                            Text(value).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                            Text(guide.plain).font(.footnote)
+                            Text("Calcul").font(.footnote.weight(.semibold)).padding(.top, 4)
+                            Text(guide.method).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+        } else { content }
+    }
+}
+
 /// Tuile statistique (libellé + valeur monospacée) pour les grilles 2 colonnes.
 struct DetailStatTile: View {
     let label: String
     let value: String
 
-    var body: some View {
+    var body: some View { GuidedMetric(title: label, value: value) { tile } }
+
+    private var tile: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+            DetailLabel(text: label, size: 9)
             Text(value)
                 .font(.system(size: 15, weight: .semibold, design: .rounded))
                 .monospacedDigit()
@@ -49,13 +90,11 @@ struct DetailValueRow: View {
     let label: String
     let value: String
 
-    var body: some View {
+    var body: some View { GuidedMetric(title: label, value: value) { row } }
+
+    private var row: some View {
         HStack {
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+            DetailLabel(text: label, size: 11)
             Spacer(minLength: 4)
             Text(value)
                 .font(.system(size: 11, weight: .medium, design: .rounded))

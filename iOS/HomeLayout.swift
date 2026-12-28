@@ -1,4 +1,5 @@
 import SwiftUI
+import iWorkoutShared
 
 /// Cartes de l'accueil, dans l'ordre choisi. Par défaut : le jour, puis les sorties, puis la forme, et
 /// les outils à la fin. Une carte ajoutée plus tard par l'app prend sa place sans toucher au choix déjà fait.
@@ -57,25 +58,53 @@ struct HomeLayout: Codable, Equatable, RawRepresentable {
 }
 
 struct HomeLayoutEditor: View {
-    @Environment(\.dismiss) private var dismiss
     @Binding var layout: HomeLayout
+
+    var body: some View {
+        CardLayoutEditor(order: $layout.order, hidden: $layout.hidden, name: \.title, title: "Mon accueil", reset: "Rétablir l’accueil d’origine",
+                         note: "Maintiens la poignée pour déplacer une carte.", isOriginal: layout == HomeLayout()) { layout = HomeLayout() }
+    }
+}
+
+/// Cartes de la page d'une activité, les mêmes pour toutes.
+struct SessionLayoutEditor: View {
+    @Binding var layout: SessionLayout
+
+    var body: some View {
+        CardLayoutEditor(order: $layout.order, hidden: $layout.hidden, name: \.title, title: "Page d’une activité", reset: "Rétablir la page d’origine",
+                         note: "Maintiens la poignée pour déplacer une carte. Ce choix vaut pour toutes tes activités. Une carte sans mesure n’apparaît pas, et rien n’est effacé quand tu en masques une.",
+                         isOriginal: layout == SessionLayout()) { layout = SessionLayout() }
+    }
+}
+
+/// Liste des cartes d'une page : un interrupteur pour les montrer, une poignée pour les déplacer.
+private struct CardLayoutEditor<Card: Hashable & Identifiable>: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var order: [Card]
+    @Binding var hidden: Set<Card>
+    let name: (Card) -> String
+    let title: String
+    let reset: String
+    let note: String
+    let isOriginal: Bool
+    let restore: () -> Void
 
     var body: some View {
         NavigationStack {
             ThemedList {
                 Section {
-                    ForEach(layout.order) { card in
-                        Toggle(card.title, isOn: Binding(
-                            get: { !layout.hidden.contains(card) },
-                            set: { if $0 { layout.hidden.remove(card) } else { layout.hidden.insert(card) } }
+                    ForEach(order) { card in
+                        Toggle(name(card), isOn: Binding(
+                            get: { !hidden.contains(card) },
+                            set: { if $0 { hidden.remove(card) } else { hidden.insert(card) } }
                         ))
                     }
-                    .onMove { layout.order.move(fromOffsets: $0, toOffset: $1) }
-                } footer: { Text("Maintiens la poignée pour déplacer une carte.") }
-                Button("Rétablir l’accueil d’origine") { layout = HomeLayout() }.disabled(layout == HomeLayout())
+                    .onMove { order.move(fromOffsets: $0, toOffset: $1) }
+                } footer: { Text(note) }
+                Button(reset, action: restore).disabled(isOriginal)
             }
             .environment(\.editMode, .constant(.active))
-            .navigationTitle("Mon accueil").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
         }
     }

@@ -39,7 +39,7 @@ struct AthleteCard<Content: View, Page: View>: View {
                 .accessibilityAddTraits(.isHeader)
                 .iw_accessibility_id(identifier)
                 Spacer()
-                if let guide { GuideButton(guide: guide) }
+                if let guide = guide ?? .named(title) { GuideButton(guide: guide) }
             }
             content.labeledContentStyle(CardValueStyle())
         }

@@ -20,7 +20,10 @@ struct TrainingFocusPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Origine de la charge").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+            HStack(spacing: 0) {
+                Text("Origine de la charge").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+                GuideDot(title: "Origine de la charge")
+            }
             ForEach(rows, id: \.0) { row in
                 let fraction = report.totalTrimp > 0 ? min(1, max(0, row.1 / report.totalTrimp)) : 0
                 ShareBar(title: row.0, fraction: fraction, detail: nil, color: row.2)
@@ -268,8 +271,11 @@ struct AfterEffortPlot: View {
     var body: some View {
         let drops = last.map { SessionResponse.recovery(from: $0, end: end, after: samples).sorted { $0.key < $1.key } } ?? []
         VStack(alignment: .leading, spacing: 10) {
-            Label("Récupération cardiaque", systemImage: "heart.text.square")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.metricHeartRate)
+            HStack(spacing: 4) {
+                Label("Récupération cardiaque", systemImage: "heart.text.square")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.metricHeartRate)
+                GuideDot(title: "Récupération cardiaque")
+            }
             if let last { OverviewRow(title: "À l’arrêt", value: Formatters.number_string(last, decimals: 0) + " bpm") }
             ForEach(drops, id: \.key) { item in
                 OverviewRow(title: "Après \(item.key) min", value: (item.value >= 0 ? "−" : "+") + Formatters.number_string(abs(item.value), decimals: 0) + " bpm")
@@ -727,15 +733,16 @@ struct NightSummary: View {
         let id: String
         let value: String
         let unit: String
+        let guide: MetricGuide
     }
 
     /// Moyennes de la nuit, sur une seule ligne. Une mesure absente n'occupe pas de place.
     private var vitals: [Vital] {
-        func mean(_ name: String, _ samples: [MetricSample], _ unit: String, _ decimals: Int = 0) -> Vital? {
-            average(samples).map { Vital(id: name, value: Formatters.number_string($0, decimals: decimals), unit: unit) }
+        func mean(_ name: String, _ samples: [MetricSample], _ unit: String, _ guide: MetricGuide, _ decimals: Int = 0) -> Vital? {
+            average(samples).map { Vital(id: name, value: Formatters.number_string($0, decimals: decimals), unit: unit, guide: guide) }
         }
-        return [mean("FC", detail.heartRateSamples, "bpm"), mean("VFC", detail.hrvSdnnSamples, "ms"),
-                mean("Respiration", detail.respiratoryRateSamples, "/min", 1), mean("SpO₂", detail.oxygenSamples, "%")].compactMap { $0 }
+        return [mean("FC", detail.heartRateSamples, "bpm", .sleepHeart), mean("VFC", detail.hrvSdnnSamples, "ms", .variability),
+                mean("Respiration", detail.respiratoryRateSamples, "/min", .breathing, 1), mean("SpO₂", detail.oxygenSamples, "%", .oxygen)].compactMap { $0 }
     }
 
     private func average(_ samples: [MetricSample]) -> Double? { RunningMath.mean(samples.map(\.value).filter(\.isFinite)) }
@@ -751,14 +758,20 @@ struct NightSummary: View {
             }
             HStack(alignment: .top, spacing: 6) {
                 ForEach(vitals) { vital in
-                    VStack(spacing: 2) {
-                        (Text(vital.value).font(.headline).foregroundStyle(IWTheme.textPrimary)
-                            + Text("\u{00A0}" + vital.unit).font(.caption2).foregroundStyle(IWTheme.textSecondary)).monospacedDigit()
-                        Text(vital.id).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                    GuidedArea(title: vital.id, value: "\(vital.value) \(vital.unit)", guide: vital.guide) {
+                        VStack(spacing: 2) {
+                            (Text(vital.value).font(.headline).foregroundStyle(IWTheme.textPrimary)
+                                + Text("\u{00A0}" + vital.unit).font(.caption2).foregroundStyle(IWTheme.textSecondary)).monospacedDigit()
+                            HStack(spacing: 2) {
+                            Text(vital.id).font(.caption)
+                            Image(systemName: "info.circle").font(.system(size: 9)).accessibilityHidden(true)
+                        }
+                        .foregroundStyle(IWTheme.textSecondary)
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .combine)
                     }
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .combine)
                 }
             }
             .padding(.top, 4)

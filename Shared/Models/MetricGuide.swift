@@ -92,7 +92,7 @@ public struct MetricGuide: Identifiable, Hashable, Sendable {
     public static let fitness = MetricGuide("fitness", "Condition physique", .estimated,
         definition: "Ton niveau d’endurance sur la durée, et son évolution sur six semaines.",
         purpose: "Savoir si ton entraînement te fait progresser.",
-        method: "Valeur : ta VO₂max efficace, tirée de tes sorties. Tendance : moyenne des deux dernières semaines comparée à celle d’il y a six semaines ; moins de 1,5 % d’écart est considéré comme stable.",
+        method: "Valeur : ta VO₂max efficace, tirée de tes sorties. Tendance : moyenne des trois dernières semaines comparée à celle d’il y a cinq à neuf semaines ; moins de 1,5 % d’écart est considéré comme stable.",
         requires: "Des sorties de course dehors avec fréquence cardiaque, réparties sur six semaines.",
         limits: "Chaleur, fatigue et capteur font varier la valeur d’une semaine à l’autre : seule la tendance compte.")
 
@@ -271,11 +271,11 @@ public struct MetricGuide: Identifiable, Hashable, Sendable {
     public static let variability5 = MetricGuide("pace-variability", "Régularité de l’allure", .derived,
         definition: "La dispersion de l’allure d’un kilomètre à l’autre.",
         purpose: "Une course bien gérée reste sous 3 à 4 % sur parcours plat.",
-        method: "Écart type des temps au kilomètre ÷ moyenne.",
+        method: "Écart type des temps au kilomètre ÷ moyenne. La note de régularité sur 100 est 100 moins ce pourcentage.",
         requires: "Trois kilomètres complets.",
         limits: "Le relief l’augmente.")
 
-    public static let all: [MetricGuide] = [fitness, effectiveVO2, appleVO2, aerobicSpeed, threshold, critical, endurance, projection,
+    public static let all: [MetricGuide] = basics + [fitness, effectiveVO2, appleVO2, aerobicSpeed, threshold, critical, endurance, projection,
         load, form, ratio, monotony, stressPoints, intensity, impact, recoveryTime,
         readiness, variability, restingHeart, sleep, heartRecovery,
         efficiency, decoupling, heartPace, stamina,

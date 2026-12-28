@@ -128,8 +128,8 @@ struct TrendsDashboardView: View {
             TerrainPage()
         } content: {
             if ascent > 0 {
-                LabeledContent("Dénivelé positif sur un an", value: model.units.height(ascent)).font(.subheadline)
-                LabeledContent("Montées reconnues", value: "\(climbs)").font(.subheadline)
+                MetricRow("Dénivelé positif sur un an", value: model.units.height(ascent)).font(.subheadline)
+                MetricRow("Montées reconnues", value: "\(climbs)").font(.subheadline)
             } else { waiting("Aucun dénivelé mesuré sur un an.", "mountain.2", "courir dehors avec le GPS.") }
         }
     }

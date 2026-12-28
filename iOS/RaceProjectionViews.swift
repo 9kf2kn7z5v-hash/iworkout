@@ -139,7 +139,7 @@ struct RaceProjectionView: View {
     }
 
     private var confidence: some View {
-        SectionCard(title: "Indice de confiance · \(projection.confidence) / 100", systemImage: "checkmark.seal", tint: IWTheme.accent) {
+        SectionCard(title: "Indice de confiance · \(projection.confidence) / 100", systemImage: "checkmark.seal", tint: IWTheme.accent, guide: .confidence) {
             ForEach(projection.confidenceParts) { part in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {

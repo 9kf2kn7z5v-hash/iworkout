@@ -108,7 +108,10 @@ struct SessionMetricScreen: View {
     }
 
     private func heading(_ text: String) -> some View {
-        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
+        HStack(spacing: 0) {
+            Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
+            GuideDot(title: text)
+        }
     }
 
     // MARK: - Allure et vitesse
@@ -401,8 +404,8 @@ struct SessionMetricScreen: View {
                 OverviewPanel {
                     heading("Charge cardiaque (TRIMP)")
                     OverviewRow(title: "Total", value: number(trimp.totalTrimp, ""))
-                    if let value = trimp.trimpPerKm { OverviewRow(title: "Par kilomètre", value: number(value, "", 1)) }
-                    if let value = trimp.trimpPerMinute { OverviewRow(title: "Par minute", value: number(value, "", 2)) }
+                    if let value = trimp.trimpPerKm { OverviewRow(title: "Par kilomètre", value: number(value, "", 1), guide: .load) }
+                    if let value = trimp.trimpPerMinute { OverviewRow(title: "Par minute", value: number(value, "", 2), guide: .load) }
                     caption("Méthode de Banister : la durée est pondérée par la part de la réserve cardiaque utilisée. Estimation sportive, sans valeur médicale.")
                 }
                 if trimp.totalTrimp > 0 { OverviewPanel { TrainingFocusPanel(report: trimp) } }
@@ -491,7 +494,10 @@ struct MetricCurveCard: View {
         let plot = figures?[curve]
         OverviewPanel {
             HStack {
-                Text(title).font(.headline).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 0) {
+                    Text(title).font(.headline).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
+                    GuideDot(title: title)
+                }
                 Spacer()
                 if let plot, !plot.isEmpty {
                     PlotAxisMenu(axis: axis(plot), hasDistance: !plot.distance.isEmpty) { chosen = $0 }
@@ -566,7 +572,10 @@ private struct SessionLoadHistory: View {
         let others = points.filter { $0.id != session.id }
         let chosen = selection.flatMap { date in points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) } }
         OverviewPanel {
-            Text("Intensité par rapport aux séances précédentes").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+            HStack(spacing: 0) {
+                Text("Intensité par rapport aux séances précédentes").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+                GuideDot(title: "Charge")
+            }
             Picker("Période", selection: $period) { ForEach(Period.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented)
                 .onChange(of: period) { selection = nil }

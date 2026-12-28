@@ -16,9 +16,9 @@ struct CourseInsights: View {
     var body: some View {
         let units = model.units
         Section {
-            LabeledContent("Distance", value: units.distance(plan.total))
-            LabeledContent("Temps cible", value: Formatters.duration_string(seconds: plan.duration))
-            LabeledContent("Allure moyenne", value: units.paceString(plan.duration * 1000 / plan.total))
+            MetricRow("Distance", value: units.distance(plan.total))
+            MetricRow("Temps cible", value: Formatters.duration_string(seconds: plan.duration))
+            MetricRow("Allure moyenne", value: units.paceString(plan.duration * 1000 / plan.total))
             passages(units)
         } header: { Text("Plan de course") }
         if !plan.pins.isEmpty { relief(units) }
@@ -92,25 +92,25 @@ struct CourseInsights: View {
                                 projections: model.digests.athlete?.projections ?? [])
         Section {
             if let profile, profile.equivalentMeters > plan.total * 1.005 {
-                LabeledContent("Même effort sur plat", value: units.distance(profile.equivalentMeters))
+                MetricRow("Même effort sur plat", value: units.distance(profile.equivalentMeters))
             }
             if let usual = needs.usualSeconds {
-                LabeledContent("À ton rythme habituel", value: Formatters.duration_string(seconds: usual))
+                MetricRow("À ton rythme habituel", value: Formatters.duration_string(seconds: usual))
             }
             if let race = needs.raceSeconds {
-                LabeledContent("En course, d’après tes projections", value: Formatters.duration_string(seconds: race))
+                MetricRow("En course, d’après tes projections", value: Formatters.duration_string(seconds: race))
                 if plan.duration < race * 0.97 {
                     Label("L’objectif est plus rapide que ta projection actuelle.", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                 }
             }
             if let kcal = needs.kilocalories {
-                LabeledContent("Dépense active", value: "environ \(units.number((kcal / 10).rounded() * 10)) kcal")
+                MetricRow("Dépense active", value: "environ \(units.number((kcal / 10).rounded() * 10)) kcal")
             }
             if let water = CourseNeeds.water(seconds: plan.duration, temperature: weather?.temperatureCelsius) {
-                LabeledContent("Eau pendant la course", value: "\(units.number(water.lowerBound, 1)) à \(units.number(water.upperBound, 1)) L")
+                MetricRow("Eau pendant la course", value: "\(units.number(water.lowerBound, 1)) à \(units.number(water.upperBound, 1)) L")
             }
             if let carbs = CourseNeeds.carbohydrates(seconds: plan.duration) {
-                LabeledContent("Glucides pendant la course", value: "\(units.number(carbs.lowerBound)) à \(units.number(carbs.upperBound)) g")
+                MetricRow("Glucides pendant la course", value: "\(units.number(carbs.lowerBound)) à \(units.number(carbs.upperBound)) g")
             }
             if needs.usualSeconds == nil, needs.raceSeconds == nil {
                 Text("Trois sorties d’au moins 2 km permettront d’estimer ton temps sur ce parcours.").foregroundStyle(IWTheme.textSecondary)
@@ -252,7 +252,7 @@ struct LoopBuilder: View {
                     }
                     if byDuration {
                         Stepper("\(minutes) minutes", value: $minutes, in: 10...240, step: 5)
-                        if let pace { LabeledContent("À ton rythme habituel", value: "\(model.units.distance(target)) · \(model.units.paceString(pace))") }
+                        if let pace { MetricRow("À ton rythme habituel", value: "\(model.units.distance(target)) · \(model.units.paceString(pace))") }
                     } else {
                         Stepper(model.units.distance(km * 1000), value: $km, in: 1...40, step: 0.5)
                     }

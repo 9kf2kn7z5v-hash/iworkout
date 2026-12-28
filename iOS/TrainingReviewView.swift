@@ -148,18 +148,18 @@ struct TrainingReviewView: View {
     private func summary(_ result: TrainingReview) -> some View {
         Section {
             let percent = Double(result.rows.count) / Double(result.plannedCount)
-            LabeledContent("Étapes couvertes", value: "\(result.rows.count)/\(result.plannedCount) · \(percent.formatted(.percent.precision(.fractionLength(0))))")
+            MetricRow("Étapes couvertes", value: "\(result.rows.count)/\(result.plannedCount) · \(percent.formatted(.percent.precision(.fractionLength(0))))")
             ProgressView(value: percent)
             if result.targetCount > 0 {
-                LabeledContent("Moyennes dans la cible", value: "\(result.matched)/\(result.targetCount)")
+                MetricRow("Moyennes dans la cible", value: "\(result.matched)/\(result.targetCount)")
             }
-            if let drift = result.drift { LabeledContent("Dérive cardiaque globale", value: "\(Formatters.number_string(drift)) %") }
+            if let drift = result.drift { MetricRow("Dérive cardiaque globale", value: "\(Formatters.number_string(drift)) %") }
             if let stats = result.repetitions {
-                LabeledContent("Allure · \(stats.count) efforts", value: Formatters.pace_string(sec_per_km: stats.mean))
-                LabeledContent("Variabilité de l’allure", value: "\(Formatters.number_string(stats.variation)) %")
-                LabeledContent("Dernier − premier", value: "\(Formatters.number_string(stats.finalDelta)) s/km")
+                MetricRow("Allure · \(stats.count) efforts", value: Formatters.pace_string(sec_per_km: stats.mean))
+                MetricRow("Variabilité de l’allure", value: "\(Formatters.number_string(stats.variation)) %")
+                MetricRow("Dernier − premier", value: "\(Formatters.number_string(stats.finalDelta)) s/km")
                 if let old = previous?.repetitions, old.count == stats.count {
-                    LabeledContent("Écart avec la dernière série comparable", value: "\(Formatters.number_string(stats.mean - old.mean)) s/km")
+                    MetricRow("Écart avec la dernière série comparable", value: "\(Formatters.number_string(stats.mean - old.mean)) s/km")
                 }
                 if stats.finalDelta > 0 {
                     Text("La dernière répétition était plus lente. Compare les récupérations et le terrain avant d’ajuster ton départ.")

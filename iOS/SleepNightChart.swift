@@ -122,7 +122,10 @@ struct HypnogramChart: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if let selected { Circle().fill(selected.stage.color).frame(width: 9, height: 9) }
-                    Text(selected?.stage.label ?? "Temps de sommeil").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                    HStack(spacing: 0) {
+                        Text(selected?.stage.label ?? "Temps de sommeil").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                        GuideDot(title: selected == nil ? "Temps de sommeil" : "Phases")
+                    }
                 }
                 Text(SleepFormat.span(selected?.seconds ?? asleep))
                     .font(.system(.largeTitle, design: IWTheme.numbers).weight(.bold)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)

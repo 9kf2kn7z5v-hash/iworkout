@@ -21,9 +21,15 @@ private struct SleepTile: View {
     let title: String
     let value: String
 
-    var body: some View {
+    var body: some View { GuidedArea(title: title, value: value) { content } }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(IWTheme.textSecondary)
+            HStack(spacing: 3) {
+                Text(title).font(.caption)
+                if MetricGuide.named(title) != nil { Image(systemName: "info.circle").font(.system(size: 9)).accessibilityHidden(true) }
+            }
+            .foregroundStyle(IWTheme.textSecondary)
             Text(value).font(.system(.subheadline, design: IWTheme.numbers).weight(.semibold)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
         }
         .lineLimit(1).minimumScaleFactor(0.5)
@@ -369,7 +375,7 @@ struct SleepView: View {
         let resting = wellness.first { Calendar.current.isDate($0.day, inSameDayAs: report.night.end) }?.restingHeart
         let samples = report.detail.heartRateSamples, middle = report.figures.middle
         let halves = [samples.filter { $0.timestamp < middle }, samples.filter { $0.timestamp >= middle }].map { SleepRange($0)?.mean }
-        return SleepMeasureCard(title: "Fréquence cardiaque", symbol: "heart.fill", tint: IWTheme.metricHeartRate, unit: "bpm", decimals: 0, samples: samples, usual: nil,
+        return SleepMeasureCard(title: "Fréquence cardiaque", symbol: "heart.fill", tint: IWTheme.metricHeartRate, unit: "bpm", decimals: 0, samples: samples, guide: .sleepHeart, usual: nil,
                                 rows: [("Première moitié de la nuit", halves[0].map { number($0, "bpm") }), ("Seconde moitié de la nuit", halves[1].map { number($0, "bpm") }),
                                        ("FC au repos du jour", resting.map { number($0, "bpm") }),
                                        ("FC min habituelle", others.count >= 5 ? RunningMath.median(others.map(\.low)).map { "\(number($0, "bpm")) · \(others.count) nuits" } : nil),
