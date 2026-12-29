@@ -349,3 +349,14 @@ Consignes et tableau des changements : `missions/revue-interface/PROMPT.md`.
 - **Vibrations** : les courbes ne vibrent plus quand le doigt fait défiler la page. Elles vibrent encore quand on les parcourt.
 - **Icône de la montre** (`scripts/watch-icon.sh`) : attend que l'iPhone réponde et retient le dernier choix dans `.deploy-icon`. watchOS fixe l'icône à l'installation : après un changement sur l'iPhone, il faut réinstaller.
 - **Complication ronde « Ouvrir iWorkout »** (`Widgets/Kit/LauncherWidget.swift`) : l'icône choisie, copiée à la compilation, ou une silhouette sur un cadran teinté. Elle est dans l'extension existante, sans nouvel identifiant Apple.
+
+## 29 décembre 2026 : Statistiques et Tendances réunies
+
+État d'avant : commit `62b4196`. Un seul onglet « Statistiques », quatre thèmes (`StatsTheme` dans `iOS/StatsDashboardView.swift`, contenu dans `iOS/StatsThemes.swift`). Une carte n'existe que dans un seul thème.
+
+- **Bilan** : synthèse, volume, allure et FC par course. C'est le seul thème soumis au choix de période, qui gagne « 12 mois » (`StatsPeriod.rolling`).
+- **Forme** : condition physique, observations, charge, musculation.
+- **Course** : endurance et efficacité, technique, terrain et météo, parcours habituels.
+- **Records** : records, projections, sorties remarquables.
+- Fusionnées : « Distance », « Durée » et « Volume de course » donnent une carte avec un choix Distance ou Durée ; « Niveau et seuils » rejoint « Condition physique », qui ouvrait déjà la même page.
+- « Aller plus loin » montre les liens du thème, puis les explications et les outils.

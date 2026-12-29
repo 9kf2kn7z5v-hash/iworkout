@@ -17,5 +17,10 @@ struct StatsPeriodTests {
         #expect(StatsPeriod.lastDays.start(now, calendar) == (try date(12, day - 6)))
         #expect(StatsPeriod.month.start(now, calendar) == (try date(12, 1)))
         #expect(StatsPeriod.year.start(now, calendar) == (try date(1, 1)))
+        // Douze mois affichés, le mois en cours compris.
+        #expect(StatsPeriod.rolling.start(now, calendar) == (try date(1, 1)))
+        let spring = try date(3, 15, 9)
+        #expect(StatsPeriod.rolling.start(spring, calendar) == calendar.date(from: DateComponents(year: 2025, month: 4, day: 1)))
+        #expect(RunVolume.buckets([], from: StatsPeriod.rolling.start(spring, calendar), until: spring, daily: StatsPeriod.rolling.daily, calendar: calendar).count == 12)
     }
 }

@@ -2,60 +2,18 @@ import SwiftUI
 import Charts
 import iWorkoutShared
 
-/// Tout ce que l'historique dit de la forme : l'essentiel sur une page, le détail à un toucher.
-struct TrendsDashboardView: View {
+/// Forme : l'état du moment, ce qu'en disent les données, puis le travail fourni.
+struct FormTheme: View {
     @Environment(PhoneAppModel.self) private var model
-    @AppStorage("volumeSinceJanuary") private var sinceJanuary = false
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
-                    if model.digests.isPreparing { IndexingNote(done: model.digests.done, total: model.digests.total) }
-                    // La synthèse, puis le travail fourni, puis ce qu'il a produit, puis le terrain.
-                    FitnessCard()
-                    ObservationsCard()
-                    load_card
-                    volume_card
-                    if !model.strength.sessions.isEmpty { strength_card }
-                    level_card
-                    efficiency_card
-                    technique_card
-                    terrain_card
-                    routes_card
-                    tools_card
-                }
-                .padding(.horizontal, IWTheme.marginH)
-                .padding(.vertical, IWTheme.cardPadding)
-            }
-            .screen_background()
-            .navigationTitle("Tendances")
-            .refreshable {
-                await model.refresh_statistics_catalog()
-                await model.refresh_wellness(after: 0)
-            }
-            .task {
-                await model.refresh_statistics_catalog()
-            }
-        }
-    }
-
-    // MARK: - Niveau
-
-    private var level_card: some View {
-        AthleteCard(title: "Niveau et seuils", systemImage: "lungs.fill", tint: IWTheme.metricPower, identifier: "level-card") {
-            LevelPage()
-        } content: {
-            PlainHint("Tes deux vitesses repères : le seuil, que tu tiens environ une heure, et la VMA, que tu tiens environ six minutes.")
-            AthleteState(rows: 2, label: "Estimation du niveau") { athlete in
-                // L'indice et sa courbe sont déjà dans « Condition physique », en tête de page.
-                if athlete.profile.index != nil {
-                    LazyVGrid(columns: guidedColumns, spacing: IWTheme.cardSpacing) {
-                        GuidedValue(title: "Allure au seuil", value: athlete.profile.thresholdSpeed.map { model.units.pace(ofSpeed: $0) }, guide: .threshold, note: "la plus rapide que tu tiendrais 1 h")
-                        GuidedValue(title: "VMA", value: athlete.profile.aerobicSpeed.map { Formatters.speed_string(kmh: $0 * 3.6, unitSystem: model.settings.unitSystem) }, guide: .aerobicSpeed, note: "à fond pendant 6 min environ")
-                    }
-                } else { waiting("Pas encore assez de sorties pour estimer tes seuils.", "lungs", "trois sorties dehors avec fréquence cardiaque en six semaines.") }
-            }
+        FitnessCard(showsThresholds: true)
+        ObservationsCard()
+        load_card
+        if !model.strength.sessions.isEmpty { strength_card }
+        MoreLinks {
+            MoreLink("Énergie du jour et récupération", "battery.75percent") { ReadinessView() }
+            Divider()
         }
     }
 
@@ -82,7 +40,34 @@ struct TrendsDashboardView: View {
         }
     }
 
-    // MARK: - Efficacité
+    // MARK: - Musculation
+
+    private var strength_card: some View {
+        AthleteCard(title: "Musculation", systemImage: "dumbbell.fill", identifier: "strength-card") { StrengthPage() } content: {
+            if model.strength.history.isEmpty {
+                PlainHint("Ouvre une séance de musculation et choisis ses muscles pour suivre ta semaine.")
+            } else if let week = Calendar.current.dateInterval(of: .weekOfYear, for: Date()) { StrengthWeek(interval: week, now: Date()) }
+        }
+    }
+}
+
+/// Course : la manière de courir sur un an, puis le terrain et les parcours.
+struct RunTheme: View {
+    @Environment(PhoneAppModel.self) private var model
+
+    var body: some View {
+        efficiency_card
+        technique_card
+        terrain_card
+        routes_card
+        MoreLinks {
+            MoreLink("Comparer des séances", "arrow.left.arrow.right") { SessionComparisonView() }
+            Divider()
+            MoreLink("Musique et allure", "music.note") { MediaPacePage() }
+            Divider()
+        }
+    }
+
 
     private var recent_runs: [SessionDigest] {
         model.digests.runs.filter { $0.setting != .indoor && Date().timeIntervalSince($0.start) <= 365 * 86_400 }.reversed()
@@ -157,80 +142,36 @@ struct TrendsDashboardView: View {
             .accessibilityIdentifier("heatmap")
         }
     }
+}
 
-    // MARK: - Volume
+/// Pages voisines du thème, puis celles qui servent partout.
+struct MoreLinks<Links: View>: View {
+    @ViewBuilder let links: Links
 
-    private var months: [PeriodBar] {
-        let calendar = Calendar.current, now = Date()
-        guard let current = calendar.dateInterval(of: .month, for: now)?.start else { return [] }
-        var meters: [Date: Double] = [:]
-        for run in model.statistics_sessions {
-            if let month = calendar.dateInterval(of: .month, for: run.startDate)?.start { meters[month, default: 0] += run.distanceMeters }
-        }
-        let count = sinceJanuary ? calendar.component(.month, from: now) : 12
-        return (0..<count).reversed().compactMap { calendar.date(byAdding: .month, value: -$0, to: current) }
-            .map { PeriodBar(date: $0, value: model.units.length(meters[$0] ?? 0)) }
-    }
-
-    private var volume_card: some View {
-        let months = self.months
-        return AthleteCard(title: "Volume de course", systemImage: "chart.bar.fill", tint: IWTheme.metricDistance, identifier: "volume-card") {
-            SportVolumeView(period: sinceJanuary ? .year : .rolling)
-        } content: {
-            Picker("Période", selection: $sinceJanuary) {
-                Text("12 derniers mois").tag(false)
-                Text("Depuis janvier").tag(true)
-            }
-            .pickerStyle(.segmented).accessibilityIdentifier("volume-period")
-            if months.contains(where: { $0.value > 0 }) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("\(model.units.number(months.reduce(0) { $0 + $1.value })) \(model.units.lengthUnit)").font(IWTheme.cardValue())
-                    Text("dont \(model.units.number(months.last?.value ?? 0)) ce mois-ci").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
-                }
-                PeriodBarChart(bars: months, unit: .month, tint: IWTheme.metricDistance, format: { "\(model.units.number($0, 1)) \(model.units.lengthUnit)" },
-                               height: 140, identifier: "monthly-distance", currentIsPartial: true)
-            } else if !model.statistics_catalog_loaded && !model.statistics_catalog_failed {
-                ChartSkeleton(height: 140, label: "Lecture de l’historique")
-            } else {
-                UnavailableNote(message: "Aucune course enregistrée sur cette période.", systemImage: "figure.run", unlock: "enregistrer une sortie ou autoriser la lecture de Santé.")
-            }
-            NavigationLink { SportVolumeView() } label: {
-                Label("Marche et autres sports, comparés à l’an dernier", systemImage: "figure.walk").font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
-                    .frame(minHeight: IWTheme.touchTarget)
-            }
-            .accessibilityIdentifier("sport-volumes")
-        }
-    }
-
-    // MARK: - Musculation
-
-    private var strength_card: some View {
-        AthleteCard(title: "Musculation", systemImage: "dumbbell.fill", identifier: "strength-card") { StrengthPage() } content: {
-            if model.strength.history.isEmpty {
-                PlainHint("Ouvre une séance de musculation et choisis ses muscles pour suivre ta semaine.")
-            } else if let week = Calendar.current.dateInterval(of: .weekOfYear, for: Date()) { StrengthWeek(interval: week, now: Date()) }
-        }
-    }
-
-    // MARK: - Outils
-
-    private var tools_card: some View {
+    var body: some View {
         SectionCard(title: "Aller plus loin", systemImage: "ellipsis.circle", tint: IWTheme.accent) {
             VStack(spacing: 0) {
-                tool("Comparer des séances", "arrow.left.arrow.right") { SessionComparisonView() }
+                links
+                MoreLink("Comprendre mes métriques", "text.book.closed") { GuideLibrary() }
                 Divider()
-                tool("Musique et allure", "music.note") { MediaPacePage() }
-                Divider()
-                tool("Énergie du jour et récupération", "battery.75percent") { ReadinessView() }
-                Divider()
-                tool("Comprendre mes métriques", "text.book.closed") { GuideLibrary() }
-                Divider()
-                tool("Tous mes outils", "square.grid.2x2") { WorkoutTools(session: nil) }
+                MoreLink("Tous mes outils", "square.grid.2x2") { WorkoutTools(session: nil) }
             }
         }
     }
+}
 
-    private func tool<Page: View>(_ title: String, _ symbol: String, @ViewBuilder page: @escaping () -> Page) -> some View {
+struct MoreLink<Page: View>: View {
+    let title: String
+    let symbol: String
+    let page: () -> Page
+
+    init(_ title: String, _ symbol: String, @ViewBuilder page: @escaping () -> Page) {
+        self.title = title
+        self.symbol = symbol
+        self.page = page
+    }
+
+    var body: some View {
         NavigationLink(destination: page) {
             HStack {
                 Label(title, systemImage: symbol)

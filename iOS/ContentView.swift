@@ -15,17 +15,14 @@ struct ContentView: View {
 
     /// Onglet initial selon l'écran de vérification demandé.
     private static func initial_tab(for screen: DemoScreen?) -> Int {
-        if screen == .stats {
+        if screen == .stats || screen == .trends {
             return 2
         }
         if screen == .detail || screen == .activities {
             return 1
         }
-        if screen == .trends {
-            return 3
-        }
         if screen == .settings {
-            return 4
+            return 3
         }
         return 0
     }
@@ -42,21 +39,16 @@ struct ContentView: View {
                     Label("Activités", systemImage: "figure.run")
                 }
                 .tag(1)
-            StatsDashboardView()
+            StatsDashboardView(theme: demoScreen == .trends ? .form : .summary)
                 .tabItem {
                     Label("Statistiques", systemImage: "chart.bar.xaxis")
                 }
                 .tag(2)
-            TrendsDashboardView()
-                .tabItem {
-                    Label("Tendances", systemImage: "chart.xyaxis.line")
-                }
-                .tag(3)
             SettingsView()
                 .tabItem {
                     Label("Réglages", systemImage: "gearshape")
                 }
-                .tag(4)
+                .tag(3)
         }
         // Une carte demandée par un widget se trouve sur l'accueil.
         .onChange(of: HomeRouter.shared.target, initial: true) { _, card in if card != nil { selectedTab = 0 } }

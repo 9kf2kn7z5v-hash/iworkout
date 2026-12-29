@@ -2,11 +2,108 @@ import SwiftUI
 import Charts
 import iWorkoutShared
 
-/// Statistiques : synthèse, volume et évolution sur la période choisie, puis records.
-/// La charge et le niveau sont dans Tendances. Une valeur absente est nommée, jamais remplacée par « -- ».
+/// Thèmes de l'onglet Statistiques. Chaque carte n'existe que dans un seul thème.
+enum StatsTheme: String, CaseIterable, Identifiable {
+    case summary = "Bilan", form = "Forme", run = "Course", records = "Records"
+
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .summary: "chart.bar.fill"
+        case .form: "heart.text.square.fill"
+        case .run: "figure.run"
+        case .records: "trophy.fill"
+        }
+    }
+    /// Ce que le thème contient, en une ligne.
+    var hint: String {
+        switch self {
+        case .summary: "Ce que tu as couru, sur la période choisie."
+        case .form: "Où tu en es, et ce que l’entraînement demande à ton corps."
+        case .run: "Ta façon de courir, ton terrain et tes parcours, sur un an."
+        case .records: "Tes meilleurs temps, tes projections et tes plus grandes sorties."
+        }
+    }
+}
+
+/// Tout l'historique en un seul onglet, rangé par thème.
 struct StatsDashboardView: View {
     @Environment(PhoneAppModel.self) private var model
+    @State private var theme: StatsTheme
+
+    init(theme: StatsTheme = .summary) {
+        _theme = State(initialValue: LaunchArguments.value("--demo-theme").flatMap(StatsTheme.init) ?? theme)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        StatsThemePicker(selection: $theme)
+                        PlainHint(theme.hint)
+                    }
+                    if model.statistics_catalog_failed {
+                        LoadFailureNote(message: "Santé est indisponible : seules les dernières séances lues sont comptées.") {
+                            Task { await model.refresh_statistics_catalog() }
+                        }
+                    }
+                    if model.digests.isPreparing, theme == .form || theme == .run { IndexingNote(done: model.digests.done, total: model.digests.total) }
+                    switch theme {
+                    case .summary: SummaryTheme()
+                    case .form: FormTheme()
+                    case .run: RunTheme()
+                    case .records: RecordsTheme()
+                    }
+                }
+                .padding(.horizontal, IWTheme.marginH)
+                .padding(.vertical, IWTheme.cardPadding)
+            }
+            .screen_background()
+            .navigationTitle("Statistiques")
+            .refreshable {
+                await model.refresh_statistics_catalog()
+                await model.refresh_wellness(after: 0)
+            }
+            .task { await model.refresh_statistics_catalog() }
+        }
+    }
+}
+
+/// Quatre boutons de même largeur, distincts du choix de période placé dessous.
+private struct StatsThemePicker: View {
+    @Binding var selection: StatsTheme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(StatsTheme.allCases) { theme in
+                let chosen = theme == selection
+                Button { selection = theme } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: theme.symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).accessibilityHidden(true)
+                        Text(theme.rawValue).font(IWTheme.labelMedium()).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .foregroundStyle(chosen ? IWTheme.onAccent : IWTheme.textPrimary)
+                    .background(chosen ? IWTheme.accent : IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+                .accessibilityIdentifier("theme-\(theme.rawValue)")
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+/// Bilan : tout ce qui dépend de la période choisie, et rien d'autre.
+struct SummaryTheme: View {
+    private enum Measure { case distance, duration }
+
+    @Environment(PhoneAppModel.self) private var model
     @State private var period = LaunchArguments.value("--demo-period").flatMap(StatsPeriod.init) ?? .lastDays
+    @State private var measure = Measure.distance
 
     /// Valeurs de la période, calculées une seule fois par affichage.
     private struct Figures {
@@ -38,33 +135,15 @@ struct StatsDashboardView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
-                    Picker("Période", selection: $period) {
-                        ForEach(StatsPeriod.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    if model.statistics_catalog_failed {
-                        LoadFailureNote(message: "Santé est indisponible : seules les dernières séances lues sont comptées.") {
-                            Task { await model.refresh_statistics_catalog() }
-                        }
-                    }
-                    let figures = Figures(model.statistics_sessions, period: period, units: model.units)
-                    summary(figures)
-                    volume(figures)
-                    trends(figures)
-                    RunningRecordsDashboard()
-                    longest
-                }
-                .padding(.horizontal, IWTheme.marginH)
-                .padding(.vertical, IWTheme.cardPadding)
-            }
-            .screen_background()
-            .navigationTitle("Statistiques")
-            .refreshable { await model.refresh_statistics_catalog() }
-            .task { await model.refresh_statistics_catalog() }
+        Picker("Période", selection: $period) {
+            ForEach(StatsPeriod.allCases) { Text($0.rawValue).tag($0) }
         }
+        .pickerStyle(.segmented)
+        let figures = Figures(model.statistics_sessions, period: period, units: model.units)
+        summary(figures)
+        volume(figures)
+        trends(figures)
+        MoreLinks { EmptyView() }
     }
 
     private var isReading: Bool { !model.statistics_catalog_loaded && !model.statistics_catalog_failed }
@@ -103,21 +182,39 @@ struct StatsDashboardView: View {
 
     // MARK: - Volume
 
-    @ViewBuilder private func volume(_ figures: Figures) -> some View {
-        let unit: Calendar.Component = period.daily ? .day : .month, name = period.daily ? "jour" : "mois"
-        SectionCard(title: "Distance par \(name)", systemImage: "map", tint: IWTheme.metricDistance) {
-            ChartStateView(phase: isReading && figures.distance.isEmpty ? .loading : .ready, isEmpty: !figures.distance.contains { $0.value > 0 }, height: 180,
-                           emptyMessage: "Aucune distance mesurée sur cette période.", systemImage: "chart.bar.xaxis") {
-                PeriodBarChart(bars: figures.distance, unit: unit, tint: IWTheme.metricDistance, format: { "\(model.units.number($0, 1)) \(model.units.lengthUnit)" },
-                               identifier: "stats-distance", currentIsPartial: !period.daily)
-            }
+    private var sports: SportVolume.Period {
+        switch period {
+        case .lastDays, .week: .week
+        case .month: .month
+        case .year: .year
+        case .rolling: .rolling
         }
-        SectionCard(title: "Durée par \(name)", systemImage: "timer", tint: IWTheme.accent) {
-            ChartStateView(phase: isReading && figures.hours.isEmpty ? .loading : .ready, isEmpty: !figures.hours.contains { $0.value > 0 }, height: 180,
-                           emptyMessage: "Aucune course sur cette période.", systemImage: "timer") {
-                PeriodBarChart(bars: figures.hours, unit: unit, tint: IWTheme.accent, format: { Formatters.duration_string(seconds: $0 * 3_600) },
-                               identifier: "stats-duration", currentIsPartial: !period.daily, isDuration: true)
+    }
+
+    private func volume(_ figures: Figures) -> some View {
+        let unit: Calendar.Component = period.daily ? .day : .month, isDistance = measure == .distance, units = model.units
+        let bars = isDistance ? figures.distance : figures.hours
+        let format: (Double) -> String = { isDistance ? "\(units.number($0, 1)) \(units.lengthUnit)" : Formatters.duration_string(seconds: $0 * 3_600) }
+        return AthleteCard(title: "Volume par \(period.daily ? "jour" : "mois")", systemImage: "chart.bar.fill", tint: IWTheme.metricDistance, identifier: "volume-card") {
+            SportVolumeView(period: sports)
+        } content: {
+            Picker("Mesure", selection: $measure) {
+                Text("Distance").tag(Measure.distance)
+                Text("Durée").tag(Measure.duration)
             }
+            .pickerStyle(.segmented).accessibilityIdentifier("volume-measure")
+            if !period.daily, let last = bars.last { PlainHint("Dont \(format(last.value)) ce mois-ci.") }
+            ChartStateView(phase: isReading && bars.isEmpty ? .loading : .ready, isEmpty: !bars.contains { $0.value > 0 }, height: 180,
+                           emptyMessage: isDistance ? "Aucune distance mesurée sur cette période." : "Aucune course sur cette période.", systemImage: "chart.bar.xaxis") {
+                PeriodBarChart(bars: bars, unit: unit, tint: isDistance ? IWTheme.metricDistance : IWTheme.accent, format: format,
+                               identifier: isDistance ? "stats-distance" : "stats-duration", currentIsPartial: !period.daily, isDuration: !isDistance)
+                    .id(measure)
+            }
+            NavigationLink { SportVolumeView() } label: {
+                Label("Marche et autres sports, comparés à l’an dernier", systemImage: "figure.walk").font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                    .frame(minHeight: IWTheme.touchTarget)
+            }
+            .accessibilityIdentifier("sport-volumes")
         }
     }
 
@@ -143,6 +240,19 @@ struct StatsDashboardView: View {
             }
         }
     }
+}
+
+/// Records : les meilleurs temps, les projections, puis les sorties hors norme.
+struct RecordsTheme: View {
+    @Environment(PhoneAppModel.self) private var model
+
+    var body: some View {
+        RunningRecordsDashboard()
+        longest
+        MoreLinks { EmptyView() }
+    }
+
+    private var isReading: Bool { !model.statistics_catalog_loaded && !model.statistics_catalog_failed }
 
     // MARK: - Sorties remarquables
 

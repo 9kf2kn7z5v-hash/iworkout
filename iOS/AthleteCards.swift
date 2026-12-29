@@ -178,6 +178,8 @@ struct EnergyCurve: View {
 
 struct FitnessCard: View {
     @Environment(PhoneAppModel.self) private var model
+    /// Ajoute les deux vitesses repères, qui viennent du même calcul.
+    var showsThresholds = false
 
     var body: some View {
         AthleteCard(title: "Condition physique", systemImage: "figure.run.circle", tint: IWTheme.metricPower, guide: .fitness, identifier: "fitness-card") {
@@ -202,6 +204,12 @@ struct FitnessCard: View {
                     if history.count >= 3 {
                         TrendPlot(values: [], average: Array(history), tint: IWTheme.metricPower, format: { model.units.number($0, 1) },
                                   height: 90, identifier: "fitness-trend")
+                    }
+                    if showsThresholds {
+                        LazyVGrid(columns: guidedColumns, spacing: IWTheme.cardSpacing) {
+                            GuidedValue(title: "Allure au seuil", value: athlete.profile.thresholdSpeed.map { model.units.pace(ofSpeed: $0) }, guide: .threshold, note: "tenable 1 h environ")
+                            GuidedValue(title: "VMA", value: athlete.profile.aerobicSpeed.map { Formatters.speed_string(kmh: $0 * 3.6, unitSystem: model.settings.unitSystem) }, guide: .aerobicSpeed, note: "tenable 6 min environ")
+                        }
                     }
                 } else if model.digests.isReading {
                     RowsSkeleton(rows: 2, label: "Calcul de la condition physique")

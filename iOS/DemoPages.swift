@@ -94,7 +94,7 @@ struct DemoPages: View {
         case "story": first(session) { InstagramStoryExportView(session: $0, place: "La Rochelle") }
         case "activities": ActivitiesView()
         case "home": HomeView(selectedTab: .constant(0))
-        case "trends": TrendsDashboardView()
+        case "trends": StatsDashboardView(theme: .form)
         case "volumes": SportVolumeView()
         case "media": MediaPacePage()
         case "session-media": first(complete) { SessionDetailIOSView(session: $0) }.task(id: model.sessions.count) { await findTrack { !$0.mediaEvents.isEmpty } }

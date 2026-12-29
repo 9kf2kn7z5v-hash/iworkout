@@ -8,7 +8,7 @@ final class ScreensUITests: ScreenCase {
         expect(any("readiness-card"))
         XCTAssertFalse(any("workout-tools").exists, "Mes outils est masqué à l'origine")
         shot("Accueil")
-        for (name, title) in [("Activités", "Activités"), ("Statistiques", "Statistiques"), ("Tendances", "Tendances"), ("Réglages", "Réglages")] {
+        for (name, title) in [("Activités", "Activités"), ("Statistiques", "Statistiques"), ("Réglages", "Réglages")] {
             let button = app.tabBars.buttons[name]
             guard button.exists else { XCTFail("Onglet absent : \(name)"); continue }
             button.tap()
@@ -197,17 +197,48 @@ final class ScreensUITests: ScreenCase {
     func testRecordsAndBars() {
         launch("stats")
         for key in ["stats-distance", "pace-trend-chart"] { expect(any(key)) }
+        open("theme-Records")
         for name in ["Semi-marathon", "15 km"] { reveal(any("record.\(name)")) }
         shot("Records")
     }
 
     func testStatisticsPeriods() {
         launch("stats")
-        for (name, title) in [("7 jours", "7 derniers jours"), ("Semaine", "Cette semaine, depuis lundi"), ("Mois", "Ce mois-ci"), ("Année", "Depuis le 1er janvier")] {
+        for (name, title) in [("7 jours", "7 derniers jours"), ("Semaine", "Cette semaine, depuis lundi"), ("Mois", "Ce mois-ci"), ("Année", "Depuis le 1er janvier"), ("12 mois", "12 derniers mois")] {
             expect(app.segmentedControls.buttons[name], 10, name).tap()
             expect(app.staticTexts[title].firstMatch, 5, title)
             shot("Statistiques \(name)")
         }
+    }
+
+    /// Un seul onglet : chaque carte des anciennes pages Statistiques et Tendances se trouve dans un thème.
+    func testStatisticsThemes() {
+        // L'historique complet contient aussi des séances de musculation.
+        app.launchArguments = ["--demo-screen", "stats", "--demo-sessions", "history"]
+        app.launch()
+        expect(any("theme-Bilan"), 40)
+        for (theme, cards) in [("Bilan", ["volume-card", "sport-volumes", "pace-trend-chart", "heart-trend-chart"]),
+                               ("Forme", ["fitness-card", "observations-card", "load-card", "strength-card"]),
+                               ("Course", ["efficiency-card", "technique-card", "terrain-card", "routes-card", "heatmap"]),
+                               ("Records", ["records.header", "record.5 km"])] {
+            for _ in 0..<12 where !any("theme-" + theme).isHittable { scroll(-420) }
+            open("theme-" + theme)
+            XCTAssertTrue(any("theme-" + theme).isSelected, theme)
+            shot("Thème \(theme)")
+            for card in cards { reveal(any(card)) }
+        }
+    }
+
+    /// Distance et durée partagent la même carte.
+    func testVolumeMeasure() {
+        launch("stats")
+        expect(any("stats-distance"))
+        reveal(any("volume-measure"))
+        app.segmentedControls.buttons["Durée"].tap()
+        expect(any("stats-duration"), 5)
+        XCTAssertFalse(any("stats-distance").exists)
+        open("volume-card")
+        expect(app.navigationBars["Volume par sport"], 8)
     }
 
     /// Un geste vertical commencé sur un graphique fait défiler la page.
