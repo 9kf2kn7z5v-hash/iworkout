@@ -9,6 +9,8 @@ struct LiveSessionView: View {
     @Environment(PhoneAppModel.self) private var model
 
     @State private var course: CoursePlan?
+    @State private var confirmsStop = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
@@ -23,6 +25,7 @@ struct LiveSessionView: View {
                         }
                     }
                     main_card(snapshot)
+                    if let live = snapshot.strength { StrengthLiveCard(live: live, isPaused: snapshot.isPaused) }
                     controls(snapshot)
                     effort_card(snapshot)
                     if sport(snapshot).isRun, let course { LiveCourseCard(plan: course, snapshot: snapshot) }
@@ -47,7 +50,7 @@ struct LiveSessionView: View {
 
     /// Séance terminée ou instantané disparu : note compacte sans valeur inventée.
     private var ended_note: some View {
-        UnavailableNote(message: "Aucune séance active sur la montre.", systemImage: "figure.run.circle")
+        UnavailableNote(message: "Aucune séance en cours. Démarre-la sur l’Apple Watch : elle s’affichera ici, avec la carte et les commandes.", systemImage: "figure.run.circle")
     }
 
     // MARK: - État
@@ -148,7 +151,7 @@ struct LiveSessionView: View {
             .buttonStyle(.bordered)
             .tint(IWTheme.accent)
             Button(role: .destructive) {
-                model.send_command(.stop)
+                confirmsStop = true
             } label: {
                 Label("Arrêter", systemImage: "stop.fill")
                     .font(.headline)
@@ -156,6 +159,12 @@ struct LiveSessionView: View {
             }
             .iw_prominent()
             .tint(.red)
+            .accessibilityIdentifier("live-stop")
+            // Un contact involontaire, téléphone en main, mettrait fin à la séance de la montre.
+            .confirmationDialog("Terminer la séance ?", isPresented: $confirmsStop, titleVisibility: .visible) {
+                Button("Terminer et enregistrer", role: .destructive) { model.send_command(.stop) }
+                Button("Annuler", role: .cancel) {}
+            } message: { Text("La montre arrête la séance et l’enregistre.") }
         }
     }
 

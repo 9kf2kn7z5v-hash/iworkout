@@ -36,6 +36,8 @@ final class SessionDetailModel {
     private(set) var air: AirSnapshot?
     /// Variabilité cardiaque de la nuit précédente, à défaut des 24 heures avant le départ (ms).
     private(set) var variability: Double?
+    /// Faux quand la valeur vient des 24 h avant la séance, faute de nuit mesurée.
+    private(set) var variabilityIsNight = true
     /// Parcours affichable : silhouette du résumé, puis tracé complet.
     private(set) var geometry: RouteGeometry?
     /// Moyennes habituelles, dans l'ordre des axes du profil d'effort.
@@ -305,6 +307,7 @@ final class SessionDetailModel {
             if let report { recovery = report }
         }
         variability = recovery?.previousNightDetail?.report.hrvSdnnMsAverage
+        variabilityIsNight = true
         #if DEBUG
         if LaunchArguments.is_demo_mode {
             variability = 48
@@ -314,7 +317,7 @@ final class SessionDetailModel {
         phases[.nights] = .ready
         guard variability == nil, !LaunchArguments.is_demo_mode else { return }
         let samples = await HealthKitRecoveryReader().fetch_hrv_sdnn_samples(start: session.startDate.addingTimeInterval(-86_400), end: session.startDate)
-        if !Task.isCancelled { variability = RunningMath.mean(samples.map(\.value)) }
+        if !Task.isCancelled { (variability, variabilityIsNight) = (RunningMath.mean(samples.map(\.value)), false) }
     }
 
     private func load_after_effort(_ app: PhoneAppModel) async {

@@ -69,6 +69,9 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
         return url
     }
 
+    /// Vrai si cette version d'iWorkout peut ouvrir la connexion Strava.
+    var canConnect: Bool { (try? authorization_credentials()) != nil }
+
     private func authorization_credentials() throws -> StravaCredentials {
         if let stored = load(), !stored.clientID.isEmpty { return stored }
         guard let id = configured_value("StravaOAuthClientID"), Int(id) != nil, brokerURL != nil else {
@@ -186,7 +189,7 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
             return "Cette séance a déjà été envoyée à Strava."
         }
         let name = session.name ?? "Séance iWorkout"
-        let sport = session.activityTypeName.lowercased().contains("marche") ? "Walk" : "Run"
+        let sport = StravaSport.name(for: session.activityTypeName)
         if session.gpsPoints.count < 2 {
             let localDate = DateFormatter()
             localDate.locale = Locale(identifier: "en_US_POSIX")
@@ -260,31 +263,57 @@ struct StravaConnectionView: View {
 
     var body: some View {
         ThemedForm {
-            Section {
-                Label(connected ? "Compte connecté" : "Compte déconnecté", systemImage: connected ? "checkmark.circle.fill" : "person.crop.circle")
-                    .foregroundStyle(connected ? .green : .secondary)
-                Button {
-                    busy = true
-                    Task {
-                        do {
-                            try await StravaExportService.shared.authorize()
-                            connected = StravaExportService.shared.isConnected
-                            message = "Compte connecté."
-                        } catch { message = error.localizedDescription }
-                        busy = false
-                    }
-                } label: {
-                    if busy { ProgressView() }
-                    else { Label(connected ? "Reconnecter à Strava" : "Se connecter avec Strava", systemImage: "person.crop.circle.badge.checkmark") }
-                }
-                .disabled(busy)
-                if let message { Text(message).font(.footnote) }
-            } footer: {
-                Text("La connexion et l’autorisation se font sur la page sécurisée de Strava.")
+            if !StravaExportService.shared.canConnect {
+                StravaFileSteps()
+            } else {
+                connection
             }
         }
         .navigationTitle("Strava")
         .onAppear { connected = StravaExportService.shared.isConnected }
+    }
+
+    private var connection: some View {
+        Section {
+            Label(connected ? "Compte connecté" : "Compte déconnecté", systemImage: connected ? "checkmark.circle.fill" : "person.crop.circle")
+                .foregroundStyle(connected ? .green : .secondary)
+            Button {
+                busy = true
+                Task {
+                    do {
+                        try await StravaExportService.shared.authorize()
+                        connected = StravaExportService.shared.isConnected
+                        message = "Compte connecté."
+                    } catch { message = error.localizedDescription }
+                    busy = false
+                }
+            } label: {
+                if busy { ProgressView() }
+                else { Label(connected ? "Reconnecter à Strava" : "Se connecter avec Strava", systemImage: "person.crop.circle.badge.checkmark") }
+            }
+            .disabled(busy)
+            if let message { Text(message).font(.footnote) }
+        } footer: {
+            Text("La connexion et l’autorisation se font sur la page sécurisée de Strava.")
+        }
+    }
+}
+
+/// Marche à suivre quand cette version ne peut pas envoyer la séance elle-même.
+private struct StravaFileSteps: View {
+    var body: some View {
+        Section {
+            Label("Crée le fichier GPX de ta séance et choisis « Enregistrer dans Fichiers ».", systemImage: "1.circle.fill")
+            Label("Ouvre la page d’import de Strava et connecte-toi.", systemImage: "2.circle.fill")
+            Label("Choisis le fichier enregistré.", systemImage: "3.circle.fill")
+            if let url = URL(string: "https://www.strava.com/upload/select") {
+                Link(destination: url) { Label("Ouvrir l’import Strava", systemImage: "safari").foregroundStyle(IWTheme.accent) }
+            }
+        } header: {
+            Text("Envoyer une séance")
+        } footer: {
+            Text("L’envoi direct n’est pas disponible dans cette version. Le fichier contient le parcours, la fréquence cardiaque, la cadence et la puissance.")
+        }
     }
 }
 
@@ -294,28 +323,67 @@ struct StravaExportSheet: View {
     @State private var connected = false
     @State private var busy = false
     @State private var message: String?
+    @State private var file: StravaFile?
+
+    private struct StravaFile: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
 
     var body: some View {
         NavigationStack {
             ThemedForm {
                 if connected {
-                    Button {
-                        busy = true
-                        Task {
-                            do { message = try await StravaExportService.shared.upload(session) }
-                            catch { message = error.localizedDescription }
-                            busy = false
+                    Section {
+                        Button {
+                            busy = true
+                            Task {
+                                do { message = try await StravaExportService.shared.upload(session) }
+                                catch { message = error.localizedDescription }
+                                busy = false
+                            }
+                        } label: {
+                            if busy { ProgressView() } else { Label("Envoyer cette séance", systemImage: "square.and.arrow.up") }
+                        }.disabled(busy)
+                    }
+                } else if !StravaExportService.shared.canConnect {
+                    if session.gpsPoints.count < 2 {
+                        Text("Cette séance n’a pas de parcours : Strava ne peut pas l’importer depuis un fichier. Ajoute-la à la main dans Strava.")
+                    } else {
+                        Section {
+                            Button { make_file() } label: {
+                                if busy { ProgressView() } else { Label("Créer le fichier GPX", systemImage: "doc.badge.arrow.up").fontWeight(.semibold).foregroundStyle(IWTheme.accent) }
+                            }
+                            .disabled(busy)
+                            .accessibilityIdentifier("strava-gpx")
                         }
-                    } label: {
-                        if busy { ProgressView() } else { Label("Envoyer cette séance", systemImage: "square.and.arrow.up") }
-                    }.disabled(busy)
+                        StravaFileSteps()
+                    }
                 }
-                NavigationLink("Connexion Strava") { StravaConnectionView() }
+                if connected || StravaExportService.shared.canConnect {
+                    NavigationLink("Connexion Strava") { StravaConnectionView() }
+                }
                 if let message { Text(message).font(.footnote) }
             }
             .navigationTitle("Exporter vers Strava")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .onAppear { connected = StravaExportService.shared.isConnected }
+            .sheet(item: $file) { ShareSheet(url: $0.url) }
+        }
+    }
+
+    private func make_file() {
+        busy = true
+        let session = session
+        Task {
+            let url = await Task.detached(priority: .userInitiated) { () -> URL? in
+                let data = Data(SessionExporters.gpx_string(session: session, name: session.name ?? "Séance iWorkout").utf8)
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent("iworkout-\(session.id.uuidString.prefix(8)).gpx")
+                return (try? data.write(to: file, options: .atomic)) == nil ? nil : file
+            }.value
+            busy = false
+            if let url { file = StravaFile(url: url) } else { message = "Le fichier n’a pas pu être créé. Vérifie l’espace disponible." }
         }
     }
 }

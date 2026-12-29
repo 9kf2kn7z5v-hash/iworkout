@@ -112,12 +112,16 @@ struct ChartTouchSurface: UIViewRepresentable {
                 fading?.cancel()
                 origin = position
                 outcome = .undecided
+                ChartSelectionFeedback.shared.isMuted = true
                 surface.scrubbing?.wrappedValue = true
                 surface.select(gesture.location(in: gesture.view).x)
             case .changed:
                 if outcome == .undecided, let origin {
                     outcome = ChartGestureRules.resolve_hold(dx: position.x - origin.x, dy: position.y - origin.y)
-                    if outcome == .explore { suspend_scroll(around: gesture.view) }
+                    if outcome == .explore {
+                        ChartSelectionFeedback.shared.isMuted = false
+                        suspend_scroll(around: gesture.view)
+                    }
                     if outcome == .scroll {
                         // Annule le maintien : le défilement déjà en attente prend la suite.
                         gesture.isEnabled = false
@@ -134,6 +138,7 @@ struct ChartTouchSurface: UIViewRepresentable {
         func finish() {
             if surface.scrubbing?.wrappedValue == true { surface.scrubbing?.wrappedValue = false }
             resume_scroll()
+            ChartSelectionFeedback.shared.isMuted = false
             origin = nil
             outcome = .undecided
             clear()
@@ -144,6 +149,7 @@ struct ChartTouchSurface: UIViewRepresentable {
         func leave() {
             fading?.cancel()
             resume_scroll()
+            ChartSelectionFeedback.shared.isMuted = false
         }
 
         func resume_scroll() {

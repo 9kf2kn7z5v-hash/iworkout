@@ -91,10 +91,12 @@ struct WorkoutClock: View {
 
     var body: some View {
         let paused = engine.state != .running
-        TimelineView(.animation(minimumInterval: dimmed ? 1 : 0.05, paused: paused)) { context in
+        // Après une heure, les centièmes ne sont plus affichés : redessiner 20 fois par seconde userait la batterie pour rien.
+        let interval = dimmed ? 1 : engine.liveMetrics.elapsedActiveSeconds >= 3_600 ? 0.25 : 0.05
+        TimelineView(.animation(minimumInterval: interval, paused: paused)) { context in
             Text(Self.text(engine.active_elapsed(now: context.date), precise: !dimmed))
                 .font(.system(size: size, weight: .medium, design: .rounded)).monospacedDigit()
-                .foregroundStyle(WatchTheme.time).lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(WatchTheme.time.opacity(paused ? 0.5 : 1)).lineLimit(1).minimumScaleFactor(0.6)
         }
         .accessibilityLabel("Temps " + Formatters.duration_string(seconds: engine.liveMetrics.elapsedActiveSeconds))
     }
@@ -116,24 +118,26 @@ struct WorkoutBadge: View {
         TimelineView(.periodic(from: .now, by: 2)) { context in
             HStack(spacing: 4) {
                 Image(systemName: engine.sport.symbol).foregroundStyle(.green).accessibilityLabel(engine.sport.title)
-                if !engine.isIndoor {
+                // En pause, le GPS est coupé : seule la pause compte.
+                if !engine.isIndoor, !engine.liveMetrics.isPaused {
                     let signal = Self.signal(engine.liveMetrics.lastPosition, now: context.date, paused: engine.liveMetrics.isPaused)
                     Image(systemName: signal.color == nil ? "location.slash.fill" : "location.fill")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(signal.color ?? .gray).accessibilityLabel(signal.label)
                 }
                 if engine.liveMetrics.isPaused {
-                    Image(systemName: "pause.fill").font(.system(size: 13)).foregroundStyle(WatchTheme.time)
-                        .accessibilityLabel("En pause")
+                    Text("PAUSE").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(.black)
+                        .padding(.horizontal, 6).padding(.vertical, 1).background(WatchTheme.time, in: Capsule())
+                        .fixedSize().accessibilityLabel("En pause")
                 }
             }
             .font(.system(size: 17, weight: .semibold))
         }
     }
 
-    static func signal(_ position: GPSSample?, now: Date, paused: Bool) -> (label: String, color: Color?) {
+    static func signal(_ position: GPSSample?, now: Date, paused: Bool, maxAge: TimeInterval = 15) -> (label: String, color: Color?) {
         if paused { return ("GPS en pause", nil) }
-        guard let position, position.horizontalAccuracy > 0, now.timeIntervalSince(position.timestamp) <= 15 else {
+        guard let position, position.horizontalAccuracy > 0, now.timeIntervalSince(position.timestamp) <= maxAge else {
             return ("Recherche du GPS", nil)
         }
         if position.horizontalAccuracy <= 10 { return ("GPS fort", .green) }

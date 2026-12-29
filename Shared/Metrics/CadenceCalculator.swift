@@ -39,9 +39,13 @@ public struct LiveCadenceTracker: Sendable {
     public static let maxGapSeconds: TimeInterval = 30
     public static let freshnessSeconds: TimeInterval = 20
 
+    /// Les pas arrivent par paquets irréguliers : la cadence se mesure sur les 12 dernières secondes.
+    /// Entre deux paquets seulement, elle sautait de 50 à 290 pas par minute.
+    public static let windowSeconds: TimeInterval = 12
+
     private var stride: MetricSample?
-    private var distance: MetricSample?
-    private var steps: MetricSample?
+    private var distances: [MetricSample] = []
+    private var steps: [MetricSample] = []
     private var nativeCadence: MetricSample?
     private var derivedCadence: MetricSample?
 
@@ -61,12 +65,11 @@ public struct LiveCadenceTracker: Sendable {
     public mutating func ingest_steps(_ total: Double, at date: Date) -> MetricSample? {
         guard total.isFinite, total >= 0, date.timeIntervalSinceReferenceDate.isFinite else { return nil }
         let current = MetricSample(timestamp: date, value: total)
-        guard let previous = steps else { steps = current; return nil }
-        guard date > previous.timestamp, total >= previous.value else { return nil }
-        steps = current
-        let interval = date.timeIntervalSince(previous.timestamp)
-        guard interval <= Self.maxGapSeconds else { nativeCadence = nil; return nil }
-        let cadence = (total - previous.value) * 60 / interval
+        guard let last = steps.last else { steps = [current]; return nil }
+        guard date > last.timestamp, total >= last.value else { return nil }
+        guard date.timeIntervalSince(last.timestamp) <= Self.maxGapSeconds else { steps = [current]; nativeCadence = nil; return nil }
+        let previous = Self.slide(&steps, to: current)
+        let cadence = (total - previous.value) * 60 / date.timeIntervalSince(previous.timestamp)
         guard cadence.isFinite, cadence <= 300 else { nativeCadence = nil; return nil }
         let sample = MetricSample(timestamp: date, value: cadence)
         nativeCadence = sample
@@ -78,11 +81,11 @@ public struct LiveCadenceTracker: Sendable {
     public mutating func ingest_distance(_ meters: Double, at date: Date) -> MetricSample? {
         guard meters.isFinite, meters >= 0, date.timeIntervalSinceReferenceDate.isFinite else { return nil }
         let current = MetricSample(timestamp: date, value: meters)
-        guard let previous = distance else { distance = current; return nil }
-        guard date > previous.timestamp, meters >= previous.value else { return nil }
-        distance = current
-        let interval = date.timeIntervalSince(previous.timestamp)
-        guard interval <= Self.maxGapSeconds, let stride,
+        guard let last = distances.last else { distances = [current]; return nil }
+        guard date > last.timestamp, meters >= last.value else { return nil }
+        guard date.timeIntervalSince(last.timestamp) <= Self.maxGapSeconds else { distances = [current]; derivedCadence = nil; return nil }
+        let previous = Self.slide(&distances, to: current), interval = date.timeIntervalSince(previous.timestamp)
+        guard let stride,
               date >= stride.timestamp, date.timeIntervalSince(stride.timestamp) <= Self.freshnessSeconds,
               let cadence = CadenceCalculator.cadence_spm(step_length_meters: stride.value,
                   distance_delta_meters: meters - previous.value, interval_seconds: interval),
@@ -91,6 +94,13 @@ public struct LiveCadenceTracker: Sendable {
         derivedCadence = sample
         if let nativeCadence, date.timeIntervalSince(nativeCadence.timestamp) <= Self.freshnessSeconds { return nil }
         return sample
+    }
+
+    /// Ajoute un relevé et rend celui qui ouvre la fenêtre : le plus récent qui la couvre en entier.
+    private static func slide(_ series: inout [MetricSample], to current: MetricSample) -> MetricSample {
+        series.append(current)
+        while series.count > 2, current.timestamp.timeIntervalSince(series[1].timestamp) >= windowSeconds { series.removeFirst() }
+        return series[0]
     }
 
     public func current(at date: Date) -> MetricSample? {

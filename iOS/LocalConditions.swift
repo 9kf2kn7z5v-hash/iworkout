@@ -103,7 +103,7 @@ final class LocalConditions: NSObject, CLLocationManagerDelegate {
     private func use_demo() {
         let now = Date()
         let weather = WeatherSnapshot(observedAt: now, fetchedAt: now, latitude: 48.8, longitude: 2.4, temperatureCelsius: 17.6, apparentTemperatureCelsius: 16.2,
-                                  humidity: 0.58, windSpeedMs: 3.9, windGustMs: 7.8, windFromDegrees: 240, conditionCode: "wmo-2", symbolName: "cloud.sun")
+                                  humidity: 0.58, windSpeedMs: 3.9, windGustMs: 7.8, windFromDegrees: 240, conditionCode: LaunchArguments.value("--demo-sky") ?? "wmo-2", symbolName: "cloud.sun")
         outlook = .demo(weather)
         air = ConditionsCenter.demo_air(now)
         place = "Vincennes"
@@ -123,7 +123,7 @@ struct LocalConditionsCard: View {
     private var local: LocalConditions { model.local }
 
     var body: some View {
-        AthleteCard(title: "Météo et pollens", systemImage: "cloud.sun", identifier: "conditions-card") {
+        AthleteCard(title: "Météo et pollens", systemImage: backdrop == nil ? "cloud.sun" : local.weather?.displaySymbol ?? "cloud.sun", identifier: "conditions-card", backdrop: backdrop) {
             LocalConditionsPage()
         } content: {
             switch local.phase {
@@ -147,6 +147,20 @@ struct LocalConditionsCard: View {
         .task(id: scenePhase) { if scenePhase == .active { await model.refresh_local() } }
     }
 
+    /// Ciel du moment. Sans état du ciel connu, la carte reste unie : rien n'est inventé.
+    private var backdrop: WeatherSky? {
+        guard local.phase == .ready, let weather = local.weather, let condition = weather.condition else { return nil }
+        var light = SkyLight(date: Date(), latitude: weather.latitude, longitude: weather.longitude)
+        #if DEBUG
+        if let wanted = LaunchArguments.value("--demo-light").flatMap(SkyLight.init) { light = wanted }
+        #endif
+        return WeatherSky(condition: condition, light: light)
+    }
+
+    private var primary: Color { backdrop == nil ? IWTheme.textPrimary : .white }
+    private var secondary: Color { backdrop == nil ? IWTheme.textSecondary : .white.opacity(0.88) }
+    private var accent: Color { backdrop == nil ? IWTheme.accent : .white }
+
     private var text: WeatherText { WeatherText(model.settings) }
 
     private func sky(_ weather: WeatherSnapshot) -> some View {
@@ -154,17 +168,17 @@ struct LocalConditionsCard: View {
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .center, spacing: 14) {
-                    Text(WeatherText.degrees(weather.temperatureCelsius)).font(.system(size: degreeSize, weight: .light, design: IWTheme.numbers)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
+                    Text(WeatherText.degrees(weather.temperatureCelsius)).font(.system(size: degreeSize, weight: .light, design: IWTheme.numbers)).monospacedDigit().foregroundStyle(primary)
                         .accessibilityLabel("\(WeatherText.degrees(weather.temperatureCelsius))C")
                     wind(weather)
                     Spacer(minLength: 0)
-                    WeatherGlyph(symbol: weather.displaySymbol).font(.system(size: 26)).accessibilityHidden(true)
+                    if backdrop == nil { WeatherGlyph(symbol: weather.displaySymbol).font(.system(size: 26)).accessibilityHidden(true) }
                 }
                 Text([weather.condition?.label, "ressenti \(WeatherText.degrees(weather.apparentTemperatureCelsius))", local.place].compactMap { $0 }.joined(separator: "  ·  "))
-                    .font(.footnote).foregroundStyle(IWTheme.textSecondary)
+                    .font(.footnote).foregroundStyle(secondary)
             }
             if let day {
-                Rectangle().fill(IWTheme.separator).frame(height: 0.5)
+                Rectangle().fill(backdrop == nil ? IWTheme.separator : .white.opacity(0.3)).frame(height: 0.5)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 0) { facts(day, spread: true) }
                     VStack(alignment: .leading, spacing: 6) { facts(day, spread: false) }
@@ -180,11 +194,11 @@ struct LocalConditionsCard: View {
         if let speed = weather.windGustMs ?? weather.windSpeedMs {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
-                    if let from = weather.windFromDegrees { WindArrow(from: from).font(.caption2.weight(.semibold)).foregroundStyle(IWTheme.accent) }
-                    Text(text.speed(speed)).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
+                    if let from = weather.windFromDegrees { WindArrow(from: from).font(.caption2.weight(.semibold)).foregroundStyle(accent) }
+                    Text(text.speed(speed)).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(primary)
                 }
                 Text([weather.windGustMs == nil ? "vent" : "rafales", weather.windFromDegrees.map(WindMath.cardinal_name)].compactMap { $0 }.joined(separator: " "))
-                    .font(.caption2).foregroundStyle(IWTheme.textSecondary)
+                    .font(.caption2).foregroundStyle(secondary)
             }
         }
     }
@@ -205,8 +219,8 @@ struct LocalConditionsCard: View {
 
     private func fact(_ symbol: String, _ value: String, _ label: String) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .light)).foregroundStyle(IWTheme.accent)
-            Text(value).font(.caption).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
+            Image(systemName: symbol).font(.system(size: 12, weight: .light)).foregroundStyle(accent)
+            Text(value).font(.caption).monospacedDigit().foregroundStyle(primary)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel("\(label) \(value)")
     }
@@ -216,19 +230,24 @@ struct LocalConditionsCard: View {
         let pollen = present.first.map { "Pollen \($0.level.label.lowercased())" } ?? (air.hasPollen ? "Aucun pollen" : nil)
         return HStack(spacing: 6) {
             if let pollen {
-                Circle().fill(present.first?.level.color ?? IWTheme.metricElevation).frame(width: 6, height: 6)
-                Text(pollen).foregroundStyle(IWTheme.textPrimary)
-                if !present.isEmpty { Text(present.map { $0.species.label.lowercased() }.joined(separator: ", ")).foregroundStyle(IWTheme.textSecondary).lineLimit(1) }
+                dot(present.first?.level.color ?? IWTheme.metricElevation)
+                Text(pollen).foregroundStyle(primary)
+                if !present.isEmpty { Text(present.map { $0.species.label.lowercased() }.joined(separator: ", ")).foregroundStyle(secondary).lineLimit(1) }
             }
             Spacer(minLength: 8)
             if let quality = air.quality {
-                Circle().fill(quality.color).frame(width: 6, height: 6)
-                Text("Air \(quality.label.lowercased())").foregroundStyle(IWTheme.textPrimary).layoutPriority(1)
+                dot(quality.color)
+                Text("Air \(quality.label.lowercased())").foregroundStyle(primary).layoutPriority(1)
             }
         }
         .font(.caption)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("conditions-pollen")
+    }
+
+    /// Cerclé de blanc sur un ciel : la couleur reste nette quel que soit le fond.
+    private func dot(_ color: Color) -> some View {
+        Circle().fill(color).frame(width: 6, height: 6).padding(backdrop == nil ? 0 : 1).background { if backdrop != nil { Circle().fill(.white) } }
     }
 
     private func invitation(_ message: String, _ action: String, perform: @escaping () -> Void) -> some View {

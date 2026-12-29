@@ -8,7 +8,7 @@ import Foundation
 /// par battement permet de recalculer charge et zones quand ils changent.
 public struct SessionDigest: Identifiable, Hashable, Codable, Sendable {
     /// À incrémenter dès qu'un calcul change : les empreintes antérieures sont refaites.
-    public static let formulaVersion = 4
+    public static let formulaVersion = 5
 
     /// Durées des courbes « meilleure moyenne tenue », en secondes.
     public static let curveDurations: [Int] = [30, 60, 120, 180, 300, 420, 600, 720, 1_200, 1_800, 2_700, 3_600, 5_400, 7_200]

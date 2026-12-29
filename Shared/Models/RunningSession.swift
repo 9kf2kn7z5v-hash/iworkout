@@ -125,6 +125,8 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
     public var healthKitUUID: String?
     /// Séance structurée suivie pendant la course, avec les étapes réellement courues.
     public var guided: GuidedRun?
+    /// Muscles et séries d'une séance de musculation.
+    public var strength: StrengthLog?
     /// Vrai pour une copie sans séries (liste, statistiques). Elle ne doit jamais être
     /// analysée ni enregistrée à la place de la séance complète.
     public internal(set) var isSummary = false
@@ -285,6 +287,7 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
         self.vo2maxAtDate = try container.decodeIfPresent(VO2maxInfo.self, forKey: .vo2maxAtDate)
         self.healthKitUUID = try container.decodeIfPresent(String.self, forKey: .healthKitUUID)
         self.guided = try container.decodeIfPresent(GuidedRun.self, forKey: .guided)
+        self.strength = try container.decodeIfPresent(StrengthLog.self, forKey: .strength)
         self.isSummary = try container.decodeIfPresent(Bool.self, forKey: .isSummary) ?? false
         self.silhouette = try container.decodeIfPresent(RouteShape.self, forKey: .silhouette)
     }

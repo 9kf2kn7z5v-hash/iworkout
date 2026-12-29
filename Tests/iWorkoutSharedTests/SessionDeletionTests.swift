@@ -28,6 +28,21 @@ struct SessionDeletionTests {
         #expect(SessionStore(directory: directory).load(id: doomed.id) == nil)
     }
 
+    @Test("Des séances reçues en même temps, en arrière-plan, sont toutes gardées une seule fois")
+    func concurrent() async throws {
+        let directory = folder(), store = SessionStore(directory: directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let received = (0..<12).map { _ in session() }
+        // La montre peut renvoyer une séance déjà en route : par fragments, puis par fichier.
+        let saved = await withTaskGroup(of: UUID?.self) { group in
+            for item in received + received { group.addTask { (try? store.merge(item))?.id } }
+            return await group.reduce(into: [UUID]()) { list, id in if let id { list.append(id) } }
+        }
+        #expect(saved.count == 24)
+        #expect(Set(store.manifest().map(\.id)) == Set(received.map(\.id)))
+        #expect(store.manifest().count == 12)
+    }
+
     @Test("Une liste de suppressions illisible bloque l'effacement au lieu d'être écrasée")
     func damaged() throws {
         let directory = folder(), store = SessionStore(directory: directory), kept = session()

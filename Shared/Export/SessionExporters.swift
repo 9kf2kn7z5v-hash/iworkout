@@ -16,42 +16,66 @@ public enum SessionExporters {
 
     // MARK: - GPX
 
-    /// Export GPX 1.1 : tracé (lat/lon/alt/horodatage) + extensions Garmin
-    /// (FC, cadence, puissance) pour chaque point, fusionnées par proximité temporelle (± 2 s).
+    /// Écart accepté entre un point GPS et une mesure : la montre donne la fréquence cardiaque toutes les 5 à 8 secondes.
+    private static let gpxTolerance: TimeInterval = 8
+
+    /// Points du tracé exportés : valides, dans l'ordre et sans doublon, un groupe par portion entre deux pauses.
+    /// Sans cette coupure, le temps de pause serait compté comme du temps de course.
+    static func track_segments(_ session: RunningSession) -> [[GPSSample]] {
+        let pauses = session.pauses.filter { $0.end > $0.start }.sorted { $0.start < $1.start }
+        var segments: [[GPSSample]] = [[]], last = Date.distantPast, next = 0
+        for point in session.gpsPoints.sorted(by: { $0.timestamp < $1.timestamp }) {
+            guard point.hasValidCoordinate, point.timestamp > last, point.timestamp >= session.startDate,
+                  point.timestamp <= session.endDate else { continue }
+            while next < pauses.count, point.timestamp >= pauses[next].end {
+                if segments[segments.count - 1].isEmpty == false { segments.append([]) }
+                next += 1
+            }
+            if next < pauses.count, point.timestamp > pauses[next].start { continue }
+            last = point.timestamp
+            segments[segments.count - 1].append(point)
+        }
+        return segments.filter { !$0.isEmpty }
+    }
+
+    /// Export GPX 1.1 : tracé (lat/lon/alt/horodatage) et mesures lues par Strava et Garmin Connect
+    /// (FC, cadence, puissance), chacune prise au relevé le plus proche.
     public static func gpx_string(session: RunningSession, name: String) -> String {
+        let heart = SeriesLookup(session.heartRateSamples), cadences = SeriesLookup(session.cadenceSamples)
+        let powers = SeriesLookup(session.powerSamples)
         var lines: [String] = []
         lines.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
         lines.append("<gpx version=\"1.1\" creator=\"iWorkout\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\">")
         lines.append("  <trk>")
         lines.append("    <name>\(escape_xml(name))</name>")
-        lines.append("    <trkseg>")
-        for point in session.gpsPoints {
-            let latitude = Formatters.decimal_export(point.latitude, decimals: 6)
-            let longitude = Formatters.decimal_export(point.longitude, decimals: 6)
-            lines.append("      <trkpt lat=\"\(latitude)\" lon=\"\(longitude)\">")
-            if point.hasValidAltitude { lines.append("        <ele>\(Formatters.decimal_export(point.altitude, decimals: 1))</ele>") }
-            lines.append("        <time>\(isoFormatter.string(from: point.timestamp))</time>")
-            let heartRate = nearest_value(session.heartRateSamples, at: point.timestamp)
-            let cadence = nearest_value(session.cadenceSamples, at: point.timestamp)
-            let power = nearest_value(session.powerSamples, at: point.timestamp)
-            if heartRate != nil || cadence != nil || power != nil {
-                lines.append("        <extensions>")
-                lines.append("          <gpxtpx:TrackPointExtension>")
-                if let heartRate {
-                    lines.append("            <gpxtpx:hr>\(Int(heartRate.rounded()))</gpxtpx:hr>")
+        for segment in track_segments(session) {
+            lines.append("    <trkseg>")
+            for point in segment {
+                let latitude = Formatters.decimal_export(point.latitude, decimals: 6)
+                let longitude = Formatters.decimal_export(point.longitude, decimals: 6)
+                lines.append("      <trkpt lat=\"\(latitude)\" lon=\"\(longitude)\">")
+                if point.hasValidAltitude { lines.append("        <ele>\(Formatters.decimal_export(point.altitude, decimals: 1))</ele>") }
+                lines.append("        <time>\(isoFormatter.string(from: point.timestamp))</time>")
+                let heartRate = heart.nearest(to: point.timestamp, within: gpxTolerance)
+                let cadence = cadences.nearest(to: point.timestamp, within: gpxTolerance)
+                let power = powers.nearest(to: point.timestamp, within: gpxTolerance)
+                if heartRate != nil || cadence != nil || power != nil {
+                    lines.append("        <extensions>")
+                    // La puissance n'existe pas dans l'extension Garmin : elle se place à côté.
+                    if let power { lines.append("          <power>\(Int(power.rounded()))</power>") }
+                    if heartRate != nil || cadence != nil {
+                        lines.append("          <gpxtpx:TrackPointExtension>")
+                        if let heartRate { lines.append("            <gpxtpx:hr>\(Int(heartRate.rounded()))</gpxtpx:hr>") }
+                        // Le format compte les foulées d'une seule jambe : la moitié des pas par minute.
+                        if let cadence { lines.append("            <gpxtpx:cad>\(Int((cadence / 2).rounded()))</gpxtpx:cad>") }
+                        lines.append("          </gpxtpx:TrackPointExtension>")
+                    }
+                    lines.append("        </extensions>")
                 }
-                if let cadence {
-                    lines.append("            <gpxtpx:cad>\(Int(cadence.rounded()))</gpxtpx:cad>")
-                }
-                if let power {
-                    lines.append("            <gpxtpx:power>\(Int(power.rounded()))</gpxtpx:power>")
-                }
-                lines.append("          </gpxtpx:TrackPointExtension>")
-                lines.append("        </extensions>")
+                lines.append("      </trkpt>")
             }
-            lines.append("      </trkpt>")
+            lines.append("    </trkseg>")
         }
-        lines.append("    </trkseg>")
         lines.append("  </trk>")
         lines.append("</gpx>")
         return lines.joined(separator: "\n")
@@ -77,16 +101,21 @@ public enum SessionExporters {
         // Distance cumulée par point : interpolation sur la série système si présente,
         // sinon longueur du tracé GPS acceptés (documentée dans l'en-tête).
         let cumulativeGpsDistance = cumulative_gps_distances(points: session.gpsPoints)
+        let heart = SeriesLookup(session.heartRateSamples), cadences = SeriesLookup(session.cadenceSamples)
+        let powers = SeriesLookup(session.powerSamples), paces = SeriesLookup(session.paceSamples)
+        let distances = SeriesLookup(session.distanceSamples)
         for (index, point) in session.gpsPoints.enumerated() {
             var distanceValue: Double?
             if session.distanceSamples.count >= 2 {
-                distanceValue = interpolated_distance(at: point.timestamp, session: session)
+                distanceValue = distances.interpolated(at: point.timestamp)
             }
             if distanceValue == nil {
                 distanceValue = cumulativeGpsDistance[index]
             }
-            let pace = pace_at(point.timestamp, session: session)
-            let speed = speed_at(point.timestamp, session: session)
+            let pace = paces.nearest(to: point.timestamp, within: 2)
+            // Conversion exacte de l'allure lissée.
+            let speed = pace.flatMap { $0 > 0 ? 3600.0 / $0 : nil }
+            let heartRate = heart.nearest(to: point.timestamp, within: 2)
             let weather = nearest_weather(session.weather, at: point.timestamp)
             // Vent exporté uniquement s'il est réellement fourni (jamais un zéro fictif).
             var windSpeedExport: Double?
@@ -95,18 +124,18 @@ public enum SessionExporters {
                 windSpeedExport = weather.windSpeedMs
                 windFromExport = weather.windFromDegrees
             }
-            let zone = zone_at(point.timestamp, session: session)
+            let zone = heartRate.flatMap { session.heartRateZones.zone_index(for_bpm: $0) }
             let cells: [String?] = [
                 isoFormatter.string(from: point.timestamp),
                 optional_double(distanceValue, decimals: 1),
                 Formatters.decimal_export(point.latitude, decimals: 6),
                 Formatters.decimal_export(point.longitude, decimals: 6),
                 point.hasValidAltitude ? Formatters.decimal_export(point.altitude, decimals: 1) : nil,
-                optional_int(nearest_value(session.heartRateSamples, at: point.timestamp)),
+                optional_int(heartRate),
                 optional_double(pace, decimals: 0),
                 optional_double(speed, decimals: 1),
-                optional_int(nearest_value(session.cadenceSamples, at: point.timestamp)),
-                optional_double(nearest_value(session.powerSamples, at: point.timestamp), decimals: 0),
+                optional_int(cadences.nearest(to: point.timestamp, within: 2)),
+                optional_double(powers.nearest(to: point.timestamp, within: 2), decimals: 0),
                 optional_double(weather?.temperatureCelsius, decimals: 1),
                 optional_double(windSpeedExport, decimals: 1),
                 optional_double(windFromExport, decimals: 0),
@@ -124,7 +153,7 @@ public enum SessionExporters {
             lines.append(event_row(isoFormatter.string(from: pause.end), event: "reprise"))
         }
         for media in session.mediaEvents {
-            let title = (media.title ?? "").replacingOccurrences(of: ",", with: ";")
+            let title = (media.title ?? "").replacingOccurrences(of: ",", with: ";").components(separatedBy: .newlines).joined(separator: " ")
             lines.append(event_row(isoFormatter.string(from: media.observedAt), event: "media", extra: title))
         }
         return lines.joined(separator: "\n")
@@ -153,38 +182,6 @@ public enum SessionExporters {
 
     // MARK: - Fusion des séries
 
-    /// Distance cumulée (m) interpolée sur la série système à un instant donné.
-    private static func interpolated_distance(at time: Date, session: RunningSession) -> Double? {
-        let series = session.distanceSamples
-        let count = series.count
-        var result: Double?
-        if count >= 1 {
-            if time <= series.first!.timestamp {
-                result = series.first!.value
-            } else if time >= series[count - 1].timestamp {
-                result = series[count - 1].value
-            } else {
-                var i = 0
-                while i + 1 < count {
-                    let lower = series[i]
-                    let upper = series[i + 1]
-                    if time >= lower.timestamp && time <= upper.timestamp {
-                        let span = upper.timestamp.timeIntervalSince(lower.timestamp)
-                        if span > 0 {
-                            let fraction = time.timeIntervalSince(lower.timestamp) / span
-                            result = lower.value + (upper.value - lower.value) * fraction
-                        } else {
-                            result = upper.value
-                        }
-                        break
-                    }
-                    i += 1
-                }
-            }
-        }
-        return result
-    }
-
     /// Longueur cumulée du tracé GPS accepté (Haversine) pour chaque point.
     private static func cumulative_gps_distances(points: [GPSSample]) -> [Double] {
         var result: [Double] = []
@@ -205,34 +202,6 @@ public enum SessionExporters {
         return result
     }
 
-    /// Valeur de la série la plus proche d'un instant (tolérance ± 2 s), sinon nil.
-    private static func nearest_value(_ samples: [MetricSample], at time: Date) -> Double? {
-        var result: Double?
-        var bestGap: TimeInterval = 2.0
-        for sample in samples {
-            let gap = abs(sample.timestamp.timeIntervalSince(time))
-            if gap <= bestGap {
-                bestGap = gap
-                result = sample.value
-            }
-        }
-        return result
-    }
-
-    /// Allure (s/km) à un instant depuis la série d'allure lissée (± 2 s).
-    private static func pace_at(_ time: Date, session: RunningSession) -> Double? {
-        nearest_value(session.paceSamples, at: time)
-    }
-
-    /// Vitesse (km/h) à un instant : conversion exacte de l'allure lissée (speed = 3600 / pace).
-    private static func speed_at(_ time: Date, session: RunningSession) -> Double? {
-        var result: Double?
-        if let pace = pace_at(time, session: session), pace > 0 {
-            result = 3600.0 / pace
-        }
-        return result
-    }
-
     private static func nearest_weather(_ snapshots: [WeatherSnapshot], at time: Date) -> WeatherSnapshot? {
         var result: WeatherSnapshot?
         var bestGap: TimeInterval = 30 * 60
@@ -242,14 +211,6 @@ public enum SessionExporters {
                 bestGap = gap
                 result = snapshot
             }
-        }
-        return result
-    }
-
-    private static func zone_at(_ time: Date, session: RunningSession) -> Int? {
-        var result: Int?
-        if let heartRate = nearest_value(session.heartRateSamples, at: time) {
-            result = session.heartRateZones.zone_index(for_bpm: heartRate)
         }
         return result
     }

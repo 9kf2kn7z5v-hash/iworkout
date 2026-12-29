@@ -15,6 +15,15 @@ struct SessionLayoutTests {
         #expect(read?.isOriginalOrder == false)
     }
 
+    @Test("Deux pages identiques sont toujours égales et s'écrivent de la même façon")
+    func equality() {
+        let raw = SessionLayout().rawValue
+        for _ in 0..<200 {
+            #expect(SessionLayout() == SessionLayout())
+            #expect(SessionLayout().rawValue == raw)
+        }
+    }
+
     @Test("Une carte inconnue est ignorée, une carte nouvelle prend sa place, un doublon disparaît")
     func upgrade() throws {
         let known = SessionCard.allCases.filter { $0 != .speed && $0 != .map }.map(\.rawValue)
@@ -23,5 +32,25 @@ struct SessionLayoutTests {
         #expect(layout.order == SessionCard.allCases)
         #expect(layout.hidden == [.load])
         #expect(SessionLayout(rawValue: "abîmé") == nil)
+    }
+
+    @Test("La musculation a ses cartes par défaut, dans son ordre")
+    func strengthDefaults() {
+        let layout = SessionLayout(strength: true)
+        #expect(layout.visible.filter { $0.suits(strength: true) } == [.muscles, .strengthSets, .strengthFlow, .strengthEffort, .map, .energy, .load, .focus,
+                                                                       .strengthProgress, .strengthWeek, .context, .sleep, .memories])
+        #expect(Set(layout.order) == Set(SessionCard.allCases) && layout.order.count == SessionCard.allCases.count)
+        #expect(layout.isOriginalOrder)
+        #expect(SessionLayout(rawValue: layout.rawValue) == layout)
+        #expect(SessionLayout().hidden.isEmpty && layout != SessionLayout())
+    }
+
+    @Test("Déplacer une carte de musculation garde la page de musculation")
+    func strengthReorder() {
+        var layout = SessionLayout(strength: true), cards = layout.suited
+        cards.swapAt(0, 1)
+        layout.reorder(cards)
+        #expect(layout.suited == cards && !layout.isOriginalOrder)
+        #expect(SessionLayout(rawValue: layout.rawValue)?.isStrength == true)
     }
 }

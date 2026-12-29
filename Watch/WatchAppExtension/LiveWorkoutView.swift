@@ -11,6 +11,8 @@ struct LiveWorkoutView: View {
     private enum Panel: String { case controls, metrics, music }
     /// Page de la séance guidée, ajoutée devant les écrans choisis.
     private static let guide = "guide"
+    /// Page des séries, toujours la première en musculation.
+    private static let sets = "sets"
     private enum Confirmation: String, Identifiable {
         case end, discard
         var id: String { rawValue }
@@ -22,6 +24,8 @@ struct LiveWorkoutView: View {
     @State private var page = ""
     @State private var showsMap = false
     @State private var confirmation: Confirmation?
+    @State private var options: WorkoutOptionsSheet?
+    @State private var notice: WorkoutNotice?
     @State private var lastSplit: SessionSplit?
     @State private var course: CoursePlan?
     @State private var partner: CoursePlan.Progress?
@@ -64,8 +68,19 @@ struct LiveWorkoutView: View {
                     NowPlayingView().tag(Panel.music)
                 }
                 .tabViewStyle(.page(indexDisplayMode: panel == .metrics ? .never : .automatic))
+                .overlay { if dimmed, panel == .metrics, SessionAlert.largeDimmed.isOn { DimmedMetrics().ignoresSafeArea(edges: .bottom) } }
             }
         }
+        .overlay(alignment: .bottom) {
+            if let notice, !terminal { NoticeBanner(notice: notice).onTapGesture { self.notice = nil }.transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .task(id: engine.notice?.id) {
+            guard let new = engine.notice else { return }
+            withAnimation { notice = new }
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            withAnimation { notice = nil }
+        }
+        .sheet(item: $options) { WorkoutOptionsView(sheet: $0, sport: engine.sport) }
         .toolbar(.hidden, for: .navigationBar)
         .task {
             #if DEBUG
@@ -102,7 +117,6 @@ struct LiveWorkoutView: View {
             if confirmation == .discard {
                 Button("Abandonner", role: .destructive) {
                     Task {
-                        StrongHaptic.halt.play()
                         await engine.discard_session()
                         engine.reset()
                     }
@@ -127,7 +141,7 @@ struct LiveWorkoutView: View {
 
     /// Un écran retiré pendant la séance laisse la place au premier.
     private func selection(_ screens: [WatchScreen]) -> Binding<String> {
-        let ids = (engine.guided == nil ? [] : [Self.guide]) + screens.map(\.id)
+        let ids = (engine.guided == nil ? [] : [Self.guide]) + (engine.sport == .strength ? [Self.sets] : []) + screens.map(\.id)
         return Binding(get: { ids.contains(page) ? page : ids.first ?? "" }, set: { page = $0 })
     }
 
@@ -157,10 +171,11 @@ struct LiveWorkoutView: View {
         let onCompass = compass != nil && selected.wrappedValue == compass
         return TabView(selection: selected) {
             if let guided = engine.guided { metrics { GuidedPanel(run: guided) }.tag(Self.guide) }
+            if engine.sport == .strength { metrics { StrengthSetsPage() }.tag(Self.sets) }
             ForEach(screens) { content($0, compass: compass, zones: zones).tag($0.id) }
         }
         .tabViewStyle(.verticalPage)
-        .onChange(of: selected.wrappedValue) { StrongHaptic.tap.play() }
+        .onChange(of: selected.wrappedValue) { if SessionAlert.touch.isOn { StrongHaptic.page() } }
         .environment(rings)
         // Deux touches sur l'écran, sur n'importe quelle page : la carte des rues autour de soi.
         .simultaneousGesture(TapGesture(count: 2).onEnded { if !showsMap { toggle_map() } }, including: engine.isIndoor ? .subviews : .all)
@@ -192,7 +207,7 @@ struct LiveWorkoutView: View {
 
     private func toggle_map() {
         withAnimation(.easeOut(duration: 0.2)) { showsMap.toggle() }
-        StrongHaptic.tap.play()
+        if SessionAlert.touch.isOn { StrongHaptic.page() }
     }
 
     private func metrics(@ViewBuilder _ content: () -> some View) -> some View {
@@ -260,7 +275,7 @@ struct LiveWorkoutView: View {
     private var controls: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                control("Terminer", "xmark", WatchTheme.heart) { confirmation = .end }
+                control("Terminer", "xmark", WatchTheme.heart) { StrongHaptic.tap.play(); confirmation = .end }
                     .accessibilityIdentifier("workout-end")
                 if live.isPaused {
                     control("Reprendre", "arrow.clockwise", .green) { engine.resume_session() }
@@ -275,10 +290,27 @@ struct LiveWorkoutView: View {
                 if engine.guided != nil {
                     control("Quitter le programme", "list.bullet.rectangle", WatchTheme.lime) { engine.leave_guided() }
                 }
-                control("Abandonner", "trash.fill", .gray) { confirmation = .discard }
+                control("Abandonner", "trash.fill", .gray) { StrongHaptic.tap.play(); confirmation = .discard }
             }
-            .padding(.horizontal, 6)
+            // Laisse un vide sous les réglages du coin.
+            .padding(.horizontal, 6).padding(.top, 10)
         }
+        .overlay(alignment: .topLeading) {
+            HStack(spacing: 8) {
+                corner("bell.fill", "Vibrations et alertes") { options = .alerts }
+                corner("rectangle.stack", "Écrans") { options = .screens }
+            }
+            .padding(.leading, 16).padding(.top, 6).ignoresSafeArea()
+        }
+    }
+
+    /// Réglage dans le coin de l'écran, à hauteur de l'heure.
+    private func corner(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(WatchTheme.lime)
+                .frame(width: 32, height: 32).background(WatchTheme.card, in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(name)
     }
 
     private func control(_ title: String, _ symbol: String, _ color: Color, action: @escaping () -> Void) -> some View {
@@ -325,6 +357,7 @@ private struct WorkoutFinishView: View {
                 if let session {
                     if sport.hasDistance { summary("Distance", WatchTheme.number(session.distanceMeters / 1_000, decimals: 2), "KM", WatchTheme.wind) }
                     summary("Temps", Formatters.duration_string(seconds: session.activeDuration), "", WatchTheme.time)
+                    if let log = session.strength { StrengthSummary(log: log) }
                     if sport.hasDistance { summary("Allure moyenne", WatchTheme.pace(session.avgPaceSecPerKm), "/KM", .white) }
                     summary("FC moyenne", WatchTheme.number(session.avgHeartRate), "BPM", WatchTheme.heart)
                     if session.avgPower != nil { summary("Puissance moyenne", WatchTheme.number(session.avgPower), "W", WatchTheme.power) }

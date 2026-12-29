@@ -45,20 +45,68 @@ public enum DemoSessionSeeder {
         if history {
             seed_history(store: store)
         } else if sessionsSeed {
+            // Ce jeu remplace l'historique simulé : sans son marqueur, il sera régénéré à la prochaine demande.
+            let files = (try? FileManager.default.contentsOfDirectory(at: StorageLocation.support, includingPropertiesForKeys: nil)) ?? []
+            for file in files where file.lastPathComponent.hasPrefix("history-v") { try? FileManager.default.removeItem(at: file) }
             seed(store: store)
         }
     }
 
     /// Historique simulé de quinze mois ; régénéré une fois par jour au plus.
     private static func seed_history(store: SessionStore) {
-        let marker = StorageLocation.support.appendingPathComponent("history-v1-\(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970)")
+        let marker = StorageLocation.support.appendingPathComponent("history-v2-\(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970)")
         guard !FileManager.default.fileExists(atPath: marker.path) else { return }
         for session in store.load_all() { store.delete(id: session.id) }
         let sessions = DemoTrainingHistory.sessions()
         DispatchQueue.concurrentPerform(iterations: sessions.count) { index in
             try? store.save(sessions[index])
         }
+        for session in strength_sessions() { try? store.save(session) }
         try? Data().write(to: marker)
+    }
+
+    /// Six séances de musculation, du haut puis du bas du corps, avec des charges qui montent.
+    public static func strength_sessions(now: Date = Date()) -> [RunningSession] {
+        let plans: [(days: Int, muscles: [Muscle])] = [(1, [.chest, .shoulders, .triceps]), (3, [.quads, .hamstrings, .calves]), (8, [.chest, .triceps]),
+                                                      (12, [.back, .biceps]), (15, [.chest, .shoulders]), (17, [.quads, .glutes, .abs])]
+        let loads: [Muscle: Double] = [.chest: 50, .shoulders: 16, .triceps: 25, .back: 45, .biceps: 14, .quads: 80, .hamstrings: 40, .calves: 60, .glutes: 70, .abs: 0]
+        return plans.enumerated().map { index, plan in
+            let start = Calendar.current.startOfDay(for: now).addingTimeInterval(-Double(plan.days) * 86_400 + 18 * 3600)
+            var log = StrengthLog(muscles: plan.muscles), clock = start.addingTimeInterval(240)
+            for muscle in plan.muscles {
+                log.choose(muscle)
+                for set in 0..<4 {
+                    log.begin(at: clock)
+                    clock += 38 + Double(set * 3)
+                    let kilos = loads[muscle, default: 0] - Double(index / 2) * 2.5 + (set == 3 ? 2.5 : 0)
+                    log.finish(at: clock, reps: muscle == .abs ? 20 : 12 - set, kilos: loads[muscle] == 0 ? nil : kilos)
+                    clock += 95 + Double(set * 8)
+                }
+            }
+            let end = clock.addingTimeInterval(120), closed = log.closed(at: end)
+            let heart = sample_series(start: start, end: end, period: 5) { step in
+                let date = start.addingTimeInterval(Double(step) * 5)
+                let last = closed.sets.last { ($0.start ?? end) <= date }
+                guard let last, let from = last.start, let to = last.end else { return 92 + 4 * sin(Double(step) / 5) }
+                let level = date <= to ? 108 + 34 * date.timeIntervalSince(from) / to.timeIntervalSince(from) : 104 + 38 * exp(-date.timeIntervalSince(to) / 45)
+                return level + 2 * sin(Double(step))
+            }
+            var session = RunningSession(id: UUID(uuidString: "CCCC0002-0000-0000-0000-00000000000\(index + 1)")!, startDate: start, endDate: end, sourceDevice: "watch")
+            session.activityTypeName = "Renforcement musculaire"
+            session.locationTypeName = "Intérieur"
+            session.totalDuration = end.timeIntervalSince(start)
+            session.activeDuration = session.totalDuration
+            session.heartRateSamples = heart
+            session.avgHeartRate = RunningMath.mean(heart.map(\.value))
+            session.maxHeartRate = heart.map(\.value).max()
+            session.minHeartRate = heart.map(\.value).min()
+            session.heartRateZones = HeartRateZones(zones: zones)
+            session.zoneSeconds = zone_seconds(from: heart)
+            session.activeEnergyKcal = session.activeDuration / 60 * 6.5
+            session.dataSource = "watch"
+            session.strength = closed
+            return session
+        }
     }
 
     /// Remplace le contenu du magasin par le jeu de séances de test.

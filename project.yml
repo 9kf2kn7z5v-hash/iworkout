@@ -112,6 +112,8 @@ targets:
       # Santé : lecture cardio / VO2max / distance (disponible sur team personnelle gratuite).
       properties:
         com.apple.developer.healthkit: true
+        # Santé réveille l'app quand une nuit arrive de la montre. Déjà permis par le profil gratuit.
+        com.apple.developer.healthkit.background-delivery: true
         # Dossier commun avec le widget « Ma journée ».
         com.apple.security.application-groups: [group.fr.belmokhtar.iworkout]
     dependencies:
@@ -159,6 +161,8 @@ targets:
         excludes:
           - Info.plist
           - iWorkoutWatchApp.entitlements
+      # Même mannequin que sur l'iPhone.
+      - path: iOS/MannequinShapes.swift
       - path: Watch/WatchAppExtension
         excludes:
           - Info.plist
@@ -275,6 +279,14 @@ targets:
     platform: watchOS
     sources:
       - Widgets/Kit
+    # La complication ronde montre la même icône que l'app (WATCH_ICON), réduite à la taille d'un cadran.
+    postBuildScripts:
+      - name: Icône de la complication
+        basedOnDependencyAnalysis: false
+        script: |
+          name="${WATCH_ICON#AppIcon-}"
+          case "$name" in ""|AppIcon) name=Sentier ;; esac
+          sips -Z 116 "$SRCROOT/iOS/Assets.xcassets/IconPreview-$name.imageset/preview.png" --out "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/LauncherIcon.png" >/dev/null
     info:
       path: Widgets/watchOS-Info.plist
       properties:
@@ -286,6 +298,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fr.belmokhtar.iworkout.watchapp.complications
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
         CODE_SIGN_STYLE: Automatic

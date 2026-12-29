@@ -274,7 +274,11 @@ note_install_mode() {
     local device_id="$1"
     local bundle_id="$2"
     local label="$3"
-    if xcrun devicectl device info apps --device "$device_id" 2>/dev/null | grep -q "$bundle_id"; then
+    # Lue en entier avant la recherche : « grep -q » fermerait le tube trop tôt, et pipefail ferait croire l'app absente.
+    local apps
+    if ! apps=$(xcrun devicectl device info apps --device "$device_id" 2>/dev/null); then
+        echo "Présence de l'app non vérifiée sur $label : liste des apps illisible."
+    elif grep -q "$bundle_id" <<<"$apps"; then
         echo "Mise à jour sur place de $label : les données de l'app et la confiance existantes sont conservées."
     else
         echo "Installation fraîche de $label (app absente de l'appareil)."

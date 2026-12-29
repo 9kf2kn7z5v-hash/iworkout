@@ -82,6 +82,9 @@ public struct GPSPointFilter: Sendable {
         gaps = []
     }
 
+    /// Reprise après une pause : l'arrêt voulu n'est ni une coupure du GPS, ni un saut.
+    public mutating func begin_segment() { lastAccepted = nil }
+
     private func is_accuracy_valid(_ accuracy: Double) -> Bool {
         accuracy > 0 && accuracy <= maxAccuracyMeters
     }

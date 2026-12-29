@@ -223,8 +223,13 @@ public struct ObservationEngine {
         guard usual > 0 else { return }
         let change = 100 * (week / usual - 1)
         let evidence = [("7 derniers jours", number(week)), ("Semaine moyenne, sur 6 semaines", number(usual)), ("Fatigue / fond", number(ratio, 2))]
-        if change >= 30 {
-            add(.load, .caution, "Ta charge augmente plus rapidement que d’habitude", "Elle dépasse de \(number(change)) % celle de tes six semaines précédentes.", evidence,
+        if change >= 300 {
+            // Après une coupure, la semaine habituelle est presque vide : un pourcentage à quatre chiffres n'apprend rien.
+            add(.load, .caution, "Tu reprends après une période calme", "Cette semaine est bien plus chargée que les six précédentes. Garde quelques sorties faciles.", evidence,
+                caveat: "C’est un repère de progressivité. Aucun seuil universel ne prédit une blessure.", priority: 80)
+        } else if change >= 30 {
+            let gap = change >= 100 ? "Elle fait plus du double de" : "Elle dépasse de \(number(change)) %"
+            add(.load, .caution, "Ta charge augmente plus rapidement que d’habitude", gap + " celle de tes six semaines précédentes.", evidence,
                 caveat: "C’est un repère de progressivité. Aucun seuil universel ne prédit une blessure.", priority: 78 + min(15, change / 10))
         } else if change <= -45 {
             add(.load, .neutral, "Ta charge est nettement plus basse que d’habitude", "Elle est \(number(-change)) % sous celle de tes six semaines précédentes.", evidence,

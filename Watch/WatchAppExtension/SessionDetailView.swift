@@ -41,21 +41,31 @@ struct SessionDetailView: View {
     var body: some View {
         ScrollView {
             if let facts = displayedFacts {
+                // En salle ou en musculation, une carte « indisponible » n'apprend rien : elle disparaît.
+                let isStrength = RunningSession.is_strength(facts.activityTypeName)
+                let hasTrack = facts.trackPoints.count >= 2 || (detail.isLoading && track_pending(facts))
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    track_section(facts)
                     header_section(facts)
-                    summary_section(facts)
-                    vo2max_section(facts)
                     if facts.isInterrupted {
                         Label("Séance interrompue", systemImage: "exclamationmark.triangle")
                             .font(.caption2).foregroundStyle(.yellow)
                     }
-                    pace_section(facts)
+                    if case .session(let session) = entry, let log = session.strength {
+                        DetailSectionCard(title: "Musculation", systemImage: "dumbbell.fill") { StrengthSummary(log: log) }
+                    }
+                    if hasTrack { track_section(facts) }
+                    summary_section(facts)
+                    if facts.distanceMeters != nil { pace_section(facts) }
                     cardio_section(facts)
-                    performance_section(facts)
-                    biomechanics_section(facts)
-                    elevation_section(facts)
-                    weather_section(facts)
+                    if !isStrength {
+                        performance_section(facts)
+                        biomechanics_section(facts)
+                        vo2max_section(facts)
+                    }
+                    if hasTrack {
+                        elevation_section(facts)
+                        weather_section(facts)
+                    }
                 }
                 .padding(8)
             } else {
@@ -94,60 +104,33 @@ struct SessionDetailView: View {
 
     private func header_section(_ facts: SessionDetailFacts) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(facts.startDate.formatted(date: .long, time: .shortened))
-                    .font(.caption.bold())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                Spacer(minLength: 4)
-                Text(facts.sourceLabel)
-                    .font(.system(size: 9))
-                    .lineLimit(1)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(Color.gray.opacity(0.25), in: Capsule())
-                    .foregroundStyle(.secondary)
-            }
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(primary_value(facts))
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Text(primary_subtitle(facts))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
-                Spacer(minLength: 4)
-                Text(facts.activityTypeName)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+            Text(Formatters.session_date(facts.startDate) + " · " + facts.sourceLabel)
+                .font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(facts.activityTypeName)
+                .font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(WatchTheme.lime)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(primary_value(facts))
+                .font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6)
+            if let subtitle = primary_subtitle(facts) {
+                Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 
-    /// Mesure principale : distance si disponible, sinon durée totale.
+    /// Mesure principale : distance si disponible, sinon durée active.
     private func primary_value(_ facts: SessionDetailFacts) -> String {
-        var result = Formatters.duration_string(seconds: facts.totalDuration)
-        if let meters = facts.distanceMeters {
-            result = Formatters.distance_string(meters: meters)
-        }
-        return result
+        facts.distanceMeters.map { Formatters.distance_string(meters: $0) }
+            ?? Formatters.duration_string(seconds: facts.activeDuration ?? facts.totalDuration)
     }
 
-    private func primary_subtitle(_ facts: SessionDetailFacts) -> String {
-        var result = "Durée \(Formatters.duration_string(seconds: facts.totalDuration))"
-        if facts.distanceMeters != nil {
-            if let active = facts.activeDuration {
-                result = "Actif \(Formatters.duration_string(seconds: active)) · \(Formatters.duration_string(seconds: facts.totalDuration)) au total"
-            }
-        }
-        return result
+    /// Durée totale seulement quand elle diffère : sans pause, elle répéterait la même valeur.
+    private func primary_subtitle(_ facts: SessionDetailFacts) -> String? {
+        let active = facts.activeDuration ?? facts.totalDuration
+        let total = facts.totalDuration - active >= 1 ? Formatters.duration_string(seconds: facts.totalDuration) + " au total" : nil
+        guard facts.distanceMeters != nil else { return total }
+        return ([Formatters.duration_string(seconds: active)] + [total].compactMap { $0 }).joined(separator: " · ")
     }
 
     // MARK: - Résumé (durée active, allure moyenne, calories)
@@ -160,9 +143,9 @@ struct SessionDetailView: View {
                 } else {
                     DetailStatTile(label: "Durée", value: Formatters.duration_string(seconds: facts.totalDuration))
                 }
-                DetailStatTile(label: "Allure moy.", value: dash(Formatters.pace_string(sec_per_km: facts.avgPaceSecPerKm)))
+                if facts.distanceMeters != nil { DetailStatTile(label: "Allure moy.", value: dash(Formatters.pace_string(sec_per_km: facts.avgPaceSecPerKm))) }
                 DetailStatTile(label: "Calories", value: kcal_string(facts.activeEnergyKcal))
-                DetailStatTile(label: "Distance", value: dash_distance(facts.distanceMeters))
+                if facts.distanceMeters != nil { DetailStatTile(label: "Distance", value: dash_distance(facts.distanceMeters)) }
             }
 
         }

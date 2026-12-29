@@ -5,6 +5,9 @@ import WidgetKit
 @main
 struct WorkoutWidgets: WidgetBundle {
     var body: some Widget {
+        #if os(watchOS)
+        LauncherWidget()
+        #endif
         RacePaceWidget()
         #if os(iOS)
         DayWidget()

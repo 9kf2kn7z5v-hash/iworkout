@@ -12,9 +12,13 @@ struct HomeView: View {
 
     @State private var activeCourse: CoursePlan?
     @State private var departure: WorkoutSport?
+    /// Choix des muscles ouvert avant une séance de musculation.
+    @State private var picksMuscles = false
+    /// Sport prêt à partir : GPS et cœur sont recherchés.
+    @State private var ready: WorkoutSport?
     @State private var confirmsDiscard = false
     /// Sport dont les options sont ouvertes.
-    @State private var options: [WorkoutSport] = []
+    @State private var options: WorkoutSport?
 
     var body: some View {
         Group {
@@ -27,7 +31,23 @@ struct HomeView: View {
             } else if let departure {
                 CountdownView {
                     self.departure = nil
+                    ready = nil
                     Task { await engine.start_session(departure) }
+                }
+            } else if let ready {
+                // Hors de la pile de l'accueil : rien à dépiler au départ. watchOS 26 plante si une pile liée
+                // à une liste (`path:`) retire une page ouverte autrement que par cette liste.
+                NavigationStack {
+                    ReadyView(sport: ready, detail: detail(ready), close: { self.ready = nil }) { departure = ready }
+                        .onDisappear { if departure == nil, engine.state == .idle { engine.cool_down() } }
+                }
+            } else if picksMuscles {
+                NavigationStack {
+                    // Pas de compte à rebours : la première série se lance d'elle-même.
+                    MusclePickerView(close: { picksMuscles = false }) { muscles in
+                        picksMuscles = false
+                        Task { await engine.start_session(.strength, muscles: muscles) }
+                    }
                 }
             } else {
                 home_screen
@@ -61,27 +81,32 @@ struct HomeView: View {
 
     /// Choix de l'exercice, comme dans l'app Exercice : une carte par sport.
     private var home_screen: some View {
-        NavigationStack(path: $options) {
+        NavigationStack {
             ScrollView {
                 VStack(spacing: 8) {
                     if engine.hasPendingSnapshot { recovery_banner }
                     ForEach(WorkoutSport.allCases, id: \.self) { sport in
-                        SportCard(sport: sport, detail: detail(sport), start: { departure = sport }, showOptions: { options = [sport] })
+                        SportCard(sport: sport, detail: detail(sport), start: { begin(sport) }, showOptions: { options = sport })
                     }
                 }
                 .padding(.horizontal, 4)
             }
             .navigationTitle("Exercice")
-            .navigationDestination(for: WorkoutSport.self) { sport in
+            .navigationDestination(item: $options) { sport in
                 SportOptionsView(sport: sport, detail: detail(sport)) {
-                    options = []
-                    departure = sport
+                    options = nil
+                    begin(sport)
                 }
             }
         }
     }
 
+    private func begin(_ sport: WorkoutSport) {
+        if sport == .strength { picksMuscles = true } else { ready = sport }
+    }
+
     private func detail(_ sport: WorkoutSport) -> String {
+        if sport == .strength { return "Séries et repos" }
         guard sport.isRun else { return "Objectif libre" }
         if let program = engine.selectedProgram?.program.name { return program }
         if sport == .run, let activeCourse {
@@ -165,6 +190,9 @@ private struct SportOptionsView: View {
                 }
                 .accessibilityIdentifier("guided-choice")
             }
+            if sport == .strength {
+                NavigationLink { RestChoiceScreen() } label: { RestRow() }.accessibilityIdentifier("rest-choice")
+            }
             Section {
                 ForEach(engine.screens(for: sport)) { screen in
                     Label {
@@ -184,6 +212,23 @@ private struct SportOptionsView: View {
         }
         .navigationTitle("Options")
     }
+}
+
+private struct RestRow: View {
+    @AppStorage(WorkoutEngine.restKey) private var rest = 120
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Repos entre les séries")
+                Text(StrengthText.rest(rest)).font(.footnote).foregroundStyle(.secondary)
+            }
+        } icon: { Image(systemName: "timer").foregroundStyle(WatchTheme.lime) }
+    }
+}
+
+private struct RestChoiceScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View { RestChoice { dismiss() } }
 }
 
 /// Compte à rebours 3, 2, 1. Toucher l'écran démarre tout de suite.

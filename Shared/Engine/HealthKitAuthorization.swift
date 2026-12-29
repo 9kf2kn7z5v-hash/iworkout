@@ -59,10 +59,23 @@ public enum HealthKitAuthorization {
         return types
     }
 
-    /// Types écrits : la séance elle-même (HKWorkout) et son tracé GPS.
+    /// Types écrits : la séance elle-même (HKWorkout) et son tracé GPS. Sur l'iPhone, aussi les mesures d'une copie corrigée.
+    ///
+    /// iOS 27 ne garde que les droits de la dernière demande : deux demandes différentes s'effacent l'une l'autre.
+    /// L'iPhone doit donc toujours passer par `request_access`, avec cette liste complète.
     public static func write_types() -> Set<HKSampleType> {
-        [HKQuantityType.workoutType(), HKSeriesType.workoutRoute()]
+        var types: Set<HKSampleType> = [HKQuantityType.workoutType(), HKSeriesType.workoutRoute()]
+        #if os(iOS)
+        types.formUnion(repaired_measures.map { HKQuantityType($0) })
+        #endif
+        return types
     }
+
+    /// Mesures réécrites dans la copie corrigée d'une séance.
+    public static let repaired_measures: [HKQuantityTypeIdentifier] = [
+        .heartRate, .activeEnergyBurned, .basalEnergyBurned, .distanceWalkingRunning, .stepCount, .runningPower, .runningSpeed,
+        .runningStrideLength, .runningGroundContactTime, .runningVerticalOscillation
+    ]
 
     /// Disponibilité de HealthKit sur l'appareil (false sur certains simulateurs).
     public static func is_available() -> Bool {

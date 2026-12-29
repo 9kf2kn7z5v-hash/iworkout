@@ -18,24 +18,30 @@ struct SessionOverview: View {
     private var figures: SessionFigures? { detail.figures }
     private var analysis: SessionAnalysis? { detail.analysis }
 
-    @AppStorage("sessionLayout") private var layout = SessionLayout()
+    @AppStorage("sessionLayout") private var sportLayout = SessionLayout()
+    @AppStorage("strengthLayout") private var strengthLayout = SessionLayout(strength: true)
     @State private var editsLayout = false
     /// Cartes déjà construites sous l'en-tête, la première dès l'ouverture. Ils sont préparés un par un après l'ouverture : construits
     /// pendant le défilement, les graphiques faisaient sauter des images.
     @State private var built = 1
 
+    /// Cartes utiles à ce sport, dans l'ordre choisi.
+    private var cards: [SessionCard] { layout.visible.filter { $0.suits(strength: session.isStrength) } }
+    private var layout: SessionLayout { session.isStrength ? strengthLayout : sportLayout }
+
     var body: some View {
+        let cards = self.cards
         VStack(alignment: .leading, spacing: 14) {
             header
             if let failure = detail.phase(.measures).failure {
                 LoadFailureNote(message: failure, retry: retry)
             }
             let headings = headings
-            ForEach(isPrinted ? layout.visible : Array(layout.visible.prefix(built))) { card in
+            ForEach(isPrinted ? cards : Array(cards.prefix(built))) { card in
                 if let title = headings[card] { heading(title) }
                 block(card)
             }
-            if !isPrinted, built >= layout.visible.count {
+            if !isPrinted, built >= cards.count {
                 Button { editsLayout = true } label: {
                     Label("Personnaliser cette page", systemImage: "rectangle.3.group").font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
@@ -43,7 +49,7 @@ struct SessionOverview: View {
                 .accessibilityIdentifier("session-layout")
             }
         }
-        .sheet(isPresented: $editsLayout) { SessionLayoutEditor(layout: $layout) }
+        .sheet(isPresented: $editsLayout) { SessionLayoutEditor(layout: session.isStrength ? $strengthLayout : $sportLayout) }
         .task(id: detail.phase(.measures).isLoading) {
             guard !isPrinted, !detail.phase(.measures).isLoading else { return }
             // L'ouverture de la page se termine d'abord.
@@ -60,14 +66,16 @@ struct SessionOverview: View {
     private var headings: [SessionCard: String] {
         guard layout.isOriginalOrder else { return [:] }
         var seen: Set<SessionCard.Section> = [], result: [SessionCard: String] = [:]
-        for card in layout.visible {
+        for card in cards {
             guard let section = card.section, !seen.contains(section), has_content(card) else { continue }
             seen.insert(section)
             result[card] = switch section {
+            case .strength: "Musculation"
+            case .progress: "Progression"
             case .effort: session.distanceMeters > 0 ? "Allure et parcours" : "Effort"
             case .heart: "Cœur"
             case .load: "Charge et énergie"
-            case .conditions: "Conditions et récupération"
+            case .conditions: cards.contains(.weather) || cards.contains(.air) ? "Conditions et récupération" : "Récupération"
             case .about: "À propos de la séance"
             }
         }
@@ -76,6 +84,8 @@ struct SessionOverview: View {
 
     private func has_content(_ card: SessionCard) -> Bool {
         switch card {
+        case .muscles: true
+        case .strengthFlow, .strengthEffort, .strengthSets, .strengthProgress, .strengthWeek: model.strength.log(session) != nil
         case .splits, .pace, .speed: session.distanceMeters > 0
         case .power: session.avgPower != nil || figures?[.power].stats != nil
         case .dynamics: session.avgCadence != nil || (session.totalSteps ?? 0) > 0
@@ -98,6 +108,7 @@ struct SessionOverview: View {
 
     @ViewBuilder private func block(_ card: SessionCard) -> some View {
         switch card {
+        case .muscles, .strengthFlow, .strengthEffort, .strengthSets, .strengthProgress, .strengthWeek: StrengthSessionCards(card: card, detail: detail)
         case .map: map_and_curves
         case .context: SessionContextCard(detail: detail)
         case .splits: if session.distanceMeters > 0 { splits }
@@ -231,6 +242,12 @@ struct SessionOverview: View {
         if session.distanceMeters > 0, let pace = session.avgPaceSecPerKm {
             result.append(("Allure moyenne", pace, { Formatters.pace_string(sec_per_km: $0, unitSystem: units) }))
         }
+        if session.isStrength, let log = model.strength.log(session) {
+            let report = StrengthReport(log)
+            if report.sets > 0 { result.append(("Séries", Double(report.sets), { Formatters.number_string($0, decimals: 0) })) }
+            if report.reps > 0 { result.append(("Répétitions", Double(report.reps), { Formatters.number_string($0, decimals: 0) })) }
+            if let volume = report.volume { result.append(("Poids soulevé", volume, { StrengthText.volume($0) })) }
+        }
         if let energy = session.activeEnergyKcal, energy > 0 {
             result.append(("Énergie active", energy, { Formatters.number_string($0, decimals: 0) + " kcal" }))
         }
@@ -261,6 +278,7 @@ struct SessionOverview: View {
                     .padding(.horizontal, 9).padding(.vertical, 4.5)
                     .background(badge.2.opacity(0.14), in: Capsule())
             }
+            .environment(\.variabilityReading, detail.variability.map { VariabilityReading(value: $0, date: session.startDate, isNight: detail.variabilityIsNight) })
         }
     }
 

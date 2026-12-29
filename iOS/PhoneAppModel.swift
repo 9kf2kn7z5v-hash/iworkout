@@ -148,6 +148,7 @@ public final class PhoneAppModel: Observable {
         let entry = HistoryEntry.session(session)
         if is_favorite(entry) { toggle_favorite(entry) }
         SessionAnalysisStore().delete(sessionID: session.id)
+        try? await strength.save(nil, for: session)
         for photo in await SessionPhotoStore.shared.photos(SessionJournal.key(session)) { try? await SessionPhotoStore.shared.remove(photo) }
         var erased = true
         if let copy = session.healthKitUUID.flatMap(UUID.init(uuidString:)), !LaunchArguments.is_demo_mode {
@@ -260,13 +261,17 @@ public final class PhoneAppModel: Observable {
     private let recoveryService: RecoveryService
     @ObservationIgnored private let wellnessService = WellnessService()
     @ObservationIgnored private var wellnessRead: Date?
+    @ObservationIgnored private var wellnessTurn = 0
     /// Dernier poids lu dans Santé, pour les W/kg.
     private(set) var bodyMassKg: Double?
 
     public init() {
         let store = SessionStore()
         self.store = store
-        self.settings = Self.load_settings() ?? AppSettings()
+        var settings = Self.load_settings() ?? AppSettings()
+        // Choix fait avant que la montre n'affiche le mannequin : il lui est transmis avec les réglages.
+        if settings.mannequin == nil { settings.mannequin = UserDefaults.standard.string(forKey: Mannequin.key) }
+        self.settings = settings
         self.healthKitReader = HealthKitReader()
         let reader = HealthKitActivityReader()
         self.activityReader = reader
@@ -306,13 +311,19 @@ public final class PhoneAppModel: Observable {
     public func start_sync() {
         sync.start()
         guard maintenanceTask == nil else { return }
+        // La nuit et la forme du jour n'attendent pas la lecture de l'historique.
+        Task { await SleepCenter.shared.refresh() }
+        Task { await refresh_wellness() }
         maintenanceTask = Task(priority: .utility) {
             await reload_sessions()
             if !LaunchArguments.is_demo_mode { await HealthSessionDeleter.shared.flush() }
-            await refresh_wellness()
             await refresh_vo2max()
             await refresh_health_workouts()
             await refresh_statistics_catalog()
+            // Premier lancement : l'accès à Santé vient seulement d'être accordé.
+            await refresh_wellness()
+            await SleepCenter.shared.refresh()
+            HealthUpdates.shared.start(self)
             if !UserDefaults.standard.bool(forKey: "appleHeartRateZonesAppliedV1") {
                 await recalculate_zones_from_health()
             }
@@ -323,15 +334,32 @@ public final class PhoneAppModel: Observable {
         }
     }
 
-    /// Nuits et mesures de repos : dernière lecture aussitôt, puis relecture au plus toutes les 20 min.
-    func refresh_wellness() async {
+    /// Santé vient de recevoir des mesures. App fermée, elles seront relues à l'ouverture.
+    func health_changed(workouts: Bool, rest: Bool, visible: Bool) async {
+        if rest { wellnessRead = .distantPast; SleepCenter.shared.expire() }
+        if workouts { lastStatisticsRefresh = nil }
+        guard visible else { return }
+        if rest {
+            async let night: Void = SleepCenter.shared.refresh(force: true)
+            await refresh_wellness(after: 0)
+            await night
+        }
+        if workouts { await refresh_statistics_catalog() }
+    }
+
+    /// Nuits et mesures de repos : dernière lecture aussitôt, puis relecture si elle date de plus de `age` secondes.
+    func refresh_wellness(after age: TimeInterval = 1_200) async {
         if wellnessRead == nil {
             let stored = await wellnessService.stored()
             if !stored.isEmpty { digests.use(stored) }
         }
-        if let wellnessRead, Date().timeIntervalSince(wellnessRead) < 1_200 { return }
+        if let wellnessRead, Date().timeIntervalSince(wellnessRead) < age { return }
         wellnessRead = Date()
-        if let days = await wellnessService.read() { digests.use(days) } else { wellnessRead = .distantPast }
+        wellnessTurn += 1
+        let turn = wellnessTurn, days = await wellnessService.read()
+        // Une lecture plus récente est partie entre-temps : elle seule compte.
+        guard turn == wellnessTurn else { return }
+        if let days { digests.use(days) } else { wellnessRead = .distantPast }
         if !LaunchArguments.is_demo_mode { bodyMassKg = await HealthKitRecoveryReader().latest_body_mass_kg() ?? bodyMassKg }
     }
 
@@ -340,11 +368,12 @@ public final class PhoneAppModel: Observable {
     func resume() {
         digests.resume()
         guard maintenanceTask != nil, !LaunchArguments.is_demo_mode else { return }
+        HealthUpdates.shared.start(self)
         sync.refresh()
+        Task { await refresh_wellness(after: 60) }
         Task(priority: .utility) {
             await HealthSessionDeleter.shared.flush()
             await refresh_statistics_catalog()
-            await refresh_wellness()
         }
         Task { await SleepCenter.shared.refresh() }
     }
@@ -448,10 +477,12 @@ public final class PhoneAppModel: Observable {
 
     /// Chaussures et vélos : l'usure suit les mêmes activités que les volumes.
     let gear = GearCenter()
+    let strength = StrengthCenter()
 
     private func rebuild_volumes() {
         let activities = statistics_sessions + other_activities(since: .distantPast)
         gear.use(activities, units: settings.unitSystem)
+        strength.use(activities)
         let all = activities.map {
             SportVolume.Activity(sport: $0.activityTypeName, date: $0.startDate, seconds: $0.activeDuration, meters: $0.distanceMeters > 0 ? $0.distanceMeters : nil)
         }

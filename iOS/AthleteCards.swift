@@ -21,6 +21,8 @@ struct AthleteCard<Content: View, Page: View>: View {
     var tint: Color = IWTheme.accent
     var guide: MetricGuide? = nil
     var identifier: String? = nil
+    /// Image derrière la carte, toujours assez sombre pour un titre blanc.
+    var backdrop: WeatherSky? = nil
     @ViewBuilder let page: () -> Page
     @ViewBuilder let content: Content
 
@@ -29,9 +31,10 @@ struct AthleteCard<Content: View, Page: View>: View {
             HStack(spacing: 4) {
                 NavigationLink(destination: page) {
                     HStack(spacing: 8) {
-                        Image(systemName: systemImage).font(IWTheme.sectionTitle()).foregroundStyle(tint).accessibilityHidden(true)
-                        Text(title).font(IWTheme.sectionTitle()).foregroundStyle(IWTheme.textPrimary)
-                        DisclosureChevron().accessibilityHidden(true)
+                        Image(systemName: systemImage).font(IWTheme.sectionTitle()).foregroundStyle(backdrop == nil ? tint : .white).accessibilityHidden(true)
+                        Text(title).font(IWTheme.sectionTitle()).foregroundStyle(backdrop == nil ? IWTheme.textPrimary : .white)
+                        if backdrop == nil { DisclosureChevron().accessibilityHidden(true) }
+                        else { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.88)).accessibilityHidden(true) }
                     }
                     .frame(minHeight: 32).contentShape(Rectangle())
                 }
@@ -45,6 +48,7 @@ struct AthleteCard<Content: View, Page: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(IWTheme.cardPadding)
+        .background { if let backdrop { backdrop.clipShape(RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius, style: .continuous)) } }
         .iw_card()
     }
 }
@@ -316,6 +320,7 @@ struct ReadinessView: View {
                 Text(part.value).font(IWTheme.cardValue())
                 GuideButton(guide: guide, value: part.value)
             }
+            if part.kind == .variability, state.variability != nil { VariabilityRange(reading: nil).padding(.vertical, 6) }
             Text(part.detail).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(IWTheme.textPrimary)

@@ -9,6 +9,23 @@ private let habit = (4..<180).map { MetricSample(timestamp: hours(-Double($0) * 
 
 @Suite("Widget du jour")
 struct DayShareTests {
+    @Test("Le widget relit souvent au réveil, rarement la nuit, et toujours à minuit")
+    func refreshRhythm() throws {
+        var paris = Calendar(identifier: .gregorian)
+        paris.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))
+        let day = paris.startOfDay(for: noon)
+        func wait(_ hour: Double, complete: Bool) -> Double {
+            let now = day.addingTimeInterval(hour * 3_600)
+            return DayRefresh.next(after: now, isComplete: complete, calendar: paris).timeIntervalSince(now) / 60
+        }
+        #expect(wait(2, complete: false) == 60)
+        #expect(wait(4.5, complete: false) == 30)
+        #expect(wait(7, complete: false) == 10)
+        #expect(wait(7, complete: true) == 20)
+        #expect(wait(15, complete: false) == 20)
+        #expect(wait(23.75, complete: true) == 15.5)
+    }
+
     @Test("Une variabilité basse augmente le stress estimé, une haute le baisse")
     func stress() throws {
         let calm = try #require(StressEstimate(hrv: habit + [MetricSample(timestamp: hours(-1), value: 80)], now: noon))

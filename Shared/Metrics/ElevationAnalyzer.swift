@@ -10,13 +10,15 @@ import Foundation
 ///   « montée » (+2 %) et « descente » (−2 %) sont documentés ci-dessous.
 public enum ElevationAnalyzer {
 
+    /// v7 : altitude lissée sur 20 s et pondérée par sa précision ; une référence très imprécise (reprise
+    /// après une pause) cède sa place dès qu'une mesure fiable arrive, au lieu de bloquer le reste de la séance.
     /// v6 : pentes et répartition du terrain sur des tronçons lissés d'environ 60 m. D'un point GPS au
     /// suivant (3 m), une erreur d'altitude de 50 cm donnait déjà une « côte » de 17 %.
     /// v4 : filtre commun aux splits et rupture après 60 s sans mesure.
     /// v3 : précision verticale et découpage des portions valides. v2 (IW-UI-01-C02) : priorité aux métadonnées HealthKit de l'activité
     /// (HKMetadataKeyElevationAscended / Descended) pour le dénivelé ; le calcul
     /// GPS n'est plus qu'un repli documenté. Jamais l'inverse.
-    public static let formulaVersion = 6
+    public static let formulaVersion = 7
 
     /// Deadband anti-bruit en mètres (même valeur que les splits, cohérence).
     public static let deadbandMeters = 2.0
@@ -36,44 +38,73 @@ public enum ElevationAnalyzer {
         let delta: Double
     }
 
+    /// Précision verticale annoncée, en mètres ; 0 si elle est inconnue.
+    static func uncertainty(_ point: GPSSample) -> Double {
+        point.verticalAccuracy.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 0
+    }
+
+    /// Moyenne des altitudes : un relevé deux fois plus précis compte quatre fois plus.
+    static func weighted_altitude(_ points: ArraySlice<GPSSample>) -> Double {
+        if points.count == 1, let only = points.first { return only.altitude }
+        var sum = 0.0, weights = 0.0
+        for point in points {
+            let accuracy = uncertainty(point) > 0 ? max(1, uncertainty(point)) : 3
+            let weight = 1 / (accuracy * accuracy)
+            sum += point.altitude * weight
+            weights += weight
+        }
+        return weights > 0 ? sum / weights : 0
+    }
+
+    /// Altitudes lissées. La fenêtre reste centrée, donc plus courte près des bords : une montée régulière
+    /// garde exactement sa hauteur.
+    static func smoothed_altitudes(_ points: [GPSSample]) -> [Double] {
+        guard let start = points.first?.timestamp, let end = points.last?.timestamp else { return [] }
+        var low = 0, high = 0
+        return points.indices.map { index in
+            let time = points[index].timestamp
+            let half = min(ElevationGainTracker.windowSeconds / 2, time.timeIntervalSince(start), end.timeIntervalSince(time))
+            low = index; high = index
+            while low > 0, time.timeIntervalSince(points[low - 1].timestamp) <= half { low -= 1 }
+            while high + 1 < points.count, points[high + 1].timestamp.timeIntervalSince(time) <= half { high += 1 }
+            return weighted_altitude(points[low...high])
+        }
+    }
+
     /// Filtre unique partagé par le rapport et les splits. Seuil appliqué une fois
     /// au tracé entier, jamais réinitialisé aux frontières artificielles des splits.
     /// Une variation retenue est répartie linéairement entre ses deux références.
     static func gps_segments(_ points: [GPSSample]) -> [ElevationSegment] {
         var segments: [ElevationSegment] = []
-        var anchor: GPSSample?
-        var previous: GPSSample?
+        var portion: [GPSSample] = []
 
         func finish_portion() {
-            if let anchor, let previous, previous.timestamp > anchor.timestamp {
-                segments.append(ElevationSegment(start: anchor.timestamp, end: previous.timestamp, delta: 0))
+            defer { portion = [] }
+            guard let first = portion.first else { return }
+            let altitudes = smoothed_altitudes(portion)
+            // Chaque relevé est comparé au dernier retenu.
+            var anchor = (time: first.timestamp, altitude: altitudes[0], uncertainty: uncertainty(first))
+            for (point, altitude) in zip(portion, altitudes).dropFirst() {
+                let delta = altitude - anchor.altitude, precision = uncertainty(point)
+                // Une variation plus petite que la précision verticale annoncée
+                // reste indiscernable du bruit GPS.
+                if delta.isFinite, abs(delta) > max(deadbandMeters, anchor.uncertainty, precision) {
+                    segments.append(ElevationSegment(start: anchor.time, end: point.timestamp, delta: delta))
+                    anchor = (point.timestamp, altitude, precision)
+                } else if precision < anchor.uncertainty / 2 {
+                    segments.append(ElevationSegment(start: anchor.time, end: point.timestamp, delta: 0))
+                    anchor = (point.timestamp, altitude, precision)
+                }
             }
-            anchor = nil
-            previous = nil
+            if let last = portion.last, last.timestamp > anchor.time {
+                segments.append(ElevationSegment(start: anchor.time, end: last.timestamp, delta: 0))
+            }
         }
 
         for point in points {
-            guard point.hasValidAltitude else {
-                finish_portion()
-                continue
-            }
-            if let previous, point.timestamp.timeIntervalSince(previous.timestamp) > maxGapSeconds {
-                finish_portion()
-            }
-            if let reference = anchor {
-                let delta = point.altitude - reference.altitude
-                // Une variation plus petite que la précision verticale annoncée
-                // reste indiscernable du bruit GPS.
-                let uncertainty = max(reference.verticalAccuracy ?? 0, point.verticalAccuracy ?? 0)
-                let threshold = max(deadbandMeters, uncertainty.isFinite ? uncertainty : deadbandMeters)
-                if delta.isFinite, abs(delta) > threshold {
-                    segments.append(ElevationSegment(start: reference.timestamp, end: point.timestamp, delta: delta))
-                    anchor = point
-                }
-            } else {
-                anchor = point
-            }
-            previous = point
+            guard point.hasValidAltitude else { finish_portion(); continue }
+            if let previous = portion.last, point.timestamp.timeIntervalSince(previous.timestamp) > maxGapSeconds { finish_portion() }
+            portion.append(point)
         }
         finish_portion()
         return segments

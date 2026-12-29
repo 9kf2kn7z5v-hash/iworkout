@@ -167,8 +167,8 @@ struct RootView: View {
         engine.on_live_snapshot = { [sync] snapshot in
             sync.publish_live_update(snapshot)
         }
-        sync.on_command_received = { [engine] action in
-            engine.handle_command(action)
+        sync.on_command_received = { [engine] action, id in
+            engine.handle_command(action, for: id)
         }
         sync.on_session_acked = { [engine] id in
             engine.mark_session_acked(id)

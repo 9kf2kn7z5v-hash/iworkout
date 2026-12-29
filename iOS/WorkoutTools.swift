@@ -65,7 +65,7 @@ struct ToolsCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        AthleteCard(title: "Mes outils", systemImage: "wrench.and.screwdriver", identifier: "workout-tools") {
+        AthleteCard(title: "Mes outils", systemImage: "square.grid.2x2", identifier: "workout-tools") {
             WorkoutTools(session: nil)
         } content: {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: IWTheme.cardSpacing), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: IWTheme.cardSpacing) {

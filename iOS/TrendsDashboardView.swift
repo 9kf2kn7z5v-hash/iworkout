@@ -17,6 +17,7 @@ struct TrendsDashboardView: View {
                     ObservationsCard()
                     load_card
                     volume_card
+                    if !model.strength.sessions.isEmpty { strength_card }
                     level_card
                     efficiency_card
                     technique_card
@@ -31,7 +32,7 @@ struct TrendsDashboardView: View {
             .navigationTitle("Tendances")
             .refreshable {
                 await model.refresh_statistics_catalog()
-                await model.refresh_wellness()
+                await model.refresh_wellness(after: 0)
             }
             .task {
                 await model.refresh_statistics_catalog()
@@ -201,6 +202,16 @@ struct TrendsDashboardView: View {
         }
     }
 
+    // MARK: - Musculation
+
+    private var strength_card: some View {
+        AthleteCard(title: "Musculation", systemImage: "dumbbell.fill", identifier: "strength-card") { StrengthPage() } content: {
+            if model.strength.history.isEmpty {
+                PlainHint("Ouvre une séance de musculation et choisis ses muscles pour suivre ta semaine.")
+            } else if let week = Calendar.current.dateInterval(of: .weekOfYear, for: Date()) { StrengthWeek(interval: week, now: Date()) }
+        }
+    }
+
     // MARK: - Outils
 
     private var tools_card: some View {
@@ -214,7 +225,7 @@ struct TrendsDashboardView: View {
                 Divider()
                 tool("Comprendre mes métriques", "text.book.closed") { GuideLibrary() }
                 Divider()
-                tool("Tous mes outils", "wrench.and.screwdriver") { WorkoutTools(session: nil) }
+                tool("Tous mes outils", "square.grid.2x2") { WorkoutTools(session: nil) }
             }
         }
     }

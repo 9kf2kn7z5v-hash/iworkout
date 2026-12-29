@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import iWorkoutShared
+@testable import iWorkoutShared
 
 @Suite("SessionExporters")
 struct SessionExportersTests {
@@ -42,7 +42,7 @@ struct SessionExportersTests {
         #expect(gpx.contains("<ele>"))
         #expect(gpx.contains("<time>"))
         #expect(gpx.contains("<gpxtpx:hr>150</gpxtpx:hr>"), "FC attendue dans les extensions")
-        #expect(gpx.contains("<gpxtpx:cad>170</gpxtpx:cad>"), "cadence attendue dans les extensions")
+        #expect(gpx.contains("<gpxtpx:cad>85</gpxtpx:cad>"), "cadence attendue, comptée sur une jambe")
         #expect(gpx.contains("Sortie test"))
         #expect(gpx.hasSuffix("</gpx>"))
         // Un trkpt par point GPS.
@@ -121,5 +121,71 @@ struct SessionExportersTests {
             let speedValue = Double(columns[7]) ?? 0
             #expect(abs(speedValue - 12) < 0.1, "vitesse obtenue : \(columns[7])")
         }
+    }
+
+    private let base = Date(timeIntervalSince1970: 1_000_000)
+    private func point(_ second: Double, latitude: Double = 48.85) -> GPSSample {
+        GPSSample(timestamp: base + second, latitude: latitude, longitude: 2.35, altitude: 40, horizontalAccuracy: 5, speedMs: 3, verticalAccuracy: 4)
+    }
+    private func seconds(_ segments: [[GPSSample]]) -> [[Double]] { segments.map { $0.map { $0.timestamp.timeIntervalSince(base) } } }
+
+    @Test("GPX : une pause coupe le tracé en deux, sans les points pris pendant l'arrêt")
+    func gpx_pauses() {
+        var session = make_session()
+        session.gpsPoints = [10, 20, 30, 40, 50, 60].map { point($0) }
+        session.pauses = [PauseInterval(start: base + 25, end: base + 45)]
+        #expect(seconds(SessionExporters.track_segments(session)) == [[10, 20], [50, 60]])
+        let gpx = SessionExporters.gpx_string(session: session, name: "x")
+        #expect(gpx.components(separatedBy: "<trkseg>").count == 3)
+        // Deux pauses sans aucun point entre elles : pas de portion vide.
+        session.pauses.append(PauseInterval(start: base + 46, end: base + 48))
+        #expect(seconds(SessionExporters.track_segments(session)) == [[10, 20], [50, 60]])
+        // Pause avant le premier point.
+        session.pauses = [PauseInterval(start: base, end: base + 15)]
+        #expect(seconds(SessionExporters.track_segments(session)) == [[20, 30, 40, 50, 60]])
+    }
+
+    @Test("GPX : points hors séance, en double, en désordre ou invalides écartés")
+    func gpx_points() {
+        var session = make_session()
+        session.gpsPoints = [point(-24), point(20), point(10), point(10), point(30, latitude: 120), point(401)]
+        #expect(seconds(SessionExporters.track_segments(session)) == [[10, 20]])
+        session.gpsPoints = []
+        #expect(SessionExporters.track_segments(session).isEmpty)
+    }
+
+    @Test("GPX : la fréquence cardiaque relevée toutes les 7 secondes couvre chaque point, la puissance est hors extension Garmin")
+    func gpx_sparse_heart() {
+        var session = make_session()
+        session.heartRateSamples = stride(from: 0.0, through: 400, by: 7).map { MetricSample(timestamp: base + $0, value: 150) }
+        session.powerSamples = [MetricSample(timestamp: base + 100, value: 250)]
+        let gpx = SessionExporters.gpx_string(session: session, name: "x")
+        #expect(gpx.components(separatedBy: "<gpxtpx:hr>").count - 1 == session.gpsPoints.count)
+        #expect(gpx.contains("<power>250</power>"))
+        #expect(!gpx.contains("gpxtpx:power"))
+        let parser = XMLParser(data: Data(gpx.utf8))
+        #expect(parser.parse())
+    }
+
+    @Test("Lecture d'une série : plus proche, tolérance, interpolation, bords et désordre")
+    func lookup() {
+        let series = SeriesLookup([MetricSample(timestamp: base + 10, value: 20), MetricSample(timestamp: base, value: 10)])
+        #expect(series.nearest(to: base + 4, within: 5) == 10)
+        #expect(series.nearest(to: base + 6, within: 5) == 20)
+        #expect(series.nearest(to: base + 13, within: 2) == nil)
+        #expect(series.interpolated(at: base + 5) == 15)
+        #expect(series.interpolated(at: base - 5) == 10)
+        #expect(series.interpolated(at: base + 50) == 20)
+        #expect(SeriesLookup([]).nearest(to: base, within: 5) == nil)
+        #expect(SeriesLookup([]).interpolated(at: base) == nil)
+    }
+
+    @Test("Type Strava : chaque sport garde le sien, un sport inconnu n'est jamais une course", arguments: [
+        ("Course à pied", "Run"), ("Course", "Run"), ("Marche", "Walk"), ("Randonnée", "Hike"), ("Cyclisme", "Ride"),
+        ("Renforcement musculaire", "WeightTraining"), ("Natation", "Swim"), ("Yoga", "Yoga"), ("Activité", "Workout")
+    ])
+    func strava_sport(_ activity: String, _ expected: String) {
+        #expect(StravaSport.name(for: activity) == expected)
+        #expect(WorkoutSport.allCases.allSatisfy { StravaSport.name(for: $0.activityName) != "Workout" })
     }
 }

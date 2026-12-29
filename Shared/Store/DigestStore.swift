@@ -114,9 +114,9 @@ public actor DigestStore {
     }
 
     private func record(_ change: Change) {
-        var value = loaded()
-        Self.apply(change, to: &value)
-        archive = value
+        // Modifiée sur place : la recopier à chaque séance ralentissait tout l'historique.
+        if archive == nil { archive = loaded() }
+        if archive != nil { Self.apply(change, to: &archive!) }
         pending.append(change)
     }
 

@@ -22,7 +22,10 @@ private struct DayProvider: TimelineProvider {
             let midnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86_400 + 7_200))
             let end = min(midnight, now.addingTimeInterval(2 * 3_600))
             let entries = stride(from: now, to: end, by: 1_200).map { DayEntry(date: $0, board: board) }
-            completion(Timeline(entries: entries, policy: .after(min(midnight.addingTimeInterval(30), now.addingTimeInterval(1_200)))))
+            // Santé verrouillée rend la lecture précédente, ou aucun pouls.
+            let answered = board.read == now && board.heart != nil
+            let hasNight = board.sleep.map { Calendar.current.isDate($0.end, inSameDayAs: now) } ?? false
+            completion(Timeline(entries: entries, policy: .after(DayRefresh.next(after: now, isComplete: answered && hasNight))))
         }
     }
 }

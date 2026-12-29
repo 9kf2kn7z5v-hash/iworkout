@@ -75,7 +75,7 @@ struct HomeView: View {
             .navigationTitle("Accueil")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { WorkoutTools(session: nil) } label: { Label("Mes outils", systemImage: "wrench.and.screwdriver") }
+                    NavigationLink { WorkoutTools(session: nil) } label: { Label("Mes outils", systemImage: "square.grid.2x2") }
                         .accessibilityIdentifier("home-tools")
                 }
             }
@@ -85,7 +85,7 @@ struct HomeView: View {
             .refreshable {
                 async let local: Void = model.refresh_local(force: true)
                 await model.refresh_statistics_catalog()
-                await model.refresh_wellness()
+                await model.refresh_wellness(after: 0)
                 await SleepCenter.shared.refresh(force: true)
                 await local
             }

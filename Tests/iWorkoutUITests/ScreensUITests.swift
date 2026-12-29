@@ -4,7 +4,9 @@ import XCTest
 final class ScreensUITests: ScreenCase {
     func testTabsOpen() {
         launch("home")
-        expect(any("workout-tools"))
+        expect(any("conditions-card"))
+        expect(any("readiness-card"))
+        XCTAssertFalse(any("workout-tools").exists, "Mes outils est masqué à l'origine")
         shot("Accueil")
         for (name, title) in [("Activités", "Activités"), ("Statistiques", "Statistiques"), ("Tendances", "Tendances"), ("Réglages", "Réglages")] {
             let button = app.tabBars.buttons[name]
@@ -93,6 +95,20 @@ final class ScreensUITests: ScreenCase {
         XCTAssertTrue(any("live-status").waitForExistence(timeout: 8))
         for removed in ["Vitesse", "Vitesse moy.", "Pas"] { XCTAssertFalse(app.staticTexts[removed].exists, removed) }
         shot("Séance en direct")
+        // Un contact involontaire ne termine pas la séance de la montre.
+        open("live-stop")
+        expect(app.buttons["Terminer et enregistrer"], 5)
+        shot("Confirmation d'arrêt")
+    }
+
+    /// Sans connexion directe à Strava, le fichier et la page d'import sont proposés.
+    func testStravaFile() {
+        launch("home", page: "strava")
+        expect(any("strava-gpx"), 25)
+        expect(any("Ouvrir l’import Strava"))
+        any("strava-gpx").tap()
+        expect(app.navigationBars["UIActivityContentView"].exists ? app.navigationBars["UIActivityContentView"] : any("ActivityListView"), 15)
+        shot("Partage du fichier GPX")
     }
 
     /// Les unités changent partout, puis reviennent au métrique.
@@ -144,7 +160,8 @@ final class ScreensUITests: ScreenCase {
 
     /// Les raccourcis de l'accueil ouvrent chacun leur page.
     func testToolShortcuts() {
-        launch("home")
+        // Carte masquée à l'origine. Entre guillemets : sans eux, iOS lirait les accolades comme une liste de propriétés.
+        launch("home", extra: ["-homeLayout", #""{\"order\":[\"conditions\",\"tools\"],\"hidden\":[],\"version\":3}""#])
         for name in ["planner", "routes", "journal"] {
             let shortcut = any("shortcut-" + name)
             reveal(shortcut)
@@ -170,7 +187,7 @@ final class ScreensUITests: ScreenCase {
 
     func testLargeText() {
         launch("home", extra: ["--demo-large-text"])
-        expect(any("workout-tools"))
+        expect(any("conditions-card"))
         shot("Accueil, grands caractères")
         tab("Activités")
         expect(app.buttons.matching(identifier: "activity-card").firstMatch)

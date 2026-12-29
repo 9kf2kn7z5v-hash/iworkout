@@ -292,7 +292,7 @@ struct SampleSeriesMathTests {
         #expect(report.positiveElevationM == 42, "le D+ HealthKit doit primer sur le calcul GPS")
         #expect(report.negativeElevationM == 17)
         #expect(report.elevationSource == .healthKit)
-        #expect(ElevationAnalyzer.formulaVersion == 6)
+        #expect(ElevationAnalyzer.formulaVersion == 7)
     }
 
     @Test("Sans dénivelé HealthKit : estimation GPS documentée")

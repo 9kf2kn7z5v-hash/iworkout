@@ -23,8 +23,6 @@ enum LoadPhase: Equatable {
 struct ChartSkeleton: View {
     var height: CGFloat = 150
     var label = "Lecture des mesures en cours"
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dimmed = false
 
     var body: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -37,11 +35,23 @@ struct ChartSkeleton: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: height)
-            .opacity(dimmed ? 0.5 : 1)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.95).repeatForever(autoreverses: true), value: dimmed)
-            .onAppear { dimmed = !reduceMotion }
+            .modifier(Breathing(low: 0.5))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
+    }
+}
+
+/// Attente qui respire. L'animation ne porte que sur l'opacité : posée sur toute la vue, elle rejouait
+/// aussi sans fin son changement de place, et la silhouette sortait de sa carte.
+private struct Breathing: ViewModifier {
+    let low: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dimmed = false
+
+    func body(content: Content) -> some View {
+        content
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.95).repeatForever(autoreverses: true)) { $0.opacity(dimmed ? low : 1) }
+            .onAppear { dimmed = !reduceMotion }
     }
 }
 
@@ -63,8 +73,6 @@ private struct SkeletonCurve: Shape {
 struct RowsSkeleton: View {
     var rows = 3
     var label = "Calcul en cours"
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dimmed = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -78,9 +86,7 @@ struct RowsSkeleton: View {
         }
         .foregroundStyle(IWTheme.separator)
         .padding(.vertical, 6)
-        .opacity(dimmed ? 0.45 : 1)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.95).repeatForever(autoreverses: true), value: dimmed)
-        .onAppear { dimmed = !reduceMotion }
+        .modifier(Breathing(low: 0.45))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
     }

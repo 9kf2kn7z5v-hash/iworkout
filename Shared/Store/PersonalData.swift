@@ -97,6 +97,7 @@ public enum DataExport {
         Donnees/iWorkout/sessions         séances enregistrées avec iWorkout, météo comprise
         Donnees/iWorkout/Courses          parcours
         Donnees/Gear-v1.plist             chaussures, vélos et accessoires
+        Donnees/Strength-v1.plist         muscles et séries corrigés sur l’iPhone
         Donnees/training-programs-v1.json entraînements, calendrier et objectifs
         Reglages.plist                    réglages de l’app
 

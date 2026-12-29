@@ -39,6 +39,11 @@ struct DemoPages: View {
         }
     }
 
+    private var strengthSession: RunningSession? {
+        let all = model.strength.sessions
+        return all.indices.contains(rank) ? all[rank] : all.first
+    }
+
     private var rank: Int { LaunchArguments.value("--demo-index").flatMap(Int.init) ?? 0 }
 
     @ViewBuilder private var page: some View {
@@ -64,6 +69,9 @@ struct DemoPages: View {
         case "composer": TrainingProgramEditor(program: TrainingProgram.templates[rank % TrainingProgram.templates.count]) { _ in true }
         case "planner": TrainingPlannerView()
         case "goals": TrainingGoalsView()
+        case "strength": StrengthPage()
+        case "strength-session": first(strengthSession) { SessionDetailIOSView(session: $0) }
+        case "strength-editor": first(strengthSession) { StrengthEditor(session: $0) }
         case "journal": JournalView()
         case "gear": GearListView()
         case "watch": WatchSettingsView()
@@ -92,6 +100,7 @@ struct DemoPages: View {
         case "session-media": first(complete) { SessionDetailIOSView(session: $0) }.task(id: model.sessions.count) { await findTrack { !$0.mediaEvents.isEmpty } }
         case "video": first(complete) { SessionVideoView(session: $0, place: "Bois de Vincennes") }.task(id: model.sessions.count) { await findTrack() }
         case "merge": first(model.sessions.count > 1 ? model.sessions : nil) { MergeActivitiesView(entries: $0.prefix(2).map { .session($0) }) {} }
+        case "strava": first(complete) { StravaExportSheet(session: $0) }.task(id: model.sessions.count) { await findTrack() }
         case "favorites": FavoritesPage()
         case "conditions": LocalConditionsPage().task { await model.refresh_local() }
         case "home-layout": HomeLayoutEditor(layout: .constant(HomeLayout()))

@@ -1,10 +1,10 @@
 import SwiftUI
 import iWorkoutShared
 
-/// Cartes de l'accueil, dans l'ordre choisi. Par défaut : le jour, puis les sorties, puis la forme, et
-/// les outils à la fin. Une carte ajoutée plus tard par l'app prend sa place sans toucher au choix déjà fait.
+/// Cartes de l'accueil, dans l'ordre choisi. Par défaut : le jour, puis la forme et l'entraînement. Les
+/// cartes masquées à l'origine viennent à la fin. Une carte ajoutée plus tard par l'app prend sa place sans toucher au choix déjà fait.
 enum HomeCard: String, CaseIterable, Identifiable, Codable {
-    case conditions, readiness, sleep, recent, progress, fitness, observations, level, load, favorites, tools
+    case conditions, readiness, sleep, fitness, progress, load, observations, level, tools, favorites, recent
 
     var id: String { rawValue }
     var title: String {
@@ -26,7 +26,7 @@ enum HomeCard: String, CaseIterable, Identifiable, Codable {
 
 struct HomeLayout: Codable, Equatable, RawRepresentable {
     var order: [HomeCard] = HomeCard.allCases
-    var hidden: Set<HomeCard> = [.level, .load]
+    var hidden: Set<HomeCard> = [.level, .tools, .favorites, .recent]
 
     var visible: [HomeCard] { order.filter { !hidden.contains($0) } }
 
@@ -51,9 +51,14 @@ struct HomeLayout: Codable, Equatable, RawRepresentable {
         }
     }
 
+    /// Sans cette égalité, Swift comparerait les textes JSON, dont l'ordre des clés varie d'un encodage à l'autre.
+    static func == (a: Self, b: Self) -> Bool { a.order == b.order && a.hidden == b.hidden }
+
     var rawValue: String {
         let value = Stored(order: order.map(\.rawValue), hidden: hidden.map(\.rawValue).sorted(), version: Self.version)
-        return (try? JSONEncoder().encode(value)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(value)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 }
 
@@ -66,14 +71,14 @@ struct HomeLayoutEditor: View {
     }
 }
 
-/// Cartes de la page d'une activité, les mêmes pour toutes.
+/// Cartes de la page d'une activité : une page pour la musculation, une pour tous les autres sports.
 struct SessionLayoutEditor: View {
     @Binding var layout: SessionLayout
 
     var body: some View {
-        CardLayoutEditor(order: $layout.order, hidden: $layout.hidden, name: \.title, title: "Page d’une activité", reset: "Rétablir la page d’origine",
-                         note: "Maintiens la poignée pour déplacer une carte. Ce choix vaut pour toutes tes activités. Une carte sans mesure n’apparaît pas, et rien n’est effacé quand tu en masques une.",
-                         isOriginal: layout == SessionLayout()) { layout = SessionLayout() }
+        CardLayoutEditor(order: Binding(get: { layout.suited }, set: { layout.reorder($0) }), hidden: $layout.hidden, name: \.title, title: layout.isStrength ? "Page de musculation" : "Page d’une activité", reset: "Rétablir la page d’origine",
+                         note: "Maintiens la poignée pour déplacer une carte. Ce choix vaut pour \(layout.isStrength ? "toutes tes séances de musculation" : "toutes tes activités, sauf la musculation"). Une carte sans mesure n’apparaît pas, et rien n’est effacé quand tu en masques une.",
+                         isOriginal: layout == SessionLayout(strength: layout.isStrength)) { layout = SessionLayout(strength: layout.isStrength) }
     }
 }
 

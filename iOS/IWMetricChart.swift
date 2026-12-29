@@ -310,7 +310,10 @@ struct MetricPlot: View {
 final class ChartSelectionFeedback {
     static let shared = ChartSelectionFeedback()
     private let generator = UISelectionFeedbackGenerator()
+    /// Doigt posé, direction inconnue : la page ou la fiche va peut-être descendre, rien ne vibre.
+    var isMuted = false
     func changed() {
+        guard !isMuted else { return }
         generator.selectionChanged()
         generator.prepare()
     }

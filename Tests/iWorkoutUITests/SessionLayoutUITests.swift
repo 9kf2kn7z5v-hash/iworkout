@@ -48,6 +48,16 @@ final class SessionLayoutUITests: ScreenCase {
         shot("Zones")
     }
 
+    /// Toucher la VFC montre la plage habituelle.
+    func testVariabilityRange() {
+        launch("detail")
+        let badge = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'VFC'")).firstMatch
+        expect(badge, 25).tap()
+        expect(any("variability-range"))
+        expect(any("variability-verdict"))
+        shot("VFC")
+    }
+
     func testInfoPointOpensGuide() {
         launch("detail")
         // La page est complète : plus rien ne bouge sous le doigt.

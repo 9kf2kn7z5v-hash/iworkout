@@ -5,7 +5,7 @@ import WatchKit
 /// (celui des notifications) et on le répète. Le nombre dit ce qui s'est passé.
 @MainActor
 public enum StrongHaptic: Int {
-    /// Changement d'écran, musique, décompte.
+    /// Musique, décompte, bouton important.
     case tap = 1
     /// Départ ou reprise.
     case go = 2
@@ -15,6 +15,12 @@ public enum StrongHaptic: Int {
     /// Plus rapproché, watchOS ignore le signal suivant.
     private static let gap = Duration.milliseconds(700)
     private static var burst: Task<Void, Never>?
+
+    /// Passage d'une page à l'autre : un seul coup net, comme dans les apps d'Apple.
+    public static func page() {
+        guard burst == nil else { return }
+        WKInterfaceDevice.current().play(.start)
+    }
 
     /// Une nouvelle vibration remplace la rafale en cours, sauf un simple changement d'écran.
     public func play() {

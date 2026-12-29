@@ -43,13 +43,21 @@ final class SleepCenter {
     var latest: SleepReport? { nights.last.flatMap { reports[$0.end] } }
 
     func refresh(force: Bool = false) async {
-        if let reading { return await reading.value }
+        if let reading {
+            await reading.value
+            // Une demande forcée suit de nouvelles mesures : la lecture en cours a pu les manquer.
+            if !force { return }
+            if let next = self.reading { return await next.value }
+        }
         if !force, let lastRead, Date().timeIntervalSince(lastRead) < 60 { return }
         let task = Task { await read() }
         reading = task
         await task.value
         reading = nil
     }
+
+    /// De nouvelles mesures attendent : la prochaine ouverture relit la nuit.
+    func expire() { lastRead = nil }
 
     private func read() async {
         let now = Date(), found = await Self.load(now: now, demo: LaunchArguments.is_demo_mode)

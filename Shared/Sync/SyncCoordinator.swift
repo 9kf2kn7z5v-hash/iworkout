@@ -31,8 +31,8 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
     public var on_settings_received: ((AppSettings) -> Void)?
     /// Instantané live reçu de la montre (côté téléphone, ~5 s pendant une séance).
     public var on_live_update_received: ((LiveSessionSnapshot) -> Void)?
-    /// Commande reçue du téléphone (côté montre).
-    public var on_command_received: ((SyncCommandAction) -> Void)?
+    /// Commande reçue du téléphone (côté montre), avec la séance qu'elle vise.
+    public var on_command_received: ((SyncCommandAction, UUID) -> Void)?
     /// Séance accusée réceptionnée par le téléphone (côté montre) : elle n'est
     /// plus « en attente de transfert » et redevient éligible au trim local.
     public var on_session_acked: ((UUID) -> Void)?
@@ -386,14 +386,13 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
 
     private func persist_incoming(_ incoming: RunningSession) {
         guard !store.deleted_ids().contains(incoming.id) else { return request_deletion([incoming.id]) }
-        do {
-            let resolved = try store.merge(incoming)
-            send_message(SyncEnvelope(kind: .sessionAck, payload: .sessionAck(id: incoming.id, accepted: true)))
-            on_session_received?(resolved)
-        } catch {
-            // Le Watch ne doit pas rendre supprimable une séance que l'iPhone
-            // n'a pas réussi à persister.
-            send_message(SyncEnvelope(kind: .sessionAck, payload: .sessionAck(id: incoming.id, accepted: false)))
+        let store = store
+        Task {
+            // Une longue sortie pèse plusieurs mégaoctets : elle s'écrit sans figer l'écran.
+            let resolved = await Task.detached(priority: .userInitiated) { try? store.merge(incoming) }.value
+            // La montre ne doit pas pouvoir effacer une séance que l'iPhone n'a pas réussi à enregistrer.
+            send_message(SyncEnvelope(kind: .sessionAck, payload: .sessionAck(id: incoming.id, accepted: resolved != nil)))
+            if let resolved { on_session_received?(resolved) }
         }
     }
 
@@ -433,8 +432,8 @@ public final class SyncCoordinator: NSObject, WCSessionDelegate {
         // Côté montre : exécution de la commande venue de l'iPhone.
         if !isPhone {
             // Une commande restée en file ne doit pas arrêter la séance suivante.
-            if case .command(_, let action, let sentAt) = envelope.payload, Date().timeIntervalSince(sentAt) < 60 {
-                on_command_received?(action)
+            if case .command(let id, let action, let sentAt) = envelope.payload, Date().timeIntervalSince(sentAt) < 60 {
+                on_command_received?(action, id)
             }
         }
     }

@@ -11,7 +11,11 @@ struct iWorkoutApp: App {
 
     init() {
         GearAlerts.shared.listen()
-        if !LaunchArguments.is_demo_mode { model.connect_watch() }
+        if !LaunchArguments.is_demo_mode {
+            model.connect_watch()
+            // Santé réveille l'app en arrière-plan : l'inscription se fait dès le lancement.
+            HealthUpdates.shared.start(model)
+        }
     }
 
     var body: some Scene {
@@ -25,6 +29,10 @@ struct iWorkoutApp: App {
                             await HealthKitDiagnostics.run_diagnostics()
                         }
                     }
+                    // Comparaison des séances de Santé (argument --workout-comparison), lecture seule.
+                    if HistoryBenchmark.is_requested { Task { await HistoryBenchmark.run(model) } }
+                    Task { await WorkoutRepair().undo_from_launch(); await WorkoutRepair().list_from_launch(); await WorkoutRepair().retry_from_launch() }
+                    if WorkoutComparison.is_requested { Task { await WorkoutComparison.run() } }
                     // Mode vérification : instantané live factice et activité Santé
                     // factice (jamais en production — argument absent au lancement
                     // normal, et ce code n'est compilé que dans les builds Debug).

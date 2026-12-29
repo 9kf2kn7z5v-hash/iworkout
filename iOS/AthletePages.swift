@@ -275,7 +275,7 @@ struct LoadPage: View {
                         Text("1 an").tag(365)
                     }
                     .pickerStyle(.segmented)
-                    LoadPlot(days: Array(load.days.suffix(span)), reliableFrom: load.reliableFrom)
+                    LoadPlot(days: Array(load.days.suffix(span)), reliableFrom: load.reliableFrom, span: span)
                     Text("Fond : ta condition construite en six semaines. Fatigue : tes sept derniers jours. Forme : fond moins fatigue, mesurés la veille ; au-dessus de zéro, tu es frais.").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
                 }
                 values(load, athlete)

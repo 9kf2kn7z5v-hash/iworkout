@@ -289,7 +289,16 @@ struct LoadPlot: View {
     let days: [TrainingLoad.Day]
     var reliableFrom: Date? = nil
     var showsForm = true
+    /// Durée demandée, en jours. L'axe la couvre même si l'historique lisible est plus court :
+    /// sans cela, trois durées différentes montraient la même courbe.
+    var span: Int? = nil
     @State private var selection: Date?
+
+    private var range: ClosedRange<Date> {
+        let last = days.last?.date ?? Date(), first = days.first?.date ?? last
+        let start = span.flatMap { Calendar.current.date(byAdding: .day, value: 1 - $0, to: last) }
+        return min(first, start ?? first)...max(last, first.addingTimeInterval(86_400))
+    }
 
     private var selected: TrainingLoad.Day? {
         guard let selection else { return days.last }
@@ -323,6 +332,7 @@ struct LoadPlot: View {
                 }
             }
             .lineStyleForLoad()
+            .chartXScale(domain: range)
             .chartXAxis { axis(labels: !showsForm) }
             .chartYAxis { levels }
             .inspectChart($selection)
@@ -342,6 +352,7 @@ struct LoadPlot: View {
                         RuleMark(x: .value("Date", selected.date)).foregroundStyle(IWTheme.textSecondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
                     }
                 }
+                .chartXScale(domain: range)
                 .chartXAxis { axis(labels: true) }
                 .chartYAxis { levels }
                 .inspectChart($selection)
@@ -349,6 +360,10 @@ struct LoadPlot: View {
                 .frame(height: 84)
                 .padding(.top, 8)
                 .accessibilityLabel("Forme : fond moins fatigue. \(selected.map { Formatters.number_string($0.form, decimals: 0) } ?? "")")
+            }
+            if let span, days.count < span, let first = days.first?.date {
+                Text("L’historique lu dans Santé commence le \(first.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))).")
+                    .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
             }
             if let reliableFrom, let first = days.first?.date, reliableFrom > first {
                 Text("Zone grisée : moins de 42 jours d’historique, les moyennes ne sont pas encore stables.")

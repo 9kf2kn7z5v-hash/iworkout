@@ -88,6 +88,11 @@ enum AutoSessionTest {
                 report["heartRateSampleCount"] = session.heartRateSamples.count
                 report["gpsPointCount"] = session.gpsPoints.count
                 report["healthRoutePointCount"] = await HealthRouteWriter.shared.saved_points(session)
+                if let uuid = session.healthKitUUID.flatMap(UUID.init(uuidString:)) {
+                    let running = await HealthKitWorkoutService.running_samples(of: uuid)
+                    report["runningSampleCount"] = running.linked
+                    report["runningSamplesBeforeStart"] = running.beforeStart
+                }
                 if ProcessInfo.processInfo.arguments.contains("--delete-after"), let copy = session.healthKitUUID.flatMap(UUID.init(uuidString:)) {
                     let deleter = HealthSessionDeleter.shared
                     report["healthBeforeDeletion"] = await deleter.present([copy]).count

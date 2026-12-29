@@ -70,67 +70,42 @@ struct HistoryView: View {
         SessionDetailView(entry: entry)
     }
 
-    /// Ligne de liste : date, distance, durée, allure moyenne. L'app d'origine est dans la fiche.
+    /// Ligne de liste : date, distance ou nom de la séance, durée active, puis allure ou nombre de séries.
+    /// L'app d'origine est dans la fiche.
     private func history_row(_ entry: HistoryEntry) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(Formatters.session_date(entry.startDate))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(distance_text(entry))
-                .font(.system(.title3, design: .rounded, weight: .semibold))
+            HStack(spacing: 5) {
+                Image(systemName: symbol(entry)).foregroundStyle(WatchTheme.lime).accessibilityHidden(true)
+                Text(Formatters.session_date(entry.startDate)).foregroundStyle(.secondary)
+            }
+            .font(.caption)
+            Text(entry.distanceMeters.map { Formatters.distance_string(meters: $0) } ?? entry.title)
+                .font(.system(.title3, design: .rounded, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 8) {
-                Text(duration_text(entry))
+                Text(Formatters.duration_string(seconds: entry.activeSeconds))
                 Spacer(minLength: 4)
-                Text(pace_text(entry))
+                if let detail = detail_text(entry) { Text(detail) }
             }
             .font(.system(.footnote, design: .rounded))
             .monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.8)
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 
-    private func distance_text(_ entry: HistoryEntry) -> String {
-        var result = "—"
-        switch entry {
-        case .session(let session):
-            result = Formatters.distance_string(meters: session.distanceMeters)
-        case .healthWorkout(let workout):
-            if let meters = workout.distanceMeters {
-                result = Formatters.distance_string(meters: meters)
-            }
-        }
-        return result
+    private func symbol(_ entry: HistoryEntry) -> String {
+        guard case .session(let session) = entry else { return WorkoutSport.run.symbol }
+        if session.isStrength { return WorkoutSport.strength.symbol }
+        return session.activityTypeName == WorkoutSport.walk.activityName ? WorkoutSport.walk.symbol : WorkoutSport.run.symbol
     }
 
-    private func duration_text(_ entry: HistoryEntry) -> String {
-        var seconds: TimeInterval?
-        switch entry {
-        case .session(let session):
-            seconds = session.totalDuration
-        case .healthWorkout(let workout):
-            seconds = workout.duration
+    private func detail_text(_ entry: HistoryEntry) -> String? {
+        if case .session(let session) = entry, session.isStrength {
+            guard let sets = session.strength?.sets.count, sets > 0 else { return nil }
+            return "\(sets) série\(sets > 1 ? "s" : "")"
         }
-        var result = "—"
-        if let seconds {
-            result = Formatters.duration_string(seconds: seconds)
-        }
-        return result
-    }
-
-    private func pace_text(_ entry: HistoryEntry) -> String {
-        var pace: Double?
-        switch entry {
-        case .session(let session):
-            pace = session.avgPaceSecPerKm
-        case .healthWorkout(let workout):
-            pace = workout.avgPaceSecPerKm
-        }
-        var result = "—"
-        if let pace, pace > 0 {
-            result = Formatters.pace_string(sec_per_km: pace)
-        }
-        return result
+        return entry.paceSecPerKm.flatMap { $0 > 0 ? Formatters.pace_string(sec_per_km: $0) : nil }
     }
 }
 

@@ -258,7 +258,7 @@ public enum SessionDetailPresenter {
             activeEnergyKcal: session.activeEnergyKcal,
             bestKilometerPaceSecPerKm: bestKm,
             avgSpeedKmh: session.avgSpeedKmh,
-            maxSpeedKmh: session.maxSpeedKmh,
+            maxSpeedKmh: SpeedPeak.max_kmh(speeds: session.runningSpeedSamples, distances: [], pauses: session.pauses) ?? session.maxSpeedKmh,
             minHeartRate: session.minHeartRate,
             avgHeartRate: session.avgHeartRate,
             maxHeartRate: session.maxHeartRate,

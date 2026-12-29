@@ -376,6 +376,9 @@ public enum ActivityEditor {
             for point in s.gpsPoints.timeSlice(start, end, closed: closed, date: \.timestamp) {
                 result.gpsPoints.append(point.moved(offset: offset))
             }
+            if let log = s.strength?.slice(start, end, offset: offset, whole: whole), !log.isEmpty {
+                result.strength = result.strength?.joined(log) ?? log
+            }
             result.weather += s.weather.filter { offset == 0 && (whole || ($0.observedAt >= start && $0.observedAt < end)) }
             let distanceIndex = result.distanceSamples.count
             let meters = input.distance.append(span: span, to: &result.distanceSamples, base: result.distanceMeters)

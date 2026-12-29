@@ -58,6 +58,26 @@ struct ObservationTests {
         #expect(!result.observations.contains { $0.tone == .progress && $0.topic == .efficiency })
     }
 
+    /// Reprise après une coupure : la semaine habituelle est presque vide, un pourcentage serait absurde.
+    @Test(arguments: [(Array(1...6) + [48, 90], "Tu reprends après une période calme"),
+                      (Array(1...6) + Array(stride(from: 8, to: 90, by: 3)), "Ta charge augmente plus rapidement que d’habitude")])
+    func load_after_a_break(_ days: [Int], _ title: String) throws {
+        let source = try #require(DigestFixture.digests.first { $0.isRun && $0.pulseBands.count >= 3 && $0.activeSeconds > 2_400 && $0.repetitions.isEmpty })
+        let copies = days.map { ago -> SessionDigest in
+            let start = Self.now.addingTimeInterval(-Double(ago) * 86_400)
+            var copy = SessionDigest(id: UUID(), start: start, end: start.addingTimeInterval(source.activeSeconds), activeSeconds: source.activeSeconds,
+                                     meters: source.meters, activity: source.activity, setting: source.setting, intent: nil)
+            copy.pulseBands = source.pulseBands
+            copy.heartSeconds = source.heartSeconds
+            copy.meanHeart = source.meanHeart
+            return copy
+        }
+        let result = AthleteSnapshot(copies, settings: DigestFixture.settings, now: Self.now)
+        let item = try #require(result.observations.first { $0.topic == .load && $0.tone == .caution })
+        #expect(item.title == title)
+        #expect(item.detail.firstMatch(of: /\d{3,} %/) == nil, "\(item.detail)")
+    }
+
     @Test func drift_onset() {
         func minutes(_ count: Int, _ efficiency: (Int) -> Double) -> [SessionDigest.PulseMinute] {
             (8..<count).map { .init(active: Double($0) * 60, bpm: 150, meters: 180 * efficiency($0)) }

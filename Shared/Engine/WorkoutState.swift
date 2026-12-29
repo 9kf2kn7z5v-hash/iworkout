@@ -76,7 +76,7 @@ public enum WorkoutStateMachine {
     }
 }
 
-private extension WorkoutState {
+extension WorkoutState {
     var is_error: Bool {
         if case .error = self {
             return true

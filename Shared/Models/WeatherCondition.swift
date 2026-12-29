@@ -69,6 +69,16 @@ public enum WeatherCondition: String, CaseIterable, Codable, Sendable, Identifia
     }
 }
 
+/// Lumière du ciel, d'après la hauteur du soleil : le même seuil de nuit que les icônes.
+public enum SkyLight: String, Sendable {
+    case day, golden, night
+
+    public init(date: Date, latitude: Double, longitude: Double) {
+        let height = SolarMath.elevation(date: date, latitude: latitude, longitude: longitude)
+        self = height < -0.8 ? .night : height < 6 ? .golden : .day
+    }
+}
+
 public enum SolarMath {
     /// Hauteur du soleil en degrés, à environ un degré près : suffisant pour distinguer jour et nuit.
     public static func elevation(date: Date, latitude: Double, longitude: Double) -> Double {

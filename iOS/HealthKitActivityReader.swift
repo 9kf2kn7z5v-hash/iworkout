@@ -9,10 +9,10 @@ public final class HealthKitActivityReader: Sendable {
 
     typealias Progress = @MainActor @Sendable (WorkoutReading) -> Void
 
-    private let store = HKHealthStore()
+    let store = HKHealthStore()
 
     /// Unité canonique du VO2max : millilitres par kilogramme par minute (unité stockée par Apple).
-    private static let vo2max_unit = HKUnit(from: "mL/(kg*min)")
+    static let vo2max_unit = HKUnit(from: "mL/(kg*min)")
 
     /// Une page d'activités Santé lue par la requête HealthKit paginée :
     /// résumés (statistiques embarquées) et bornes pour la page suivante.
@@ -89,7 +89,8 @@ public final class HealthKitActivityReader: Sendable {
         let foreign = workouts.filter { Self.is_foreign_source($0) }
         return Catalog(running: await with_vo2max(foreign.filter { $0.workoutActivityType == .running }.map { make_summary($0) }),
                        others: foreign.filter { $0.workoutActivityType != .running }.map { make_summary($0) },
-                       present: Set(workouts.map(\.uuid)))
+                       // Une séance corrigée reste présente par sa copie, même si l'originale a été effacée.
+                       present: Set(workouts.map(\.uuid) + workouts.compactMap { ($0.metadata?[HealthSessionDeleter.originKey] as? String).flatMap(UUID.init(uuidString:)) }))
     }
 
     /// Associe à chaque course la mesure de VO2max la plus proche.
@@ -163,6 +164,16 @@ public final class HealthKitActivityReader: Sendable {
         return await read(workout, progress: progress)
     }
 
+    /// Sections utiles à l'empreinte d'une séance : tout, sauf le détail minute par minute de l'énergie.
+    static let digestSections = Set(WorkoutSection.allCases).subtracting([.energy])
+
+    /// Activité lue pour son empreinte. Nil si une mesure manque : l'empreinte serait fausse.
+    func read_for_digest(uuid: String) async -> HealthWorkout? {
+        guard let workout = try? await find_workout(uuid) else { return nil }
+        let reading = await read(workout, sections: Self.digestSections, progress: nil)
+        return reading.failed.isEmpty && reading.loaded == Self.digestSections ? reading.workout : nil
+    }
+
     /// Détail complet pour l'import et l'enrichissement. Nil si une section n'a pas pu être
     /// lue : une séance enregistrée ne doit jamais l'être avec des mesures manquantes.
     public func fetch_workout(uuid: String) async -> HealthWorkout? {
@@ -201,7 +212,7 @@ public final class HealthKitActivityReader: Sendable {
     /// sur le HKWorkout (distance, énergie, FC) sans aucune requête
     /// complémentaire — courbe cardio, tracé GPS et séries sont chargés à
     /// l'ouverture de la fiche (fetch_workout).
-    private func make_summary(_ workout: HKWorkout) -> HealthWorkout {
+    func make_summary(_ workout: HKWorkout) -> HealthWorkout {
         let statistics = workout.allStatistics
         let distance = sum_meters(in: statistics, activity: workout.workoutActivityType)
         let energy = sum_kcal(in: statistics)
@@ -289,14 +300,15 @@ public final class HealthKitActivityReader: Sendable {
 
     /// Lit toutes les séries en parallèle. Une série absente reste vide ; une série dont la
     /// lecture échoue est signalée comme telle et n'interrompt pas les autres.
-    private func read(_ workout: HKWorkout, progress: Progress?) async -> WorkoutReading {
+    private func read(_ workout: HKWorkout, sections: Set<WorkoutSection> = Set(WorkoutSection.allCases), progress: Progress?) async -> WorkoutReading {
         let summary = make_summary(workout)
         let assembly = Assembly(summary, publish: progress)
         await progress?(WorkoutReading(workout: summary))
 
         func section<Value: Sendable>(_ section: WorkoutSection, _ load: @escaping @Sendable () async throws -> Value,
                                       _ apply: @escaping @Sendable (inout HealthWorkout, Value) -> Void) -> @Sendable () async -> Void {
-            {
+            guard sections.contains(section) else { return {} }
+            return {
                 do {
                     let value = try await load()
                     await assembly.finish(section) { apply(&$0, value) }
@@ -312,11 +324,7 @@ public final class HealthKitActivityReader: Sendable {
         let jobs: [@Sendable () async -> Void] = [
             section(.heart, samples(.heartRate, "count/min")) { $0.heartRateSamples = $1 },
             section(.route, { try await self.fetch_route_points(for: workout) }) { result, points in
-                result.routePoints = points
-                let quality = points.count >= 2 ? GPSQualityAssessor.assess(points: points, rejectedCount: 0, gaps: []) : nil
-                result.gpsMeanAccuracyMeters = quality?.meanAccuracy
-                result.gpsWorstAccuracyMeters = quality?.worstAccuracy
-                result.weatherMetadata = Self.weather_from_metadata(workout.metadata ?? [:], start: workout.startDate, routePoints: points)
+                Self.apply_route(points, of: workout, to: &result)
             },
             section(.distance, {
                 try await self.reconciled_cumulative_series(.distanceWalkingRunning, unit: .meter(),
@@ -352,6 +360,15 @@ public final class HealthKitActivityReader: Sendable {
             for job in jobs { group.addTask { await job() } }
         }
         return await assembly.reading
+    }
+
+    /// Tracé et ce qui en découle : précision et météo déclarée par la source.
+    static func apply_route(_ points: [GPSSample], of workout: HKWorkout, to result: inout HealthWorkout) {
+        result.routePoints = points
+        let quality = points.count >= 2 ? GPSQualityAssessor.assess(points: points, rejectedCount: 0, gaps: []) : nil
+        result.gpsMeanAccuracyMeters = quality?.meanAccuracy
+        result.gpsWorstAccuracyMeters = quality?.worstAccuracy
+        result.weatherMetadata = weather_from_metadata(workout.metadata ?? [:], start: workout.startDate, routePoints: points)
     }
 
     // MARK: - Métadonnées et séries étendues (IW-UI-01-C02)
@@ -492,8 +509,6 @@ public final class HealthKitActivityReader: Sendable {
             sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
         )
         try Task.checkCancellation()
-        var samples = try await descriptor.result(for: store)
-        try Task.checkCancellation()
         // Des producteurs associent seulement une partie des quantités au
         // workout. Compléter aussi les associations partielles avec les
         // échantillons du même producteur dans la fenêtre de cette séance.
@@ -503,11 +518,15 @@ public final class HealthKitActivityReader: Sendable {
             predicates: [HKSamplePredicate.quantitySample(type: quantityType, predicate: range)],
             sortDescriptors: [SortDescriptor(\.startDate)], limit: nil
         )
+        // Les deux lectures ne dépendent pas l'une de l'autre : elles partent ensemble.
+        async let nearby = try? fallback.result(for: store)
+        var samples = try await descriptor.result(for: store)
         let associatedIDs = Set(samples.map(\.uuid))
-        let extra = ((try? await fallback.result(for: store)) ?? []).filter {
+        let extra = (await nearby ?? []).filter {
             !associatedIDs.contains($0.uuid) &&
             $0.sourceRevision.source.bundleIdentifier == workout.sourceRevision.source.bundleIdentifier
         }
+        try Task.checkCancellation()
         samples.append(contentsOf: extra)
         samples.sort { $0.startDate < $1.startDate }
         // Un HKQuantitySample condensé contient une série de quantités.
@@ -545,10 +564,15 @@ public final class HealthKitActivityReader: Sendable {
         return result
     }
 
+    private func reconciled_cumulative_series(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout, declaredTotal: Double?) async throws -> [MetricSample] {
+        async let detailed = cumulative_series(identifier, unit: unit, workout: workout)
+        let minutes = await minute_totals(HKQuantityType(identifier), unit: unit, workout: workout)
+        return Self.best_counter(identifier, minutes: minutes, detailed: try await detailed, declared: declaredTotal)
+    }
+
     /// HealthKit résout les séries condensées et les chevauchements lors du calcul
     /// des sommes. Une somme par minute conserve les intervalles réellement mesurés.
-    private func reconciled_cumulative_series(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout, declaredTotal: Double?) async throws -> [MetricSample] {
-        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [] }
+    func minute_totals(_ type: HKQuantityType, unit: HKUnit, workout: HKWorkout) async -> [MetricSample] {
         let query = HKStatisticsCollectionQuery(
             quantityType: type,
             quantitySamplePredicate: HKQuery.predicateForObjects(from: workout),
@@ -558,7 +582,7 @@ public final class HealthKitActivityReader: Sendable {
         )
         let start = workout.startDate
         let end = workout.endDate
-        let buckets: [MetricSample] = await withCheckedContinuation { continuation in
+        return await withCheckedContinuation { continuation in
             query.initialResultsHandler = { _, collection, _ in
                 var result: [MetricSample] = []
                 var count = 0.0
@@ -576,14 +600,13 @@ public final class HealthKitActivityReader: Sendable {
             }
             store.execute(query)
         }
-        let raw = try await cumulative_series(identifier, unit: unit, workout: workout)
-        guard let total = declaredTotal, total.isFinite, total > 0 else {
-            return buckets.isEmpty ? raw : buckets
-        }
-        // Un import peut contenir des associations partielles. Retenir la série
-        // dont le total est le plus proche de celui déclaré par la séance.
-        let candidates = [buckets, raw].filter { !$0.isEmpty }
-        return candidates.min { lhs, rhs in
+    }
+
+    /// Un import peut contenir des associations partielles. Retenir la série
+    /// dont le total est le plus proche de celui déclaré par la séance.
+    static func best_counter(_ identifier: HKQuantityTypeIdentifier, minutes: [MetricSample], detailed: [MetricSample], declared: Double?) -> [MetricSample] {
+        guard let total = declared, total.isFinite, total > 0 else { return minutes.isEmpty ? detailed : minutes }
+        return [minutes, detailed].filter { !$0.isEmpty }.min { lhs, rhs in
             let a = abs((lhs.last?.value ?? 0) - total)
             let b = abs((rhs.last?.value ?? 0) - total)
             // À total équivalent, préserver les points datés au lieu d'imposer
@@ -693,21 +716,25 @@ public final class HealthKitActivityReader: Sendable {
             sortDescriptors: [], limit: nil
         )
         var points: [GPSSample] = []
-        for route in try await descriptor.result(for: store) {
-            for try await location in HKWorkoutRouteQueryDescriptor(route).results(for: store) {
-                try Task.checkCancellation()
-                points.append(GPSSample(
-                    timestamp: location.timestamp,
-                    latitude: location.coordinate.latitude,
-                    longitude: location.coordinate.longitude,
-                    altitude: location.altitude,
-                    horizontalAccuracy: location.horizontalAccuracy,
-                    speedMs: location.speed,
-                    verticalAccuracy: location.verticalAccuracy
-                ))
-            }
-        }
+        for route in try await descriptor.result(for: store) { points += try await locations(route) }
         return TrackSeries.normalized_points(points)
+    }
+
+    func locations(_ route: HKWorkoutRoute) async throws -> [GPSSample] {
+        var points: [GPSSample] = []
+        for try await location in HKWorkoutRouteQueryDescriptor(route).results(for: store) {
+            try Task.checkCancellation()
+            points.append(GPSSample(
+                timestamp: location.timestamp,
+                latitude: location.coordinate.latitude,
+                longitude: location.coordinate.longitude,
+                altitude: location.altitude,
+                horizontalAccuracy: location.horizontalAccuracy,
+                speedMs: location.speed,
+                verticalAccuracy: location.verticalAccuracy
+            ))
+        }
+        return points
     }
 
     // MARK: - Noms d'activité

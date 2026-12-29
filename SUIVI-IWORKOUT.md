@@ -34,6 +34,46 @@
 - Vent : repère bleu dans l'anneau noir, du côté d'où il vient. Données Open-Meteo.
 - Écran de 41 mm contrôlé dans une zone réduite, pas sur l'appareil. Montre de l'utilisateur : Series 7 cellulaire.
 
+## Musculation, mannequins et départ de course (28 décembre)
+
+- Musculation : choix des muscles sur la montre avant et pendant la séance, une touche pour lancer ou finir une série, repos chronométré, répétitions et kilos facultatifs. Sur l'iPhone : muscles travaillés, déroulé, effort et repos, séries, progression, semaine, correction. Modèle dans `StrengthLog.swift`, calculs dans `StrengthReport.swift`, corrections dans `StrengthStore.swift`.
+- Mannequins homme et femme (`MannequinShapes.swift`), au choix dans Réglages › Entraînement. Une seule anatomie décrite, la femme s'en déduit par ses proportions. Dans l'éditeur, toucher un muscle le choisit.
+- Écran « Prêt » avant la course, le tapis et la marche (`ReadyView.swift`) : signal GPS et fréquence cardiaque en direct. Le cœur n'arrive qu'avec une session Santé réellement lancée (`HKWorkoutSession.prepare()` ne donne aucune mesure) ; elle tourne sans collecte, puis le départ la reprend. Fermeture après 5 minutes sans départ.
+- Coins de l'écran : alertes (cloche) et écrans, avant le départ et sur la page des commandes. Choix gardés sur la montre (`SessionAlert`) : kilomètre, segments guidés, zone, départ/pause/fin, changement d'écran, bandeau.
+- Fin de séance : vibration dès la touche « Terminer », puis à la confirmation, sans attendre Santé.
+- Écran qui s'éteint : aucune fonction de watchOS ne permet à une app de prolonger l'éclairage. Option « Grands chiffres » quand le poignet est baissé, et rappel du réglage de la montre.
+- À contrôler en course réelle : force des vibrations, GPS et cœur avant le départ, écran atténué.
+
+### Crash au départ d'une course et plage de VFC (28 décembre, soir)
+
+- Crash sur watchOS 26.6.1 au lancement d'une course : l'accueil de la montre liait sa pile à une liste (`NavigationStack(path:)`) tout en ouvrant l'écran de départ par `navigationDestination(item:)`. watchOS 26 retirait alors plus de pages que la liste n'en contenait. watchOS 27.3, seul simulateur installé, ne plante pas. L'écran de départ et le choix des muscles sont maintenant hors de cette pile, et plus aucune pile de la montre n'utilise `path:`. **Ne pas remélanger les deux.**
+- VFC : `iOS/VariabilityRange.swift` situe la valeur dans la plage habituelle (60 jours, `PersonalBaseline`), du rouge au vert. Visible dans la fiche VFC, l'Énergie du jour et la page Sommeil. Une valeur de journée n'est pas comparée ; une séance de plus de quatre mois est comparée à la plage actuelle.
+- Montre, page des commandes : les réglages du coin ne touchent plus les boutons.
+- Changement de page : un seul signal `.start` (`StrongHaptic.page()`) au lieu de celui des notifications. Ressenti à juger au poignet, le simulateur ne vibre pas.
+- Poids d'une série : 1 kg par cran ou par toucher (`CrownDial`, testé).
+- Page d'une activité : la musculation a sa propre page (`strengthLayout`), séparée des autres sports (`sessionLayout`). Ordre : travail, coût, progression, récupération.
+- Accueil d'origine : météo, énergie, sommeil, condition, progression, charge, observations ; les autres cartes sont masquées.
+- Carte météo : ciel animé selon le temps et la hauteur du soleil (`WeatherSky`, `SkyLight`). Immobile en économie d'énergie, avec « Réduire les animations » ou hors de l'écran. Essais : `--demo-sky wmo-61 --demo-light day|golden|night`.
+- Montre plus visuelle : muscle en gros plan sur les tuiles et pendant la série, anneau de repos, silhouette face et dos au résumé, barres de signal GPS avant le départ (`WatchFigure.swift`). Le mannequin homme ou femme est transmis par `AppSettings.mannequin`.
+
+### Export, mesures et revue générale (28 décembre, soir)
+
+- HealthFit 12.17.5 se ferme en ouvrant la séance du jour. Les quatre rapports pointent le même endroit de son propre code, sans symboles : **cause non prouvée**. La séance dans Santé n'a pas été modifiée. HealthFit ne tourne pas au simulateur.
+- Strava sans HealthFit : l'envoi direct demande un compte développeur et un relais, absents de cette version. L'écran « Exporter vers Strava » crée le fichier GPX et mène à la page d'import de Strava.
+- GPX : une portion par segment entre les pauses, points hors séance écartés, fréquence cardiaque, cadence et puissance au relevé le plus proche (8 s au plus). Contrôlé sur la séance réelle de 13 km.
+- Dénivelé (`ElevationAnalyzer` version 7, `ElevationGainTracker` en direct) : altitudes lissées sur 20 s selon leur précision. La séance réelle affichait 135 m sur la montre et 0 m sur l'iPhone ; les deux donnent maintenant environ 22 m. Un baromètre serait plus précis, mais demande une nouvelle autorisation.
+- Vitesse maximale (`SpeedPeak`) : capteur d'abord, sinon fenêtre de 20 s. Cadence en direct : fenêtre glissante de 12 s.
+- Moteur de la montre : positions antérieures au départ ou à la reprise refusées, pause distinguée d'une perte de GPS, séance modifiée sur place au lieu d'être recopiée à chaque mesure, capteurs coupés si une récupération échoue.
+- Synchronisation : une commande de l'iPhone n'agit que sur la séance qu'elle vise ; une séance reçue s'enregistre hors du fil d'affichage.
+- iPhone : « Arrêter » demande confirmation dans le suivi en direct. Montre : pastille « PAUSE » et chronomètre atténué pendant une pause ; après une heure, le chronomètre se redessine 4 fois par seconde au lieu de 20.
+- Montre, historique et fiche : la musculation affiche son nom et ses séries au lieu d'une distance vide ; durée active partout ; l'essentiel avant la carte ; plus de cartes « indisponible » en salle.
+- Observations : après une coupure, « Tu reprends après une période calme » remplace un pourcentage absurde (1 266 % vu au simulateur).
+- Vérifié : 688 tests de calcul ; 59 tests d'interface, dont un échec isolé (`testFilterFindsThenClears`) repassé 3 fois sur 3 ; course complète avec pause au simulateur de montre. Installée sur place sur l’iPhone et la montre le 28 décembre à 23 h 39 ; la montre a ouvert l’app, l’iPhone était verrouillé. Reste à juger au poignet pendant une vraie sortie.
+- **HealthFit et la course** (29 décembre) : la course du 28 contient dans Santé une mesure de puissance commencée 1,9 s avant le départ. Les courses de l'app Exercice n'en ont aucune, les marches n'ont pas de puissance. C'est la cause la plus probable du plantage de HealthFit (`brk` avec un indice à -1), à confirmer sur la prochaine course. Les cinq mesures propres à la course ne sont plus gardées que si elles commencent après le départ (`HealthKitWorkoutService.start`). La course du 28 n'est pas modifiée.
+- **Comparer les séances de Santé** : lancer l'app iPhone avec `--workout-comparison` écrit `diagnostics-workouts.json` (lecture seule, environ 30 s par séance, app au premier plan).
+- **Corriger les séances** (`iOS/WorkoutRepair.swift`, Réglages > Santé) : trouve les séances iWorkout dont une mesure de course commence avant le départ et ajoute une copie corrigée (clé `iWorkoutCopieDe`). Santé ne rattache pas à une séance d'iWorkout les mesures écrites par la montre : elles sont réécrites depuis le départ exact, puis relues (nombre de valeurs, tracé, totaux du jour). L'originale n'est effacée qu'après confirmation. **Piège** : iOS 27 ne semble garder que les droits de la dernière demande ; sur l'iPhone, toujours passer par `HealthKitAuthorization.request_access` avec la liste complète. Vérification : `--repair-list` (lecture seule), `--repair-copy`, `--repair-undo`. Copie complète de la course du 28 créée sur l'iPhone le 29 décembre à 01:28 (même durée, mêmes totaux, 1 940 points, une seule valeur de puissance écartée, totaux du jour inchangés). Effet sur HealthFit pas confirmé.
+- **Préparation de l'historique** (`iOS/HealthKitBatchReader.swift`, `ReadingBatches`) : Santé est lue par lots de 20 séances, cinq lots à la fois. Mesuré sur l'iPhone 16 Pro, chaud : 1,4 séance/s une par une, 3,0 par lots. 25 séances sur 25 identiques à une lecture seule. Banc de mesure : `--history-benchmark` (`--costs` pour le temps par type).
+
 ## Retouches de la montre et suppression dans Santé, installées le 26 décembre à 0 h 01
 
 - Abandon sur la montre (26 décembre) : l'iPhone reçoit maintenant la fin de séance (`discard_session` ne publiait rien). La fin est remise en file si l'envoi direct échoue, et `LiveSessionSnapshot.supersedes` écarte les messages en retard.
@@ -300,3 +340,12 @@ Consignes et tableau des changements : `missions/revue-interface/PROMPT.md`.
 - Fiche « Condition physique » corrigée : la tendance compare les trois dernières semaines à celles d'il y a cinq à neuf semaines.
 - **Page d'une activité modulable** (`Shared/Models/SessionLayout.swift`) : 25 cartes à masquer, réafficher et déplacer, depuis le menu « … » ou le bas de la page. Un seul réglage pour toutes les activités, repris par l'image partagée et l'export des données. Les titres de rubrique ne s'affichent que dans l'ordre d'origine.
 - L'en-tête d'un groupe de mesures est maintenant le bouton de sa page ; toucher le reste de la carte l'ouvre toujours.
+
+## 28 décembre 2026 : rafraîchissement automatique, widget, icône et complication de la montre
+
+- **Données à jour à l'ouverture.** `PhoneAppModel.start_sync` et `resume` relisent le sommeil et la récupération sans attendre la fin de la synchronisation. L'ancien délai de 20 minutes ne s'applique plus à l'ouverture.
+- **Santé prévient l'app** (`iOS/HealthUpdates.swift`) : sommeil et séances dès leur arrivée, variabilité et pouls de repos au plus une fois par heure. Chaque arrivée recharge aussi le widget. Il faut « Actualiser en arrière-plan » : les Réglages d'iWorkout préviennent si l'option est désactivée.
+- **Rythme du widget** (`Shared/Metrics/DayRefresh.swift`) : une demande par heure la nuit, toutes les 10 minutes de 5 h à 11 h tant que la nuit manque, sinon toutes les 20 minutes. iOS garde le dernier mot sur le moment exact.
+- **Vibrations** : les courbes ne vibrent plus quand le doigt fait défiler la page. Elles vibrent encore quand on les parcourt.
+- **Icône de la montre** (`scripts/watch-icon.sh`) : attend que l'iPhone réponde et retient le dernier choix dans `.deploy-icon`. watchOS fixe l'icône à l'installation : après un changement sur l'iPhone, il faut réinstaller.
+- **Complication ronde « Ouvrir iWorkout »** (`Widgets/Kit/LauncherWidget.swift`) : l'icône choisie, copiée à la compilation, ou une silhouette sur un cadran teinté. Elle est dans l'extension existante, sans nouvel identifiant Apple.

@@ -43,7 +43,8 @@ struct SessionDetailIOSView: View {
     @State private var showPicture = false
     @State private var showTools = false
     @State private var editsLayout = false
-    @AppStorage("sessionLayout") private var layout = SessionLayout()
+    @AppStorage("sessionLayout") private var sportLayout = SessionLayout()
+    @AppStorage("strengthLayout") private var strengthLayout = SessionLayout(strength: true)
     @State private var confirmsSplit = false
     @State private var confirmsDelete = false
     @State private var healthPending = false
@@ -86,7 +87,7 @@ struct SessionDetailIOSView: View {
         .sheet(item: $sharedFile) { file in ShareSheet(url: file.url) }
         .sheet(isPresented: $showStrava) { StravaExportSheet(session: detail.session) }
         .sheet(isPresented: $showStory) { InstagramStoryExportView(session: detail.session, place: detail.place) }
-        .sheet(isPresented: $editsLayout) { SessionLayoutEditor(layout: $layout) }
+        .sheet(isPresented: $editsLayout) { SessionLayoutEditor(layout: detail.session.isStrength ? $strengthLayout : $sportLayout) }
         .sheet(isPresented: $showPicture) { SessionPictureView(detail: detail) }
         .sheet(isPresented: $showVideo) { SessionVideoView(session: detail.session, place: detail.place) }
         .navigationDestination(isPresented: $showTools) { WorkoutTools(session: detail.session) }

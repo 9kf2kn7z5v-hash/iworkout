@@ -1,0 +1,61 @@
+import SwiftUI
+import iWorkoutShared
+
+/// Séances de musculation : muscles et séries de la montre, corrections de l'iPhone et historique.
+@MainActor
+@Observable
+final class StrengthCenter {
+    /// Séances de musculation connues, les plus récentes d'abord.
+    private(set) var sessions: [RunningSession] = []
+    private(set) var history = StrengthHistory()
+    private(set) var issue: String?
+    private var overrides: [UUID: StrengthLog] = [:]
+
+    func use(_ activities: [RunningSession]) {
+        sessions = activities.filter(\.isStrength).sorted { $0.startDate > $1.startDate }
+        rebuild()
+        Task {
+            do { overrides = try await StrengthStore.shared.load(); issue = nil } catch { issue = "Tes corrections de musculation n’ont pas pu être lues. Déverrouille l’iPhone puis réessaie." }
+            rebuild()
+        }
+    }
+
+    /// La correction de l'iPhone l'emporte sur ce qu'a noté la montre.
+    func log(_ session: RunningSession) -> StrengthLog? {
+        let log = overrides[SessionJournal.key(session)] ?? session.strength
+        return log?.isEmpty == false ? log : nil
+    }
+
+    func is_corrected(_ session: RunningSession) -> Bool { overrides[SessionJournal.key(session)] != nil }
+
+    /// `nil` revient à ce qu'a noté la montre.
+    func save(_ log: StrengthLog?, for session: RunningSession) async throws {
+        overrides = try await StrengthStore.shared.set(log, for: SessionJournal.key(session))
+        rebuild()
+    }
+
+    private func rebuild() {
+        let fresh = StrengthHistory(sessions.compactMap { session in
+            log(session).map { .init(id: SessionJournal.key(session), date: session.startDate, log: $0) }
+        })
+        if fresh != history { history = fresh }
+    }
+}
+
+extension Muscle {
+    var color: Color { IWTheme.dynamic(light: tint.light, dark: tint.dark) }
+}
+
+enum StrengthText {
+    /// Durée courte : 1:35.
+    static func clock(_ seconds: Double) -> String { let value = Int(seconds.rounded()); return "\(value / 60):" + String(format: "%02d", value % 60) }
+    static func number(_ value: Double) -> String { Formatters.number_string(value, decimals: value.rounded() == value ? 0 : 1) }
+    static func kilos(_ value: Double) -> String { number(value) + " kg" }
+    static func volume(_ value: Double) -> String { Formatters.number_string(value, decimals: 0) + " kg" }
+    static func sets(_ count: Int) -> String { "\(count) série\(count > 1 ? "s" : "")" }
+    static func reps(_ count: Int) -> String { "\(count) répétition\(count > 1 ? "s" : "")" }
+    /// Écart signé, vide s'il est nul.
+    static func change(_ value: Double, _ unit: String = "") -> String? {
+        value == 0 ? nil : (value > 0 ? "+" : "−") + number(abs(value)) + unit
+    }
+}

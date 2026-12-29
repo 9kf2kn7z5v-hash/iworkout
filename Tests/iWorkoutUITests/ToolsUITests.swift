@@ -57,9 +57,7 @@ final class ToolsUITests: ScreenCase {
 
     func testRouteWorkshopEmpty() {
         launch("home")
-        expect(any("workout-tools"))
-        reveal(any("workout-tools"))
-        open("workout-tools")
+        open("home-tools")
         shot("Outils")
         open("route-workshop")
         expect(app.navigationBars["Parcours et chrono"])
@@ -68,9 +66,7 @@ final class ToolsUITests: ScreenCase {
 
     func testTrainingComposer() {
         launch("home")
-        expect(any("workout-tools"))
-        reveal(any("workout-tools"))
-        open("workout-tools")
+        open("home-tools")
         open("training-planner")
         shot("Entraînements")
         open("training-new")
@@ -109,9 +105,7 @@ final class ToolsUITests: ScreenCase {
 
     func testComparison() {
         launch("home")
-        expect(any("workout-tools"))
-        reveal(any("workout-tools"))
-        open("workout-tools")
+        open("home-tools")
         open("session-comparison")
         expect(app.navigationBars["Comparaison"])
         expect(any("comparison-add"))

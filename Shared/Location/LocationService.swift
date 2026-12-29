@@ -28,6 +28,11 @@ public final class LocationService: NSObject, CLLocationManagerDelegate {
         #endif
     }
 
+    /// Avant le départ on ne bouge pas : chaque relevé compte pour montrer le signal.
+    public var reportsStandstill = false {
+        didSet { manager.distanceFilter = reportsStandstill ? kCLDistanceFilterNone : 5 }
+    }
+
     public var is_running: Bool {
         isRunning
     }

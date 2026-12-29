@@ -71,6 +71,8 @@ public struct LiveSessionSnapshot: Codable, Hashable, Sendable {
     public let temperatureCelsius: Double?
     /// Sport en cours (nil : montre pas encore à jour, donc course).
     public let sport: WorkoutSport?
+    /// Muscle et série en cours, en musculation.
+    public let strength: StrengthLive?
 
     public init(
         sessionID: UUID,
@@ -90,7 +92,8 @@ public struct LiveSessionSnapshot: Codable, Hashable, Sendable {
         totalSteps: Double? = nil,
         watchBatteryPercent: Double? = nil,
         temperatureCelsius: Double? = nil,
-        sport: WorkoutSport? = nil
+        sport: WorkoutSport? = nil,
+        strength: StrengthLive? = nil
     ) {
         self.sessionID = sessionID
         self.state = state
@@ -110,6 +113,7 @@ public struct LiveSessionSnapshot: Codable, Hashable, Sendable {
         self.watchBatteryPercent = watchBatteryPercent
         self.temperatureCelsius = temperatureCelsius
         self.sport = sport
+        self.strength = strength
     }
 
     /// Vrai si cet instantané doit remplacer `current` à l'écran. Un message retardé ne rouvre pas

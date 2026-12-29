@@ -34,10 +34,25 @@ public final class HealthKitWorkoutService: NSObject, HKWorkoutSessionDelegate, 
 
     // MARK: - Cycle de vie
 
-    /// Crée et démarre la session du sport choisi.
-    public func start(_ sport: WorkoutSport = .run) async throws -> Date {
-        guard session == nil else { throw WorkoutError.alreadyActive }
-        startFailure = nil
+    /// Session lancée sans collecte : le capteur cardiaque mesure en continu, aucune séance n'est enregistrée.
+    /// `prepare()` ne suffit pas : Santé ne reçoit alors aucune mesure.
+    private var prepared: HKWorkoutSession?
+
+    /// Réveille le capteur cardiaque avant le départ.
+    public func prepare(_ sport: WorkoutSport) {
+        guard session == nil, prepared == nil,
+              let warm = try? HKWorkoutSession(healthStore: healthStore, configuration: Self.configuration(sport)) else { return }
+        warm.startActivity(with: Date())
+        prepared = warm
+    }
+
+    /// Le départ n'a pas eu lieu.
+    public func cancel_preparation() {
+        prepared?.end()
+        prepared = nil
+    }
+
+    private static func configuration(_ sport: WorkoutSport) -> HKWorkoutConfiguration {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = switch sport {
         case .run, .treadmill: .running
@@ -45,30 +60,62 @@ public final class HealthKitWorkoutService: NSObject, HKWorkoutSessionDelegate, 
         case .strength: .traditionalStrengthTraining
         }
         configuration.locationType = sport.isOutdoor ? .outdoor : .indoor
+        return configuration
+    }
 
-        let newSession = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
+    /// Mesures propres à la course à pied.
+    public static let runningTypes: [HKQuantityType] = [.runningPower, .runningSpeed, .runningStrideLength,
+                                                        .runningGroundContactTime, .runningVerticalOscillation].map { HKQuantityType($0) }
+
+    /// Mesures de course enregistrées dans une séance de Santé, et celles qui commencent avant son départ (il ne doit pas y en avoir).
+    public static func running_samples(of uuid: UUID, in store: HKHealthStore = HKHealthStore()) async -> (linked: Int, beforeStart: Int) {
+        guard let workout = try? await HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForObject(with: uuid))], sortDescriptors: [], limit: 1)
+            .result(for: store).first else { return (0, 0) }
+        var result = (linked: 0, beforeStart: 0)
+        for type in runningTypes {
+            let found = (try? await HKSampleQueryDescriptor(predicates: [.quantitySample(type: type, predicate: HKQuery.predicateForObjects(from: workout))],
+                                                            sortDescriptors: []).result(for: store)) ?? []
+            result.linked += found.reduce(0) { $0 + $1.count }
+            result.beforeStart += found.filter { $0.startDate < workout.startDate }.count
+        }
+        return result
+    }
+
+    /// Crée et démarre la session du sport choisi, ou démarre celle qui a été préparée.
+    public func start(_ sport: WorkoutSport = .run) async throws -> Date {
+        guard session == nil else { throw WorkoutError.alreadyActive }
+        startFailure = nil
+        let configuration = Self.configuration(sport)
+        // Le système peut avoir fermé cette session : on repart alors d'une neuve.
+        let warm = prepared.flatMap { $0.state == .running ? $0 : nil }
+        if warm == nil { cancel_preparation() }
+        prepared = nil
+        let newSession = try warm ?? HKWorkoutSession(healthStore: healthStore, configuration: configuration)
         let newBuilder = try newSession.associatedWorkoutBuilder()
         let dataSource = HKLiveWorkoutDataSource(healthStore: healthStore, workoutConfiguration: configuration)
-        // Les métriques qui ne sont pas collectées par défaut doivent être
-        // demandées au data source de cette séance, si elles existent sur l'appareil.
-        let identifiers: [HKQuantityTypeIdentifier] = switch sport {
-        case .run, .treadmill: [.stepCount, .runningPower, .runningStrideLength, .runningSpeed, .runningGroundContactTime, .runningVerticalOscillation]
-        case .walk: [.stepCount]
-        case .strength: []
+        let startDate = Date()
+        // Les pas ne sont pas toujours collectés par défaut : on les demande s'ils manquent.
+        if sport.hasDistance, !dataSource.typesToCollect.contains(HKQuantityType(.stepCount)) {
+            dataSource.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
         }
-        for identifier in identifiers {
-            if let type = HKQuantityType.quantityType(forIdentifier: identifier), !dataSource.typesToCollect.contains(type) {
-                dataSource.enableCollection(for: type, predicate: nil)
+        // Mesures de course : seulement celles qui commencent après le départ, comme l'app Exercice.
+        // Le capteur mesure déjà avant le départ. Une puissance à cheval sur le départ entrait dans la séance,
+        // et HealthFit se fermait en ouvrant la course.
+        if sport == .run || sport == .treadmill {
+            let afterStart = HKQuery.predicateForSamples(withStart: startDate, end: nil, options: .strictStartDate)
+            for type in Self.runningTypes {
+                dataSource.disableCollection(for: type)
+                dataSource.enableCollection(for: type, predicate: afterStart)
             }
         }
         newBuilder.dataSource = dataSource
         newBuilder.delegate = self
         newSession.delegate = self
 
-        let startDate = Date()
         session = newSession
         builder = newBuilder
-        newSession.startActivity(with: startDate)
+        // La séance commence avec la collecte, pas avec l'échauffement des capteurs.
+        if warm == nil { newSession.startActivity(with: startDate) }
         do {
             try await begin_collection(builder: newBuilder, start: startDate)
             if let startFailure { throw WorkoutError.sessionFailed(startFailure) }

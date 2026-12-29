@@ -100,12 +100,16 @@ struct GuideView: View {
     var history: [PeriodBar] = []
     var format: (Double) -> String = { Formatters.number_string($0, decimals: 0) }
     @State private var showsMethod = false
+    @Environment(\.variabilityReading) private var variability
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if let value {
                     Text(value).font(.largeTitle.bold().monospacedDigit()).foregroundStyle(IWTheme.textPrimary)
+                }
+                if guide.id == MetricGuide.variability.id {
+                    VariabilityRange(reading: variability, showsNights: true).padding(14).iw_card(IWTheme.panelCornerRadius)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Label("En clair", systemImage: "lightbulb").font(.headline).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)

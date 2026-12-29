@@ -15,7 +15,7 @@ import CryptoKit
 public struct SessionAnalysis: Codable, Hashable, Sendable {
     /// v12 : empreinte calculée sur les valeurs brutes, sans encoder toute la séance.
     /// v14 : pentes lissées sur 60 m, moyennes des kilomètres pondérées par le temps.
-    public static let currentVersion = 14
+    public static let currentVersion = 15
 
     public let sessionId: UUID
     public var version: Int

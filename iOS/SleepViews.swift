@@ -244,7 +244,7 @@ struct SleepView: View {
                          usual: median(past, \.respiratoryRate), unlock: "porter la montre la nuit, avec le suivi du sommeil activé.")
         breathing(report)
         SleepMeasureCard(title: "Variabilité cardiaque", symbol: "waveform.path.ecg", tint: IWTheme.metricPower, unit: "ms", decimals: 0, samples: report.detail.hrvSdnnSamples,
-                         guide: .variability, usual: median(past, \.hrv), unlock: "porter la montre la nuit.")
+                         guide: .variability, usual: median(past, \.hrv), night: report.night.end, unlock: "porter la montre la nuit.")
         SleepMeasureCard(title: "Oxygène dans le sang", symbol: "drop.fill", tint: IWTheme.metricRain, unit: "%", decimals: 0, samples: report.detail.oxygenSamples,
                          usual: nil, unlock: "une montre compatible, avec « Mesures d’oxygène dans le sang » activé pendant le sommeil.")
         SleepMeasureCard(title: "Température du poignet", symbol: "thermometer.medium", tint: IWTheme.metricPace, unit: "°C", decimals: 1, samples: report.detail.wristTemperatureCelsiusSamples,
@@ -433,6 +433,8 @@ private struct SleepMeasureCard: View {
     /// Écart à l'habitude, pour une mesure unique par nuit.
     var showsGap = false
     var rows: [(String, String?)] = []
+    /// Date de la nuit, pour situer la VFC dans la plage habituelle.
+    var night: Date? = nil
     let unlock: String
 
     private func text(_ value: Double) -> String { number(value, unit, decimals) }
@@ -443,6 +445,7 @@ private struct SleepMeasureCard: View {
                 if range.count > 1 {
                     StatChipsRow(stats: [("Min", text(range.low.value)), ("Moyenne", text(range.mean)), ("Max", text(range.high.value))])
                 } else { Text(text(range.mean)).font(IWTheme.cardValue()).foregroundStyle(IWTheme.textPrimary) }
+                if let reading = reading(range) { VariabilityRange(reading: reading).padding(.vertical, 4) }
                 if range.count > 2 { chart(range) }
                 VStack(spacing: 6) {
                     if range.count > 1 {
@@ -461,6 +464,12 @@ private struct SleepMeasureCard: View {
                 }
             } else { UnavailableNote(message: "Non mesurée pendant cette nuit.", systemImage: symbol, unlock: unlock) }
         }
+        .environment(\.variabilityReading, SleepRange(samples).flatMap(reading))
+    }
+
+    /// Médiane de la nuit, comme pour la plage habituelle.
+    private func reading(_ range: SleepRange) -> VariabilityReading? {
+        night.flatMap { night in RunningMath.median(samples.map(\.value)).map { VariabilityReading(value: $0, date: night) } }
     }
 
     private func chart(_ range: SleepRange) -> some View {

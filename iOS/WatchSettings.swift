@@ -82,7 +82,7 @@ private struct WatchScreensView: View {
                     .onDelete { offsets in edit { $0.remove(atOffsets: offsets) } }
             } footer: {
                 Text("Le premier écran coché s’affiche au départ. Touche « Modifier », ou garde le doigt sur une ligne, pour changer l’ordre."
-                     + (sport.isRun ? " Le partenaire virtuel n’apparaît qu’avec un parcours actif. Une séance guidée ajoute sa page en premier." : ""))
+                     + (sport.isRun ? " Le partenaire virtuel n’apparaît qu’avec un parcours actif. Une séance guidée ajoute sa page en premier." : sport == .strength ? " La page des séries s’affiche toujours avant eux." : ""))
             }
             Section {
                 Button { add() } label: { Label("Ajouter un écran de mesures", systemImage: "plus") }

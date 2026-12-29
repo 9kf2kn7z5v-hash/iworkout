@@ -57,6 +57,26 @@ public struct PersonalBaseline: Sendable {
     public let band: ClosedRange<Double>
 
     public static let minimumDays = 14
+    /// Demi-largeur de la bande habituelle, en écarts types.
+    static let bandWidth = 0.75
+    private let average: Double
+    private let logarithmic: Bool
+
+    public enum Level: Sendable { case low, usual, high }
+
+    private func deviations(_ value: Double) -> Double {
+        guard value > 0 || !logarithmic else { return -.infinity }
+        return ((logarithmic ? log(value) : value) - average) / deviation
+    }
+
+    /// Place d'une valeur par rapport à la bande.
+    public func level(_ value: Double) -> Level {
+        let gap = deviations(value)
+        return gap < -Self.bandWidth ? .low : gap > Self.bandWidth ? .high : .usual
+    }
+
+    /// Position de 0 à 1 sur une échelle centrée sur l'habitude, large de 2,5 écarts types de chaque côté.
+    public func place(_ value: Double) -> Double { min(1, max(0, 0.5 + deviations(value) / 5)) }
 
     public init?(_ values: [(day: Date, value: Double)], now: Date, logarithmic: Bool = false, floor: Double) {
         let usable = values.filter { $0.value.isFinite && $0.value > 0 && $0.day <= now }.sorted { $0.day < $1.day }
@@ -69,13 +89,15 @@ public struct PersonalBaseline: Sendable {
         let average = source.reduce(0, +) / Double(source.count)
         let spread = max(floor, SessionRecords.standard_deviation(source))
         let current = week.map { scale($0.value) }.reduce(0, +) / Double(week.count)
+        self.average = average
+        self.logarithmic = logarithmic
         mean = restore(average)
         deviation = spread
         recent = restore(current)
         latest = usable.last?.value
         days = reference.count
         z = (current - average) / spread
-        band = restore(average - 0.75 * spread)...restore(average + 0.75 * spread)
+        band = restore(average - Self.bandWidth * spread)...restore(average + Self.bandWidth * spread)
     }
 }
 
@@ -174,7 +196,7 @@ public struct Readiness: Sendable {
 
         var parts: [Component] = []
         if let variability {
-            let state = variability.z < -0.75 ? "sous ta bande habituelle" : variability.z > 0.75 ? "au-dessus de ta bande habituelle" : "dans ta bande habituelle"
+            let state = variability.z < -0.75 ? "sous ta plage habituelle" : variability.z > 0.75 ? "au-dessus de ta plage habituelle" : "dans ta plage habituelle"
             parts.append(Component(kind: .variability, score: Self.points(variability.z), value: "\(Int(variability.recent.rounded())) ms",
                                    detail: "Moyenne sur 7 jours, \(state) (\(Int(variability.band.lowerBound.rounded()))–\(Int(variability.band.upperBound.rounded())) ms)."))
         } else {

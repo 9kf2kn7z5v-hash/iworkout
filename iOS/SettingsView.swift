@@ -1,15 +1,39 @@
 import SwiftUI
 import iWorkoutShared
 
+/// Sans « Actualiser en arrière-plan », Santé ne peut pas réveiller l'app quand la nuit arrive de la montre.
+private struct BackgroundRefreshNotice: View {
+    @Environment(\.openURL) private var openURL
+
+    static var isNeeded: Bool { !LaunchArguments.is_demo_mode && UIApplication.shared.backgroundRefreshStatus == .denied }
+
+    var body: some View {
+        Section {
+            Button { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Actualisation en arrière-plan désactivée").foregroundStyle(IWTheme.textPrimary)
+                        Text("Active-la dans les réglages de l’iPhone pour que ta nuit soit à jour dans le widget dès le réveil.")
+                            .font(.caption).foregroundStyle(IWTheme.textSecondary)
+                    }
+                } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
+            }
+            .accessibilityIdentifier("background-refresh-off")
+        }
+    }
+}
+
 /// Réglages : le matériel, l'entraînement, l'apparence, puis la santé, les services et les données.
 /// Chaque modification est enregistrée puis envoyée aussitôt à la montre.
 struct SettingsView: View {
     @State private var confirmsLeftovers = false
+    @State private var needsBackgroundRefresh = false
     @Environment(PhoneAppModel.self) private var model
 
     var body: some View {
         NavigationStack {
             ThemedForm {
+                if needsBackgroundRefresh { BackgroundRefreshNotice() }
                 equipment_section
                 training_section
                 WorkoutLiveSettings()
@@ -31,6 +55,10 @@ struct SettingsView: View {
                 about_section
             }
             .navigationTitle("Réglages")
+            .onAppear { needsBackgroundRefresh = BackgroundRefreshNotice.isNeeded }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.backgroundRefreshStatusDidChangeNotification)) { _ in
+                needsBackgroundRefresh = BackgroundRefreshNotice.isNeeded
+            }
         }
     }
 
@@ -69,10 +97,11 @@ struct SettingsView: View {
                 }
             }
             .pickerStyle(.segmented)
+            MannequinPicker()
         } header: {
             Text("Entraînement")
         } footer: {
-            Text("Kilomètres et min/km, ou miles et min/mi.")
+            Text("Kilomètres et min/km, ou miles et min/mi. Le mannequin montre les muscles travaillés en musculation.")
         }
     }
 
@@ -105,6 +134,12 @@ struct SettingsView: View {
                     Button("Annuler", role: .cancel) {}
                 } message: { Text("Ce sont les séances que tu as supprimées d’iWorkout et dont la copie est restée dans Santé.") }
             }
+            if HealthKitAuthorization.is_available() {
+                NavigationLink { WorkoutRepairView { await model.reload_sessions() } } label: {
+                    Label("Corriger les séances pour les autres apps", systemImage: "wrench.and.screwdriver")
+                }
+                .accessibilityIdentifier("repair-workouts")
+            }
             Button {
                 request_health_access_task()
             } label: {
@@ -114,7 +149,7 @@ struct SettingsView: View {
         } header: {
             Text("Santé")
         } footer: {
-            Text("iWorkout lit tes mesures de sport et de sommeil, et ta date de naissance. L’app n’écrit que tes séances et leur parcours.")
+            Text("iWorkout lit tes mesures de sport et de sommeil, et ta date de naissance. L’app écrit tes séances et leur parcours, et réécrit les mesures d’une séance que tu corriges.")
         }
     }
 

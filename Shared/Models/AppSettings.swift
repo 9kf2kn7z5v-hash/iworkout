@@ -32,6 +32,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var guidedVoice: Bool?
     /// Écrans de la montre pendant une séance (nil : affichage d'origine).
     public var watchLayouts: WatchLayouts?
+    /// Mannequin de musculation choisi, « male » ou « female ». Nil : suit `trimpGender`.
+    public var mannequin: String?
 
     public init(
         maxGPSErrorMeters: Double = 30,
@@ -81,6 +83,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         self.guidedVoice = try container.decodeIfPresent(Bool.self, forKey: .guidedVoice)
         // Un affichage illisible ne doit pas faire perdre les autres réglages.
         self.watchLayouts = (try? container.decodeIfPresent(WatchLayouts.self, forKey: .watchLayouts)) ?? nil
+        self.mannequin = (try? container.decodeIfPresent(String.self, forKey: .mannequin)) ?? nil
     }
 }
 
