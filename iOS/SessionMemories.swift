@@ -10,6 +10,7 @@ struct SessionMemories: View {
     @State private var comment = ""
     @State private var photos: [SessionPhoto] = []
     @State private var picked: [PhotosPickerItem] = []
+    @State private var picks = false
     @State private var opened: SessionPhoto?
     @State private var adding = false
     @State private var writing = false
@@ -23,7 +24,7 @@ struct SessionMemories: View {
             if !isPrinted || !isEmpty {
                 OverviewPanel {
                     HStack {
-                        Label(tr("Souvenirs de la séance"), systemImage: "photo.on.rectangle.angled").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                        CardTitle(tr("Souvenirs de la séance"), "photo.on.rectangle.angled")
                             .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 8)
                         if !photos.isEmpty {
@@ -78,7 +79,7 @@ struct SessionMemories: View {
             }
             .font(.subheadline)
             .padding(.horizontal, 14).frame(minHeight: IWTheme.touchTarget)
-            .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
+            .background(IWTheme.tile, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -116,9 +117,10 @@ struct SessionMemories: View {
     }
 
     /// Le sélecteur du système ne donne accès qu'aux photos choisies : aucune autorisation à demander.
-    private func picker<Content: View>(@ViewBuilder _ label: () -> Content) -> some View {
-        PhotosPicker(selection: $picked, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images, label: label)
-            .buttonStyle(.plain).disabled(adding)
+    private func picker(@ViewBuilder _ label: () -> some View) -> some View {
+        Button { picks = true } label: { label().contentShape(Rectangle()) }
+            .photosPicker(isPresented: $picks, selection: $picked, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images)
+            .buttonStyle(IWCardPressStyle()).disabled(adding)
             .accessibilityLabel(tr("Ajouter des photos"))
             .accessibilityIdentifier("session-photo-add")
     }

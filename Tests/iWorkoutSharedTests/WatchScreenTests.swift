@@ -46,12 +46,43 @@ struct WatchScreenTests {
             .init(id: "e", kind: .metrics, metrics: [.distance])
         ]
         let screens = layouts[.strength]
-        #expect(screens.map(\.id) == ["a", "c", "e"])
-        #expect(screens[0].metrics == [.heart, .calories])
-        #expect(screens[0].compass == .hidden)
-        #expect(screens[2].metrics == [.elapsed])
+        // L'écran des séries manque dans un choix ancien : il revient devant.
+        #expect(screens.map(\.id) == ["sets", "a", "c", "e"])
+        #expect(screens[1].metrics == [.heart, .calories])
+        #expect(screens[1].compass == .hidden)
+        #expect(screens[3].metrics == [.elapsed])
         layouts[.run] = [.init(id: "a", kind: .metrics, metrics: WatchMetric.allCases)]
         #expect(layouts[.run][0].metrics.count == 5)
+    }
+
+    @Test("Musculation : séries et intensité se composent, un choix ancien garde son affichage")
+    func strength() throws {
+        #expect(WatchLayouts.standard(for: .strength).prefix(2).map(\.id) == ["sets", "strength"])
+        #expect(!WatchLayouts.standard(for: .run).contains { $0.kind == .sets })
+        var layouts = WatchLayouts(), screens = layouts[.strength]
+        screens[0].metrics = [.sets, .volume, .elapsed, .calories]
+        screens[0].show(.figure, false)
+        screens[1].metrics = [.heart, .rings, .reps]
+        screens[1].show(.gauge, false)
+        screens.swapAt(0, 1)
+        layouts[.strength] = screens
+        let read = try JSONDecoder().decode(WatchLayouts.self, from: JSONEncoder().encode(layouts))
+        let intensity = read[.strength][0], sets = read[.strength][1]
+        #expect(read == layouts && sets.metrics == [.sets, .volume, .elapsed] && !sets.shows(.figure))
+        #expect(intensity.metrics == [.heart, .reps] && intensity.shows(.rings) && !intensity.shows(.gauge) && !intensity.shows(.figure))
+
+        // Sans donnée, l'écran des séries reste nu ; celui de l'intensité, fixe auparavant, retrouve les siennes.
+        layouts[.strength] = [.init(id: "strength", kind: .strength), .init(id: "sets", kind: .sets)]
+        #expect(layouts[.strength].map(\.metrics) == [[.elapsed, .heart, .calories], []])
+        #expect(WatchMetric.available(for: .run).allSatisfy { ![.sets, .reps, .volume].contains($0) })
+
+        var log = StrengthLog(muscles: [.chest])
+        #expect(log.totalReps == nil && log.totalVolume == nil)
+        for (reps, kilos) in [(10, 50.0), (8, 55)] {
+            log.begin(at: Date(timeIntervalSince1970: 0))
+            log.finish(at: Date(timeIntervalSince1970: 60), reps: reps, kilos: kilos)
+        }
+        #expect(log.totalReps == 18 && log.totalVolume == 940)
     }
 
     @Test("Il reste toujours un écran")

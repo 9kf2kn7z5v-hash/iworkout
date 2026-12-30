@@ -44,7 +44,7 @@ public enum WellnessBuilder {
             var index = 0
             for sample in sorted {
                 while index < ordered.count && ordered[index].value.end < sample.timestamp { index += 1 }
-                if index < ordered.count, sample.timestamp >= ordered[index].value.start { night[ordered[index].key, default: []].append(sample.value) }
+                if index < ordered.count, ordered[index].value.contains(sample.timestamp) { night[ordered[index].key, default: []].append(sample.value) }
                 else if daytime { day[calendar.startOfDay(for: sample.timestamp), default: []].append(sample.value) }
             }
             if night.count >= enoughNights { day = [:] }

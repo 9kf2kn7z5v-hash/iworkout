@@ -346,17 +346,18 @@ enum RouteComposite {
 
 // MARK: - Miniature statique
 
-/// RoutePreview : miniature STATIQUE du parcours réel (pleine largeur, 210 pt,
-/// coins 12 pt, cadrage automatique du parcours complet). Un appui ouvre la
-/// carte interactive en plein écran ; aucun autre geste n'est intercepté.
+/// Orientation de la carte. Objet à part : elle change à chaque image d'une rotation, et seule la pastille du vent
+/// la lit. Dans l'état de la page, elle ferait reconstruire tout le tracé.
+@MainActor @Observable private final class MapHeading { var degrees = 0.0 }
+
 /// La pointe indique d'où vient le vent, dans le repère de la carte.
 private struct MapWindIndicator: View {
     let fromDegrees: Double
-    var cameraHeading: Double = 0
+    var heading: MapHeading?
     /// Sur la carte plein écran : grande pastille pleine, lisible sur n'importe quel fond.
     var prominent = false
 
-    private var angle: Angle { .degrees(WindMath.normalized_degrees(WindMath.travel_direction(from_degrees: fromDegrees) - cameraHeading)) }
+    private var angle: Angle { .degrees(WindMath.normalized_degrees(WindMath.travel_direction(from_degrees: fromDegrees) - (heading?.degrees ?? 0))) }
 
     var body: some View {
         Group { if prominent { large } else { small } }
@@ -399,6 +400,9 @@ private struct MapWindIndicator: View {
     }
 }
 
+/// RoutePreview : miniature STATIQUE du parcours réel (pleine largeur, 210 pt,
+/// coins 12 pt, cadrage automatique du parcours complet). Un appui ouvre la
+/// carte interactive en plein écran ; aucun autre geste n'est intercepté.
 struct RoutePreview: View {
     let geometry: RouteGeometry
     let splits: [SessionSplit]
@@ -593,7 +597,7 @@ struct FullscreenRouteMap: View {
     // Cadrage initial explicite (région englobante) : jamais .automatic, qui
     // ré-adapterait la caméra quand les polylignes changent avec le mode.
     @State private var position: MapCameraPosition
-    @State private var cameraHeading = 0.0
+    @State private var heading = MapHeading()
 
     init(geometry: RouteGeometry, splits: [SessionSplit], colorMode: Binding<TrackColorMode>, windFromDegrees: Double? = nil) {
         self.geometry = geometry
@@ -626,11 +630,11 @@ struct FullscreenRouteMap: View {
         // il se propagerait au contenu des bandeaux et masquerait les
         // identifiants des boutons (comportement SwiftUI vérifié en test UI).
         .accessibilityIdentifier("route-fullscreen")
-        .onMapCameraChange(frequency: .continuous) { cameraHeading = $0.camera.heading }
+        .onMapCameraChange(frequency: .continuous) { heading.degrees = $0.camera.heading }
         .safeAreaInset(edge: .top, alignment: .trailing) {
             HStack(spacing: 10) {
                 if let windFromDegrees, windFromDegrees.isFinite {
-                    MapWindIndicator(fromDegrees: windFromDegrees, cameraHeading: cameraHeading, prominent: true)
+                    MapWindIndicator(fromDegrees: windFromDegrees, heading: heading, prominent: true)
                 }
                 Spacer(minLength: 0)
                 Button {

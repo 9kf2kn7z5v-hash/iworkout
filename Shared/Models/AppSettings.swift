@@ -114,8 +114,6 @@ public enum UnitSystem: String, Codable, CaseIterable, Sendable {
 /// Conversions métriques ↔ impériales (facteur exact du mile international).
 public enum UnitConversion {
     public static let kilometers_per_mile = 1.609344
-    public static let meters_per_foot = 0.3048
-
     /// Kilomètres → miles.
     public static func miles(from_kilometers kilometers: Double) -> Double {
         kilometers * 0.621371192237334

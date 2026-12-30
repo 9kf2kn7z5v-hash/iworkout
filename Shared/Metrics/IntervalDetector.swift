@@ -160,9 +160,6 @@ public enum SessionKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// Séance dont l'intensité rend la performance exploitable pour une projection.
-    public var isDemanding: Bool { self == .race || self == .tempo || self == .intervals }
-
     /// Règles appliquées dans l'ordre :
     /// 1. le type déclaré l'emporte ; 2. trois répétitions repérées : fractionné ;
     /// 3. un tiers du temps au moins en Z4–Z5 : seuil ; 4. dernier tiers 6 % plus rapide

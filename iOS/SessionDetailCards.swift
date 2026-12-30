@@ -19,36 +19,6 @@ struct ProvenanceLine: View {
     }
 }
 
-/// Colonne de métrique sans fond individuel (libellé + valeur de carte).
-struct MetricColumn: View {
-    let title: String
-    let value: String
-    var systemImage: String? = nil
-    var tint: Color = IWTheme.textPrimary
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(tint)
-                }
-                Text(title)
-                    .font(IWTheme.label())
-                    .foregroundStyle(IWTheme.textSecondary)
-            }
-            Text(value)
-                .font(IWTheme.cardValue())
-                .monospacedDigit()
-                .foregroundStyle(IWTheme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 /// Indicateurs min/moyenne/max sans fond (mise en page dense IW-UI-01-C02).
 struct StatChipsRow: View {
     let stats: [(label: String, value: String)]
@@ -86,7 +56,7 @@ struct HeartRateZonesCard: View {
 
     var body: some View {
         SectionCard(title: tr("Zones cardiaques"), systemImage: "gauge.with.dots.needle.67percent", tint: IWTheme.metricHeartRate) {
-            if has_zone_data {
+            if classifiedSeconds > 0 {
                 VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
                     Chart(zones.filter { (session.zoneSeconds[$0.index] ?? 0) > 0 }, id: \.index) { zone in
                         SectorMark(angle: .value(tr("Durée"), session.zoneSeconds[zone.index] ?? 0),
@@ -112,25 +82,8 @@ struct HeartRateZonesCard: View {
         session.heartRateZones.zones
     }
 
-    private var has_zone_data: Bool {
-        var result = false
-        for zone in zones {
-            if (session.zoneSeconds[zone.index] ?? 0) > 0 {
-                result = true
-            }
-        }
-        return result
-    }
-
-    /// Somme du temps classifié : dénominateur des pourcentages et de l'échelle
-    /// commune des barres (jamais la durée active complète).
-    private var classifiedSeconds: TimeInterval {
-        var result: TimeInterval = 0
-        for zone in zones {
-            result += session.zoneSeconds[zone.index] ?? 0
-        }
-        return result
-    }
+    /// Somme du temps classé : dénominateur des pourcentages et échelle commune des barres.
+    private var classifiedSeconds: TimeInterval { zones.reduce(0) { $0 + (session.zoneSeconds[$1.index] ?? 0) } }
 
     /// Les cinq zones, Z1 → Z5, y compris celles à 0 %.
     private var zone_rows: some View {
@@ -143,9 +96,9 @@ struct HeartRateZonesCard: View {
 
     private func zone_row(_ zone: HeartRateZone) -> some View {
         let seconds = session.zoneSeconds[zone.index] ?? 0
-        let fraction = fraction_for(seconds)
-        let percent = percent_for(seconds)
-        let color = zone_color(zone.index)
+        let fraction = classifiedSeconds > 0 ? min(1, seconds / classifiedSeconds) : 0
+        let percent = tr("\(Formatters.number_string(fraction * 100, decimals: 0)) %")
+        let color = IWTheme.zoneColors[min(4, max(0, zone.index - 1))]
         return VStack(alignment: .leading, spacing: 3) {
             // Ligne 1 : numéro et signification de la zone.
             HStack(spacing: 6) {
@@ -184,46 +137,11 @@ struct HeartRateZonesCard: View {
         }
     }
 
-    /// Échelle commune : fraction du temps classifiable.
-    private func fraction_for(_ seconds: TimeInterval) -> Double {
-        var result = 0.0
-        if classifiedSeconds > 0 {
-            result = min(1, seconds / classifiedSeconds)
-        }
-        return result
-    }
-
-    private func percent_for(_ seconds: TimeInterval) -> String {
-        var result = "0 %"
-        if classifiedSeconds > 0 {
-            result = "\(Formatters.number_string(seconds / classifiedSeconds * 100, decimals: 0)) %"
-        }
-        return result
-    }
-
-    /// Bornes configurées : borne basse = borne haute de la zone précédente + 1.
+    /// Borne basse : borne haute de la zone précédente + 1.
     private func bounds_label(_ zone: HeartRateZone) -> String {
         let upper = Int(zone.upperBoundBpm.rounded())
-        var result = "≤ \(upper) bpm"
-        var lower: Int?
-        for candidate in zones {
-            if candidate.index == zone.index - 1 {
-                lower = Int(candidate.upperBoundBpm.rounded()) + 1
-            }
-        }
-        if let lower {
-            result = "\(lower)–\(upper) bpm"
-        }
-        return result
-    }
-
-    /// Couleur de la zone (Z1 gris → Z5 rouge, tokens charte IW-UI-01-C04 §6).
-    private func zone_color(_ index: Int) -> Color {
-        var color = IWTheme.zoneColors[0]
-        if index >= 1 && index <= IWTheme.zoneColors.count {
-            color = IWTheme.zoneColors[index - 1]
-        }
-        return color
+        guard let previous = zones.first(where: { $0.index == zone.index - 1 }) else { return "≤ \(upper) bpm" }
+        return "\(Int(previous.upperBoundBpm.rounded()) + 1)–\(upper) bpm"
     }
 
     /// Temps actif non classifiable (aucun échantillon FC) : affiché, jamais masqué.
@@ -258,15 +176,7 @@ struct HeartRateZonesCard: View {
     }
 
     private var trimp_zones: [(index: Int, value: Double)] {
-        var result: [(index: Int, value: Double)] = []
-        if let trimp = analysis.trimp {
-            for zone in zones {
-                if let value = trimp.trimpByZone[zone.index] {
-                    result.append((zone.index, value))
-                }
-            }
-        }
-        return result.sorted { $0.index < $1.index }
+        zones.compactMap { zone in analysis.trimp?.trimpByZone[zone.index].map { (zone.index, $0) } }.sorted { $0.0 < $1.0 }
     }
 }
 
@@ -329,15 +239,11 @@ struct WeatherCard: View {
     }
 
     private var weather_entries: [WeatherEntry] {
-        var result: [WeatherEntry] = []
-        for (index, snapshot) in session.weather.enumerated() {
-            result.append(WeatherEntry(id: index, snapshot: snapshot))
-        }
-        return result
+        session.weather.enumerated().map { WeatherEntry(id: $0.offset, snapshot: $0.element) }
     }
 
     private func weather_block(_ weather: WeatherSnapshot, index: Int) -> some View {
-        return VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Label(tr("Observation"), systemImage: weather.displaySymbol)
                     .font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textPrimary)
@@ -347,19 +253,19 @@ struct WeatherCard: View {
             }
             HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
                 weather_column(tr("Ressenti"), value: "\(Formatters.number_string(weather.apparentTemperatureCelsius, decimals: 0))°C", icon: "thermometer")
-                weather_column(tr("Rafales"), value: gust_string(weather.windGustMs), icon: "wind.circle")
+                weather_column(tr("Rafales"), value: reading(weather.windGustMs.flatMap { $0 >= 0 ? WindMath.kmh(from_ms: $0) : nil }, " km/h"), icon: "wind.circle")
             }
             HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
-                weather_column(tr("Humidité"), value: humidity_string(weather.humidity), icon: "humidity")
+                weather_column(tr("Humidité"), value: reading(weather.humidity.map { $0 * 100 }, tr(" %")), icon: "humidity")
                 weather_column(tr("Température"), value: "\(Formatters.number_string(weather.temperatureCelsius, decimals: 0))°C", icon: "thermometer")
-                weather_column(tr("Vent"), value: wind_string(weather.windSpeedMs), icon: "wind")
+                weather_column(tr("Vent"), value: reading(weather.windSpeedMs.map { WindMath.kmh(from_ms: $0) }, " km/h"), icon: "wind")
             }
             HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
-                weather_column(tr("Direction"), value: direction_string(weather.windFromDegrees), icon: "location.north")
-                weather_column(tr("Pression"), value: pressure_string(weather.pressureHpa), icon: "gauge.medium")
-                weather_column(tr("Précipitations"), value: precipitation_string(weather.precipitationIntensityMmH), icon: "cloud.rain")
+                weather_column(tr("Direction"), value: weather.windFromDegrees.map { WindMath.cardinal_name($0) } ?? "--", icon: "location.north")
+                weather_column(tr("Pression"), value: reading(weather.pressureHpa, " hPa"), icon: "gauge.medium")
+                weather_column(tr("Précipitations"), value: reading(weather.precipitationIntensityMmH.flatMap { $0 > 0 ? $0 : nil }, " mm/h", decimals: 1), icon: "cloud.rain")
             }
-            weather_column(tr("Indice UV"), value: uv_string(weather.uvIndex), icon: "sun.max")
+            weather_column(tr("Indice UV"), value: reading(weather.uvIndex, ""), icon: "sun.max")
             ProvenanceLine(text: provenance_text(weather))
             if index > 0 {
                 Text(tr(grouped: "Observation \(index + 1) (position de la séance — pas une mesure locale)."))
@@ -392,60 +298,9 @@ struct WeatherCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func humidity_string(_ humidity: Double?) -> String {
-        var result = "--"
-        if let humidity {
-            result = "\(Formatters.number_string(humidity * 100, decimals: 0)) %"
-        }
-        return result
-    }
-
-    private func uv_string(_ uvIndex: Double?) -> String {
-        var result = "--"
-        if let uvIndex {
-            result = Formatters.number_string(uvIndex, decimals: 0)
-        }
-        return result
-    }
-
-    private func wind_string(_ windSpeedMs: Double?) -> String {
-        var result = "--"
-        if let windSpeedMs {
-            result = "\(Formatters.number_string(WindMath.kmh(from_ms: windSpeedMs), decimals: 0)) km/h"
-        }
-        return result
-    }
-
-    private func gust_string(_ windGustMs: Double?) -> String {
-        var result = "--"
-        if let windGustMs, windGustMs >= 0 {
-            result = "\(Formatters.number_string(WindMath.kmh(from_ms: windGustMs), decimals: 0)) km/h"
-        }
-        return result
-    }
-
-    private func direction_string(_ windFromDegrees: Double?) -> String {
-        var result = "--"
-        if let windFromDegrees {
-            result = WindMath.cardinal_name(windFromDegrees)
-        }
-        return result
-    }
-
-    private func pressure_string(_ pressureHpa: Double?) -> String {
-        var result = "--"
-        if let pressureHpa {
-            result = "\(Formatters.number_string(pressureHpa, decimals: 0)) hPa"
-        }
-        return result
-    }
-
-    private func precipitation_string(_ mmPerHour: Double?) -> String {
-        var result = "--"
-        if let mmPerHour, mmPerHour > 0 {
-            result = "\(Formatters.number_string(mmPerHour, decimals: 1)) mm/h"
-        }
-        return result
+    /// Valeur suivie de son unité, ou « -- » sans mesure.
+    private func reading(_ value: Double?, _ unit: String, decimals: Int = 0) -> String {
+        value.map { Formatters.number_string($0, decimals: decimals) + unit } ?? "--"
     }
 
     /// Vent relatif par observation (composante axiale, cap lissé GPS).
@@ -462,39 +317,20 @@ struct WeatherCard: View {
         }
     }
 
-    /// Ligne d'un échantillon de vent relatif ; la couleur signale favorable (vert) ou défavorable (rouge).
+    /// Vent dans l'axe du déplacement : vert s'il pousse, rouge s'il freine.
     private func wind_sample_row(_ sample: WindSample) -> some View {
-        var hasAlong = false
-        var alongText = ""
-        var alongColor = IWTheme.textSecondary
-        if let along = sample.alongMs {
-            hasAlong = true
-            var sign = ""
-            if along > 0 {
-                sign = "+"
-            }
-            if along >= 0 {
-                alongColor = IWTheme.metricElevation
-            } else {
-                alongColor = IWTheme.metricHeartRate
-            }
-            alongText = tr("\(sign)\(Formatters.number_string(along, decimals: 1)) m/s axial")
-        }
-        return HStack {
-            Text(sample.timestamp.clockText)
-                .foregroundStyle(IWTheme.textSecondary)
+        HStack {
+            Text(sample.timestamp.clockText).foregroundStyle(IWTheme.textSecondary)
             Spacer()
-            Text(sample.label)
-                .foregroundStyle(IWTheme.textPrimary)
-            if hasAlong {
-                Text(alongText)
-                    .foregroundStyle(alongColor)
+            Text(sample.label).foregroundStyle(IWTheme.textPrimary)
+            if let along = sample.alongMs {
+                Text(tr("\(along > 0 ? "+" : "")\(Formatters.number_string(along, decimals: 1)) m/s axial"))
+                    .foregroundStyle(along >= 0 ? IWTheme.metricElevation : IWTheme.metricHeartRate)
             }
         }
         .font(IWTheme.label())
         .monospacedDigit()
     }
-
 }
 
 // MARK: - Cartes 13 / 14 : Sommeil précédent / suivant
@@ -595,7 +431,7 @@ struct SleepNightCard: View {
 
     /// Les intervalles contigus d'un même stade forment une seule phase.
     private func phase_intervals(_ stage: String, detail: NightDetail) -> [DateInterval] {
-        let segments = detail.segments.filter { $0.stageName == stage && $0.end > $0.start }
+        let segments = SleepRecoveryMath.bridged(detail.segments).filter { $0.stageName == stage && $0.end > $0.start }
             .sorted { $0.start < $1.start }
         var result: [DateInterval] = []
         for segment in segments {
@@ -609,7 +445,7 @@ struct SleepNightCard: View {
     }
 
     private func distribution_rows(_ detail: NightDetail) -> some View {
-        let stages = [("éveillé", SleepStage.awake), ("paradoxal", .rem), ("essentiel", .core), ("profond", .deep)]
+        let stages = [("éveillé", SleepStage.awake), ("paradoxal", .rem), ("essentiel", .core), ("profond", .deep), ("non spécifié", .asleep)]
         return VStack(alignment: .leading, spacing: 10) {
             ForEach(stages, id: \.0) { stage in
                 let intervals = phase_intervals(stage.0, detail: detail)
@@ -636,14 +472,6 @@ struct SleepNightCard: View {
         }
     }
 
-    private func percent(_ seconds: Double, _ total: TimeInterval) -> String {
-        var result = "0 %"
-        if total > 0 {
-            result = "\(Formatters.number_string(seconds / total * 100, decimals: 0)) %"
-        }
-        return result
-    }
-
     /// Mesures nocturnes : sélection FC/HRV/respiration/SpO2/T° poignet,
     /// min/max/moyenne + graphique (vides si non mesurés).
     private func measures_block(_ detail: NightDetail) -> some View {
@@ -661,7 +489,7 @@ struct SleepNightCard: View {
                 StatChipsRow(
                     stats: [
                         (label: tr("Min"), value: chip(series.map(\.value).min(), format: format)),
-                        (label: tr("Moyenne"), value: chip(series.map(\.value).mean_or_nil(), format: format)),
+                        (label: tr("Moyenne"), value: chip(RunningMath.mean(series.map(\.value)), format: format)),
                         (label: tr("Max"), value: chip(series.map(\.value).max(), format: format))
                     ]
                 )
@@ -695,70 +523,23 @@ struct SleepNightCard: View {
         }
     }
 
-    /// Domaine à deux bornes quand la série est parfaitement constante.
+    /// Domaine à deux bornes quand toutes les valeurs sont égales.
     private func constant_series_domain(_ series: [MetricSample]) -> ClosedRange<Double>? {
-        var result: ClosedRange<Double>?
-        if let first = series.first {
-            var isConstant = true
-            for sample in series {
-                if sample.value != first.value {
-                    isConstant = false
-                    break
-                }
-            }
-            if isConstant {
-                let padding = max(1.0, abs(first.value) * 0.05)
-                result = (first.value - padding)...(first.value + padding)
-            }
-        }
-        return result
+        guard let first = series.first?.value, series.allSatisfy({ $0.value == first }) else { return nil }
+        let padding = max(1, abs(first) * 0.05)
+        return (first - padding)...(first + padding)
     }
 
     private func measure_series(_ detail: NightDetail) -> (samples: [MetricSample], unit: String, format: (Double) -> String) {
-        var samples: [MetricSample] = []
-        var unit = ""
-        var format: (Double) -> String = { _ in "--" }
-        if selectedMeasure == .heartRate {
-            samples = detail.heartRateSamples
-            unit = "bpm"
-            format = { "\(Int($0.rounded())) bpm" }
-        } else if selectedMeasure == .hrv {
-            samples = detail.hrvSdnnSamples
-            unit = "ms"
-            format = { "\(Int($0.rounded())) ms" }
-        } else if selectedMeasure == .respiration {
-            samples = detail.respiratoryRateSamples
-            unit = "/min"
-            format = { "\(Formatters.number_string($0, decimals: 0)) /min" }
-        } else if selectedMeasure == .spo2 {
-            samples = detail.oxygenSamples
-            unit = "%"
-            format = { "\(Formatters.number_string($0, decimals: 0)) %" }
-        } else {
-            samples = detail.wristTemperatureCelsiusSamples
-            unit = "°C"
-            format = { Formatters.number_string($0, decimals: 1) + " °C" }
+        func text(_ unit: String, _ decimals: Int = 0) -> (Double) -> String { { Formatters.number_string($0, decimals: decimals) + unit } }
+        return switch selectedMeasure {
+        case .heartRate: (detail.heartRateSamples, "bpm", text(" bpm"))
+        case .hrv: (detail.hrvSdnnSamples, "ms", text(" ms"))
+        case .respiration: (detail.respiratoryRateSamples, "/min", text(" /min"))
+        case .spo2: (detail.oxygenSamples, "%", text(tr(" %")))
+        case .wristTemperature: (detail.wristTemperatureCelsiusSamples, "°C", text(" °C", 1))
         }
-        return (samples, unit, format)
     }
 
-    private func chip(_ value: Double?, format: (Double) -> String) -> String {
-        var result = "--"
-        if let value {
-            result = format(value)
-        }
-        return result
-    }
-
-}
-
-private extension Array where Element == Double {
-    /// Moyenne simple (nil si vide) — utilisée pour les indicateurs nocturnes.
-    func mean_or_nil() -> Double? {
-        var result: Double?
-        if !isEmpty {
-            result = reduce(0, +) / Double(count)
-        }
-        return result
-    }
+    private func chip(_ value: Double?, format: (Double) -> String) -> String { value.map(format) ?? "--" }
 }

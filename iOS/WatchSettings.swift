@@ -82,7 +82,7 @@ private struct WatchScreensView: View {
                     .onDelete { offsets in edit { $0.remove(atOffsets: offsets) } }
             } footer: {
                 Text(tr("Le premier écran coché s’affiche au départ. Touche « Modifier », ou garde le doigt sur une ligne, pour changer l’ordre.")
-                     + (sport.isRun ? tr(" Le partenaire virtuel n’apparaît qu’avec un parcours actif. Une séance guidée ajoute sa page en premier.") : sport == .strength ? tr(" La page des séries s’affiche toujours avant eux.") : ""))
+                     + (sport.isRun ? tr(" Le partenaire virtuel n’apparaît qu’avec un parcours actif. Une séance guidée ajoute sa page en premier.") : sport == .strength ? tr(" Les séries se notent sur l’écran « Séries » : masqué, la séance ne garde que sa durée et ton cœur.") : ""))
             }
             Section {
                 Button { add() } label: { Label(tr("Ajouter un écran de mesures"), systemImage: "plus") }
@@ -156,7 +156,14 @@ private struct WatchScreenEditor: View {
     var body: some View {
         ThemedForm {
             if let screen {
-                Section { WatchScreenPreview(screen: screen, sport: sport, zones: model.settings.heartRateZones).frame(maxWidth: .infinity) }.listRowBackground(Color.clear)
+                Section {
+                    Group {
+                        if screen.kind == .sets || screen.kind == .strength { WatchStrengthPreview(screen: screen, zones: model.settings.heartRateZones) }
+                        else { WatchScreenPreview(screen: screen, sport: sport, zones: model.settings.heartRateZones) }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .listRowBackground(Color.clear)
                 Section {
                     Toggle(tr("Afficher cet écran"), isOn: Binding(get: { screen.isShown }, set: { on in edit { $0.isShown = on } }))
                         .disabled(screen.isShown && model.watch_screens(sport).filter(\.isShown).count == 1)
@@ -166,6 +173,14 @@ private struct WatchScreenEditor: View {
                 }
                 if screen.kind.capacity > 0 { metrics(screen) } else {
                     Section { Text(explanation(screen.kind)).font(.subheadline).foregroundStyle(IWTheme.textSecondary) }
+                }
+                if !screen.kind.parts.isEmpty {
+                    Section {
+                        ForEach(screen.kind.parts) { part in
+                            Toggle(part.title, isOn: Binding(get: { screen.shows(part) }, set: { on in edit { $0.show(part, on) } }))
+                                .accessibilityIdentifier("watch-part-" + part.rawValue)
+                        }
+                    } header: { Text(tr("Dessins")) }
                 }
                 if screen.kind == .metrics, sport.isOutdoor {
                     Section {
@@ -186,7 +201,7 @@ private struct WatchScreenEditor: View {
     }
 
     private func metrics(_ screen: WatchScreen) -> some View {
-        let free = WatchMetric.available(for: sport).filter { !screen.metrics.contains($0) }
+        let free = WatchMetric.available(for: sport).filter { screen.kind.accepts($0, for: sport) && !screen.metrics.contains($0) }
         return Section {
             ForEach(Array(screen.metrics.enumerated()), id: \.element) { index, metric in
                 Menu {
@@ -200,7 +215,7 @@ private struct WatchScreenEditor: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("watch-metric-\(index)").accessibilityHint(tr("Remplace cette donnée"))
-                .deleteDisabled(screen.metrics.count == 1)
+                .deleteDisabled(screen.metrics.count == 1 && screen.kind != .sets)
             }
             .onMove { from, to in edit { $0.metrics.move(fromOffsets: from, toOffset: to) } }
             .onDelete { offsets in edit { $0.metrics.remove(atOffsets: offsets) } }
@@ -213,7 +228,8 @@ private struct WatchScreenEditor: View {
         } header: {
             Text(tr(grouped: "Données · \(screen.metrics.count) sur \(screen.kind.capacity)"))
         } footer: {
-            Text(tr("Touche une donnée pour la remplacer. Fais-la glisser vers la gauche pour la retirer."))
+            Text(tr("Touche une donnée pour la remplacer. Fais-la glisser vers la gauche pour la retirer.")
+                 + (screen.kind == .sets ? tr(" La première se place à côté du muscle, les autres dessous.") : screen.kind == .strength ? tr(" La première s’affiche en grand.") : ""))
         }
     }
 
@@ -223,12 +239,11 @@ private struct WatchScreenEditor: View {
 
     private func explanation(_ kind: WatchScreen.Kind) -> String {
         switch kind {
-        case .strength: tr("Durée, anneaux du jour, fréquence cardiaque, calories et jauge d’intensité. Cet écran a une composition fixe.")
         case .rings: tr("Tes anneaux Bouger, M’entraîner et Me lever du jour. Cet écran a une composition fixe.")
         case .compass: tr("Grande boussole avec le cap, les rafales de vent, la température et l’altitude. Cet écran a une composition fixe.")
         case .partner: tr("Ton avance ou ton retard sur l’objectif. Cet écran n’apparaît que si un parcours est actif sur la montre.")
         case .map: tr("Ton tracé et le chemin du retour. Deux touchers sur n’importe quel écran ouvrent aussi la carte des rues.")
-        case .metrics, .zones, .elevation, .power: ""
+        case .metrics, .sets, .strength, .zones, .elevation, .power: ""
         }
     }
 
@@ -246,7 +261,7 @@ private struct WatchScreenEditor: View {
 }
 
 /// Aperçu de l'écran de la montre, avec des valeurs d'exemple.
-private struct WatchScreenPreview: View {
+struct WatchScreenPreview: View {
     let screen: WatchScreen
     let sport: WorkoutSport
     /// Zones de l'utilisateur : la FC d'exemple tombe dans la sienne.
@@ -364,13 +379,14 @@ private struct WatchScreenPreview: View {
         case .elevation: .green
         case .power: .purple
         case .compass: .orange
-        case .metrics, .strength, .partner, .map: .mint
+        case .metrics, .sets, .strength, .partner, .map: .mint
         }
     }
 
     private func color(_ metric: WatchMetric) -> Color {
         switch metric {
         case .elapsed: .yellow
+        case .sets: .green
         case .zoneTime: HeartZonesStrip.color(zone)
         case .kilometer, .climb: .green
         case .power: Color(red: 0.73, green: 0.55, blue: 1)
@@ -380,7 +396,10 @@ private struct WatchScreenPreview: View {
         }
     }
 
-    private func sample(_ metric: WatchMetric) -> (String, String) {
+    private func sample(_ metric: WatchMetric) -> (String, String) { Self.sample(metric) }
+
+    /// Valeur et unité d'exemple.
+    static func sample(_ metric: WatchMetric) -> (String, String) {
         switch metric {
         case .elapsed: ("20:03", "")
         case .distance: ("4,20", "KM")
@@ -406,6 +425,9 @@ private struct WatchScreenPreview: View {
         case .altitude: ("11", "M")
         case .wind: ("14", "KM/H")
         case .temperature: ("12°", "")
+        case .sets: ("4", "")
+        case .reps: ("38", "")
+        case .volume: ("1 860", "KG")
         }
     }
 }

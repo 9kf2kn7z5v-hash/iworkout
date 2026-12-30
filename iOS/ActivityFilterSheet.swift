@@ -104,8 +104,8 @@ struct ActivityFilterSheet: View {
         }
     }
 
-    private static let durations = [10.0, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300].map { minutes in
-        Option(value: minutes * 60, label: minutes < 60 ? "\(Int(minutes)) min" : "\(Int(minutes) / 60) h" + (Int(minutes) % 60 == 0 ? "" : " \(Int(minutes) % 60)"))
+    private static var durations: [Option] {
+        [10.0, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300].map { Option(value: $0 * 60, label: Formatters.short_hours($0 / 60)) }
     }
     private static var hours: [Option] { (0...23).map { Option(value: Double($0), label: AppLanguage.hourText($0)) } }
     private static let temperatures = stride(from: -10.0, through: 40, by: 5).map { Option(value: $0, label: "\(Int($0)) °C") }
@@ -155,7 +155,7 @@ struct BoundsRow: View {
                 .font(.subheadline.weight(value.wrappedValue == nil ? .regular : .semibold)).monospacedDigit().lineLimit(1)
                 .foregroundStyle(value.wrappedValue == nil ? IWTheme.textSecondary : IWTheme.accent)
                 .padding(.horizontal, 12).frame(minWidth: 66, minHeight: 34)
-                .background(IWTheme.background, in: Capsule())
+                .background(IWTheme.tile, in: Capsule())
                 .contentShape(Capsule())
         }
         .accessibilityLabel(name)
@@ -187,7 +187,7 @@ struct ChipGrid<Value: Hashable>: View {
                     }
                         .foregroundStyle(active ? IWTheme.onAccent : IWTheme.textPrimary)
                         .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 38)
-                        .background(active ? IWTheme.accent : IWTheme.background, in: Capsule())
+                        .background(active ? IWTheme.accent : IWTheme.tile, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -227,6 +227,8 @@ private struct CityChoice: View {
 /// Météo et pollens d'une activité, en pastilles lisibles sur une carte comme sur un fond uni.
 struct ConditionBadges: View {
     let conditions: SessionConditions
+    /// Posés sur une carte, ils portent leur propre fond sombre ; ailleurs, le texte suffit.
+    var overMap = true
 
     var body: some View {
         HStack(spacing: 6) {
@@ -246,14 +248,14 @@ struct ConditionBadges: View {
                 .accessibilityLabel(tr(grouped: "Pollen \(pollen.level.label.lowercased()), \(pollen.species.label.lowercased())"))
             }
         }
-        .environment(\.colorScheme, .dark)
+        .transformEnvironment(\.colorScheme) { if overMap { $0 = .dark } }
     }
 
     private func badge(@ViewBuilder _ content: () -> some View) -> some View {
         HStack(spacing: 5) { content() }
-            .font(.caption.weight(.medium)).foregroundStyle(.white).lineLimit(1)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(.black.opacity(0.55), in: Capsule())
+            .font(.caption.weight(.medium)).foregroundStyle(overMap ? .white : IWTheme.textSecondary).lineLimit(1)
+            .padding(.horizontal, overMap ? 8 : 0).padding(.vertical, overMap ? 4 : 0)
+            .background(.black.opacity(overMap ? 0.55 : 0), in: Capsule())
             .accessibilityElement(children: .ignore)
     }
 }

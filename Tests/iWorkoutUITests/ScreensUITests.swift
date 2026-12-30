@@ -8,12 +8,26 @@ final class ScreensUITests: ScreenCase {
         expect(any("readiness-card"))
         XCTAssertFalse(any("workout-tools").exists, "Mes outils est masqué à l'origine")
         shot("Accueil")
-        for (name, title) in [("Activités", "Activités"), ("Statistiques", "Statistiques"), ("Réglages", "Réglages")] {
+        for (name, title) in [("Activités", "Activités"), ("Outils", "Outils"), ("Statistiques", "Statistiques"), ("Réglages", "Réglages")] {
             let button = app.tabBars.buttons[name]
             guard button.exists else { XCTFail("Onglet absent : \(name)"); continue }
             button.tap()
             expect(app.navigationBars[title], 10, title)
             shot(name)
+        }
+    }
+
+    /// Toute la carte météo s'ouvre, pas seulement son titre.
+    func testWeatherCardOpensAnywhere() {
+        launch("home")
+        let card = expect(any("conditions-card"))
+        reveal(card)
+        XCTAssertGreaterThan(card.frame.height, 100, "Seul le titre est un bouton")
+        for (x, y) in [(0.9, 0.9), (0.5, 0.5)] {
+            card.coordinate(withNormalizedOffset: .init(dx: x, dy: y)).tap()
+            expect(app.navigationBars["Météo et pollens"], 10)
+            back()
+            expect(card)
         }
     }
 
@@ -133,6 +147,24 @@ final class ScreensUITests: ScreenCase {
         XCTAssertEqual(XCTWaiter.wait(for: [chosen], timeout: 5), .completed, any("units-choice").label)
     }
 
+    /// Un changement de langue s'applique aussitôt, sans quitter les réglages, et le choix vient au-dessus des unités.
+    func testLanguage() {
+        launch("settings")
+        for (choice, title, units, home) in [("English", "Settings", "Units", "Home"), ("Español", "Ajustes", "Unidades", "Inicio"),
+                                             ("Français", "Réglages", "Unités", "Accueil")] {
+            reveal(any("language-choice"))
+            any("language-choice").tap()
+            expect(app.buttons[choice].firstMatch, 5).tap()
+            expect(app.navigationBars[title].firstMatch, 5)
+            XCTAssertTrue(any("units-choice").label.contains(units), any("units-choice").label)
+            XCTAssertTrue(app.tabBars.buttons[home].exists, home)
+            XCTAssertLessThan(any("language-choice").frame.midY, any("units-choice").frame.midY)
+            shot("Langue \(choice)")
+        }
+        any("language-choice").tap()
+        expect(app.buttons.matching(NSPredicate(format: "label IN %@", ["Système", "System", "Sistema"])).firstMatch, 5).tap()
+    }
+
     /// La correction des séances ne se voit qu'avec le droit admin ; la VO₂ max n'est plus dans les réglages.
     func testAdminTools() {
         for isAdmin in [false, true] {
@@ -141,7 +173,7 @@ final class ScreensUITests: ScreenCase {
             shot(isAdmin ? "Haut, admin" : "Haut")
             // Ordre voulu, du haut vers le bas.
             let rows = [any("profile-settings"), any("health-access"), any("heart-settings"), app.buttons["Strava"].firstMatch,
-                        any("units-choice"), any("live-toggle"), any("appearance-settings"), any("media-authorize"), any("watch-settings")]
+                        any("language-choice"), any("units-choice"), any("live-toggle"), any("appearance-settings"), any("media-authorize"), any("watch-settings")]
             for (above, below) in zip(rows, rows.dropFirst()) { XCTAssertLessThan(above.frame.midY, below.frame.midY, "\(below)") }
             // Une ligne reste une ligne : la carte Musique a déjà mesuré plus de 200 points.
             for row in ["health-access", "media-authorize"] { XCTAssertLessThan(any(row).frame.height, 70, row) }
@@ -253,7 +285,7 @@ final class ScreensUITests: ScreenCase {
         expect(any("theme-Bilan"), 40)
         for (theme, cards) in [("Bilan", ["volume-card", "sport-volumes", "pace-trend-chart", "heart-trend-chart"]),
                                ("Forme", ["fitness-card", "observations-card", "load-card", "strength-card"]),
-                               ("Course", ["efficiency-card", "technique-card", "terrain-card", "routes-card", "heatmap"]),
+                               ("Course", ["efficiency-card", "technique-card", "media-card", "terrain-card", "routes-card", "heatmap"]),
                                ("Records", ["records.header", "record.5 km"])] {
             for _ in 0..<12 where !any("theme-" + theme).isHittable { scroll(-420) }
             open("theme-" + theme)

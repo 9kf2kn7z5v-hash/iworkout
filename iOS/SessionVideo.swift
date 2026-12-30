@@ -4,24 +4,45 @@ import MapKit
 import SwiftUI
 import iWorkoutShared
 
-/// Fond de la vidéo.
-enum VideoMapStyle: String, CaseIterable, Identifiable {
-    case plans = "Plans", satellite = "Satellite"
+/// Style de la vidéo : trois décors en 3D, ou un fond Apple Plans.
+enum VideoStyle: String, CaseIterable, Identifiable {
+    case city = "Ville pop-up", planet = "Mini-planète", night = "Lumières de nuit", plans = "Plans", satellite = "Satellite"
     var id: String { rawValue }
 
-    @MainActor var configuration: MKMapConfiguration {
+    /// Nil pour un fond Apple Plans.
+    var replay: ReplayStyle? {
         switch self {
-        case .plans:
-            let value = MKStandardMapConfiguration(elevationStyle: .flat)
-            value.pointOfInterestFilter = .excludingAll
-            return value
-        case .satellite: return MKHybridMapConfiguration(elevationStyle: .flat)
+        case .city: .city
+        case .planet: .planet
+        case .night: .night
+        case .plans, .satellite: nil
         }
+    }
+
+    var symbol: String { self == .satellite ? "globe.europe.africa.fill" : "map.fill" }
+
+    /// Nom court et sans accent, pour le fichier et l'image du choix.
+    var slug: String {
+        switch self {
+        case .city: "ville"
+        case .planet: "planete"
+        case .night: "nuit"
+        case .plans: "plans"
+        case .satellite: "satellite"
+        }
+    }
+
+    @MainActor var configuration: MKMapConfiguration {
+        if self == .satellite { return MKHybridMapConfiguration(elevationStyle: .flat) }
+        let value = MKStandardMapConfiguration(elevationStyle: .flat)
+        value.pointOfInterestFilter = .excludingAll
+        return value
     }
 }
 
 /// Fabrique la vidéo d'une séance : la caméra part du départ, suit la trace, puis découvre tout
-/// le parcours. Tout est calculé sur l'iPhone ; seul le fond de carte vient d'Apple Plans.
+/// le parcours. Tout est calculé sur l'iPhone ; seule la carte vient d'Apple Plans ou, pour les styles
+/// en 3D, d'OpenFreeMap.
 enum SessionVideoRenderer {
     static let size = CGSize(width: 1080, height: 1920)
     static let fps = 30
@@ -31,11 +52,12 @@ enum SessionVideoRenderer {
     private static let top = 0.15, bottom = 0.23
 
     enum Failure: LocalizedError {
-        case noTrack, noMap, writing
+        case noTrack, noMap, drawing, writing
         var errorDescription: String? {
             switch self {
             case .noTrack: tr("Cette séance n’a pas de tracé GPS horodaté.")
             case .noMap: tr("Le fond de carte n’a pas pu être chargé. Vérifie la connexion internet, puis réessaie.")
+            case .drawing: tr("La vidéo n’a pas pu être dessinée. Garde iWorkout ouvert pendant la création, puis réessaie.")
             case .writing: tr("La vidéo n’a pas pu être enregistrée. Vérifie l’espace disponible.")
             }
         }
@@ -67,7 +89,7 @@ enum SessionVideoRenderer {
         return MKMapRect(x: rect.midX - width / 2, y: rect.midY - height * (top + usable / 2), width: width, height: height)
     }
 
-    @MainActor private static func background(_ replay: RouteReplay, style: VideoMapStyle) async throws -> Background {
+    @MainActor private static func background(_ replay: RouteReplay, style: VideoStyle) async throws -> Background {
         let options = MKMapSnapshotter.Options()
         let base: CGFloat = 2
         options.mapRect = region(replay.geometry)
@@ -93,17 +115,54 @@ enum SessionVideoRenderer {
         return Background(image: image, lines: replay.geometry.lines.map { $0.coordinates.map(place) }, positions: replay.frames.map { place($0.position) })
     }
 
-    @concurrent static func render(_ session: RunningSession, style: VideoMapStyle, seconds: Int, labels: Labels,
+    @concurrent static func render(_ session: RunningSession, style: VideoStyle, seconds: Int, labels: Labels,
                                    progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
         guard let replay = RouteReplay(session, frames: seconds * fps) else { throw Failure.noTrack }
-        let background = try await background(replay, style: style)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("iworkout-\(session.id.uuidString.prefix(8))-\(style.slug)-\(seconds)s.mp4")
+        guard let scene = style.replay else {
+            let background = try await background(replay, style: style)
+            // Deux secondes et demie d'arrêt sur l'arrivée : le parcours entier et le bilan.
+            try await write(replay.frames.count + fps * 5 / 2, to: url, bitRate: 10_000_000, progress: progress) { index, _, buffer in
+                try canvas(buffer) { draw(index, replay: replay, background: background, labels: labels, into: $0) }
+            }
+            return url
+        }
+        let track = ReplayTrack(replay), scenery: ReplayScenery
+        do { scenery = try await ReplayScenery.load(track) { progress($0 * 0.3) } } catch {
+            try Task.checkCancellation()
+            throw Failure.noMap
+        }
+        guard let renderer = try? ReplayRenderer(track: track, scenery: scenery, style: scene) else { throw Failure.drawing }
+        let overlay = ReplayOverlay(style: scene, title: labels.title, subtitle: labels.subtitle, units: labels.units, session: session, replay: replay, track: track)
+        // Trois secondes et demie de plus : la caméra finit de reculer, puis le bilan s'affiche.
+        try await write(replay.frames.count + fps * 7 / 2, to: url, bitRate: 18_000_000, progress: { progress(0.3 + 0.7 * $0) }) { index, total, buffer in
+            try canvas(buffer) { context in
+                guard let pixels = context.data, let shot = try? renderer.draw(index, total: total, into: pixels, bytesPerRow: context.bytesPerRow) else { throw Failure.drawing }
+                overlay.draw(index, shot: shot, into: context)
+            }
+        }
+        return url
+    }
+
+    /// Ouvre l'image en écriture, le temps d'y dessiner.
+    private static func canvas(_ buffer: CVPixelBuffer, _ draw: (CGContext) throws -> Void) throws {
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        guard let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                      bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { throw Failure.writing }
+        try draw(context)
+    }
+
+    /// Enregistre `total` images, dessinées une à une par `draw`.
+    private static func write(_ total: Int, to url: URL, bitRate: Int, progress: @Sendable (Double) -> Void,
+                              draw: (Int, Int, CVPixelBuffer) throws -> Void) async throws {
         try Task.checkCancellation()
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("iworkout-\(session.id.uuidString.prefix(8))-\(style == .plans ? "plans" : "satellite")-\(seconds)s.mp4")
         try? FileManager.default.removeItem(at: url)
         guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { throw Failure.writing }
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height),
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 10_000_000]
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: bitRate]
         ])
         input.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
@@ -121,8 +180,6 @@ enum SessionVideoRenderer {
                 try? FileManager.default.removeItem(at: url)
             }
         }
-        // Deux secondes et demie d'arrêt sur l'arrivée : le parcours entier et le bilan.
-        let hold = fps * 5 / 2, total = replay.frames.count + hold
         for index in 0..<total {
             try Task.checkCancellation()
             while !input.isReadyForMoreMediaData {
@@ -133,7 +190,7 @@ enum SessionVideoRenderer {
             var buffer: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
             guard let buffer else { throw Failure.writing }
-            autoreleasepool { draw(index, replay: replay, background: background, labels: labels, into: buffer) }
+            try autoreleasepool { try draw(index, total, buffer) }
             guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(index), timescale: Int32(fps))) else { throw Failure.writing }
             if index % 6 == 0 { progress(Double(index) / Double(total)) }
         }
@@ -141,7 +198,6 @@ enum SessionVideoRenderer {
         await writer.finishWriting()
         guard writer.status == .completed else { throw Failure.writing }
         completed = true
-        return url
     }
 
     private static func ease(_ value: Double) -> CGFloat {
@@ -149,12 +205,7 @@ enum SessionVideoRenderer {
         return CGFloat(x * x * (3 - 2 * x))
     }
 
-    private static func draw(_ index: Int, replay: RouteReplay, background: Background, labels: Labels, into buffer: CVPixelBuffer) {
-        CVPixelBufferLockBaseAddress(buffer, [])
-        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-        guard let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
-                                      bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return }
+    private static func draw(_ index: Int, replay: RouteReplay, background: Background, labels: Labels, into context: CGContext) {
         // Repère d'UIKit : origine en haut à gauche.
         context.translateBy(x: 0, y: size.height)
         context.scaleBy(x: 1, y: -1)
@@ -256,13 +307,13 @@ enum SessionVideoRenderer {
     }
 }
 
-/// Aperçu et partage de la vidéo. Elle se prépare dès l'ouverture, sur fond Plans.
+/// Aperçu et partage de la vidéo. Elle se prépare dès l'ouverture, dans le dernier style choisi.
 struct SessionVideoView: View {
     @Environment(PhoneAppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let session: RunningSession
     let place: String?
-    @State private var style: VideoMapStyle = .plans
+    @AppStorage("video-style") private var style = VideoStyle.plans
     @State private var seconds = 15
     @State private var progress = 0.0
     @State private var url: URL?
@@ -271,16 +322,17 @@ struct SessionVideoView: View {
     @State private var attempt = 0
     @State private var shares = false
 
-    private struct Request: Hashable { let style: VideoMapStyle, seconds: Int, attempt: Int }
+    private struct Request: Hashable { let style: VideoStyle, seconds: Int, attempt: Int }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
                 preview.frame(maxWidth: .infinity, maxHeight: .infinity)
-                Picker(tr("Fond de carte"), selection: $style) {
-                    ForEach(VideoMapStyle.allCases) { Text(tr(stored: $0.rawValue)).tag($0) }
-                }
-                .pickerStyle(.segmented).accessibilityIdentifier("video-style")
+                HStack(alignment: .top, spacing: 8) { ForEach(VideoStyle.allCases, content: choice) }
+                // La place reste réservée : l'aperçu ne change pas de taille d'un style à l'autre.
+                Text(tr("La zone du parcours est demandée à OpenFreeMap pour dessiner les rues et les bâtiments.")).font(.caption)
+                    .foregroundStyle(IWTheme.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                    .opacity(style.replay == nil ? 0 : 1).accessibilityHidden(style.replay == nil)
                 Picker(tr("Durée"), selection: $seconds) {
                     ForEach([10, 15, 30], id: \.self) { Text("\($0) s").tag($0) }
                 }
@@ -298,6 +350,23 @@ struct SessionVideoView: View {
         }
         .task(id: Request(style: style, seconds: seconds, attempt: attempt)) { await prepare() }
         .onDisappear { player?.pause() }
+    }
+
+    private func choice(_ value: VideoStyle) -> some View {
+        Button { style = value } label: {
+            VStack(spacing: 5) {
+                Group {
+                    if value.replay != nil { Image("video-" + value.slug).resizable().scaledToFill() }
+                    else { Image(systemName: value.symbol).font(.title2).foregroundStyle(IWTheme.textPrimary).frame(maxWidth: .infinity, maxHeight: .infinity).background(IWTheme.surface) }
+                }
+                .frame(minWidth: 0, maxWidth: .infinity).frame(height: 84).clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(style == value ? IWTheme.accent : .clear, lineWidth: 3) }
+                Text(tr(stored: value.rawValue)).font(.caption2.weight(style == value ? .bold : .medium)).foregroundStyle(IWTheme.textPrimary)
+                    .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.75)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(style == value ? .isSelected : []).accessibilityIdentifier("video-style-" + value.slug)
     }
 
     @ViewBuilder private var preview: some View {

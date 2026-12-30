@@ -84,4 +84,22 @@ struct SleepFiguresTests {
                                  spo2Samples: [MetricSample(timestamp: at(1), value: 0.96), MetricSample(timestamp: at(2), value: 97)], wristTemperatureCelsiusSamples: [])
         #expect(detail.oxygenSamples.map(\.value) == [96, 97])
     }
+
+    @Test("Un sommeil sans phase dans Santé reste visible, pour toute sa durée")
+    func unstagedSleep() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        func part(_ from: Double, _ to: Double, _ stage: String) -> SleepRecoveryMath.SleepSegment {
+            .init(start: start + from * 3_600, end: start + to * 3_600, stageName: stage, sourceName: "Montre")
+        }
+        let segments = [part(0, 4, "essentiel"), part(4, 5, "profond"), part(5, 6, "paradoxal"),
+                        part(7, 8, "non spécifié"), part(8, 8.1, "éveillé"), part(8.1, 9.5, "non spécifié")]
+        let night = try #require(SleepRecoveryMath.episodes_from_segments(segments).first)
+        let figures = try #require(SleepFigures(night: night, segments: segments))
+        let unstaged = try #require(figures.stages.first { $0.stage == .asleep })
+        #expect(abs(unstaged.seconds - 2.4 * 3_600) < 1 && unstaged.count == 2)
+        // Les parts couvrent tout le temps de sommeil affiché.
+        #expect(abs(figures.stages.compactMap(\.share).reduce(0, +) - 1) < 0.001)
+        let score = try #require(SleepNight(segments, now: night.end))
+        #expect(score.phases.filter { $0.stage == .asleep }.count == 2)
+    }
 }

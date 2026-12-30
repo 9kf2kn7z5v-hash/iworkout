@@ -113,7 +113,7 @@ private struct GearWear: View {
 extension Gear.Wear {
     var tint: Color { share >= 1 ? .red : share >= 0.85 ? .orange : IWTheme.accent }
     /// Arrondi vers le bas : 100 % n'apparaît qu'une fois la limite atteinte.
-    var percent: String { "\(Int((share * 100).rounded(.down))) %" }
+    var percent: String { tr("\(Int((share * 100).rounded(.down))) %") }
 
     /// « 412 / 800 km »
     func ratio(_ units: UnitSystem) -> String {

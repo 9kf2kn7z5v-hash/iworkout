@@ -6,6 +6,7 @@ public enum WatchMetric: String, Codable, CaseIterable, Sendable, Identifiable {
     case heart, averageHeart, zoneTime
     case power, averagePower, cadence, stride, contact, oscillation
     case calories, moveRing, rings, climb, altitude, wind, temperature
+    case sets, reps, volume
 
     public var id: String { rawValue }
 
@@ -35,6 +36,9 @@ public enum WatchMetric: String, Codable, CaseIterable, Sendable, Identifiable {
         case .altitude: tr("Altitude")
         case .wind: tr("Vent")
         case .temperature: tr("Température")
+        case .sets: tr("Séries faites")
+        case .reps: tr("Répétitions")
+        case .volume: tr("Poids soulevé")
         }
     }
 
@@ -55,6 +59,9 @@ public enum WatchMetric: String, Codable, CaseIterable, Sendable, Identifiable {
         case .climb, .altitude: "mountain.2.fill"
         case .wind: "wind"
         case .temperature: "thermometer.medium"
+        case .sets: "checkmark.circle"
+        case .reps: "repeat"
+        case .volume: "scalemass"
         }
     }
 
@@ -65,6 +72,7 @@ public enum WatchMetric: String, Codable, CaseIterable, Sendable, Identifiable {
         case .distance, .pace, .averagePace, .lastKilometer, .kilometer, .speed, .averageSpeed: sport.hasDistance
         case .power, .averagePower, .cadence, .stride, .contact, .oscillation: sport.isRun
         case .climb, .altitude, .wind, .temperature: sport.isOutdoor
+        case .sets, .reps, .volume: sport == .strength
         }
     }
 
@@ -86,12 +94,26 @@ public enum WatchCompassStyle: String, Codable, CaseIterable, Sendable {
 
 /// Un écran de la séance, avec les données choisies.
 public struct WatchScreen: Codable, Hashable, Sendable, Identifiable {
+    /// Dessin d'un écran de musculation que l'on peut retirer.
+    public enum Part: String, Codable, CaseIterable, Sendable, Identifiable {
+        case figure, rings, gauge
+        public var id: String { rawValue }
+        public var title: String {
+            switch self {
+            case .figure: tr("Mannequin")
+            case .rings: tr("Anneaux d’activité")
+            case .gauge: tr("Jauge d’intensité")
+            }
+        }
+    }
+
     public enum Kind: String, Codable, CaseIterable, Sendable {
-        case metrics, strength, zones, rings, elevation, power, compass, partner, map
+        case metrics, sets, strength, zones, rings, elevation, power, compass, partner, map
 
         public var title: String {
             switch self {
             case .metrics: tr("Mesures")
+            case .sets: tr("Séries")
             case .strength: tr("Intensité et anneaux")
             case .zones: tr("Zones cardiaques")
             case .rings: tr("Anneaux d’activité")
@@ -106,7 +128,8 @@ public struct WatchScreen: Codable, Hashable, Sendable, Identifiable {
         public var symbol: String {
             switch self {
             case .metrics: "list.number"
-            case .strength: "dumbbell.fill"
+            case .sets: "dumbbell.fill"
+            case .strength: "gauge.with.needle"
             case .zones: "heart.fill"
             case .rings: "circle.circle"
             case .elevation: "mountain.2.fill"
@@ -121,16 +144,39 @@ public struct WatchScreen: Codable, Hashable, Sendable, Identifiable {
         public var capacity: Int {
             switch self {
             case .metrics: 5
-            case .zones: 3
+            case .zones, .sets, .strength: 3
             case .elevation, .power: 2
-            case .strength, .rings, .compass, .partner, .map: 0
+            case .rings, .compass, .partner, .map: 0
             }
+        }
+
+        /// Dessins que l'on peut retirer de l'écran.
+        public var parts: [Part] {
+            switch self {
+            case .sets: [.figure]
+            case .strength: [.rings, .gauge]
+            default: []
+            }
+        }
+
+        /// Données remises si l'écran n'en a plus ; vide si l'écran s'en passe.
+        var fallback: [WatchMetric] {
+            switch self {
+            case .sets: []
+            case .strength: [.elapsed, .heart, .calories]
+            default: [.elapsed]
+            }
+        }
+
+        /// Les trois anneaux sont déjà dessinés sur l'écran d'intensité.
+        public func accepts(_ metric: WatchMetric, for sport: WorkoutSport) -> Bool {
+            metric.isAvailable(for: sport) && !(self == .strength && metric == .rings)
         }
 
         public func isAvailable(for sport: WorkoutSport) -> Bool {
             switch self {
             case .metrics, .zones, .rings: true
-            case .strength: sport == .strength
+            case .sets, .strength: sport == .strength
             case .elevation, .compass, .map: sport.isOutdoor
             case .power, .partner: sport.isRun
             }
@@ -144,10 +190,16 @@ public struct WatchScreen: Codable, Hashable, Sendable, Identifiable {
     public var metrics: [WatchMetric]
     public var compass: WatchCompassStyle
     public var isShown: Bool
+    /// Dessins retirés de l'écran.
+    public private(set) var hiddenParts: [Part]
 
-    public init(id: String, kind: Kind, name: String? = nil, metrics: [WatchMetric] = [], compass: WatchCompassStyle = .hidden, isShown: Bool = true) {
+    public init(id: String, kind: Kind, name: String? = nil, metrics: [WatchMetric] = [], compass: WatchCompassStyle = .hidden, isShown: Bool = true, hiddenParts: [Part] = []) {
         self.id = id; self.kind = kind; self.name = name; self.metrics = metrics; self.compass = compass; self.isShown = isShown
+        self.hiddenParts = Part.allCases.filter(hiddenParts.contains)
     }
+
+    public func shows(_ part: Part) -> Bool { kind.parts.contains(part) && !hiddenParts.contains(part) }
+    public mutating func show(_ part: Part, _ isOn: Bool) { hiddenParts = Part.allCases.filter { $0 == part ? !isOn : hiddenParts.contains($0) } }
 
     public var title: String {
         guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return kind.title }
@@ -155,7 +207,7 @@ public struct WatchScreen: Codable, Hashable, Sendable, Identifiable {
         return tr(stored: name)
     }
 
-    private enum CodingKeys: String, CodingKey { case id, kind, name, metrics, compass, isShown }
+    private enum CodingKeys: String, CodingKey { case id, kind, name, metrics, compass, isShown, hiddenParts }
 
     /// Une donnée inconnue (iPhone plus récent que la montre) est ignorée, pas tout l'écran.
     public init(from decoder: Decoder) throws {
@@ -166,7 +218,13 @@ public struct WatchScreen: Codable, Hashable, Sendable, Identifiable {
         metrics = try (container.decodeIfPresent([String].self, forKey: .metrics) ?? []).compactMap(WatchMetric.init)
         compass = try container.decodeIfPresent(String.self, forKey: .compass).flatMap(WatchCompassStyle.init) ?? .hidden
         isShown = try container.decodeIfPresent(Bool.self, forKey: .isShown) ?? true
+        hiddenParts = try (container.decodeIfPresent([String].self, forKey: .hiddenParts) ?? []).compactMap(Part.init)
     }
+}
+
+extension WatchScreen {
+    /// Muscle, série en cours et repos : c'est ici que les séries se notent.
+    static let sets = WatchScreen(id: "sets", kind: .sets, metrics: [.heart])
 }
 
 /// Écrans de la montre, choisis sport par sport. Un sport absent garde l'affichage d'origine.
@@ -207,13 +265,16 @@ public struct WatchLayouts: Codable, Hashable, Sendable {
     }
 
     /// Retire ce que le sport ou l'écran n'accepte pas. Seuls les écrans de mesures peuvent se répéter.
-    static func checked(_ screens: [WatchScreen], for sport: WorkoutSport) -> [WatchScreen] {
+    static func checked(_ stored: [WatchScreen], for sport: WorkoutSport) -> [WatchScreen] {
+        var screens = stored
+        // Un choix fait avant que l'écran des séries soit réglable : il reste devant, comme avant.
+        if sport == .strength, !screens.isEmpty, !screens.contains(where: { $0.kind == .sets }) { screens.insert(.sets, at: 0) }
         var ids = Set<String>(), kinds = Set<WatchScreen.Kind>(), result: [WatchScreen] = []
         for var screen in screens where screen.kind.isAvailable(for: sport) && ids.insert(screen.id).inserted {
             guard screen.kind == .metrics || kinds.insert(screen.kind).inserted else { continue }
             var seen = Set<WatchMetric>()
-            screen.metrics = Array(screen.metrics.filter { $0.isAvailable(for: sport) && seen.insert($0).inserted }.prefix(screen.kind.capacity))
-            if screen.kind.capacity > 0, screen.metrics.isEmpty { screen.metrics = [.elapsed] }
+            screen.metrics = Array(screen.metrics.filter { screen.kind.accepts($0, for: sport) && seen.insert($0).inserted }.prefix(screen.kind.capacity))
+            if screen.kind.capacity > 0, screen.metrics.isEmpty { screen.metrics = screen.kind.fallback }
             if screen.kind != .metrics || !sport.isOutdoor { screen.compass = .hidden }
             result.append(screen)
         }
@@ -221,13 +282,13 @@ public struct WatchLayouts: Codable, Hashable, Sendable {
     }
 
     public static func standard(for sport: WorkoutSport) -> [WatchScreen] {
-        let main: WatchScreen = switch sport {
-        case .run: .init(id: "main", kind: .metrics, name: "Mesures principales", metrics: [.elapsed, .distance, .pace, .averagePace, .heart], compass: .wind)
-        case .treadmill: .init(id: "main", kind: .metrics, name: "Mesures principales", metrics: [.elapsed, .distance, .pace, .averagePace, .heart])
-        case .walk: .init(id: "main", kind: .metrics, name: "Mesures principales", metrics: [.elapsed, .distance, .heart, .rings])
-        case .strength: .init(id: "strength", kind: .strength)
+        let main: [WatchScreen] = switch sport {
+        case .run: [.init(id: "main", kind: .metrics, name: "Mesures principales", metrics: [.elapsed, .distance, .pace, .averagePace, .heart], compass: .wind)]
+        case .treadmill: [.init(id: "main", kind: .metrics, name: "Mesures principales", metrics: [.elapsed, .distance, .pace, .averagePace, .heart])]
+        case .walk: [.init(id: "main", kind: .metrics, name: "Mesures principales", metrics: [.elapsed, .distance, .heart, .rings])]
+        case .strength: [.sets, .init(id: "strength", kind: .strength, metrics: WatchScreen.Kind.strength.fallback)]
         }
-        return [main,
+        return main + [
                 .init(id: "zones", kind: .zones, metrics: [.heart, .averageHeart, .zoneTime]),
                 .init(id: "rings", kind: .rings),
                 .init(id: "elevation", kind: .elevation, metrics: [.climb, .altitude]),

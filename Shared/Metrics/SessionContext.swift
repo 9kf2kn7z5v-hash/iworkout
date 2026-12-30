@@ -233,7 +233,7 @@ public struct SessionContext: Sendable {
         if let hours = impact?.recoveryHours, hours >= 18 {
             add(.recovery, .neutral, hours >= 36 ? tr("Garde deux jours faciles") : tr("Garde un jour facile"),
                 tr("Ta fatigue modélisée met environ \(Int(hours.rounded())) h à revenir à ton niveau habituel. Tes sensations priment."),
-                [(tr("Récupération estimée"), "\(Int(hours.rounded())) h")], 70)
+                [(tr("Récupération estimée"), tr("\(Int(hours.rounded())) h"))], 70)
         }
         return result.sorted { $0.priority > $1.priority }
     }

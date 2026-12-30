@@ -12,7 +12,7 @@ struct StrengthPanel<Content: View>: View {
     var body: some View {
         OverviewPanel {
             HStack {
-                Label(card.title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                CardTitle(card.title, icon)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("overview-" + card.rawValue)
                 Spacer(minLength: 0)
                 if let edit {
@@ -30,6 +30,7 @@ struct StrengthSessionCards: View {
     let card: SessionCard
     let detail: SessionDetailModel
     @State private var edits = false
+    @State private var opensProgress = false
 
     private var session: RunningSession { detail.session }
 
@@ -130,8 +131,10 @@ struct StrengthSessionCards: View {
                     if part.id != rows.last?.0.id { Divider() }
                 }
                 PlainHint(tr("Tous les exercices d’un même muscle sont comparés ensemble."))
-                NavigationLink { StrengthPage(muscle: rows.first?.0.muscle) } label: { Label(tr("Toute ma progression"), systemImage: "chart.xyaxis.line").font(.subheadline.weight(.semibold)).frame(minHeight: IWTheme.touchTarget) }
+                Button { opensProgress = true } label: { Label(tr("Toute ma progression"), systemImage: "chart.xyaxis.line").font(.subheadline.weight(.semibold)).frame(minHeight: IWTheme.touchTarget) }
             }
+            .opens_card { opensProgress = true }
+            .navigationDestination(isPresented: $opensProgress) { StrengthPage(muscle: rows.first?.0.muscle) }
         }
     }
 

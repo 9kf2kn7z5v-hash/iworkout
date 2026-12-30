@@ -54,6 +54,11 @@ struct HomeView: View {
             }
         }
         .task { activeCourse = await Task.detached { CourseStorage.active()?.plan }.value }
+        .task(id: engine.mannequin) {
+            // Peint d'avance : le choix des muscles s'ouvre sans attendre.
+            let kind = Mannequin(rawValue: engine.mannequin) ?? .male
+            await Task.detached(priority: .utility) { MannequinArt.prepare(kind, muscles: Muscle.allCases) }.value
+        }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name(ActiveCourse.key))) { _ in
             activeCourse = CourseStorage.active()?.plan
         }

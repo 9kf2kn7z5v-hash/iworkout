@@ -13,8 +13,12 @@ final class GearUITests: ScreenCase {
     private func turnOn(_ sport: String) {
         let toggle = app.switches["gear-sport-" + sport].firstMatch
         reveal(toggle)
+        // Le clavier recouvre la ligne : le toucher tomberait sur une touche.
+        let done = app.buttons["gear-keyboard-done"].firstMatch
+        if done.exists { done.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4)); reveal(toggle) }
         toggle.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap()
-        XCTAssertEqual(toggle.value as? String, "1", sport)
+        let isOn = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle)
+        XCTAssertEqual(XCTWaiter.wait(for: [isOn], timeout: 4), .completed, sport)
     }
 
     func testAddAssignAndArchive() {

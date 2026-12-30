@@ -35,7 +35,10 @@ struct ChartTouchSurface: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: UIView, context: Context) { context.coordinator.surface = self }
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.surface = self
+        context.coordinator.openCard = context.environment.openCard
+    }
 
     /// La vue peut disparaître pendant une exploration : la page doit rester défilable.
     static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) { coordinator.leave() }
@@ -43,6 +46,8 @@ struct ChartTouchSurface: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var surface: ChartTouchSurface
+        /// Dans une carte qui mène à une page, un toucher bref ouvre la page ; glisser ou maintenir lit la courbe.
+        var openCard: (() -> Void)?
         private var origin: CGPoint?
         private var outcome = ChartGestureRules.HoldOutcome.undecided
         /// Défilement suspendu pendant une exploration, toujours rendu à la fin du geste.
@@ -85,6 +90,7 @@ struct ChartTouchSurface: UIViewRepresentable {
 
         @objc func tap(_ gesture: UITapGestureRecognizer) {
             guard gesture.state == .ended else { return }
+            if let openCard { return openCard() }
             surface.select(gesture.location(in: gesture.view).x)
             fading?.cancel()
             fading = Task { [weak self] in

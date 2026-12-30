@@ -69,7 +69,6 @@ struct SleepRecoveryTests {
         let night = try #require(episodes.first)
         #expect(episodes.count == 1)
         #expect(night.duration == 460 * 60 && night.totalSleepSeconds == 440 * 60)
-        #expect(SleepRecoveryMath.episodes_from_segments([part(0, 200), part(250, 460)]).count == 2)
         // Le trou pèse sur la continuité du sommeil.
         let whole = try #require(SleepNight([part(0, 460)], now: sessionEnd.addingTimeInterval(500 * 60)))
         let broken = try #require(SleepNight([part(0, 200), part(240, 460)], now: sessionEnd.addingTimeInterval(500 * 60)))
@@ -238,13 +237,76 @@ struct SleepRecoveryTests {
         }
     }
 
+    /// Réveil, « mode repos » coupé, puis rendormi : Santé additionne les deux sommeils.
+    @Test("Se recoucher après un lever prolonge la nuit : sommeil additionné, lever mis à part")
+    func resumed_night() throws {
+        func part(_ stage: String, _ from: Double, _ to: Double) -> SleepRecoveryMath.SleepSegment {
+            .init(start: sessionEnd.addingTimeInterval(from * 60), end: sessionEnd.addingTimeInterval(to * 60), stageName: stage, sourceName: "Montre")
+        }
+        let first = [part("essentiel", 0, 300), part("éveillé", 300, 310), part("paradoxal", 310, 390)], again = [part("essentiel", 460, 570)]
+        let episodes = SleepRecoveryMath.episodes_from_segments(first + again)
+        let night = try #require(episodes.first)
+        #expect(episodes.count == 1 && night.totalSleepSeconds == 490 * 60)
+        #expect(night.duration == 500 * 60 && night.end == again[0].end)
+        #expect(night.breaks == [DateInterval(start: first[2].end, end: again[0].start)])
+        #expect(night.parts.map(\.duration) == [390 * 60, 110 * 60])
+
+        // Debout, le cœur ne compte pas dans la nuit.
+        let beats = [(100.0, 50.0), (420, 110), (500, 54)].map { MetricSample(timestamp: sessionEnd.addingTimeInterval($0.0 * 60), value: $0.1) }
+        let report = SleepRecoveryMath.night_report(episode: night, heartRateSamples: beats, hrvSdnnSamples: beats, respiratoryRateSamples: [], spo2Samples: [])
+        #expect(report.nightHeartRateMaximumBpm == 54 && report.hrvSdnnMsAverage == 52)
+
+        // Même total dans la carte, l'historique et la page Sommeil.
+        let now = sessionEnd.addingTimeInterval(600 * 60)
+        let score = try #require(SleepNight(first + again, now: now))
+        #expect(score.asleep == 490 * 60 && score.end == again[0].end)
+        #expect(WellnessBuilder.days(segments: first + again, hrv: [], resting: [], respiratory: [], wrist: []).compactMap(\.sleepSeconds) == [490 * 60])
+        let figures = try #require(SleepFigures(night: night, segments: first + again))
+        #expect(figures.asleep == 490 * 60 && figures.inBed == 500 * 60 && figures.breaks.count == 1)
+        // Le lever est aussi un éveil : il relie les deux sommeils dans le graphe.
+        #expect(figures.wakes.map(\.duration) == [10 * 60, 70 * 60])
+        #expect(score.phases.map(\.stage) == [.core, .awake, .rem, .awake, .core])
+
+        // La nuit relue après la seconde phase remplace celle qui s'arrêtait au premier réveil.
+        #expect(try #require(SleepNight(first, now: now)).asleep == 380 * 60)
+        let decoded = try JSONDecoder().decode(SleepRecoveryMath.Episode.self, from: JSONEncoder().encode(night))
+        #expect(decoded == night)
+    }
+
+    @Test("Une sieste reste à part, avant comme après la nuit")
+    func naps_stay_apart() {
+        func part(_ from: Double, _ to: Double) -> SleepRecoveryMath.SleepSegment {
+            .init(start: sessionEnd.addingTimeInterval(from * 3600), end: sessionEnd.addingTimeInterval(to * 3600), stageName: "essentiel", sourceName: "Montre")
+        }
+        // Somme du soir à deux heures du coucher, puis sieste cinq heures après le lever.
+        #expect(SleepRecoveryMath.episodes_from_segments([part(0, 0.5), part(2.5, 10), part(15, 15.5)]).count == 3)
+        // Endormi, réveillé une heure, rendormi : une seule nuit.
+        #expect(SleepRecoveryMath.episodes_from_segments([part(0, 1.5), part(2.5, 8)]).count == 1)
+    }
+
+    @Test("Moins de deux heures entre deux sommeils : un éveil les relie, sans ajouter de sommeil")
+    func bridged_sleep() {
+        func part(_ stage: String, _ from: Double, _ to: Double) -> SleepRecoveryMath.SleepSegment {
+            .init(start: sessionEnd.addingTimeInterval(from * 60), end: sessionEnd.addingTimeInterval(to * 60), stageName: stage, sourceName: "Montre")
+        }
+        // Un éveil mesuré au milieu du trou, un désaccord et un sommeil sans phase : un seul éveil, sans trou.
+        let near = SleepRecoveryMath.bridged([part("éveillé", -10, 0), part("essentiel", 0, 240), part("éveillé", 240, 245), part("indéterminé", 250, 255), part("non spécifié", 359, 480), part("éveillé", 480, 490)])
+        #expect(near == [part("éveillé", -10, 0), part("essentiel", 0, 240), part("éveillé", 240, 359), part("non spécifié", 359, 480), part("éveillé", 480, 490)])
+        // Deux heures ou plus : le trou reste un trou.
+        let far = [part("essentiel", 0, 240), part("éveillé", 240, 245), part("essentiel", 360, 480)]
+        #expect(SleepRecoveryMath.bridged(far) == far)
+        // Un premier somme court rejoint aussi la nuit, jusqu'à deux heures non comprises.
+        #expect(SleepRecoveryMath.episodes_from_segments([part("essentiel", 0, 60), part("essentiel", 179, 600)]).count == 1)
+        #expect(SleepRecoveryMath.episodes_from_segments([part("essentiel", 0, 60), part("essentiel", 180, 600)]).count == 2)
+    }
+
     @Test("Segments bruts : trou > tolérance → deux nuits distinctes")
     func episodes_from_segments_split_on_gap() {
         let start = Date(timeIntervalSince1970: 1_000_000)
-        // Nuit 1 : 4 h ; trou de 2 h ; nuit 2 : 4 h.
+        // Nuit 1 : 4 h ; trou de 4 h ; nuit 2 : 4 h.
         let segments: [SleepRecoveryMath.SleepSegment] = [
             SleepRecoveryMath.SleepSegment(start: start, end: start.addingTimeInterval(4 * 3600), stageName: "essentiel", sourceName: "Apple Watch"),
-            SleepRecoveryMath.SleepSegment(start: start.addingTimeInterval(6 * 3600), end: start.addingTimeInterval(10 * 3600), stageName: "essentiel", sourceName: "Apple Watch")
+            SleepRecoveryMath.SleepSegment(start: start.addingTimeInterval(8 * 3600), end: start.addingTimeInterval(12 * 3600), stageName: "essentiel", sourceName: "Apple Watch")
         ]
         let episodes = SleepRecoveryMath.episodes_from_segments(segments)
         #expect(episodes.count == 2, "attendu 2 épisodes, obtenu \(episodes.count)")

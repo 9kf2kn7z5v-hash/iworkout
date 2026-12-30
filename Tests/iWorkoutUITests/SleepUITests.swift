@@ -8,10 +8,8 @@ final class SleepUITests: ScreenCase {
         launch("home")
         reveal(any("sleep-card"))
         shot("Carte sommeil")
-        reveal(any("sleep-open"))
-        shot("Carte sommeil bas")
-        reveal(any("sleep-card"))
-        any("sleep-card").tap()
+        // Toute la carte ouvre la page : le toucher vise le bas, loin du titre.
+        any("sleep-card").coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.85)).tap()
         let title = expect(any("sleep-night-title"))
         XCTAssertEqual(title.label, "Cette nuit")
         for name in ["Horaires", "Phases", "Réveils", "Fréquence cardiaque", "Respiration", "Troubles respiratoires", "Variabilité cardiaque", "Oxygène dans le sang", "Température du poignet", "Besoin et dette", "Tes dernières nuits"] {
@@ -38,11 +36,40 @@ final class SleepUITests: ScreenCase {
         XCTAssertEqual(title.label, "Cette nuit")
     }
 
+    /// Avant-veille simulée : levé 65 minutes, puis rendormi. Une seule nuit, le lever à part.
+    func testResumedNight() {
+        launch("home", page: "sleep")
+        expect(any("sleep-night-title"))
+        app.buttons["Nuit précédente"].tap()
+        app.buttons["Nuit précédente"].tap()
+        sleep(2)
+        shot("Nuit en deux phases")
+        let up = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Levé, ")).firstMatch
+        expect(up)
+        reveal(up)
+        shot("Nuit en deux phases, horaires")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Autre sommeil")).firstMatch.exists)
+    }
+
+    /// Santé mesure parfois un sommeil sans en donner les phases : il doit apparaître dans le graphe.
+    func testUnstagedSleep() {
+        launch("home", page: "sleep")
+        expect(any("sleep-night-title"))
+        for _ in 0..<3 { app.buttons["Nuit précédente"].tap() }
+        let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Sans phase :")).firstMatch
+        expect(note)
+        shot("Nuit avec sommeil sans phase")
+        reveal(note)
+        expect(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sans phase, ")).firstMatch)
+        shot("Nuit avec sommeil sans phase, tuiles")
+    }
+
     /// Depuis une page ouverte sur l'accueil, puis depuis un autre onglet.
     func testWidgetLinkShowsCard() {
         launch("home")
         reveal(any("sleep-card"))
-        any("sleep-card").tap()
+        // Sur la barre des phases.
+        any("sleep-card").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
         expect(any("sleep-night-title"))
         app.open(link)
         expectCard("Lien depuis une page")

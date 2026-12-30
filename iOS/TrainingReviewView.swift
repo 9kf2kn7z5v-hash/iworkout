@@ -156,10 +156,10 @@ struct TrainingReviewView: View {
             if result.targetCount > 0 {
                 MetricRow(tr("Moyennes dans la cible"), value: "\(result.matched)/\(result.targetCount)")
             }
-            if let drift = result.drift { MetricRow(tr("Dérive cardiaque globale"), value: "\(Formatters.number_string(drift)) %") }
+            if let drift = result.drift { MetricRow(tr("Dérive cardiaque globale"), value: tr("\(Formatters.number_string(drift)) %")) }
             if let stats = result.repetitions {
                 MetricRow(tr("Allure · \(stats.count) efforts"), value: Formatters.pace_string(sec_per_km: stats.mean))
-                MetricRow(tr("Variabilité de l’allure"), value: "\(Formatters.number_string(stats.variation)) %")
+                MetricRow(tr("Variabilité de l’allure"), value: tr("\(Formatters.number_string(stats.variation)) %"))
                 MetricRow(tr("Dernier − premier"), value: "\(Formatters.number_string(stats.finalDelta)) s/km")
                 if let old = previous?.repetitions, old.count == stats.count {
                     MetricRow(tr("Écart avec la dernière série comparable"), value: "\(Formatters.number_string(stats.mean - old.mean)) s/km")

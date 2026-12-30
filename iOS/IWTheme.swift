@@ -28,28 +28,27 @@ enum IWTheme {
         )
     }
 
-    /// Fond des blocs posés dans une carte, et de l'écran en design simple.
-    static var background: Color { choice(colors.background, Glass.block) }
-    /// Surface des cartes.
-    static var surface: Color { isUnifiedInk ? inkCard : choice(colors.surface, Glass.surface) }
-    /// Ligne d'une liste ou d'un formulaire.
-    static var row: Color { isUnifiedInk ? inkCard : choice(colors.surface, Glass.row) }
+    static var colors: AppPalette.Colors { AppLook.shared.palette.colors }
+    static var isLiquid: Bool { AppLook.shared.design == .liquid }
+    /// Bloc posé dans une carte : un voile du texte, juste assez pour délimiter une zone.
+    static var tile: Color { colors.text.opacity(0.045) }
+    /// Rail d'une jauge ou d'un choix.
+    static var track: Color { colors.text.opacity(0.08) }
+    /// Surface des cartes, lignes d'une liste ou d'un formulaire.
+    static var surface: Color { colors.surface }
+    static var row: Color { isLiquid ? colors.surface.opacity(0.72) : colors.surface }
     static var textPrimary: Color { colors.text }
-    /// Sur le verre, le texte secondaire reste plus dense pour garder son contraste.
-    static var textSecondary: Color { choice(colors.secondary, colors.glassSecondary) }
+    static var textSecondary: Color { colors.secondary }
+    /// Repères facultatifs (« i », flèches) : présents, jamais au premier plan.
+    static var textFaint: Color { colors.secondary.opacity(0.7) }
     static var accent: Color { colors.accent }
     /// Texte posé sur l'accent.
     static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x10131A)
-    static var separator: Color { choice(colors.separator, colors.glassSeparator) }
-    /// Formes très arrondies, liseré et ombre légère : design liquide et thème Orchidée.
-    static var isSoft: Bool { isLiquid || AppLook.shared.palette == .orchidee }
-
-    /// Thème Encre : lettres à empattements, lignes de relief et quadrillage.
+    static var separator: Color { colors.separator }
+    /// Lettres à empattements.
     static var isEditorial: Bool { AppLook.shared.palette == .encre }
     /// Dessin des chiffres mis en avant.
     static var numbers: Font.Design { isEditorial ? .serif : .rounded }
-    /// Le fond est un dessin, pas une couleur unie.
-    static var hasBackdrop: Bool { isLiquid || isEditorial || colors.wash != nil }
 
     // Couleurs sémantiques des métriques (contrastes adaptés aux deux modes).
 
@@ -86,19 +85,17 @@ enum IWTheme {
     // MARK: - Dimensions (densité IW-UI-01-C02 : interface plus compacte)
 
     /// Marges horizontales des écrans.
-    static let marginH: CGFloat = 14
+    static let marginH: CGFloat = 16
     /// Espacement entre sections.
-    static let sectionSpacing: CGFloat = 14
+    static let sectionSpacing: CGFloat = 16
     /// Espacement entre éléments (cartes, colonnes, blocs internes).
-    static let cardSpacing: CGFloat = 8
+    static let cardSpacing: CGFloat = 10
     /// Padding interne des cartes.
-    static var cardPadding: CGFloat { isSoft ? 14 : 12 }
-    /// Arrondi des cartes.
-    static var cardCornerRadius: CGFloat { isSoft ? 20 : 12 }
-    /// Arrondi d'un bloc posé dans une carte.
-    static var tileCornerRadius: CGFloat { isSoft ? 12 : 10 }
-    /// Arrondi des panneaux de la page de séance.
-    static var panelCornerRadius: CGFloat { isSoft ? 20 : 16 }
+    static let cardPadding: CGFloat = 16
+    /// Arrondi des cartes et des panneaux.
+    static let cardCornerRadius: CGFloat = 24
+    /// Arrondi d'un bloc posé dans une carte : concentrique avec elle.
+    static let tileCornerRadius: CGFloat = 14
     /// Arrondi des boutons.
     static let buttonCornerRadius: CGFloat = 12
     /// Zone tactile minimale (conservée quelle que soit la densité).
@@ -118,11 +115,6 @@ enum IWTheme {
         Font.system(.title3, design: IWTheme.numbers, weight: .semibold).monospacedDigit()
     }
 
-    /// Valeur secondaire.
-    static func secondaryValue() -> Font {
-        Font.system(.title3, design: IWTheme.numbers, weight: .medium).monospacedDigit()
-    }
-
     /// Titre de section.
     static func sectionTitle() -> Font {
         Font.callout.weight(.semibold)
@@ -139,22 +131,7 @@ enum IWTheme {
     }
 }
 
-/// Arrière-plan standard d'un écran (fond général + respect des safe areas).
 extension View {
-    /// Applique le fond général de l'application sur toute la surface.
-    func screen_background() -> some View {
-        background { if IWTheme.hasBackdrop { LiquidBackdrop() } else { IWTheme.background.ignoresSafeArea() } }
-    }
-}
-
-/// Retour tactile des cartes ouvrant une page.
-struct IWCardPressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
-            .opacity(configuration.isPressed ? 0.84 : 1)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: configuration.isPressed)
-    }
+    /// Fond général de l'app, sur toute la surface de l'écran.
+    func screen_background() -> some View { background { Backdrop() } }
 }

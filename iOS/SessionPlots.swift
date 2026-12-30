@@ -600,7 +600,7 @@ struct PowerCurvePlot: View {
     static func label(_ seconds: Double) -> String {
         if seconds < 60 { return "\(Int(seconds.rounded())) s" }
         let minutes = Int((seconds / 60).rounded())
-        return minutes < 120 ? "\(minutes) min" : "\(minutes / 60) h"
+        return minutes < 120 ? "\(minutes) min" : tr("\(minutes / 60) h")
     }
 
     private var ticks: [Double] {
@@ -763,10 +763,10 @@ struct NightSummary: View {
                             (Text(vital.value).font(.headline).foregroundStyle(IWTheme.textPrimary)
                                 + Text("\u{00A0}" + vital.unit).font(.caption2).foregroundStyle(IWTheme.textSecondary)).monospacedDigit()
                             HStack(spacing: 2) {
-                            Text(vital.id).font(.caption)
-                            Image(systemName: "info.circle").font(.system(size: 9)).accessibilityHidden(true)
-                        }
-                        .foregroundStyle(IWTheme.textSecondary)
+                                Text(vital.id).font(.caption)
+                                Image(systemName: "info.circle").font(.system(size: 9)).accessibilityHidden(true)
+                            }
+                            .foregroundStyle(IWTheme.textSecondary)
                         }
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)

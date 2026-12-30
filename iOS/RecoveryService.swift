@@ -112,7 +112,8 @@ final class RecoveryService: Sendable {
         let clipped = SleepRecoveryMath.segments_in_episode(segments, episode: episode)
         let wakes = SleepRecoveryMath.wake_statistics(segments: clipped)
         func lighten(_ samples: [MetricSample]) -> [MetricSample] {
-            lightens ? SampleSeriesMath.downsample(samples, targetCount: Self.nightSeriesTargetCount) : samples
+            let night = samples.filter { episode.contains($0.timestamp) }
+            return lightens ? SampleSeriesMath.downsample(night, targetCount: Self.nightSeriesTargetCount) : night
         }
         return NightDetail(
             report: SleepRecoveryMath.night_report(episode: episode, heartRateSamples: heartRate, hrvSdnnSamples: variability,

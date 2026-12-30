@@ -91,7 +91,7 @@ public final class HealthKitWorkoutService: NSObject, HKWorkoutSessionDelegate, 
         if warm == nil { cancel_preparation() }
         prepared = nil
         let newSession = try warm ?? HKWorkoutSession(healthStore: healthStore, configuration: configuration)
-        let newBuilder = try newSession.associatedWorkoutBuilder()
+        let newBuilder = newSession.associatedWorkoutBuilder()
         let dataSource = HKLiveWorkoutDataSource(healthStore: healthStore, workoutConfiguration: configuration)
         let startDate = Date()
         // Les pas ne sont pas toujours collectés par défaut : on les demande s'ils manquent.

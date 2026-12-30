@@ -327,7 +327,7 @@ struct InstagramStoryArtwork: View {
                     weather_value("thermometer.medium", "\(Formatters.number_string(temperature, decimals: 0)) °C")
                 }
                 if content.shows(.humidity), let humidity = content.humidity {
-                    weather_value("humidity.fill", "\(Formatters.number_string(humidity, decimals: 0)) %")
+                    weather_value("humidity.fill", tr("\(Formatters.number_string(humidity, decimals: 0)) %"))
                 }
             }
             .font(.system(size: 42, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)

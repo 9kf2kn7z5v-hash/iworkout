@@ -75,7 +75,7 @@ struct GuidedPanel: View {
                 if step.target != .none { target(step, now) }
                 if let next = run.next {
                     Text(tr(grouped: "Puis \(next.title.lowercased()) · \(next.goalText)"))
-                        .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                 } else {
                     Text(tr("Dernière étape")).font(.system(size: 12)).foregroundStyle(.secondary)
                 }

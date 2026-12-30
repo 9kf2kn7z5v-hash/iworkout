@@ -39,6 +39,12 @@ struct ContentView: View {
                     Label(tr("Activités"), systemImage: "figure.run")
                 }
                 .tag(1)
+            // Au centre de la barre : les outils se voient depuis tous les onglets.
+            NavigationStack { WorkoutTools(session: nil) }
+                .tabItem {
+                    Label(tr("Outils"), systemImage: "square.grid.2x2.fill")
+                }
+                .tag(4)
             StatsDashboardView(theme: demoScreen == .trends ? .form : .summary)
                 .tabItem {
                     Label(tr("Statistiques"), systemImage: "chart.bar.xaxis")
@@ -53,6 +59,7 @@ struct ContentView: View {
         // Une carte demandée par un widget se trouve sur l'accueil.
         .onChange(of: HomeRouter.shared.target, initial: true) { _, card in if card != nil { selectedTab = 0 } }
         .tint(IWTheme.accent)
+        .sensoryFeedback(.selection, trigger: selectedTab)
         .modifier(FoldingTabBar())
         .background(KeyboardDrag().allowsHitTesting(false).accessibilityHidden(true))
     }

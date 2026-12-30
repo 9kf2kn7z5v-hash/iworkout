@@ -44,7 +44,7 @@ struct UsualRoutesPage: View {
                 NavigationLink { UsualRoutePage(route: route) } label: {
                     HStack(spacing: 12) {
                         ShapeSketch(shape: route.shape).frame(width: 64, height: 64)
-                            .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
+                            .background(IWTheme.tile, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(model.units.distance(route.meters)).font(.headline)
                             Text(tr(grouped: "\(route.passages.count) passages")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)

@@ -4,16 +4,21 @@ import iWorkoutShared
 /// Phases du sommeil, de la plus légère à la plus profonde. La position dans le graphique et le
 /// libellé portent l'information ; la couleur la renforce (écarts vérifiés, daltonisme compris).
 enum SleepStage: Int, CaseIterable, Identifiable {
-    case awake, rem, core, deep
+    /// `asleep` : sommeil réel, dont Santé ne précise pas la phase. Il n'est rangé dans aucune des trois.
+    case awake, rem, core, deep, asleep
     var id: Int { rawValue }
 
-    /// Nil quand Santé ne précise pas la phase : ce temps n'est rangé dans aucune des quatre.
+    /// Étages du graphique. Le sommeil sans phase partage celui du milieu, dans sa propre couleur.
+    static let lanes: [SleepStage] = [.awake, .rem, .core, .deep]
+    var lane: SleepStage { self == .asleep ? .core : self }
+
     init?(_ name: String) {
         switch name {
         case "éveillé": self = .awake
         case "paradoxal": self = .rem
         case "essentiel": self = .core
         case "profond": self = .deep
+        case "non spécifié": self = .asleep
         default: return nil
         }
     }
@@ -24,15 +29,17 @@ enum SleepStage: Int, CaseIterable, Identifiable {
         case .rem: tr("Paradoxal")
         case .core: tr("Lent")
         case .deep: tr("Profond")
+        case .asleep: tr("Sans phase")
         }
     }
 
     var color: Color {
         switch self {
-        case .awake: IWTheme.dynamic(light: 0xE8683A, dark: 0xE8683A)
-        case .rem: IWTheme.dynamic(light: 0x0F9FA8, dark: 0x1FA9A9)
-        case .core: IWTheme.dynamic(light: 0x2F6FE8, dark: 0x4C8DFF)
-        case .deep: IWTheme.dynamic(light: 0x5B34A8, dark: 0x8148D0)
+        case .awake: IWTheme.dynamic(light: 0xF2925F, dark: 0xF39A6C)
+        case .rem: IWTheme.dynamic(light: 0x57C1C4, dark: 0x5CC4C6)
+        case .core: IWTheme.dynamic(light: 0x5C8EF2, dark: 0x6699FA)
+        case .deep: IWTheme.dynamic(light: 0x5A4BBE, dark: 0x8C78E6)
+        case .asleep: IWTheme.dynamic(light: 0x9FB3D9, dark: 0x8093BA)
         }
     }
 }
@@ -47,11 +54,12 @@ struct SleepPhase: Identifiable, Equatable {
 
     static func phases(_ segments: [SleepRecoveryMath.SleepSegment], from start: Date, to end: Date) -> [SleepPhase] {
         var result: [SleepPhase] = []
-        for segment in segments.sorted(by: { $0.start < $1.start }) {
+        for segment in SleepRecoveryMath.bridged(segments) {
             guard let stage = SleepStage(segment.stageName) else { continue }
             // Un recouvrement entre deux mesures n'est compté qu'une fois.
             let from = max(segment.start, start, result.last?.end ?? start), to = min(segment.end, end)
-            guard to > from else { continue }
+            // Quelques secondes de désaccord entre deux mesures ne font pas une phase.
+            guard to > from, stage != .asleep || to.timeIntervalSince(from) >= 60 else { continue }
             if let last = result.last, last.stage == stage, from.timeIntervalSince(last.end) < 1 {
                 result[result.count - 1].end = to
             } else {
@@ -66,7 +74,7 @@ enum SleepFormat {
     static func hour(_ date: Date) -> String { date.clockText }
     static func span(_ seconds: TimeInterval) -> String {
         let minutes = Int((seconds / 60).rounded())
-        return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(String(format: "%02d", minutes % 60))"
+        return minutes < 60 ? "\(minutes) min" : tr("\(minutes / 60) h \(String(format: "%02d", minutes % 60))")
     }
 }
 
@@ -77,7 +85,6 @@ struct HypnogramChart: View {
     private let start: Date
     private let end: Date
     private let asleep: TimeInterval
-    private let unstaged: TimeInterval
     @State private var selected: SleepPhase?
     @State private var focus: SleepStage?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -91,24 +98,22 @@ struct HypnogramChart: View {
         phases = SleepPhase.phases(segments, from: episodeStart, to: episodeEnd)
         start = episodeStart
         end = max(episodeEnd, episodeStart.addingTimeInterval(60))
-        // Sommeil réel, mais sans phase dans Santé : compté dans le total, jamais dessiné.
-        unstaged = segments.filter { $0.stageName == "non spécifié" }
-            .reduce(0) { $0 + max(0, min($1.end, episodeEnd).timeIntervalSince(max($1.start, episodeStart))) }
-        asleep = phases.reduce(0) { $0 + ($1.stage == .awake ? 0 : $1.seconds) } + unstaged
+        asleep = phases.reduce(0) { $0 + ($1.stage == .awake ? 0 : $1.seconds) }
     }
 
-    private let stages = SleepStage.allCases
-    private var hasStages: Bool { phases.contains { $0.stage != .awake } }
+    private let lanes = SleepStage.lanes
+    private var hasStages: Bool { phases.contains { $0.stage != .awake && $0.stage != .asleep } }
+    private var hasUnstaged: Bool { phases.contains { $0.stage == .asleep } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 16) {
                 headline
-                if hasStages { plot.iw_draw() }
+                if hasStages || phases.count > 1 { plot.iw_draw() }
             }
             if hasStages { breakdown }
-            if unstaged >= 60 {
-                Text(hasStages ? tr("\(SleepFormat.span(unstaged)) de sommeil sans phase dans Santé : comptées dans le total, absentes du graphique.")
+            if hasUnstaged {
+                Text(hasStages ? tr("Sans phase : Santé a mesuré ce sommeil sans dire s’il était lent, profond ou paradoxal.")
                      : tr("Santé ne donne que la durée de cette nuit, pas ses phases."))
                     .font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }
@@ -157,7 +162,7 @@ struct HypnogramChart: View {
                     }
                 }
             }
-            .frame(height: CGFloat(stages.count) * laneHeight)
+            .frame(height: CGFloat(lanes.count) * laneHeight)
             HStack {
                 Text(SleepFormat.hour(start))
                 Spacer()
@@ -172,7 +177,7 @@ struct HypnogramChart: View {
 
     private func draw(_ context: GraphicsContext, _ size: CGSize) {
         // Une couleur par étage, qui glisse de l'une à l'autre le long des liaisons.
-        let colors = Gradient(stops: stages.flatMap { stage in
+        let colors = Gradient(stops: lanes.flatMap { stage in
             [-block / 2, block / 2].map { Gradient.Stop(color: stage.color, location: (level(stage) + $0) / max(1, size.height)) }
         })
         context.drawLayer { layer in
@@ -188,7 +193,7 @@ struct HypnogramChart: View {
         }
     }
 
-    private func level(_ stage: SleepStage) -> CGFloat { (CGFloat(stages.firstIndex(of: stage) ?? 0) + 0.5) * laneHeight }
+    private func level(_ stage: SleepStage) -> CGFloat { (CGFloat(lanes.firstIndex(of: stage.lane) ?? 0) + 0.5) * laneHeight }
 
     private func frame(_ phase: SleepPhase, _ width: CGFloat) -> CGRect {
         let left = margin + x(phase.start, width - 2 * margin), right = margin + x(phase.end, width - 2 * margin)
@@ -201,7 +206,7 @@ struct HypnogramChart: View {
         let frames = phases.map { frame($0, width) }
         /// 1 : la voisine est plus bas, -1 : plus haut, 0 : même étage ou mesures interrompues.
         func side(_ index: Int, _ next: Int) -> CGFloat {
-            guard phases.indices.contains(next), linked(min(index, next)), phases[index].stage != phases[next].stage else { return 0 }
+            guard phases.indices.contains(next), linked(min(index, next)), phases[index].stage.lane != phases[next].stage.lane else { return 0 }
             return frames[next].minY > frames[index].minY ? 1 : -1
         }
         var pieces: [Path] = []
@@ -248,7 +253,7 @@ struct HypnogramChart: View {
     // MARK: - Répartition
 
     private var totals: [(stage: SleepStage, seconds: TimeInterval, count: Int)] {
-        stages.compactMap { stage in
+        SleepStage.allCases.compactMap { stage in
             let own = phases.filter { $0.stage == stage }
             return own.isEmpty ? nil : (stage, own.reduce(0) { $0 + $1.seconds }, own.count)
         }
@@ -283,13 +288,13 @@ struct HypnogramChart: View {
                     Text(stage.label).font(.footnote).foregroundStyle(IWTheme.textSecondary)
                     Spacer(minLength: 0)
                     // La part se compte sur le sommeil : un éveil n'en fait pas partie.
-                    Text(stage == .awake ? "\(count)×" : asleep > 0 ? "\(Int((seconds / asleep * 100).rounded())) %" : "")
+                    Text(stage == .awake ? "\(count)×" : asleep > 0 ? tr("\(Int((seconds / asleep * 100).rounded())) %") : "")
                         .font(.footnote).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
                 }
                 Text(SleepFormat.span(seconds)).font(.system(.headline, design: IWTheme.numbers)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
             }
             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-            .background(IWTheme.background, in: RoundedRectangle(cornerRadius: 12))
+            .background(IWTheme.tile, in: RoundedRectangle(cornerRadius: 12))
             .overlay { if focus == stage { RoundedRectangle(cornerRadius: 12).strokeBorder(stage.color, lineWidth: 2) } }
             .contentShape(Rectangle())
         }

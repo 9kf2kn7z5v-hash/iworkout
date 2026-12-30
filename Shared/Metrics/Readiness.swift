@@ -245,6 +245,6 @@ public struct Readiness: Sendable {
 
     static func hours(_ seconds: Double) -> String {
         let minutes = Int((seconds / 60).rounded())
-        return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(String(format: "%02d", minutes % 60))"
+        return minutes < 60 ? "\(minutes) min" : tr("\(minutes / 60) h \(String(format: "%02d", minutes % 60))")
     }
 }

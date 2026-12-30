@@ -42,7 +42,6 @@ struct WorkoutTools: View {
             if session == nil {
                 Section {
                     comparison
-                    NavigationLink { MediaPacePage() } label: { Label(tr("Musique et allure"), systemImage: "music.note") }
                     NavigationLink { EditedSessionsLibrary() } label: {
                         Label(tr("Mes séances modifiées"), systemImage: "doc.on.doc")
                     }.accessibilityIdentifier("edited-library")
@@ -54,8 +53,8 @@ struct WorkoutTools: View {
                 }
             }
         }
-        .navigationTitle(session == nil ? tr("Mes outils") : tr("Outils de séance"))
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(session == nil ? tr("Outils") : tr("Outils de séance"))
+        .navigationBarTitleDisplayMode(session == nil ? .automatic : .inline)
     }
 
     private var comparison: some View {
@@ -92,7 +91,7 @@ struct ToolsCard: View {
                     .padding(.horizontal, 3)
             }
             .frame(maxWidth: .infinity, minHeight: 62)
-            .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
+            .background(IWTheme.tile, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(IWCardPressStyle())

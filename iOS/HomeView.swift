@@ -43,7 +43,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
                     LiveBanner()
                     PreparationNote()
-                    ForEach(layout.visible) { card in
+                    ForEach(Array(layout.visible.enumerated()), id: \.element) { rank, card in
                         Group { switch card {
                         case .conditions: LocalConditionsCard()
                         case .progress: ProgressionCard()
@@ -57,6 +57,7 @@ struct HomeView: View {
                         case .favorites: if !model.favorites.items.isEmpty { favorites_card }
                         case .recent: recent_sessions_card
                         } }
+                        .iw_enters(rank)
                         .id(card)
                     }
                     Button { editsLayout = true } label: {
@@ -73,12 +74,6 @@ struct HomeView: View {
             }
             .screen_background()
             .navigationTitle(tr("Accueil"))
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { WorkoutTools(session: nil) } label: { Label(tr("Mes outils"), systemImage: "square.grid.2x2") }
-                        .accessibilityIdentifier("home-tools")
-                }
-            }
             .navigationDestination(isPresented: $opensSleep) { SleepView() }
             .navigationDestination(for: HistoryEntry.self) { HistoryEntryDetail(entry: $0) }
             .sheet(isPresented: $editsLayout) { HomeLayoutEditor(layout: $layout) }
@@ -164,7 +159,7 @@ struct HomeView: View {
     /// Dernières activités, toutes sources confondues.
     private var recent_sessions_card: some View {
         let recent = Array(model.history_entries.prefix(3))
-        return SectionCard(title: tr("Activités récentes"), systemImage: "clock.arrow.circlepath", tint: IWTheme.accent) {
+        return SectionCard(title: tr("Activités récentes"), systemImage: "clock.arrow.circlepath", tint: IWTheme.accent, headerAccessibilityID: "home-recent", open: { selectedTab = 1 }) {
             if recent.isEmpty {
                 if model.sessions_loaded && !model.activities_is_loading {
                     UnavailableNote(message: tr("Aucune activité pour le moment."), systemImage: "figure.run",
@@ -194,7 +189,9 @@ struct HomeView: View {
 
     private var favorites_card: some View {
         let entries = Array(model.favorite_entries.prefix(4))
-        return SectionCard(title: tr("Favoris"), systemImage: "star.fill", tint: .yellow) {
+        return AthleteCard(title: tr("Favoris"), systemImage: "star.fill", tint: .yellow, identifier: "home-favorites") {
+            FavoritesPage()
+        } content: {
             VStack(spacing: 0) {
                 ForEach(entries) { entry in
                     NavigationLink(value: entry) { recent_row(entry) }
@@ -401,22 +398,24 @@ private struct ProgressionCard: View {
     var body: some View {
         let (bars, runs) = progression_bars
         return VStack(alignment: .leading, spacing: 12) {
-            Label(tr("Progression"), systemImage: "chart.line.uptrend.xyaxis").font(IWTheme.sectionTitle()).foregroundStyle(IWTheme.textPrimary)
-            // La période d'abord : elle commande les chiffres et le graphique placés dessous.
-            if IWTheme.isLiquid {
-                LiquidPicker(options: ProgressionPeriod.allCases, selection: $progressionPeriod) { tr(stored: $0.rawValue) }
-            } else {
-                Picker(tr("Période"), selection: $progressionPeriod) {
-                    ForEach(ProgressionPeriod.allCases, id: \.self) { Text(tr(stored: $0.rawValue)).tag($0) }
-                }.pickerStyle(.segmented)
+            HStack(spacing: 8) {
+                Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(IWTheme.accent).accessibilityHidden(true)
+                Text(tr("Progression")).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
             }
+            .font(IWTheme.sectionTitle())
+            RhythmStrip()
+            // La période d'abord : elle commande les chiffres et le graphique placés dessous.
+            Picker(tr("Période"), selection: $progressionPeriod) {
+                ForEach(ProgressionPeriod.allCases, id: \.self) { Text(tr(stored: $0.rawValue)).tag($0) }
+            }
+            .pickerStyle(.segmented)
             VStack(alignment: .leading, spacing: 8) {
                 Text(progressionPeriod.summaryTitle).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textSecondary)
                 RisingNumber(value: runs.reduce(0) { $0 + $1.distanceMeters }) { distance_label($0) }
                     .font(.system(.title, design: IWTheme.numbers, weight: .semibold)).foregroundStyle(IWTheme.metricDistance).monospacedDigit()
                 HStack(spacing: IWTheme.cardSpacing) {
-                    MetricCard(title: tr("Courses"), value: "\(runs.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
-                    MetricCard(title: tr("Temps de course"), value: Formatters.duration_string(seconds: runs.reduce(0) { $0 + $1.activeDuration }), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
+                    MetricCard(title: tr("Courses"), value: "\(runs.count)", systemImage: "figure.run")
+                    MetricCard(title: tr("Temps de course"), value: Formatters.duration_string(seconds: runs.reduce(0) { $0 + $1.activeDuration }), systemImage: "timer")
                 }
             }
             ChartStateView(phase: !model.statistics_catalog_loaded && !model.statistics_catalog_failed && runs.isEmpty ? .loading : .ready,

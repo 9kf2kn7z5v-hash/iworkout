@@ -9,7 +9,7 @@ final class ScrollProbe: NSObject {
     private var link: CADisplayLink?
     private weak var scroll: UIScrollView?
     private var last = 0.0, began = 0.0, forward = true, turns = 0
-    private var late = 0.0, frames = 0, missed = 0, worst = 0.0, cpu = 0.0
+    private var late = 0.0, frames = 0, missed = 0, worst = 0.0, worstPlace = "", cpu = 0.0
     private let label: String
 
     private init(_ label: String) { self.label = label }
@@ -48,7 +48,7 @@ final class ScrollProbe: NSObject {
         last = now
         frames += 1
         if gap > frame * 1.5 { missed += Int((gap / frame).rounded()) - 1; late += gap - frame }
-        worst = max(worst, gap)
+        if gap > worst { worst = gap; worstPlace = String(format: "%.0f pt à %.1f s", scroll.contentOffset.y, now - began) }
         let top = -scroll.adjustedContentInset.top, bottom = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
         var y = scroll.contentOffset.y + (forward ? 1 : -1) * 1_600 * min(gap, 0.05)
         if y >= bottom { y = bottom; forward = false; turns += 1 }
@@ -61,8 +61,8 @@ final class ScrollProbe: NSObject {
         link?.invalidate()
         if let problem { return report(problem) }
         let seconds = last - began
-        report(String(format: "%.0f images/s · %d perdues · retard %.0f ms/s · pire %.0f ms · fil principal %.1f ms/image · %d allers",
-                      Double(frames) / seconds, missed, late * 1000 / seconds, worst * 1000, (Self.thread_time() - cpu) * 1000 / Double(max(1, frames)), turns))
+        report(String(format: "%.0f images/s · %d perdues · retard %.0f ms/s · pire %.0f ms (%@) · fil principal %.1f ms/image · %d allers",
+                      Double(frames) / seconds, missed, late * 1000 / seconds, worst * 1000, worstPlace, (Self.thread_time() - cpu) * 1000 / Double(max(1, frames)), turns))
     }
 
     private func report(_ text: String) { print("SONDE \(label) : \(text)"); fflush(stdout); exit(0) }

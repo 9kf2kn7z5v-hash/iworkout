@@ -225,7 +225,7 @@ struct SessionDetailView: View {
                     HStack {
                         Text("Z\(zone.index) · \(zone.title)").lineLimit(1).minimumScaleFactor(0.8)
                         Spacer(minLength: 2)
-                        Text("\(Int((fraction * 100).rounded())) %").monospacedDigit()
+                        Text(tr("\(Int((fraction * 100).rounded())) %")).monospacedDigit()
                     }
                     .font(.system(size: 10))
                     GeometryReader { geo in
@@ -631,7 +631,7 @@ struct SessionDetailView: View {
     private func humidity_string(_ fraction: Double?) -> String {
         var result = "—"
         if let fraction {
-            result = "\(Formatters.number_string(fraction * 100, decimals: 0)) %"
+            result = tr("\(Formatters.number_string(fraction * 100, decimals: 0)) %")
         }
         return result
     }

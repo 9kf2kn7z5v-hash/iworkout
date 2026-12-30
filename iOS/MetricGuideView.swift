@@ -17,7 +17,7 @@ struct GuideButton: View {
 
     private var button: some View {
         Button { shown = true } label: {
-            Image(systemName: "info.circle").font(.footnote).foregroundStyle(IWTheme.textSecondary)
+            Image(systemName: "info.circle").font(.footnote).foregroundStyle(IWTheme.textFaint)
                 .frame(minWidth: 32, minHeight: height).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -109,7 +109,7 @@ struct GuideView: View {
                     Text(value).font(.largeTitle.bold().monospacedDigit()).foregroundStyle(IWTheme.textPrimary)
                 }
                 if guide.id == MetricGuide.variability.id {
-                    VariabilityRange(reading: variability, showsNights: true).padding(14).iw_card(IWTheme.panelCornerRadius)
+                    VariabilityRange(reading: variability, showsNights: true).padding(14).iw_card(IWTheme.cardCornerRadius)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Label(tr("En clair"), systemImage: "lightbulb").font(.headline).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
@@ -117,7 +117,7 @@ struct GuideView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14)
-                .iw_card(IWTheme.panelCornerRadius)
+                .iw_card(IWTheme.cardCornerRadius)
                 .accessibilityIdentifier("guide-plain")
                 if history.count >= 3 {
                     VStack(alignment: .leading, spacing: 6) {

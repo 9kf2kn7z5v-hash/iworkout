@@ -11,8 +11,6 @@ struct LiveWorkoutView: View {
     private enum Panel: String { case controls, metrics, music }
     /// Page de la séance guidée, ajoutée devant les écrans choisis.
     private static let guide = "guide"
-    /// Page des séries, toujours la première en musculation.
-    private static let sets = "sets"
     private enum Confirmation: String, Identifiable {
         case end, discard
         var id: String { rawValue }
@@ -97,7 +95,6 @@ struct LiveWorkoutView: View {
             course = CourseStorage.active()?.plan
             updatePartner()
         }
-        .onChange(of: Int(live.elapsedActiveSeconds)) { updatePartner() }
         .task(id: course) {
             partnerLog = PartnerLog()
             let plan = course
@@ -105,12 +102,11 @@ struct LiveWorkoutView: View {
         }
         .task { await rings.follow() }
         .task(id: panel == .music && !dimmed) { if panel == .music, !dimmed { await follow_music() } }
-        .task(id: Int(live.distanceMeters / 1000)) { update_last_split() }
         .onChange(of: engine.guided == nil, initial: true) { _, none in
             if !none { page = Self.guide } else if page == Self.guide { page = "" }
         }
         // Comme dans l'app Exercice : une pause ou une reprise ramène aux mesures.
-        .onChange(of: live.isPaused) { withAnimation { panel = .metrics } }
+        .background { WorkoutPulse(second: updatePartner, kilometer: update_last_split) { withAnimation { panel = .metrics } } }
         .confirmationDialog(confirmation == .discard ? tr("Abandonner la séance ?") : tr("Terminer la séance ?"),
                             isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
                             titleVisibility: .visible) {
@@ -141,7 +137,7 @@ struct LiveWorkoutView: View {
 
     /// Un écran retiré pendant la séance laisse la place au premier.
     private func selection(_ screens: [WatchScreen]) -> Binding<String> {
-        let ids = (engine.guided == nil ? [] : [Self.guide]) + (engine.sport == .strength ? [Self.sets] : []) + screens.map(\.id)
+        let ids = (engine.guided == nil ? [] : [Self.guide]) + screens.map(\.id)
         return Binding(get: { ids.contains(page) ? page : ids.first ?? "" }, set: { page = $0 })
     }
 
@@ -149,7 +145,8 @@ struct LiveWorkoutView: View {
         let openZones = zones.map { id in { withAnimation { page = id } } }
         switch screen.kind {
         case .metrics: metrics { MetricsPage(screen: screen, last: lastSplit, openCompass: compass.map { id in { withAnimation { page = id } } }, openZones: openZones) }
-        case .strength: metrics { StrengthPage(reader: rings, openZones: openZones) }
+        case .sets: metrics { StrengthSetsPage(screen: screen) }
+        case .strength: metrics { StrengthPage(screen: screen, reader: rings, openZones: openZones) }
         case .zones: metrics { HeartZonesPage(metrics: screen.metrics, last: lastSplit) }
         case .rings: metrics { ActivityRingsPage(reader: rings) }
         case .elevation: metrics { ElevationPage(metrics: screen.metrics, last: lastSplit) }
@@ -157,11 +154,7 @@ struct LiveWorkoutView: View {
         case .compass: WorkoutCompassPage()
         case .partner: if let course, let partner { metrics { partnerPanel(course, partner) } }
         case .map:
-            TrackMapView(points: session?.gpsPoints ?? [], showUserMarker: true,
-                         region: GPSMath.bounding_region(points: session?.gpsPoints ?? []),
-                         course: course, elapsed: live.elapsedActiveSeconds)
-                .ignoresSafeArea()
-                .overlay(alignment: .bottom) { WayBackBadge() }
+            RunMapPage(course: course)
         }
     }
 
@@ -171,7 +164,6 @@ struct LiveWorkoutView: View {
         let onCompass = compass != nil && selected.wrappedValue == compass
         return TabView(selection: selected) {
             if let guided = engine.guided { metrics { GuidedPanel(run: guided) }.tag(Self.guide) }
-            if engine.sport == .strength { metrics { StrengthSetsPage() }.tag(Self.sets) }
             ForEach(screens) { content($0, compass: compass, zones: zones).tag($0.id) }
         }
         .tabViewStyle(.verticalPage)
@@ -405,5 +397,22 @@ private struct WorkoutFinishView: View {
                 vo2 = VO2maxInfo(valueMlPerKgMin: value, sampleDate: sample.startDate, source: "healthkit")
             }
         }
+    }
+}
+
+/// Suit les mesures à la place de la séance entière : elles changent plusieurs fois par seconde, et les lire
+/// dans `LiveWorkoutView` recalculerait toutes ses pages à chaque fois.
+private struct WorkoutPulse: View {
+    @Environment(WorkoutEngine.self) private var engine
+    let second: () -> Void
+    let kilometer: () -> Void
+    let pause: () -> Void
+
+    var body: some View {
+        let live = engine.liveMetrics
+        Color.clear
+            .onChange(of: Int(live.elapsedActiveSeconds)) { second() }
+            .onChange(of: Int(live.distanceMeters / 1_000), initial: true) { kilometer() }
+            .onChange(of: live.isPaused) { pause() }
     }
 }

@@ -19,6 +19,21 @@ extension View {
 }
 
 /// Carte de section : surface arrondie, titre 20 pt semibold avec icône teintée.
+extension EnvironmentValues {
+    /// Ouvre la page de la carte qui contient la vue, s'il y en a une.
+    @Entry var openCard: (() -> Void)?
+}
+
+extension View {
+    /// Toute la surface de la carte mène à sa page. Les boutons, liens et points info qu'elle contient gardent
+    /// leur propre toucher. Le titre reste le bouton lu par VoiceOver : un seul grand bouton cacherait les autres.
+    @ViewBuilder func opens_card(_ action: (() -> Void)?) -> some View {
+        if let action {
+            environment(\.openCard, action).contentShape(Rectangle()).onTapGesture(perform: action)
+        } else { self }
+    }
+}
+
 struct SectionCard<Content: View>: View {
     let title: String
     var systemImage: String? = nil
@@ -29,6 +44,8 @@ struct SectionCard<Content: View>: View {
     var headerAccessibilityID: String? = nil
     /// Fiche explicative ouverte depuis l'en-tête.
     var guide: MetricGuide? = nil
+    /// Page de la carte : l'en-tête porte alors un chevron et toute la carte l'ouvre.
+    var open: (() -> Void)? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -45,6 +62,7 @@ struct SectionCard<Content: View>: View {
                     .foregroundStyle(IWTheme.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .iw_accessibility_id(headerAccessibilityID)
+                if let open { Button(action: open) { DisclosureChevron() }.buttonStyle(.plain).accessibilityLabel(title) }
                 if let guide = guide ?? .named(title) {
                     Spacer(minLength: 0)
                     GuideButton(guide: guide).padding(.vertical, -8)
@@ -55,6 +73,21 @@ struct SectionCard<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(IWTheme.cardPadding)
         .iw_card()
+        .opens_card(open)
+    }
+}
+
+/// Titre d'une carte : seule l'icône porte la couleur, comme partout dans l'app.
+struct CardTitle: View {
+    let title: String
+    let icon: String
+    var tint: Color = IWTheme.accent
+
+    init(_ title: String, _ icon: String, tint: Color = IWTheme.accent) { self.title = title; self.icon = icon; self.tint = tint }
+
+    var body: some View {
+        Label { Text(title).foregroundStyle(IWTheme.textPrimary) } icon: { Image(systemName: icon).foregroundStyle(tint) }
+            .font(IWTheme.sectionTitle())
     }
 }
 
@@ -69,52 +102,27 @@ struct CardValueStyle: LabeledContentStyle {
     }
 }
 
-/// Carte métrique compacte : libellé 13 pt, valeur monospacée, icône optionnelle.
+/// Mesure et son nom. Sans cadre : dans une carte, l'alignement suffit à ranger les chiffres.
 struct MetricCard: View {
     let title: String
     let value: String
     var systemImage: String? = nil
-    var tint: Color = IWTheme.textPrimary
-    /// Taille de la valeur : .primary (24 pt) ou .secondary (22 pt).
-    var size: MetricCardValueSize = .primary
-
-    enum MetricCardValueSize {
-        case primary
-        case secondary
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(tint)
-                        .accessibilityHidden(true)
+                    Image(systemName: systemImage).font(.caption2.weight(.semibold)).foregroundStyle(IWTheme.textFaint).accessibilityHidden(true)
                 }
-                Text(title)
-                    .font(IWTheme.label())
-                    .foregroundStyle(IWTheme.textSecondary)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(title).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
+                GuideDot(title: title, value: value)
                 Spacer(minLength: 0)
-                GuideDot(title: title, value: value).padding(.trailing, -10)
             }
-            Text(value)
-                .font(value_font)
-                .foregroundStyle(IWTheme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            Text(value).font(IWTheme.cardValue()).foregroundStyle(IWTheme.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
+                .contentTransition(.numericText()).animation(Motion.change, value: value)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
-    }
-
-    private var value_font: Font {
-        if size == .primary {
-            return IWTheme.cardValue()
-        }
-        return IWTheme.secondaryValue()
+        .padding(.vertical, 4)
     }
 }
 
@@ -146,7 +154,7 @@ struct UnavailableNote: View {
         .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
+        .background(IWTheme.tile, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
     }
 }
 
@@ -205,7 +213,7 @@ struct RouteThumbnail: View {
             }
         }
         .frame(width: size, height: size)
-        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
+        .background(IWTheme.tile, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
         .accessibilityHidden(true)
     }
 }
@@ -226,88 +234,13 @@ struct ActivityThumbnail: View {
                     .font(.title3)
                     .foregroundStyle(IWTheme.textSecondary)
                     .frame(width: size, height: size)
-                    .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
+                    .background(IWTheme.tile, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
             }
         }
         .task(id: entry.id) {
             guard entry.routeShape == nil, let id = entry.healthID else { return }
             fetched = await model.route_shape(uuid: id)
         }
-    }
-}
-
-/// Indicateurs min/moyenne/max affichés au-dessus d'un graphique de performance.
-struct ChartStatChips: View {
-    let stats: [(label: String, value: String)]
-    var tint: Color = IWTheme.textSecondary
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(stats, id: \.label) { stat in
-                VStack(spacing: 1) {
-                    Text(stat.label)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(IWTheme.textSecondary)
-                    Text(stat.value)
-                        .font(.system(.caption, design: IWTheme.numbers, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(tint)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
-                .background(IWTheme.background, in: RoundedRectangle(cornerRadius: 8))
-            }
-        }
-    }
-}
-
-// MARK: - Style graphique commun (IW-UI-01-C02)
-
-extension View {
-    /// Style commun des courbes de séance : grille discrète, libellés 10 pt,
-    /// hauteur standard. `yTick` reformate les graduations d'axe selon l'unité
-    /// de la métrique (ex. allure en min:s/km) ; `xTick` reformate les graduations
-    /// d'abscisse numérique (km ou secondes écoulées, IW-UI-01-C04) ; sans
-    /// formatteur, valeurs numériques par défaut.
-    func iw_chart_style(yTick: ((Double) -> String)? = nil, xTick: ((Double) -> String)? = nil, xValues: [Double], height: CGFloat = 150) -> some View {
-        self
-            .chartXAxis {
-                AxisMarks(values: xValues) { value in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
-                        .foregroundStyle(IWTheme.separator.opacity(0.8))
-                    let raw = value.as(Double.self)
-                    let anchor: UnitPoint = raw == xValues.first ? .topLeading : (raw == xValues.last ? .topTrailing : .top)
-                    if let xTick, let raw {
-                        AxisValueLabel(anchor: anchor) {
-                            Text(xTick(raw))
-                                .font(.caption2.weight(.medium).monospacedDigit())
-                                .foregroundStyle(IWTheme.textSecondary)
-                        }
-                    } else {
-                        AxisValueLabel(anchor: anchor)
-                            .font(.caption2.weight(.medium).monospacedDigit())
-                            .foregroundStyle(IWTheme.textSecondary)
-                    }
-                }
-            }
-            .chartYAxis {
-                AxisMarks(position: .trailing) { value in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.7))
-                        .foregroundStyle(IWTheme.separator)
-                    if let yTick, let raw = value.as(Double.self) {
-                        AxisValueLabel {
-                            Text(yTick(raw))
-                                .font(.caption2.weight(.medium).monospacedDigit())
-                                .foregroundStyle(IWTheme.textSecondary)
-                        }
-                    } else {
-                        AxisValueLabel()
-                            .font(.caption2.weight(.medium).monospacedDigit())
-                                .foregroundStyle(IWTheme.textSecondary)
-                    }
-                }
-            }
-            .frame(height: height)
     }
 }
 

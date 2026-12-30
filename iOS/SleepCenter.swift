@@ -94,7 +94,7 @@ final class SleepCenter {
             return
         }
         #endif
-        let found = await HealthKitRecoveryReader().fetch_heart_ranges(missing.map { DateInterval(start: $0.start, end: $0.end) })
+        let found = await HealthKitRecoveryReader().fetch_heart_ranges(missing)
         hearts.merge(found) { $1 }
     }
 

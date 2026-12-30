@@ -7,7 +7,7 @@ private func workoutTimeTick(_ seconds: Double) -> String {
     let minutes = Int(seconds.rounded()) / 60
     let remainder = Int(seconds.rounded()) % 60
     if seconds >= 3600 {
-        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(String(format: "%02d", minutes % 60))"
+        return minutes % 60 == 0 ? tr("\(minutes / 60) h") : tr("\(minutes / 60) h \(String(format: "%02d", minutes % 60))")
     }
     if minutes > 0 { return remainder == 0 ? "\(minutes) min" : "\(minutes) min \(remainder) s" }
     return "\(remainder) s"
@@ -161,13 +161,14 @@ struct ChartSelectionReadout: View {
     var tint: Color = .secondary
     var identifier = "metric-selection-readout"
     @Environment(\.isPrinted) private var isPrinted
+    @Environment(\.openCard) private var openCard
 
     var body: some View {
         if !isPrinted { readout }
     }
 
     private var readout: some View {
-        Text(value ?? tr("Touche le graphique pour lire une valeur"))
+        Text(value ?? (openCard == nil ? tr("Touche le graphique pour lire une valeur") : tr("Maintiens le doigt sur le graphique pour lire une valeur")))
             .font(.caption.monospacedDigit())
             .foregroundStyle(value == nil ? Color.secondary : tint)
             .lineLimit(1)
@@ -396,27 +397,7 @@ private struct CategoryMetricInteraction: ViewModifier {
 }
 
 extension View {
-    func selectable_category_metric_chart(_ values: [ChartCategoryValue], format: @escaping (Double) -> String) -> some View {
-        modifier(CategoryMetricInteraction(values: values, format: format))
-    }
-}
-
-extension View {
     func selectable_date_metric_chart(_ samples: [MetricSample], format: @escaping (Double) -> String) -> some View {
         modifier(DateMetricInteraction(samples: samples, format: format))
-    }
-}
-
-extension View {
-    /// Un glissement immédiat reste disponible pour la pagination. Le maintien
-    /// sur le tracé permet ensuite de parcourir les mesures.
-    func paged_metric_chart(_ selection: Binding<Double?>, isScrubbing: Binding<Bool>,
-                            snap: @escaping (Double) -> Double?) -> some View {
-        inspectChart(selection, scrubbing: isScrubbing, snap: snap)
-    }
-
-    func selectable_metric_chart(_ selection: Binding<Double?>,
-                                 snap: @escaping (Double) -> Double? = { $0 }) -> some View {
-        inspectChart(selection, snap: snap)
     }
 }

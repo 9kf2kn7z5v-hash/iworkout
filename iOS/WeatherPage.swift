@@ -12,7 +12,7 @@ struct WeatherText {
     var speedUnit: String { imperial ? "mph" : "km/h" }
     func speed(_ metersPerSecond: Double) -> String { "\(Formatters.number_string(speedValue(metersPerSecond), decimals: 0)) \(speedUnit)" }
     static func degrees(_ value: Double) -> String { value.rounded().formatted(.number.locale(.app).precision(.fractionLength(0))).replacingOccurrences(of: "-0", with: "0") + "°" }
-    static func percent(_ value: Double) -> String { "\(Int(value.rounded())) %" }
+    static func percent(_ value: Double) -> String { tr("\(Int(value.rounded())) %") }
     static func millimeters(_ value: Double) -> String { "\(Formatters.number_string(value, decimals: value < 10 ? 1 : 0)) mm" }
     /// Probabilité ou, quand elle contredit un ciel de pluie, la quantité prévue.
     static func rain(chance: Double?, amount: Double?, condition: WeatherCondition?) -> String? {
@@ -78,7 +78,7 @@ struct LocalConditionsPage: View {
 
     private func heading(_ title: String, _ symbol: String, guide: MetricGuide? = nil) -> some View {
         HStack(spacing: 4) {
-            Label(title, systemImage: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent).accessibilityAddTraits(.isHeader)
+            CardTitle(title, symbol).accessibilityAddTraits(.isHeader)
             GuideDot(title: title, guide: guide)
         }
     }

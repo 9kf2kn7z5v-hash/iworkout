@@ -20,21 +20,14 @@ private struct SleepTile: View {
     let title: String
     let value: String
 
-    var body: some View { GuidedArea(title: title, value: value) { content } }
-
-    private var content: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
-                Text(title).font(.caption)
-                if MetricGuide.named(title) != nil { Image(systemName: "info.circle").font(.system(size: 9)).accessibilityHidden(true) }
-            }
-            .foregroundStyle(IWTheme.textSecondary)
+            Text(title).font(.caption).foregroundStyle(IWTheme.textSecondary)
             Text(value).font(.system(.subheadline, design: IWTheme.numbers).weight(.semibold)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
         }
         .lineLimit(1).minimumScaleFactor(0.5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(.horizontal, 6).padding(.vertical, 8)
-        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
+        .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
     }
 }
@@ -60,19 +53,16 @@ struct SleepCard: View {
     private let columns = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
 
     var body: some View {
-        AthleteCard(title: tr("Sommeil"), systemImage: "bed.double.fill", tint: IWTheme.accent, identifier: "sleep-card") {
+        AthleteCard(title: tr("Sommeil"), systemImage: "bed.double.fill", tint: IWTheme.accent, identifier: "sleep-card",
+                    // Sans nuit à montrer, la carte contient un point info : elle n'est plus un seul bouton.
+                    opensWhole: center.latest != nil) {
             SleepView()
         } content: {
             if let report = center.latest {
-                SleepBar(report: report).id(report.night.end)
+                SleepBar(report: report)
                 LazyVGrid(columns: columns, spacing: 6) {
                     ForEach(Self.facts(report), id: \.0) { SleepTile(title: $0.0, value: $0.1) }
                 }
-                NavigationLink { SleepView() } label: {
-                    Label(tr("Tout le détail de la nuit"), systemImage: "list.bullet.rectangle").font(IWTheme.labelMedium()).foregroundStyle(IWTheme.accent)
-                        .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
-                }
-                .accessibilityIdentifier("sleep-open")
             } else if center.isLoaded {
                 UnavailableNote(message: tr("Aucune nuit mesurée ces dernières semaines."), systemImage: "moon.zzz",
                                 unlock: tr("porter la montre la nuit et autoriser iWorkout à lire le sommeil dans Santé."))
@@ -92,14 +82,12 @@ struct SleepCard: View {
 }
 
 /// La nuit sur une seule barre, du coucher au réveil : chaque phase à sa place, reconnue à sa couleur.
-/// Le doigt posé sur la barre donne la phase et ses heures.
+/// Elle ne réagit pas au doigt : toute la carte ouvre la page, où chaque phase se lit au toucher.
 private struct SleepBar: View {
     private let title: String
     private let start: Date
     private let end: Date
     private let phases: [SleepPhase]
-    private let unstaged: [DateInterval]
-    @State private var selected: SleepPhase?
 
     init(report: SleepReport) {
         title = report.night.title
@@ -107,36 +95,18 @@ private struct SleepBar: View {
         self.start = start
         self.end = end
         phases = SleepPhase.phases(report.detail.segments, from: start, to: end)
-        unstaged = report.detail.segments.filter { $0.stageName == "non spécifié" }.map { DateInterval(start: $0.start, end: $0.end) }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                if let selected {
-                    Circle().fill(selected.stage.color).frame(width: 9, height: 9)
-                    Text("\(selected.stage.label) · \(SleepFormat.hour(selected.start)) – \(SleepFormat.hour(selected.end))").monospacedDigit()
-                } else { Text(title) }
-            }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
-            GeometryReader { proxy in
-                ZStack {
-                    Canvas { context, size in draw(context, size) }
-                    ChartTouchSurface(release: { selected = nil }) { x in
-                        let date = start.addingTimeInterval(end.timeIntervalSince(start) * Double(min(1, max(0, x / max(1, proxy.size.width)))))
-                        let hit = phases.first { $0.start <= date && date < $0.end }
-                        guard hit != selected else { return }
-                        selected = hit
-                        ChartSelectionFeedback.shared.changed()
-                    }
-                }
-            }
-            .frame(height: 30)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(tr("Phases du sommeil"))
-            .accessibilityValue(legend.map { stage in "\(stage.label) \(SleepFormat.span(phases.filter { $0.stage == stage }.reduce(0) { $0 + $1.seconds }))" }.joined(separator: ", "))
-            .accessibilityIdentifier("sleep-bar")
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
+            Canvas { context, size in draw(context, size) }
+                .frame(height: 30)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(tr("Phases du sommeil"))
+                .accessibilityValue(legend.map { stage in "\(stage.label) \(SleepFormat.span(phases.filter { $0.stage == stage }.reduce(0) { $0 + $1.seconds }))" }.joined(separator: ", "))
+                .accessibilityIdentifier("sleep-bar")
             // Toujours sur une ligne, de bord à bord : un texte agrandi rétrécit au lieu de passer dessous.
             HStack(spacing: 4) {
                 ForEach(legend) { stage in
@@ -159,10 +129,9 @@ private struct SleepBar: View {
             return CGRect(x: left, y: 0, width: max(least, to.timeIntervalSince(from) * scale), height: size.height)
         }
         context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(IWTheme.separator))
-        for span in unstaged { context.fill(Path(rect(span.start, span.end)), with: .color(IWTheme.accent.opacity(0.45))) }
         // Les éveils passent en dernier : très courts, ils seraient recouverts.
         for phase in phases.filter({ $0.stage != .awake }) + phases.filter({ $0.stage == .awake }) {
-            context.fill(Path(rect(phase.start, phase.end, least: 2)), with: .color(phase.stage.color.opacity(selected == nil || selected == phase ? 1 : 0.35)))
+            context.fill(Path(rect(phase.start, phase.end, least: 2)), with: .color(phase.stage.color))
         }
     }
 }
@@ -300,6 +269,9 @@ struct SleepView: View {
                 DetailRow(title: tr("Endormissement"), value: SleepFormat.hour(figures.fellAsleep))
                 if let latency = figures.latency { DetailRow(title: tr("Temps pour s’endormir"), value: SleepFormat.span(latency)) }
                 DetailRow(title: tr("Milieu de la nuit"), value: SleepFormat.hour(figures.middle))
+                ForEach(figures.breaks, id: \.start) { up in
+                    DetailRow(title: tr("Levé, \(SleepFormat.hour(up.start)) – \(SleepFormat.hour(up.end))"), value: SleepFormat.span(up.duration))
+                }
                 DetailRow(title: tr("Réveil"), value: SleepFormat.hour(figures.wokeUp))
                 DetailRow(title: tr("Lever"), value: SleepFormat.hour(figures.rise))
                 if let usual = gap(figures.rise, report.usualRise) { DetailRow(title: tr("Lever habituel"), value: usual) }
@@ -318,7 +290,7 @@ struct SleepView: View {
 
     private func phases(_ figures: SleepFigures) -> some View {
         SectionCard(title: tr("Phases"), systemImage: "chart.bar.fill") {
-            if figures.stages.contains(where: { $0.stage != .awake }) {
+            if figures.stages.contains(where: { $0.stage != .awake && $0.stage != .asleep }) {
                 ForEach(figures.stages) { item in
                     let look = SleepStage(rawValue: item.stage.rawValue) ?? .core
                     VStack(alignment: .leading, spacing: 3) {
@@ -326,7 +298,7 @@ struct SleepView: View {
                             Circle().fill(look.color).frame(width: 9, height: 9).accessibilityHidden(true)
                             Text(look.label).font(.subheadline.weight(.semibold))
                             Spacer()
-                            Text(SleepFormat.span(item.seconds) + (item.share.map { " · \(Int(($0 * 100).rounded())) %" } ?? "")).font(.subheadline.weight(.semibold)).monospacedDigit()
+                            Text(SleepFormat.span(item.seconds) + (item.share.map { tr(" · \(Int(($0 * 100).rounded())) %") } ?? "")).font(.subheadline.weight(.semibold)).monospacedDigit()
                         }
                         .foregroundStyle(IWTheme.textPrimary)
                         Text(tr(grouped: "\(item.count) période\(item.count > 1 ? "s" : "") · la plus longue \(SleepFormat.span(item.longest))") + (item.heart.map { tr(" · FC \(number($0, "bpm"))") } ?? ""))

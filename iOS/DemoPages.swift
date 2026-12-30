@@ -48,6 +48,7 @@ struct DemoPages: View {
 
     @ViewBuilder private var page: some View {
         switch name {
+        case "look": AppearanceSettings()
         case "readiness": ReadinessView()
         case "observations": ObservationsView()
         case "observation": first(model.digests.athlete?.observations.first) { ObservationDetail(item: $0) }

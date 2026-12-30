@@ -155,7 +155,7 @@ extension GearText {
         let whole = Int(value.rounded(.down))
         switch unit {
         case .distance: return distance(value, units)
-        case .hours: return "\(whole) h"
+        case .hours: return tr("\(whole) h")
         case .sessions: return tr("\(whole) séance\(whole > 1 ? "s" : "")")
         case .months: return tr("\(whole) mois")
         }

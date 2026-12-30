@@ -335,7 +335,7 @@ public struct ObservationEngine {
         let bands = load.intensity.seconds, total = load.intensity.totalSeconds
         guard total >= 4 * 3_600 else { return }
         let share = bands.map { 100 * $0 / total }
-        let evidence = zip([tr("Facile"), tr("Modérée"), tr("Élevée")], share).map { ($0, "\(number($1)) %") }
+        let evidence = zip([tr("Facile"), tr("Modérée"), tr("Élevée")], share).map { ($0, tr("\(number($1)) %")) }
         if share[1] >= 40, share[0] < 60 {
             add(.intensity, .caution, tr("Beaucoup de temps à intensité modérée ce mois-ci"), tr("Ces allures fatiguent sans apporter autant que le facile ou l’intense. Ralentir les sorties faciles rééquilibre la répartition."),
                 evidence, caveat: tr("Repère issu des travaux sur l’entraînement polarisé et pyramidal ; la répartition idéale dépend de la période."), priority: 56)
@@ -390,8 +390,8 @@ public struct ObservationEngine {
         let error = (stride.variance / Double(stride.count)).squareRoot()
         guard stride.mean <= -2.5, -stride.mean > 2 * error else { return }
         var evidence = [(tr("Foulée"), tr("\(signed(stride.mean, 1)) % · \(stride.count) sorties"))]
-        if let cadence = fade("cadence") { evidence.append((tr("Cadence"), "\(signed(cadence.mean, 1)) %")) }
-        if let contact = fade("contact") { evidence.append((tr("Contact au sol"), "\(signed(contact.mean, 1)) %")) }
+        if let cadence = fade("cadence") { evidence.append((tr("Cadence"), tr("\(signed(cadence.mean, 1)) %"))) }
+        if let contact = fade("contact") { evidence.append((tr("Contact au sol"), tr("\(signed(contact.mean, 1)) %"))) }
         add(.technique, .caution, tr("En fin de sortie longue, ta foulée raccourcit de \(number(-stride.mean, 1)) %"), tr("Comparaison du dernier tiers au premier tiers, sur les sorties d’une heure et plus."), evidence,
             caveat: tr("Un ralentissement volontaire ou une montée finale raccourcissent aussi la foulée."), priority: 42)
     }

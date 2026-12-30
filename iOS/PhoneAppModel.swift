@@ -376,7 +376,7 @@ public final class PhoneAppModel: Observable {
                 let years = Self.age_in_years(from: birthDate)
                 if healthAgeYears != years { healthAgeYears = years }
             }
-            let sex = await healthKitReader.fetch_sex()
+            let sex = healthKitReader.fetch_sex()
             if healthSex != sex { healthSex = sex }
             if let sex, settings.trimpGender != sex {
                 var updated = settings
@@ -443,7 +443,7 @@ public final class PhoneAppModel: Observable {
         let summaries = merges.visible(runningSummaries).filter { !deleted.contains(health: $0) }, others = merges.visible(otherSummaries).filter { !deleted.contains(health: $0) }
         let content = healthContent, before = removed
         // Comparer des centaines de séances prend du temps : c'est fait hors du fil d'affichage.
-        let shownSessions = self.sessions, shownStatistics = statistics_sessions, shownEntries = all_entries
+        let shownSessions = self.sessions, shownStatistics = statistics_sessions, shownEntries = all_entries, shownVolumes = volume_activities
         let loaded = await Task.detached(priority: .userInitiated) { [weak self] in
             let stored = store.load_summaries { done, total in
                 guard total >= 8, done == total || done % 4 == 0 else { return }
@@ -453,8 +453,13 @@ public final class PhoneAppModel: Observable {
             let sessions = merges.visible(stored.filter { !removed.contains($0.id) })
             let statistics = HealthWorkoutImporter.statistics_sessions(local: sessions, summaries: summaries)
             let entries = HistoryEntry.merge_and_sort(sessions: sessions, workouts: summaries + others)
+            let other = HealthWorkoutImporter.other_activities(local: sessions, summaries: others, since: .distantPast)
+            let activities = statistics + other
+            let volumes = activities.map {
+                SportVolume.Activity(sport: $0.activityTypeName, date: $0.startDate, seconds: $0.activeDuration, meters: $0.distanceMeters > 0 ? $0.distanceMeters : nil)
+            }
             return (sessions == shownSessions ? nil : sessions, statistics == shownStatistics ? nil : statistics, removed,
-                    entries == shownEntries ? nil : entries)
+                    entries == shownEntries ? nil : entries, other, activities, volumes == shownVolumes ? nil : volumes)
         }.value
         indexing = nil
         let first = !sessions_loaded
@@ -470,7 +475,11 @@ public final class PhoneAppModel: Observable {
             if let fresh = loaded.1 { statistics_sessions = fresh }
             statistics_revision += 1
         }
-        rebuild_volumes()
+        let recent = Date().addingTimeInterval(-180 * 86_400)
+        other_activities = loaded.4.filter { $0.startDate >= recent }
+        gear.use(loaded.5, units: settings.unitSystem)
+        strength.use(loaded.5)
+        if let fresh = loaded.6 { volume_activities = fresh; volume_revision += 1 }
         if LaunchArguments.is_demo_mode { complete_conditions() }
         digests.refresh(catalog: statistics_sessions + other_activities, complete: statistics_catalog_loaded || LaunchArguments.is_demo_mode)
     }
@@ -490,11 +499,7 @@ public final class PhoneAppModel: Observable {
 
     /// Activités récentes autres que la course : elles comptent dans la charge, jamais
     /// dans les records ni les statistiques de course.
-    var other_activities: [RunningSession] { other_activities(since: Date().addingTimeInterval(-180 * 86_400)) }
-
-    private func other_activities(since: Date) -> [RunningSession] {
-        HealthWorkoutImporter.other_activities(local: sessions, summaries: merges.visible(otherSummaries).filter { !deleted.contains(health: $0) }, since: since)
-    }
+    private(set) var other_activities: [RunningSession] = []
 
     /// Tous les sports, sans limite de date ni pagination : volumes et comparaisons d'années.
     private(set) var volume_activities: [SportVolume.Activity] = []
@@ -503,16 +508,6 @@ public final class PhoneAppModel: Observable {
     /// Chaussures et vélos : l'usure suit les mêmes activités que les volumes.
     let gear = GearCenter()
     let strength = StrengthCenter()
-
-    private func rebuild_volumes() {
-        let activities = statistics_sessions + other_activities(since: .distantPast)
-        gear.use(activities, units: settings.unitSystem)
-        strength.use(activities)
-        let all = activities.map {
-            SportVolume.Activity(sport: $0.activityTypeName, date: $0.startDate, seconds: $0.activeDuration, meters: $0.distanceMeters > 0 ? $0.distanceMeters : nil)
-        }
-        if all != volume_activities { volume_activities = all; volume_revision += 1 }
-    }
 
     /// Kilomètres à pied comptés par Santé toute la journée, mois par mois sur deux ans.
     private(set) var daily_walking: [HealthKitActivityReader.MonthlyDistance] = []

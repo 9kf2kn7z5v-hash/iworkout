@@ -57,7 +57,7 @@ final class ToolsUITests: ScreenCase {
 
     func testRouteWorkshopEmpty() {
         launch("home")
-        open("home-tools")
+        tab("Outils")
         shot("Outils")
         open("route-workshop")
         expect(app.navigationBars["Parcours et chrono"])
@@ -66,7 +66,7 @@ final class ToolsUITests: ScreenCase {
 
     func testTrainingComposer() {
         launch("home")
-        open("home-tools")
+        tab("Outils")
         open("training-planner")
         shot("Entraînements")
         open("training-new")
@@ -93,7 +93,7 @@ final class ToolsUITests: ScreenCase {
     /// Muscles, séries, répétitions et poids d'une séance de musculation.
     func testStrengthComposer() {
         launch("home")
-        open("home-tools")
+        tab("Outils")
         open("strength-planner")
         expect(app.navigationBars["Séances de musculation"])
         shot("Séances de musculation")
@@ -170,7 +170,7 @@ final class ToolsUITests: ScreenCase {
     /// L'exemple complet se lit d'un coup ; un modèle fourni se supprime de la liste ou de sa fiche, et se rétablit.
     func testBuiltInTemplates() {
         launch("home")
-        open("home-tools"); reveal(any("strength-planner")); any("strength-planner").tap()
+        tab("Outils"); reveal(any("strength-planner")); any("strength-planner").tap()
         func model(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch }
         reveal(expect(model("Exemple complet"))); shot("Modèles")
         model("Exemple complet").tap()
@@ -197,7 +197,7 @@ final class ToolsUITests: ScreenCase {
     /// Une séance programmée s'annule depuis sa fiche, date par date ou en une fois, ou depuis l'agenda.
     func testCancelPlannedTraining() {
         launch("home")
-        open("home-tools"); reveal(any("strength-planner")); any("strength-planner").tap()
+        tab("Outils"); reveal(any("strength-planner")); any("strength-planner").tap()
         let model = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bas du corps'")).firstMatch
         let dates = app.descendants(matching: .any).matching(identifier: "training-planned")
         func show() { reveal(expect(model)); model.tap(); expect(any("training-activity")) }
@@ -340,7 +340,7 @@ final class ToolsUITests: ScreenCase {
 
     func testComparison() {
         launch("home")
-        open("home-tools")
+        tab("Outils")
         open("session-comparison")
         expect(app.navigationBars["Comparaison"])
         expect(any("comparison-add"))

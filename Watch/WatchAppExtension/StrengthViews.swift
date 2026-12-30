@@ -117,8 +117,11 @@ struct StrengthSetsPage: View {
     @Environment(WorkoutEngine.self) private var engine
     private enum Sheet: String, Identifiable { case muscle, plan, note, rest; var id: String { rawValue } }
     @State private var sheet: Sheet?
+    /// Données et dessin choisis sur l'iPhone : la première donnée à côté du muscle, les autres dessous.
+    let screen: WatchScreen
 
-    init() {
+    init(screen: WatchScreen) {
+        self.screen = screen
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if let index = args.firstIndex(of: "--strength-sheet"), index + 1 < args.count { _sheet = State(initialValue: Sheet(rawValue: args[index + 1])) }
@@ -127,12 +130,23 @@ struct StrengthSetsPage: View {
 
     private var log: StrengthLog { engine.strength ?? StrengthLog() }
     private var isPaused: Bool { engine.liveMetrics.isPaused }
+    /// Une ligne de données sous le muscle : le chronomètre rétrécit pour lui laisser la place.
+    private var hasLine: Bool { screen.metrics.count > 1 }
 
     var body: some View {
         let log = self.log
         VStack(alignment: .leading, spacing: 4) {
             if let muscle = log.current {
                 header(muscle, log.currentStep?.exercise.title ?? muscle.title)
+                if hasLine {
+                    HStack(spacing: 6) {
+                        ForEach(Array(screen.metrics.dropFirst().enumerated()), id: \.element) { index, metric in
+                            if index > 0 { Spacer(minLength: 0) }
+                            MetricChip(metric: metric)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 22)
+                }
                 Group {
                     if log.isWorking { working(log, muscle) } else if log.restSince != nil { resting(log) } else { ready(muscle) }
                 }
@@ -184,13 +198,7 @@ struct StrengthSetsPage: View {
             .layoutPriority(1)
             .buttonStyle(.plain).accessibilityHint(tr("Change de muscle")).accessibilityIdentifier("strength-muscle")
             Spacer(minLength: 0)
-            HStack(spacing: 3) {
-                Text(WatchTheme.number(engine.liveMetrics.heartRateBpm)).monospacedDigit()
-                BeatingHeart(size: 12)
-            }
-            .font(.system(size: 18, weight: .medium, design: .rounded))
-            .accessibilityElement(children: .ignore).accessibilityLabel(tr(grouped: "Fréquence cardiaque \(WatchTheme.number(engine.liveMetrics.heartRateBpm))"))
-            .fixedSize()
+            if let first = screen.metrics.first { MetricChip(metric: first).fixedSize() }
         }
     }
 
@@ -210,7 +218,7 @@ struct StrengthSetsPage: View {
                 .background(WatchTheme.card, in: RoundedRectangle(cornerRadius: 16))
             }
             .buttonStyle(.plain).accessibilityHint(tr("Règle les répétitions et le poids")).accessibilityIdentifier("strength-plan")
-            MuscleCloseUp(muscle: muscle).frame(minWidth: 34, maxWidth: 60)
+            if screen.shows(.figure) { MuscleCloseUp(muscle: muscle).frame(minWidth: 34, maxWidth: 60) }
         }
     }
 
@@ -234,7 +242,7 @@ struct StrengthSetsPage: View {
             }
             .layoutPriority(1)
             Spacer(minLength: 4)
-            MuscleCloseUp(muscle: muscle).frame(minWidth: 34)
+            if screen.shows(.figure) { MuscleCloseUp(muscle: muscle).frame(minWidth: 34) }
         }
     }
 
@@ -283,7 +291,7 @@ struct StrengthSetsPage: View {
     private func timer(_ since: Date?, color: Color) -> some View {
         TimelineView(.periodic(from: since ?? .now, by: 1)) { context in
             Text(StrengthText.clock(max(0, context.date.timeIntervalSince(since ?? context.date))))
-                .font(.system(size: 52, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(color)
+                .font(.system(size: hasLine ? 40 : 52, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.5)
         }
     }

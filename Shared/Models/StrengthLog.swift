@@ -102,6 +102,9 @@ public struct StrengthLog: Codable, Hashable, Sendable {
 
     public var isEmpty: Bool { muscles.isEmpty && sets.isEmpty }
     public var isWorking: Bool { openSince != nil }
+    /// Totaux des séries finies ; nil si rien n'est noté.
+    public var totalReps: Int? { let reps = sets.compactMap(\.reps); return reps.isEmpty ? nil : reps.reduce(0, +) }
+    public var totalVolume: Double? { let volumes = sets.compactMap(\.volume); return volumes.isEmpty ? nil : volumes.reduce(0, +) }
     /// Début du repos ; nil pendant une série et avant la première.
     public var restSince: Date? { isWorking ? nil : sets.last?.end }
 

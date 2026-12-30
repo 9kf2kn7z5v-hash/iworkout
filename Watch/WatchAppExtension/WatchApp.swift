@@ -66,6 +66,20 @@ struct iWorkoutWatchApp: App {
         if let stored = AppSettingsStore().load() {
             result = stored
         }
+        #if DEBUG
+        // Vérification au simulateur : `--watch-strength elapsed,sets,volume` puis `--watch-strength-hide figure,rings`.
+        let arguments = ProcessInfo.processInfo.arguments
+        func list(_ name: String) -> [String]? {
+            arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1].split(separator: ",").map(String.init) : nil }
+        }
+        if let metrics = list("--watch-strength") {
+            var layouts = WatchLayouts()
+            layouts[.strength] = [WatchScreen.Kind.sets, .strength].map {
+                WatchScreen(id: $0.rawValue, kind: $0, metrics: metrics.compactMap(WatchMetric.init), hiddenParts: (list("--watch-strength-hide") ?? []).compactMap(WatchScreen.Part.init))
+            }
+            result.watchLayouts = layouts
+        }
+        #endif
         return result
     }
 

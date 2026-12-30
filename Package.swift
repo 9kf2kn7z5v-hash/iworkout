@@ -25,7 +25,7 @@ let package = Package(
                 "Weather/WatchWeatherService.swift"
             ],
             sources: [
-                "Localization/AppLanguage.swift", "Localization/Translation.swift", "Models", "Metrics", "Formats", "Store", "GPS", "Export", "Demo",
+                "Localization/AppLanguage.swift", "Localization/Translation.swift", "Models", "Metrics", "Formats", "Store", "GPS", "Replay", "Export", "Demo",
                 "Engine/WorkoutState.swift", "Engine/HealthKitSafeUnits.swift",
                 "Compass/HeadingTracker.swift", "Weather/WeatherPresentation.swift",
                 "Weather/ArchiveWeatherService.swift", "Weather/AirQualityService.swift", "Weather/WeatherOutlook.swift",

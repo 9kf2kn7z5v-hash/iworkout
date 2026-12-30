@@ -192,18 +192,6 @@ public enum MetricChartSeries {
         return point.elapsedSeconds
     }
 
-    /// Durée totale de l'axe temps : le plus grand temps écoulé mesuré, borné
-    /// en dessous par la durée active (domaine jamais plus court que la séance).
-    public static func total_elapsed_seconds(points: [MetricChartPoint], activeDuration: TimeInterval) -> TimeInterval {
-        var result = activeDuration
-        for point in points {
-            if point.elapsedSeconds > result {
-                result = point.elapsedSeconds
-            }
-        }
-        return result
-    }
-
     // MARK: - Internes
 
     /// Seuil de rupture selon l'axe (temps : 90 s ; distance : 0,2 km).

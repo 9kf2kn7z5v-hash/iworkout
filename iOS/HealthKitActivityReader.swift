@@ -192,11 +192,6 @@ public final class HealthKitActivityReader: Sendable {
         return try await descriptor.result(for: store).first
     }
 
-    /// Lieu déclaré par la source, sans lire aucune série.
-    func indoor_flag(uuid: String) async -> Bool? {
-        (try? await find_workout(uuid)).flatMap { $0 }.flatMap(Self.indoor)
-    }
-
     private static func indoor(_ workout: HKWorkout) -> Bool? {
         (workout.metadata?[HKMetadataKeyIndoorWorkout] as? NSNumber)?.boolValue
     }

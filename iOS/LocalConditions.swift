@@ -123,7 +123,8 @@ struct LocalConditionsCard: View {
     private var local: LocalConditions { model.local }
 
     var body: some View {
-        AthleteCard(title: tr("Météo et pollens"), systemImage: backdrop == nil ? "cloud.sun" : local.weather?.displaySymbol ?? "cloud.sun", identifier: "conditions-card", backdrop: backdrop) {
+        AthleteCard(title: tr("Météo et pollens"), systemImage: backdrop == nil ? "cloud.sun" : local.weather?.displaySymbol ?? "cloud.sun", identifier: "conditions-card", backdrop: backdrop,
+                    opensWhole: local.phase == .ready) {
             LocalConditionsPage()
         } content: {
             switch local.phase {

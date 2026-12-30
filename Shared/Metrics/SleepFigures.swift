@@ -41,7 +41,8 @@ public struct SleepRange: Equatable, Sendable {
 /// - Le coucher et le lever viennent du temps « au lit » de Santé quand il touche la nuit et commence
 ///   moins de 4 h avant elle ; à défaut, du début et de la fin de l'enregistrement.
 /// - Le délai d'endormissement n'existe que si un temps éveillé ou « au lit » précède le sommeil.
-/// - Les réveils sont comptés entre l'endormissement et le réveil définitif.
+/// - Les réveils sont comptés entre l'endormissement et le réveil définitif. Un trou entre deux sommeils
+///   séparés de moins de deux heures en est un, même si l'on s'est levé.
 /// - Cycles : estimation, nombre de périodes de sommeil paradoxal séparées d'au moins 30 minutes.
 public struct SleepFigures: Equatable, Sendable {
     public struct Stage: Equatable, Sendable, Identifiable {
@@ -66,21 +67,23 @@ public struct SleepFigures: Equatable, Sendable {
     public let latency: TimeInterval?
     public let stages: [Stage]
     public let wakes: [DateInterval]
+    /// Levers entre deux sommeils de la nuit : hors du temps au lit.
+    public let breaks: [DateInterval]
     public let longestStretch: TimeInterval
     /// Délai entre l'endormissement et la première phase concernée.
     public let firstDeep: TimeInterval?
     public let firstREM: TimeInterval?
     public let cycles: Int?
 
-    public var inBed: TimeInterval { rise.timeIntervalSince(bedtime) }
+    public var inBed: TimeInterval { rise.timeIntervalSince(bedtime) - breaks.reduce(0) { $0 + $1.duration } }
     public var efficiency: Double { inBed > 0 ? min(1, asleep / inBed) : 0 }
     public var middle: Date { fellAsleep.addingTimeInterval(wokeUp.timeIntervalSince(fellAsleep) / 2) }
     public var awakeAfterSleep: TimeInterval { wakes.reduce(0) { $0 + $1.duration } }
 
     /// `segments` : lecture brute de Santé, temps « au lit » compris.
     public init?(night: SleepRecoveryMath.Episode, segments: [SleepRecoveryMath.SleepSegment], heart: [MetricSample] = []) {
-        let parts = SleepRecoveryMath.segments_in_episode(segments, episode: night)
-        let sleeping = ["essentiel", "profond", "paradoxal", "non spécifié"]
+        let parts = SleepRecoveryMath.bridged(SleepRecoveryMath.segments_in_episode(segments, episode: night))
+        let sleeping = SleepRecoveryMath.asleepStages
         /// Intervalles des stades voulus, réunis quand ils se suivent.
         func runs(_ names: [String]) -> [DateInterval] {
             var result: [DateInterval] = []
@@ -101,6 +104,7 @@ public struct SleepFigures: Equatable, Sendable {
         bedtime = start
         // Un temps « au lit » resté ouvert bien après le réveil n'est pas un lever.
         rise = max(night.end, bed.map(\.end).filter { $0.timeIntervalSince(night.end) < 4 * 3_600 }.max() ?? night.end)
+        breaks = night.breaks ?? []
         fellAsleep = first
         wokeUp = last
         asleep = night.totalSleepSeconds
@@ -109,9 +113,10 @@ public struct SleepFigures: Equatable, Sendable {
         wakes = runs(["éveillé"]).filter { $0.start >= first && $0.end <= last }
 
         let total = night.totalSleepSeconds
-        stages = [(SleepNight.Stage.awake, "éveillé"), (.rem, "paradoxal"), (.core, "essentiel"), (.deep, "profond")].compactMap { stage, name in
+        stages = [(SleepNight.Stage.awake, "éveillé"), (.rem, "paradoxal"), (.core, "essentiel"), (.deep, "profond"), (.asleep, "non spécifié")].compactMap { stage, name in
             let spans = runs([name]), seconds = spans.reduce(0) { $0 + $1.duration }
-            guard seconds > 0 else { return nil }
+            // Quelques secondes de désaccord entre deux mesures ne font pas une phase.
+            guard seconds >= (stage == .asleep ? 60 : 0), seconds > 0 else { return nil }
             let beats = heart.filter { sample in sample.value > 0 && spans.contains { $0.start <= sample.timestamp && sample.timestamp < $0.end } }.map(\.value)
             return Stage(stage: stage, seconds: seconds, share: stage == .awake || total <= 0 ? nil : seconds / total, count: spans.count,
                          longest: spans.map(\.duration).max() ?? 0, heart: beats.isEmpty ? nil : beats.reduce(0, +) / Double(beats.count))

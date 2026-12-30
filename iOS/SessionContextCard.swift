@@ -209,7 +209,7 @@ struct EffortReservePanel: View {
             .chartYAxis {
                 AxisMarks(position: .trailing, values: [0, 50, 100]) { value in
                     AxisGridLine().foregroundStyle(IWTheme.separator)
-                    AxisValueLabel { if let raw = value.as(Double.self) { Text("\(Int(raw)) %").font(.caption2).foregroundStyle(IWTheme.textSecondary) } }
+                    AxisValueLabel { if let raw = value.as(Double.self) { Text(tr("\(Int(raw)) %")).font(.caption2).foregroundStyle(IWTheme.textSecondary) } }
                 }
             }
             .chartXAxis {

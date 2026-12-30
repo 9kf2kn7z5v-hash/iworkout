@@ -19,8 +19,12 @@ public enum DemoSleep {
             }
             add("éveillé", 9 + Double(back % 4) * 3)
             for turn in 0..<5 {
+                // Avant-veille : levé 65 min puis rendormi, pour vérifier qu'il s'agit d'une seule nuit.
+                if back == 2, turn == 4 { time += 65 * 60 }
                 for (stage, minutes) in cycle {
-                    add(stage, stage == "profond" ? minutes - Double(turn) * 5 : stage == "paradoxal" ? minutes + Double(turn) * 4 : stage == "éveillé" && turn == 2 ? 8 : minutes)
+                    // Trois nuits plus tôt : rendormi, avec un sommeil que Santé mesure sans en donner les phases.
+                    let name = back == 3 && turn >= 3 && stage != "éveillé" ? "non spécifié" : stage
+                    add(name, stage == "profond" ? minutes - Double(turn) * 5 : stage == "paradoxal" ? minutes + Double(turn) * 4 : stage == "éveillé" && turn == 2 ? 8 : minutes)
                 }
             }
             result.append(.init(start: bed - 360, end: time + 420, stageName: "au lit", sourceName: "iPhone simulé"))

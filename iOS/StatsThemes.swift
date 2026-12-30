@@ -58,12 +58,11 @@ struct RunTheme: View {
     var body: some View {
         efficiency_card
         technique_card
+        MediaPaceCard()
         terrain_card
         routes_card
         MoreLinks {
             MoreLink(tr("Comparer des séances"), "arrow.left.arrow.right") { SessionComparisonView() }
-            Divider()
-            MoreLink(tr("Musique et allure"), "music.note") { MediaPacePage() }
             Divider()
         }
     }
@@ -127,7 +126,7 @@ struct RunTheme: View {
             AthleteState(rows: 2, label: tr("Recherche des parcours")) { athlete in
                 if let route = athlete.routes.first, let best = route.best {
                     HStack(spacing: 12) {
-                        ShapeSketch(shape: route.shape).frame(width: 56, height: 56).background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
+                        ShapeSketch(shape: route.shape).frame(width: 56, height: 56).background(IWTheme.tile, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(tr(grouped: "\(model.units.distance(route.meters)) · \(route.passages.count) passages")).font(.subheadline.weight(.semibold))
                             Text(tr(grouped: "Meilleur : \(Formatters.duration_string(seconds: best.seconds))")).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
@@ -153,8 +152,6 @@ struct MoreLinks<Links: View>: View {
             VStack(spacing: 0) {
                 links
                 MoreLink(tr("Comprendre mes métriques"), "text.book.closed") { GuideLibrary() }
-                Divider()
-                MoreLink(tr("Tous mes outils"), "square.grid.2x2") { WorkoutTools(session: nil) }
             }
         }
     }

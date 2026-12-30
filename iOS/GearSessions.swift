@@ -172,7 +172,7 @@ struct SessionGearRows: View {
     }
 
     private func title(_ kind: Gear.Kind) -> some View {
-        Label(kind.title, systemImage: kind.symbol).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+        CardTitle(kind.title, kind.symbol)
     }
 
     private func value(_ text: String) -> some View {

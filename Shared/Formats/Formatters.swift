@@ -23,7 +23,7 @@ public enum Formatters {
         guard hours.isFinite else { return "--" }
         let minutes = Int((max(0, hours) * 60).rounded())
         if minutes < 60 { return minutes == 0 ? "0" : "\(minutes) min" }
-        return minutes % 60 == 0 ? "\(minutes / 60) h" : String(format: "%d h %02d", minutes / 60, minutes % 60)
+        return minutes % 60 == 0 ? tr("\(minutes / 60) h") : tr("\(minutes / 60) h \(String(format: "%02d", minutes % 60))")
     }
 
     /// Graduations rondes pour une durée en heures, de zéro au maximum : jamais « 0,8 h ».

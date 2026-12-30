@@ -37,7 +37,7 @@
 ## Musculation, mannequins et départ de course (28 décembre)
 
 - Musculation : choix des muscles sur la montre avant et pendant la séance, une touche pour lancer ou finir une série, repos chronométré, répétitions et kilos facultatifs. Sur l'iPhone : muscles travaillés, déroulé, effort et repos, séries, progression, semaine, correction. Modèle dans `StrengthLog.swift`, calculs dans `StrengthReport.swift`, corrections dans `StrengthStore.swift`.
-- Mannequins homme et femme (`MannequinShapes.swift`), au choix dans Réglages › Entraînement. Une seule anatomie décrite, la femme s'en déduit par ses proportions. Dans l'éditeur, toucher un muscle le choisit.
+- Mannequins homme et femme (`Mannequin.xcassets` et `MannequinDrawing.swift`, refaits le 30 décembre), au choix dans Réglages › Entraînement. Dans l'éditeur, toucher un muscle le choisit.
 - Écran « Prêt » avant la course, le tapis et la marche (`ReadyView.swift`) : signal GPS et fréquence cardiaque en direct. Le cœur n'arrive qu'avec une session Santé réellement lancée (`HKWorkoutSession.prepare()` ne donne aucune mesure) ; elle tourne sans collecte, puis le départ la reprend. Fermeture après 5 minutes sans départ.
 - Coins de l'écran : alertes (cloche) et écrans, avant le départ et sur la page des commandes. Choix gardés sur la montre (`SessionAlert`) : kilomètre, segments guidés, zone, départ/pause/fin, changement d'écran, bandeau.
 - Fin de séance : vibration dès la touche « Terminer », puis à la confirmation, sans attendre Santé.
@@ -403,3 +403,56 @@ Consignes et tableau des changements : `missions/revue-interface/PROMPT.md`.
 - Les valeurs enregistrées ou comparées (types d'activité, phases de sommeil) restent en français dans les données.
 - `LocalizationTests` signale tout texte passé à `tr` sans traduction. Écrans de vérification : `--demo-language en`, `es` ou `system` (français par défaut).
 - Les complications de la montre suivent la langue de la montre, pas ce réglage.
+
+## Thèmes, mouvement et mannequin (30 décembre 2026)
+
+- **Couleurs** : les palettes sont calculées par `scripts/palettes.py` (espace OKLCH), qui refuse un contraste inférieur à 4,5. Changer une couleur : modifier le script, puis recopier sa sortie dans `iOS/AppLook.swift`.
+- **Quinze thèmes.** Six nouveaux ont deux lumières dans le fond (`isDuo`) : Crépuscule, Cerisier, Boréale, Dune, Or, Graphite (noir pur en sombre).
+- **Règles d'écran** : titres de carte en couleur de texte, icône seule en couleur (`CardTitle`). La couleur vive est réservée à ce qui se touche ou se mesure. Pas de dégradé sur un contour de carte.
+- **Mouvement** (`iOS/Motion.swift`) : ressorts communs, une seule arrivée par écran, rien avec « Réduire les animations » ni dans une image exportée. Aucune animation sans fin derrière une liste.
+- **Régularité** (`iOS/RhythmStrip.swift`, `Shared/Metrics/ActivityRhythm.swift`) : semaine en cours et semaines d'affilée.
+- **Mannequin** : une planche anatomique en gris, homme ou femme, avec un vrai visage et les fibres des muscles ; les muscles travaillés passent au rouge, sans masquer les fibres. C'est le style demandé par l'utilisateur, image à l'appui, après le refus de l'écorché, de la sculpture grise sans visage et du personnage dessiné en code. Les quatre illustrations sont originales (créées avec vidIQ) et se trouvent dans `iOS/Mannequin.xcassets`. `MannequinDrawing.swift` contient les contours des muscles relevés sur ces images : changer une image oblige à les relever de nouveau. `MannequinArt.swift` prépare le corps et chaque muscle une fois, puis affiche des images, sur l'iPhone comme sur la montre.
+- **Montre** : `WorkoutPulse` porte les réactions de chaque seconde et `SessionReading` relit les valeurs de toute la séance à intervalle fixe : la page entière n'est plus recalculée chaque seconde.
+- **Carte de la montre** : changer l'identité (`.id`) d'une `Map` à l'ouverture la faisait se redessiner sans fin et bloquait l'app. Déplacer la caméra par un lien (`MapCameraPosition`).
+- **Carte plein écran** : le cap est isolé dans `MapHeading` ; tourner la carte ne reconstruit plus le tracé.
+- **Tests** : fermer le clavier avant de toucher un interrupteur de formulaire, sinon le toucher tombe sur une touche.
+
+## Demandes du 30 décembre, après-midi
+
+- **Sommeil en deux phases** : la nuit du 30 affichait 6 h 19 au lieu des 8 h de Santé. Après plus de 45 min sans mesure, la nuit était coupée en deux et seule la plus longue moitié comptait. `episodes_from_segments` prolonge maintenant une nuit d'au moins 3 h de sommeil si l'on se rendort dans les 3 h, et un premier somme plus court dans les 90 min. Le temps levé (`Episode.breaks`) ne compte ni comme sommeil, ni comme temps au lit, et ses mesures cardiaques sont écartées. `formulaVersion` passe à 4 : les analyses gardées sont recalculées.
+- **Carte météo** : celle de l'accueil et celle d'une séance s'ouvrent en touchant n'importe où (`AthleteCard.opensWhole`). Tant que la météo n'est pas lisible, seul le titre ouvre la page : la carte contient alors un bouton.
+- **Écrans de musculation de la montre** : « Séries » et « Intensité et anneaux » se composent dans Réglages › Apple Watch › Musculation (trois données au plus, ordre, mannequin, anneaux, jauge). « Séries » se déplace et se masque comme les autres. Trois données nouvelles : séries faites, répétitions, poids soulevé. Un choix ancien garde « Séries » en premier.
+- Vérification au simulateur montre : `--watch-strength heart,sets,volume --watch-strength-hide figure`.
+
+## Vidéos 3D du parcours (30 décembre 2026)
+
+- **Où** : séance › Options › Vidéo du parcours. Trois styles nouveaux, « Ville pop-up », « Mini-planète » et « Lumières de nuit », à côté de Plans et Satellite. Le dernier style choisi est gardé ; Plans par défaut.
+- **Format** : 1080 × 1920, 30 images par seconde, durée choisie plus 3,5 s de vue finale (distance, temps, allure, FC moyenne). Environ 43 Mo pour 15 s.
+- **Fichiers** : `Shared/Replay` (lecture des tuiles, découpage des polygones, déroulé du parcours) et `iOS/Replay` (tracé, décor, rendu, textes). L'écriture du fichier reste dans `iOS/SessionVideo.swift`.
+- **Carte** : tuiles OpenFreeMap (données OpenStreetMap), 30 au plus, gardées en cache. Elles ne sont demandées qu'au choix d'un style 3D : la zone du parcours part alors chez OpenFreeMap, et l'écran le dit. La mention des sources dans la vidéo est obligatoire.
+- **Shaders** : compilés au lancement du rendu depuis `ReplayShaders.swift`, car l'outil Metal d'Xcode n'est pas installé sur ce Mac. Une erreur dans ce texte n'apparaît donc qu'à l'exécution : lancer `VideoUITests`.
+- **Limites** : sol plat, sans relief. Sur un très long parcours, la carte est moins détaillée et les bâtiments disparaissent.
+- **Planète** : la face cachée se juge sur la sphère (shader), pas sur le triangle ; sinon de fines lignes sombres traversent le sol.
+
+## Sommeil sans phase (30 décembre 2026, soir)
+
+- Santé enregistre parfois un sommeil sans en donner la phase (`asleepUnspecified`, « non spécifié » dans le code), par exemple après s'être rendormi. Il était compté dans le total mais laissait un vide dans le graphe.
+- Il est maintenant dessiné partout : page Sommeil, carte de l'accueil, cartes de séance et anneau du widget. Nom affiché : « Sans phase », en bleu-gris, à la hauteur du sommeil lent. `SleepNight.Stage.asleep` et `SleepStage.asleep`.
+- Moins d'une minute : ignoré, car c'est un désaccord entre deux mesures. Le score ne change pas.
+- **Deux sommeils séparés de moins de 2 heures** (demande de l'utilisateur) : un éveil orange les relie dans tous les graphes, et compte dans « Éveillé » et « Réveils » (`SleepRecoveryMath.bridged`). Le temps de sommeil et le score n'en tiennent pas compte autrement qu'avant. Un premier somme court rejoint aussi la nuit sous 2 heures. À partir de 2 heures, le trou reste visible. `formulaVersion` passe à 5.
+- **Carte Sommeil de l'accueil** : toute la carte ouvre la page. La barre et les valeurs ne réagissent plus séparément.
+
+## Cartes cliquables en entier (30 décembre 2026, soir)
+
+- Toute carte qui résume une page l'ouvre, où qu'on la touche : accueil, Statistiques, fiches de séance (`opens_card` dans `DesignComponents.swift`). Le titre reste le bouton lu par VoiceOver.
+- Les points info, sélecteurs, raccourcis et lignes gardent leur propre toucher.
+- **Graphiques de ces cartes** : un toucher bref ouvre la page ; maintenir ou glisser lit la courbe. Sur les pages de détail, un toucher bref lit toujours la valeur.
+- « Favoris » et « Activités récentes » ont maintenant un titre avec chevron. La carte « Progression » n'a pas de page : elle ne s'ouvre pas.
+- Tests : `CardsUITests`.
+
+## Onglet Outils, musique dans les statistiques (30 décembre 2026, soir)
+
+- **Onglet « Outils »** au centre de la barre du bas (demande de l'utilisateur) : Accueil, Activités, Outils, Statistiques, Réglages. Cinq onglets est le maximum avant qu'iOS n'ajoute « Plus ».
+- Le bouton en haut de l'accueil et le lien « Tous mes outils » des statistiques sont retirés : l'onglet les remplace. La carte de raccourcis « Mes outils » reste proposée dans « Personnaliser l'accueil ».
+- **« Musique et allure »** quitte les outils : c'est une carte de Statistiques > Course (`MediaPaceCard`), avec les trois titres les plus rapides. La toucher ouvre la page complète.
+- Vérification : nuit simulée d'il y a trois jours, `SleepUITests/testUnstagedSleep`.

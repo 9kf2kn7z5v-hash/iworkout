@@ -372,7 +372,7 @@ struct CourseLibraryPage: View {
                         Group {
                             if let shape = CourseSketch(course) { shape } else { Image(systemName: "stopwatch").font(.title2).foregroundStyle(IWTheme.accent) }
                         }
-                        .frame(width: 54, height: 54).background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
+                        .frame(width: 54, height: 54).background(IWTheme.tile, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(course.title).font(.headline)
                             Text("\(model.units.distance(course.total)) · \(Formatters.duration_string(seconds: course.duration)) · \(tr(stored: course.strategy.rawValue))")

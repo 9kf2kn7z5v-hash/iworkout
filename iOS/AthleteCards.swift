@@ -14,7 +14,7 @@ struct AthleteState<Content: View>: View {
     }
 }
 
-/// Titre de carte avec accès à la fiche explicative et, si besoin, à la page détaillée.
+/// Carte qui résume une page : la toucher n'importe où ouvre cette page.
 struct AthleteCard<Content: View, Page: View>: View {
     let title: String
     let systemImage: String
@@ -23,27 +23,48 @@ struct AthleteCard<Content: View, Page: View>: View {
     var identifier: String? = nil
     /// Image derrière la carte, toujours assez sombre pour un titre blanc.
     var backdrop: WeatherSky? = nil
+    /// La carte est un seul bouton, qui s'enfonce au toucher. À réserver aux contenus sans autre commande.
+    var opensWhole = false
     @ViewBuilder let page: () -> Page
     @ViewBuilder let content: Content
+    @State private var isOpen = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: IWTheme.cardPadding) {
-            HStack(spacing: 4) {
-                NavigationLink(destination: page) {
-                    HStack(spacing: 8) {
-                        Image(systemName: systemImage).font(IWTheme.sectionTitle()).foregroundStyle(backdrop == nil ? tint : .white).accessibilityHidden(true)
-                        Text(title).font(IWTheme.sectionTitle()).foregroundStyle(backdrop == nil ? IWTheme.textPrimary : .white)
-                        if backdrop == nil { DisclosureChevron().accessibilityHidden(true) }
-                        else { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.88)).accessibilityHidden(true) }
-                    }
-                    .frame(minHeight: 32).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(.isHeader)
-                .iw_accessibility_id(identifier)
-                Spacer()
-                if let guide = guide ?? .named(title) { GuideButton(guide: guide) }
+        if opensWhole {
+            NavigationLink(destination: page) {
+                card { HStack { heading; Spacer() } }.contentShape(RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius, style: .continuous))
             }
+            .buttonStyle(IWCardPressStyle())
+            .iw_accessibility_id(identifier)
+        } else {
+            card {
+                HStack(spacing: 4) {
+                    Button { isOpen = true } label: { heading }
+                        .buttonStyle(IWCardPressStyle())
+                        .accessibilityAddTraits(.isHeader)
+                        .iw_accessibility_id(identifier)
+                    Spacer()
+                    if let guide = guide ?? .named(title) { GuideButton(guide: guide) }
+                }
+            }
+            .opens_card { isOpen = true }
+            .navigationDestination(isPresented: $isOpen, destination: page)
+        }
+    }
+
+    private var heading: some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage).font(IWTheme.sectionTitle()).foregroundStyle(backdrop == nil ? tint : .white).accessibilityHidden(true)
+            Text(title).font(IWTheme.sectionTitle()).foregroundStyle(backdrop == nil ? IWTheme.textPrimary : .white)
+            if backdrop == nil { DisclosureChevron().accessibilityHidden(true) }
+            else { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.88)).accessibilityHidden(true) }
+        }
+        .frame(minHeight: 32).contentShape(Rectangle())
+    }
+
+    private func card(@ViewBuilder _ header: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: IWTheme.cardPadding) {
+            header()
             content.labeledContentStyle(CardValueStyle())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,19 +132,8 @@ struct EnergyGauge: View {
                     Spacer(minLength: 0)
                     Text(tr("Estimation")).font(.caption).foregroundStyle(IWTheme.textSecondary)
                 }
-                if IWTheme.isLiquid {
-                    LiquidGauge(level: level / 100, origin: Double(energy.morning) / 100, color: color).frame(height: 16)
-                } else {
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(IWTheme.separator)
-                        // Ce qui a été dépensé depuis le réveil reste visible, en clair.
-                        Capsule().fill(color.opacity(0.25)).frame(width: proxy.size.width * Double(energy.morning) / 100)
-                        Capsule().fill(color).frame(width: max(9, proxy.size.width * level / 100))
-                    }
-                }
-                .frame(height: 9)
-                }
+                // Ce qui a été dépensé depuis le réveil reste visible, en clair.
+                LiquidGauge(level: level / 100, origin: Double(energy.morning) / 100, color: color).frame(height: 14)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(origin)
                     if let measured = energy.measuredAt { Text(tr(grouped: "Dernière mesure : \(Self.hour(measured))")).accessibilityIdentifier("energy-measured") }
@@ -227,30 +237,6 @@ struct FitnessCard: View {
         case .rising: tr("Ton endurance s’améliore : \(gap).")
         case .steady: tr("Ton endurance se maintient depuis six semaines.")
         case .falling: tr("Ton endurance recule un peu : \(gap). Fréquent après une coupure ou de fortes chaleurs.")
-        }
-    }
-}
-
-struct ReadinessBars: View {
-    let components: [Readiness.Component]
-
-    var body: some View {
-        VStack(spacing: 8) {
-            ForEach(components) { part in
-                HStack(spacing: 10) {
-                    Text(part.title).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary).frame(width: 128, alignment: .leading)
-                    GeometryReader { proxy in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(IWTheme.separator)
-                            if let score = part.score { Capsule().fill(IWTheme.accent).frame(width: max(5, proxy.size.width * score / 100)) }
-                        }
-                    }
-                    .frame(height: 5)
-                    Text(part.value).font(IWTheme.labelMedium()).monospacedDigit().foregroundStyle(IWTheme.textPrimary).frame(width: 64, alignment: .trailing)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(part.title), \(part.score == nil ? tr("mesure absente") : part.value). \(part.detail)")
-            }
         }
     }
 }
@@ -406,6 +392,7 @@ struct ObservationRow: View {
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
@@ -536,9 +523,8 @@ struct GuidedValue: View {
             if let note { Text(note).font(.caption2).foregroundStyle(IWTheme.textSecondary).lineLimit(2) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.leading, 10).padding(.vertical, 6)
-        .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
+        .padding(.vertical, 4)
     }
 }
 
-let guidedColumns = [GridItem(.flexible(), spacing: IWTheme.cardSpacing), GridItem(.flexible(), spacing: IWTheme.cardSpacing)]
+let guidedColumns = [GridItem(.flexible(), spacing: 20), GridItem(.flexible(), spacing: 20)]

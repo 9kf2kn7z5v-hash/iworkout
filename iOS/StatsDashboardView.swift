@@ -70,29 +70,39 @@ struct StatsDashboardView: View {
     }
 }
 
-/// Quatre boutons de même largeur, distincts du choix de période placé dessous.
+/// Quatre thèmes de même largeur, distincts du choix de période placé dessous. La pastille glisse de l'un à l'autre.
 private struct StatsThemePicker: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selection: StatsTheme
+    @Namespace private var pill
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             ForEach(StatsTheme.allCases) { theme in
                 let chosen = theme == selection
-                Button { selection = theme } label: {
+                Button { withAnimation(reduceMotion ? nil : Motion.change) { selection = theme } } label: {
                     VStack(spacing: 5) {
-                        Image(systemName: theme.symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).accessibilityHidden(true)
+                        Image(systemName: theme.symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22)
+                            .symbolEffect(.bounce, value: chosen && !reduceMotion).accessibilityHidden(true)
                         Text(tr(stored: theme.rawValue)).font(IWTheme.labelMedium()).lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 58)
-                    .foregroundStyle(chosen ? IWTheme.onAccent : IWTheme.textPrimary)
-                    .background(chosen ? IWTheme.accent : IWTheme.surface, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .foregroundStyle(chosen ? IWTheme.onAccent : IWTheme.textSecondary)
+                    .background {
+                        if chosen {
+                            RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius - 5, style: .continuous).fill(IWTheme.accent)
+                                .matchedGeometryEffect(id: "theme", in: pill)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IWCardPressStyle())
                 .accessibilityAddTraits(chosen ? .isSelected : [])
                 .accessibilityIdentifier("theme-\(theme.rawValue)")
             }
         }
+        .padding(5)
+        .iw_card()
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
@@ -158,18 +168,18 @@ struct SummaryTheme: View {
                 else { UnavailableNote(message: tr("Aucune course sur cette période."), systemImage: "figure.run", unlock: tr("choisir une période plus longue, ou enregistrer une sortie.")) }
             } else {
                 LazyVGrid(columns: guidedColumns, spacing: IWTheme.cardSpacing) {
-                    MetricCard(title: tr("Distance"), value: units.distance(stats.totalDistanceMeters), systemImage: "map", tint: IWTheme.metricDistance)
-                    MetricCard(title: tr("Temps actif"), value: Formatters.duration_string(seconds: stats.totalActiveSeconds), systemImage: "timer", tint: IWTheme.accent)
-                    MetricCard(title: tr("Courses"), value: "\(stats.sessionCount)", systemImage: "figure.run", tint: IWTheme.accent)
+                    MetricCard(title: tr("Distance"), value: units.distance(stats.totalDistanceMeters), systemImage: "map")
+                    MetricCard(title: tr("Temps actif"), value: Formatters.duration_string(seconds: stats.totalActiveSeconds), systemImage: "timer")
+                    MetricCard(title: tr("Courses"), value: "\(stats.sessionCount)", systemImage: "figure.run")
                     if let pace = stats.overallAvgPaceSecPerKm {
-                        MetricCard(title: tr("Allure moyenne"), value: units.paceText(units.pace(pace)), systemImage: "speedometer", tint: IWTheme.metricPace)
+                        MetricCard(title: tr("Allure moyenne"), value: units.paceText(units.pace(pace)), systemImage: "speedometer")
                     }
-                    MetricCard(title: tr("Plus longue course"), value: units.distance(stats.longestDistanceMeters), systemImage: "ruler", tint: IWTheme.metricElevation)
+                    MetricCard(title: tr("Plus longue course"), value: units.distance(stats.longestDistanceMeters), systemImage: "ruler")
                     if let heart = stats.avgHeartRateBpm {
-                        MetricCard(title: tr("FC moyenne"), value: "\(Int(heart.rounded())) bpm", systemImage: "heart.fill", tint: IWTheme.metricHeartRate)
+                        MetricCard(title: tr("FC moyenne"), value: "\(Int(heart.rounded())) bpm", systemImage: "heart.fill")
                     }
                     if let energy = stats.totalCaloriesKcal {
-                        MetricCard(title: tr("Calories actives"), value: "\(units.number(energy)) kcal", systemImage: "flame.fill", tint: IWTheme.metricPace)
+                        MetricCard(title: tr("Calories actives"), value: "\(units.number(energy)) kcal", systemImage: "flame.fill")
                     }
                 }
                 let missing = [stats.avgHeartRateBpm == nil ? tr("fréquence cardiaque") : nil, stats.totalCaloriesKcal == nil ? tr("calories") : nil].compactMap { $0 }

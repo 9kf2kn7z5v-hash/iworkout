@@ -15,7 +15,7 @@ struct MetricRow: View {
     var openZones: (() -> Void)?
 
     var body: some View {
-        let live = engine.liveMetrics, session = engine.currentSession
+        let live = engine.liveMetrics
         switch metric {
         case .elapsed: WorkoutClock(size: size)
         case .distance: line(WatchTheme.number(live.distanceMeters / 1_000, decimals: 2), "KM")
@@ -36,13 +36,17 @@ struct MetricRow: View {
             } else {
                 MetricLine(value: WatchTheme.number(live.heartRateBpm), unit: "BPM", heart: true, size: size)
             }
-        case .averageHeart: line(WatchTheme.number(session.flatMap { RunningMath.mean($0.heartRateSamples.map(\.value)) }), "BPM", tr("FC\nMOYENNE"))
+        case .averageHeart:
+            SessionReading { RunningMath.mean($0.heartRateSamples.map(\.value)) } content: { line(WatchTheme.number($0 ?? nil), "BPM", tr("FC\nMOYENNE")) }
         case .zoneTime:
-            let seconds = live.zoneIndex.flatMap { index in session.map { Self.zone_seconds($0)[index] ?? 0 } }
-            line(seconds.map { WorkoutClock.text($0, precise: false) } ?? "--:--", "",
-                 live.zoneIndex.map { tr("DANS LA\nZONE \($0)") } ?? tr("HORS\nZONE"), WatchTheme.zone(live.zoneIndex))
+            SessionReading(read: Self.zone_seconds) { zones in
+                let seconds = live.zoneIndex.flatMap { index in zones.map { $0[index] ?? 0 } }
+                line(seconds.map { WorkoutClock.text($0, precise: false) } ?? "--:--", "",
+                     live.zoneIndex.map { tr("DANS LA\nZONE \($0)") } ?? tr("HORS\nZONE"), WatchTheme.zone(live.zoneIndex))
+            }
         case .power: line(WatchTheme.number(live.powerWatts), "W", tr("PUISSANCE\nACTUELLE"), WatchTheme.power)
-        case .averagePower: line(WatchTheme.number(session.flatMap(Self.average_power)), "W", tr("PUISSANCE\nMOYENNE"))
+        case .averagePower:
+            SessionReading(read: Self.average_power) { line(WatchTheme.number($0 ?? nil), "W", tr("PUISSANCE\nMOYENNE")) }
         case .cadence: line(WatchTheme.number(live.cadenceSpm), tr("PPM"), tr("CADENCE"), WatchTheme.wind)
         case .stride: line(WatchTheme.number(session?.strideLengthSamples.last?.value, decimals: 2), "M", tr("LONGUEUR\nDE FOULÉE"))
         case .contact: line(WatchTheme.number(session?.groundContactTimeMsSamples.last?.value), "MS", tr("CONTACT\nAU SOL"))
@@ -61,9 +65,13 @@ struct MetricRow: View {
         case .altitude: line(WatchTheme.number(live.lastPosition.flatMap { $0.hasValidAltitude ? $0.altitude : nil }), "M", tr("ALTITUDE\nACTUELLE"))
         case .wind: line(WatchTheme.number(weather?.windSpeedMs.map { WindMath.kmh(from_ms: $0) }), "KM/H", tr("VENT"), WatchTheme.wind)
         case .temperature: line(WatchTheme.number(weather?.temperatureCelsius) + "°", "", tr("TEMPÉ-\nRATURE"))
+        case .sets: line("\(engine.strength?.sets.count ?? 0)", "", tr("SÉRIES\nFAITES"), WatchTheme.lime)
+        case .reps: line(engine.strength?.totalReps.map(String.init) ?? "--", "", tr("RÉPÉ-\nTITIONS"))
+        case .volume: line(WatchTheme.number(engine.strength?.totalVolume), "KG", tr("POIDS\nSOULEVÉ"))
         }
     }
 
+    private var session: RunningSession? { engine.currentSession }
     private var weather: WeatherSnapshot? { engine.liveMetrics.latestWeather ?? engine.currentSession?.weather.last }
 
     private func line(_ value: String, _ unit: String, _ label: String = "", _ color: Color = .white) -> some View {
@@ -104,6 +112,89 @@ struct MetricRow: View {
     static func average_power(_ session: RunningSession) -> Double? {
         RunningMath.covered_statistics(samples: session.powerSamples, start: session.startDate, end: Date(), pauses: session.pauses).mean
             ?? RunningMath.mean(session.powerSamples.map(\.value))
+    }
+}
+
+/// Une donnée en tout petit, à côté des séries : la valeur, et un signe qui la nomme.
+struct MetricChip: View {
+    @Environment(WorkoutEngine.self) private var engine
+    @Environment(ActivitySummaryReader.self) private var rings: ActivitySummaryReader?
+    let metric: WatchMetric
+    var size: CGFloat = 18
+
+    var body: some View {
+        let live = engine.liveMetrics, log = engine.strength
+        Group {
+            switch metric {
+            case .elapsed:
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    chip(WorkoutClock.text(engine.active_elapsed(now: context.date), precise: false), color: WatchTheme.time)
+                }
+            case .heart: HStack(spacing: 3) { text(WatchTheme.number(live.heartRateBpm)); BeatingHeart(size: size * 0.66) }
+            case .averageHeart:
+                SessionReading { RunningMath.mean($0.heartRateSamples.map(\.value)) } content: { value in
+                    HStack(spacing: 3) { text(WatchTheme.number(value ?? nil)); Text(tr("MOY.")).font(.system(size: size * 0.55, weight: .semibold, design: .rounded)).foregroundStyle(WatchTheme.heart) }
+                }
+            case .zoneTime:
+                SessionReading(read: MetricRow.zone_seconds) { zones in
+                    HStack(spacing: 3) {
+                        text(live.zoneIndex.flatMap { index in zones.map { WorkoutClock.text($0[index] ?? 0, precise: false) } } ?? "--:--")
+                        ZoneBadge(zone: live.zoneIndex, size: size * 0.85)
+                    }
+                }
+            case .calories: chip(WatchTheme.number(live.activeEnergyKcal), "flame.fill", .orange)
+            case .moveRing:
+                let part = rings?.move.map { $0.done / $0.goal }
+                HStack(spacing: 4) {
+                    ZStack {
+                        Circle().stroke(ActivityRingsPage.move.opacity(0.28), lineWidth: 3)
+                        Circle().trim(from: 0, to: min(1, part ?? 0)).rotation(.degrees(-90)).stroke(ActivityRingsPage.move, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    }
+                    .frame(width: size * 0.7, height: size * 0.7)
+                    text(part.map { "\(Int(($0 * 100).rounded(.down))) %" } ?? "--", ActivityRingsPage.move)
+                }
+            case .rings: ActivityRing(summary: rings?.summary).frame(width: size * 1.4, height: size * 1.4)
+            case .sets: chip("\(log?.sets.count ?? 0)", metric.symbol, WatchTheme.lime)
+            case .reps: chip(log?.totalReps.map(String.init) ?? "--", metric.symbol, WatchTheme.wind)
+            case .volume: chip(WatchTheme.number(log?.totalVolume) + " kg")
+            // Jamais proposées en musculation.
+            case .distance, .pace, .averagePace, .lastKilometer, .kilometer, .speed, .averageSpeed, .power, .averagePower, .cadence, .stride, .contact, .oscillation,
+                 .climb, .altitude, .wind, .temperature: EmptyView()
+            }
+        }
+        .accessibilityElement(children: .combine).accessibilityLabel(metric.title)
+        .accessibilityIdentifier("chip-" + metric.rawValue)
+    }
+
+    private func text(_ value: String, _ color: Color = .white) -> some View {
+        Text(value).font(.system(size: size, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(color).lineLimit(1)
+    }
+
+    private func chip(_ value: String, _ symbol: String? = nil, _ tint: Color = .white, color: Color = .white) -> some View {
+        HStack(spacing: 3) {
+            text(value, color)
+            if let symbol { Image(systemName: symbol).font(.system(size: size * 0.66, weight: .semibold)).foregroundStyle(tint) }
+        }
+    }
+}
+
+/// Une valeur tirée de toute la séance, relue à intervalle fixe. Le calcul parcourt des milliers de mesures :
+/// le refaire à chaque nouvelle donnée fatiguerait la montre pour un chiffre qui bouge une fois par seconde.
+struct SessionReading<Value: Equatable, Content: View>: View {
+    @Environment(WorkoutEngine.self) private var engine
+    var every: Duration = .seconds(1)
+    let read: (RunningSession) -> Value
+    @ViewBuilder let content: (Value?) -> Content
+    @State private var value: Value?
+
+    var body: some View {
+        content(value ?? engine.currentSession.map(read)).task {
+            while !Task.isCancelled {
+                let fresh = engine.currentSession.map(read)
+                if fresh != value { value = fresh }
+                try? await Task.sleep(for: every)
+            }
+        }
     }
 }
 

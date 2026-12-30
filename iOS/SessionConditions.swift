@@ -145,7 +145,7 @@ struct AirPanel: View {
 
     var body: some View {
         OverviewPanel {
-            Label(tr("Air et pollens"), systemImage: "allergens").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+            CardTitle(tr("Air et pollens"), "allergens")
                 .accessibilityAddTraits(.isHeader)
             if let quality = air.quality, let index = air.europeanAQI {
                 measure(tr("Qualité de l’air"), quality.label, tr("indice \(Formatters.number_string(index, decimals: 0))"),

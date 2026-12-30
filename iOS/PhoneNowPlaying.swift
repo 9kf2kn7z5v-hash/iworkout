@@ -125,6 +125,46 @@ struct SessionMediaPanel: View {
     }
 }
 
+/// L'allure pendant les titres écoutés, du plus rapide au plus lent, dans les statistiques de course.
+struct MediaPaceCard: View {
+    @Environment(PhoneAppModel.self) private var model
+    /// nil tant que l'historique n'a pas été lu.
+    @State private var titles: [MediaPace.Summary]?
+
+    var body: some View {
+        AthleteCard(title: tr("Musique et allure"), systemImage: "music.note", tint: IWTheme.accent, identifier: "media-card") {
+            MediaPacePage()
+        } content: {
+            if let titles, !titles.isEmpty {
+                PlainHint(tr("Ton allure pendant chaque titre, comparée au reste de la même séance. Les plus rapides d’abord."))
+                ForEach(titles) { item in
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).font(.subheadline.weight(.medium)).foregroundStyle(IWTheme.textPrimary).lineLimit(1)
+                            if let artist = item.artist { Text(artist).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary).lineLimit(1) }
+                        }
+                        Spacer(minLength: 8)
+                        if let gap = item.gap { GapLabel(gap: gap) }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } else if titles == nil || model.digests.isWorking {
+                RowsSkeleton(rows: 3, label: tr("Lecture de l’historique"))
+            } else {
+                UnavailableNote(message: tr("Aucun titre comparé pour l’instant."), systemImage: "music.note", unlock: tr("courir en écoutant Apple Music, sur l’iPhone ou la montre."))
+            }
+        }
+        .task(id: model.digests.revision) {
+            guard !model.digests.phase.isLoading else { return }
+            let runs = model.digests.runs
+            let found = await Task.detached(priority: .userInitiated) {
+                Array(MediaPace.titles(runs.flatMap { $0.media ?? [] }).filter { $0.gap != nil }.prefix(3))
+            }.value
+            if !Task.isCancelled { titles = found }
+        }
+    }
+}
+
 /// Toutes les écoutes de l'historique, des plus rapides aux plus lentes.
 struct MediaPacePage: View {
     @Environment(PhoneAppModel.self) private var model

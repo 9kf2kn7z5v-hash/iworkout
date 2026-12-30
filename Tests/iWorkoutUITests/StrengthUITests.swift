@@ -53,7 +53,7 @@ final class StrengthUITests: ScreenCase {
     func testMannequinTap() {
         open_page("strength-editor", ["-strengthMannequin", "female"])
         let figure = expect(any("mannequin-female"), 40)
-        let abs = figure.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0)).withOffset(.init(dx: -57, dy: 115))
+        let abs = figure.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0)).withOffset(.init(dx: -71, dy: 128))
         XCTAssertFalse(any("add-set-abs").exists)
         abs.tap()
         XCTAssertTrue(expect(any("chip-abs")).isSelected)

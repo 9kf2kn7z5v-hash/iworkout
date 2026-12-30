@@ -123,13 +123,6 @@ struct ActivitiesView: View {
             .task {
                 await model.ensure_activities_first_page()
             }
-            // Un changement de filtre repart des 30 activités les plus récentes
-            // (l'état chargé est conservé si l'accès Santé est indisponible).
-            .onChange(of: filter) { _, _ in
-                Task {
-                    await model.reset_activity_pagination()
-                }
-            }
         }
     }
 
@@ -377,6 +370,7 @@ struct ActivitiesView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(IWCardPressStyle())
+        .iw_settles()
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in hold(entry) })
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityAction(named: tr("Sélectionner pour fusionner")) { hold(entry) }
@@ -480,7 +474,8 @@ struct FavoriteButton: View {
         Button { model.toggle_favorite(entry) } label: {
             Image(systemName: active ? "star.fill" : "star")
                 .font(.callout)
-                .foregroundStyle(active ? Color.yellow : IWTheme.textSecondary)
+                .foregroundStyle(active ? Color.yellow : IWTheme.textFaint)
+                .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: active)
                 .frame(minWidth: IWTheme.touchTarget, minHeight: IWTheme.touchTarget)
                 .contentShape(Rectangle())
         }
@@ -521,7 +516,7 @@ private struct ActivityRoutePreview: View {
             case .loading where may_have_route:
                 RoundedRectangle(cornerRadius: 12).fill(IWTheme.separator.opacity(0.4)).frame(height: 150).accessibilityHidden(true)
             default:
-                if let conditions { ConditionBadges(conditions: conditions) } else { Color.clear.frame(height: 0) }
+                if let conditions { ConditionBadges(conditions: conditions, overMap: false) } else { Color.clear.frame(height: 0) }
             }
         }
         .task(id: entry.id) {

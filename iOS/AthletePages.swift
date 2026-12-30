@@ -242,7 +242,7 @@ struct PerformanceCurve: View {
     }
 
     private func text(_ value: Double) -> String { showsPower ? "\(model.units.number(value)) W" : model.units.paceText(value) }
-    private func label(_ seconds: Double) -> String { seconds < 3_600 ? "\(Int(seconds / 60)) min" : "\(Int(seconds / 3_600)) h" }
+    private func label(_ seconds: Double) -> String { seconds < 3_600 ? "\(Int(seconds / 60)) min" : tr("\(Int(seconds / 3_600)) h") }
     private func readout(_ recent: [Point], _ year: [Point]) -> String {
         guard let seconds = selection else { return tr("Touche la courbe pour lire une durée.") }
         let a = recent.first { $0.seconds == seconds }.map { text($0.value) } ?? tr("pas d’effort")
@@ -297,7 +297,7 @@ struct LoadPage: View {
         let hour = athlete.profile.thresholdHeart.flatMap { TrainingLoad.thresholdHour(settings: model.settings, thresholdHeart: $0) }
         return LazyVGrid(columns: guidedColumns, spacing: IWTheme.cardSpacing) {
             GuidedValue(title: tr("Fatigue / fond"), value: load.ratio.map { units.number($0, 2) }, guide: .ratio, note: load.ratio.map(position) ?? tr("42 jours nécessaires"))
-            GuidedValue(title: tr("Récupération estimée"), value: load.recoveryHours.map { $0 < 1 ? tr("Terminée") : "\(Int($0.rounded())) h" }, guide: .recoveryTime, note: tr("selon la charge seule"))
+            GuidedValue(title: tr("Récupération estimée"), value: load.recoveryHours.map { $0 < 1 ? tr("Terminée") : tr("\(Int($0.rounded())) h") }, guide: .recoveryTime, note: tr("selon la charge seule"))
             GuidedValue(title: tr("Monotonie"), value: load.monotony.map { units.number($0, 1) }, guide: .monotony, note: load.monotony.map { $0 >= 2 ? tr("jours très semblables") : tr("jours variés") } ?? tr("non définie cette semaine"))
             GuidedValue(title: tr("Contrainte"), value: load.strain.map { units.number($0) }, guide: .monotony, note: tr("7 derniers jours"))
             GuidedValue(title: tr("Points de seuil, 7 j"), value: hour.flatMap { hour in load.window(7)?.load.map { units.number(100 * $0 / hour) } }, guide: .stressPoints, note: tr("100 = une heure au seuil"))
@@ -390,10 +390,10 @@ struct EfficiencyPage: View {
                  missing: tr("Moins de deux sorties avec distance et fréquence cardiaque."))
             card(tr("Découplage, sorties d’une heure et plus"), "waveform.path.ecg", IWTheme.metricPace, .decoupling,
                  runs.filter { $0.activeSeconds >= 3_600 && $0.repetitions.count < 3 && $0.hasReliableHeart }.compactMap { dated($0, $0.decoupling) },
-                 format: { "\(model.units.number($0, 1)) %" }, tick: { "\(model.units.number($0)) %" },
+                 format: { tr("\(model.units.number($0, 1)) %") }, tick: { tr("\(model.units.number($0)) %") },
                  missing: tr("Moins de deux sorties régulières d’une heure avec fréquence cardiaque."))
             card(tr("Régularité de l’allure"), "metronome", IWTheme.accent, .variability5, runs.filter { $0.repetitions.count < 3 }.compactMap { dated($0, $0.paceVariability) },
-                 format: { tr("\(model.units.number($0, 1)) % de variation") }, tick: { "\(model.units.number($0)) %" },
+                 format: { tr("\(model.units.number($0, 1)) % de variation") }, tick: { tr("\(model.units.number($0)) %") },
                  missing: tr("Moins de deux sorties de trois kilomètres complets."))
         }
     }
@@ -474,7 +474,7 @@ struct TechniquePage: View {
             case .stride: "\(Formatters.number_string(value, decimals: 2)) m"
             case .contact: "\(Formatters.number_string(value, decimals: 0)) ms"
             case .oscillation: "\(Formatters.number_string(value, decimals: 1)) cm"
-            case .ratio: "\(Formatters.number_string(value, decimals: 1)) %"
+            case .ratio: tr("\(Formatters.number_string(value, decimals: 1)) %")
             case .power: "\(Formatters.number_string(value, decimals: 0)) W"
             }
         }
@@ -685,7 +685,7 @@ private struct HeatPlot: View {
             .chartYAxis {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine().foregroundStyle(IWTheme.separator)
-                    AxisValueLabel { if let raw = value.as(Double.self) { Text("\(model.units.number(raw)) %").font(.caption2).foregroundStyle(IWTheme.textSecondary) } }
+                    AxisValueLabel { if let raw = value.as(Double.self) { Text(tr("\(model.units.number(raw)) %")).font(.caption2).foregroundStyle(IWTheme.textSecondary) } }
                 }
             }
             .inspectChart($selection)

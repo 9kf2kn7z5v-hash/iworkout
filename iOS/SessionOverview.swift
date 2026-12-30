@@ -156,7 +156,7 @@ struct SessionOverview: View {
     /// En-tête qui ouvre une page, avec le point info à côté du nom et le chevron au bout.
     private func linked_heading(_ title: String, icon: String, color: Color, route: SessionMetricRoute, identifier: String) -> some View {
         HStack(spacing: 4) {
-            Button { open(route) } label: { Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(color).contentShape(Rectangle()) }
+            Button { open(route) } label: { CardTitle(title, icon, tint: color).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier(identifier)
                 .layoutPriority(1)
@@ -301,7 +301,7 @@ struct SessionOverview: View {
             CurveCarousel(detail: detail, unitSystem: unitSystem, open: open)
         }
         .padding(.vertical, 4)
-        .iw_card(IWTheme.panelCornerRadius)
+        .iw_card(IWTheme.cardCornerRadius)
     }
 
     private var is_indoor: Bool { session.locationTypeName.lowercased().contains("intérieur") }
@@ -399,6 +399,7 @@ struct SessionOverview: View {
                 ChartSkeleton(height: 165, label: tr("Calcul des splits en cours"))
             }
         }
+        .opens_card { open(.splits) }
     }
 
     // MARK: - Physiologie
@@ -438,6 +439,7 @@ struct SessionOverview: View {
                 linked_heading(tr("Zones de fréquence cardiaque"), icon: "heart.circle", color: IWTheme.metricHeartRate, route: .zones, identifier: "overview-card-zones")
                 ZoneRing(zoneSeconds: session.zoneSeconds, zones: session.heartRateZones.zones)
             }
+            .opens_card { open(.zones) }
         }
     }
 
@@ -445,20 +447,22 @@ struct SessionOverview: View {
 
     @ViewBuilder private var weather: some View {
         if let weather = session.weather.last {
-            OverviewPanel {
-                Button { open(.weather) } label: {
+            // Rien d'autre à toucher dans la carte : elle s'ouvre en entier.
+            Button { open(.weather) } label: {
+                OverviewPanel {
                     HStack {
-                        Label(tr("Météo"), systemImage: "cloud.sun").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                        CardTitle(tr("Météo"), "cloud.sun")
                         Spacer()
                         DisclosureChevron()
                     }
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("overview-card-meteo")
-                WeatherSummary(weather: weather, exposure: detail.windExposure)
+                    WeatherSummary(weather: weather, exposure: detail.windExposure)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius, style: .continuous))
             }
+            .buttonStyle(IWCardPressStyle()).accessibilityIdentifier("overview-card-meteo")
         } else if detail.phase(.weather).isLoading, detail.geometry != nil {
             OverviewPanel {
-                Label(tr("Météo"), systemImage: "cloud.sun").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                CardTitle(tr("Météo"), "cloud.sun")
                 RowsSkeleton(rows: 3, label: tr("Recherche de la météo de la séance"))
             }
         }
@@ -469,7 +473,7 @@ struct SessionOverview: View {
             AirPanel(air: air)
         } else if detail.phase(.air).isLoading, detail.geometry != nil {
             OverviewPanel {
-                Label(tr("Air et pollens"), systemImage: "allergens").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                CardTitle(tr("Air et pollens"), "allergens")
                 RowsSkeleton(rows: 3, label: tr("Recherche de la qualité de l’air et des pollens"))
             }
         }
@@ -481,6 +485,7 @@ struct SessionOverview: View {
                 linked_heading(tr("Signal GPS"), icon: "location", color: IWTheme.metricDistance, route: .quality, identifier: "overview-card-qualite")
                 AccuracyPlot(figures: figures)
             }
+            .opens_card { open(.quality) }
         }
     }
 
@@ -533,10 +538,11 @@ struct SessionOverview: View {
     @ViewBuilder private var sleep: some View {
         let previous = detail.recovery?.previousNightDetail, next = detail.recovery?.nightDetail
         if previous != nil || next != nil {
+            let route = previous == nil ? SessionMetricRoute.nextNight : .previousNight
             OverviewPanel {
-                Button { open(previous == nil ? .nextNight : .previousNight) } label: {
+                Button { open(route) } label: {
                     HStack {
-                        Label(tr("Sommeil"), systemImage: "bed.double").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                        CardTitle(tr("Sommeil"), "bed.double")
                         Spacer()
                         DisclosureChevron()
                     }
@@ -549,10 +555,10 @@ struct SessionOverview: View {
                     Text(tr("Aucun sommeil enregistré la nuit précédente.")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                 }
             }
+            .opens_card { open(route) }
         } else if detail.phase(.nights).isLoading, detail.phase(.measures).failure == nil {
             OverviewPanel {
-                Label(tr("Sommeil"), systemImage: "bed.double")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                CardTitle(tr("Sommeil"), "bed.double")
                 RowsSkeleton(rows: 4, label: tr("Lecture des nuits en cours"))
             }
         }
@@ -574,16 +580,15 @@ struct SessionOverview: View {
                 } else { group_title(title, icon: icon, color: color, chevron: false) }
                 ForEach(known, id: \.0) { row in OverviewRow(title: row.0, value: row.1) }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { if let route { open(route) } }
+            .opens_card(route.map { route in { open(route) } })
         } else if phase.isLoading {
             OverviewPanel {
-                Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                CardTitle(title, icon, tint: color)
                 RowsSkeleton(rows: min(3, rows.count), label: tr("\(title) : lecture en cours"))
             }
         } else if let failure = phase.failure, detail.phase(.measures).failure == nil {
             OverviewPanel {
-                Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                CardTitle(title, icon, tint: color)
                 LoadFailureNote(message: failure, retry: retry)
             }
         }
@@ -591,7 +596,7 @@ struct SessionOverview: View {
 
     private func group_title(_ title: String, icon: String, color: Color, chevron: Bool) -> some View {
         HStack {
-            Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(color)
+            CardTitle(title, icon, tint: color)
             Spacer()
             if chevron { DisclosureChevron() }
         }
@@ -633,7 +638,7 @@ struct OverviewPanel<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .iw_card(IWTheme.panelCornerRadius)
+            .iw_card(IWTheme.cardCornerRadius)
     }
 }
 
@@ -891,6 +896,7 @@ private struct CurvePage: View {
                        scrubbing: $isScrubbing, height: height)
         }
         .padding(.top, 8)
+        .opens_card(open)
     }
 
     private var average: Double? {

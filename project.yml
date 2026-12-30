@@ -169,7 +169,9 @@ targets:
           - Info.plist
           - iWorkoutWatchApp.entitlements
       # Même mannequin, mêmes zones cardiaques et mêmes courbes que sur l'iPhone.
-      - path: iOS/MannequinShapes.swift
+      - path: iOS/MannequinArt.swift
+      - path: iOS/MannequinDrawing.swift
+      - path: iOS/Mannequin.xcassets
       - path: iOS/HeartZonesStrip.swift
       - path: iOS/RecentChart.swift
       - path: Watch/WatchAppExtension

@@ -309,9 +309,4 @@ public struct RunningSession: Identifiable, Codable, Hashable, Sendable {
         RunningMath.speed_kmh(distance_meters: distanceMeters, seconds: activeDuration)
     }
 
-    /// Meilleur rythme fiable en s/km (minimum des allures instantanées positives).
-    public var bestPaceSecPerKm: Double? {
-        let reliable = paceSamples.filter { $0.value > 0 }
-        return reliable.map(\.value).min()
-    }
 }

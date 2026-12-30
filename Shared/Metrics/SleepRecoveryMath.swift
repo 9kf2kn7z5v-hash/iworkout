@@ -15,7 +15,7 @@ import Foundation
 ///   alcool, maladie, chaleur et autres facteurs influencent ces mesures.
 public enum SleepRecoveryMath {
 
-    public static let formulaVersion = 3
+    public static let formulaVersion = 5
 
     /// Fenêtre de recherche de la nuit : de fin de séance − 2 h à fin + 36 h.
     public static let searchWindowStartOffset: TimeInterval = -2 * 3600
@@ -50,6 +50,16 @@ public enum SleepRecoveryMath {
     /// retirée un moment laisse un trou dans les mesures : à une minute, il coupait la nuit en deux et
     /// seule la plus longue moitié était comptée. Le trou lui-même n'est jamais compté comme du sommeil.
     public static let segmentMergeToleranceSeconds: TimeInterval = 45 * 60
+    /// Se lever puis se recoucher reste la même nuit, comme dans Santé : une vraie nuit de sommeil peut
+    /// reprendre jusqu'à trois heures plus tard, un premier somme plus court moins de deux heures après.
+    /// Au-delà, c'est une sieste ou une autre nuit.
+    static let resumedNightSeconds: TimeInterval = 3 * 3600
+    static let resumedNapSeconds: TimeInterval = 2 * 3600
+    /// Deux sommeils séparés de moins de deux heures sont reliés par un éveil à l'affichage.
+    static let bridgedSeconds: TimeInterval = 2 * 3600
+
+    /// Stades comptés comme du sommeil.
+    static let asleepStages = ["essentiel", "profond", "paradoxal", "non spécifié"]
 
     /// Partition des mesures en intervalles disjoints. « Au lit » ne prouve
     /// pas le sommeil. Les stades détaillés priment sur le sommeil générique ;
@@ -106,27 +116,36 @@ public enum SleepRecoveryMath {
     }
 
     /// Une nuit regroupe des intervalles normalisés consécutifs ; les trous,
-    /// même tolérés pour le regroupement, ne comptent pas comme sommeil.
+    /// même tolérés pour le regroupement, ne comptent pas comme sommeil. Un trou trop long pour
+    /// une mesure manquante est un lever : il est gardé à part et ne fait plus partie de la nuit.
     public static func episodes_from_segments(_ segments: [SleepSegment]) -> [Episode] {
         var result: [Episode] = []
         var currentStart: Date?
         var currentEnd: Date?
         var currentStages: [String: TimeInterval] = [:]
         var currentSources: Set<String> = []
+        var currentBreaks: [DateInterval] = []
         func flush() {
             if let currentStart, let currentEnd {
                 let source = currentSources.count == 1 ? (currentSources.first ?? "") : "Sources multiples"
-                let episode = Episode(start: currentStart, end: currentEnd, stageSeconds: currentStages, sourceName: source)
+                let episode = Episode(start: currentStart, end: currentEnd, stageSeconds: currentStages, sourceName: source, breaks: currentBreaks)
                 if episode.totalSleepSeconds > 0 { result.append(episode) }
             }
             currentStart = nil
             currentEnd = nil
             currentStages = [:]
             currentSources = []
+            currentBreaks = []
         }
         for segment in normalized_segments(segments) {
-            if let previousEnd = currentEnd, segment.start > previousEnd.addingTimeInterval(Self.segmentMergeToleranceSeconds) {
-                flush()
+            if let previousEnd = currentEnd {
+                let gap = segment.start.timeIntervalSince(previousEnd)
+                let slept = asleepStages.reduce(0) { $0 + (currentStages[$1] ?? 0) }
+                if gap >= (slept >= minEpisodeSeconds ? resumedNightSeconds : resumedNapSeconds) {
+                    flush()
+                } else if gap > segmentMergeToleranceSeconds {
+                    currentBreaks.append(DateInterval(start: previousEnd, end: segment.start))
+                }
             }
             if currentStart == nil { currentStart = segment.start }
             currentEnd = segment.end
@@ -145,24 +164,39 @@ public enum SleepRecoveryMath {
         public let stageSeconds: [String: TimeInterval]
         /// Source des données (ex. « Apple Watch », nom de l'app Santé).
         public let sourceName: String
+        /// Levers de plus de 45 minutes entre deux sommeils de la même nuit ; nil s'il n'y en a pas.
+        public let breaks: [DateInterval]?
 
+        /// Du début à la fin, sans le temps passé levé.
         public var duration: TimeInterval {
-            max(0, end.timeIntervalSince(start))
+            max(0, end.timeIntervalSince(start) - (breaks ?? []).reduce(0) { $0 + $1.duration })
+        }
+
+        /// Périodes de la nuit, de part et d'autre des levers.
+        public var parts: [DateInterval] {
+            guard let breaks, !breaks.isEmpty, end >= start else { return end >= start ? [DateInterval(start: start, end: end)] : [] }
+            return zip([start] + breaks.map(\.end), breaks.map(\.start) + [end]).map { DateInterval(start: $0, end: max($0, $1)) }
+        }
+
+        /// Vrai pendant la nuit, faux pendant un lever : le cœur debout n'est pas celui du sommeil.
+        public func contains(_ date: Date) -> Bool {
+            date >= start && date <= end && !(breaks ?? []).contains { $0.start < date && date < $0.end }
         }
 
         /// Durée effectivement classée comme sommeil, distincte du temps au lit.
         public var totalSleepSeconds: TimeInterval {
             if stageSeconds.isEmpty { return duration } // anciens épisodes sans détail
-            return min(duration, ["essentiel", "profond", "paradoxal", "non spécifié"].reduce(0) {
+            return min(duration, asleepStages.reduce(0) {
                 $0 + max(0, stageSeconds[$1] ?? 0)
             })
         }
 
-        public init(start: Date, end: Date, stageSeconds: [String: TimeInterval], sourceName: String) {
+        public init(start: Date, end: Date, stageSeconds: [String: TimeInterval], sourceName: String, breaks: [DateInterval] = []) {
             self.start = start
             self.end = end
             self.stageSeconds = stageSeconds
             self.sourceName = sourceName
+            self.breaks = breaks.isEmpty ? nil : breaks
         }
     }
 
@@ -311,6 +345,27 @@ public enum SleepRecoveryMath {
             }
         }
         return normalized_segments(result)
+    }
+
+    /// Nuit sans trou, pour l'affichage : le temps non mesuré entre deux sommeils séparés de moins de
+    /// deux heures devient un éveil, réuni aux éveils voisins. Le temps de sommeil ne change pas.
+    public static func bridged(_ segments: [SleepSegment]) -> [SleepSegment] {
+        // Éveil et sommeil contradictoires : rien ne prouve le sommeil, ce temps est traité comme un trou.
+        let parts = normalized_segments(segments).filter { $0.stageName != "indéterminé" }
+        var result: [SleepSegment] = []
+        var lastSleep: Date?
+        /// Éveils et trous depuis le dernier sommeil, gardés tant que la suite n'est pas connue.
+        var pending: [SleepSegment] = []
+        for part in parts {
+            guard asleepStages.contains(part.stageName) else { pending.append(part); continue }
+            if let lastSleep, part.start > lastSleep, part.start.timeIntervalSince(lastSleep) < bridgedSeconds {
+                result.append(SleepSegment(start: lastSleep, end: part.start, stageName: "éveillé", sourceName: pending.first?.sourceName ?? part.sourceName))
+            } else { result += pending }
+            pending = []
+            result.append(part)
+            lastSleep = part.end
+        }
+        return result + pending
     }
 
     /// Réveils d'une nuit : nombre d'intervalles « éveillé » et durée cumulée
@@ -475,7 +530,7 @@ public enum SleepRecoveryMath {
     private static func in_episode(_ samples: [MetricSample], episode: Episode) -> [MetricSample] {
         var result: [MetricSample] = []
         // Filtrer avant de trier : la même série de 28 jours est relue pour chaque nuit.
-        let sorted = samples.filter { $0.timestamp >= episode.start && $0.timestamp <= episode.end }.sorted { $0.timestamp < $1.timestamp }
+        let sorted = samples.filter { episode.contains($0.timestamp) }.sorted { $0.timestamp < $1.timestamp }
         var previousTimestamp: Date?
         for sample in sorted {
             if sample.value.isFinite && sample.value > 0 {

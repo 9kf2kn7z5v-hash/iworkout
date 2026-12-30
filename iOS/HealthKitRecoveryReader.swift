@@ -101,14 +101,14 @@ public final class HealthKitRecoveryReader: Sendable {
     }
 
     /// FC la plus basse, moyenne et la plus haute de chaque nuit, calculées par Santé.
-    func fetch_heart_ranges(_ nights: [DateInterval]) async -> [Date: SleepHeart] {
+    func fetch_heart_ranges(_ nights: [SleepRecoveryMath.Episode]) async -> [Date: SleepHeart] {
         guard HealthKitAuthorization.is_available() else { return [:] }
         let store = self.store
         return await withTaskGroup(of: (Date, SleepHeart?).self) { group in
             for night in nights {
                 group.addTask {
-                    let predicate = HKSamplePredicate.quantitySample(type: HKQuantityType(.heartRate),
-                                                                     predicate: HKQuery.predicateForSamples(withStart: night.start, end: night.end, options: .strictStartDate))
+                    let parts = night.parts.map { HKQuery.predicateForSamples(withStart: $0.start, end: $0.end, options: .strictStartDate) }
+                    let predicate = HKSamplePredicate.quantitySample(type: HKQuantityType(.heartRate), predicate: NSCompoundPredicate(orPredicateWithSubpredicates: parts))
                     let query = HKStatisticsQueryDescriptor(predicate: predicate, options: [.discreteMin, .discreteAverage, .discreteMax])
                     guard let result = try? await query.result(for: store),
                           let low = result.minimumQuantity().flatMap(HealthKitUnits.heart_rate_bpm), let mean = result.averageQuantity().flatMap(HealthKitUnits.heart_rate_bpm),

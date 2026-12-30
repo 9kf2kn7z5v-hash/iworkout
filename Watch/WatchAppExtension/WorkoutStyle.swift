@@ -92,7 +92,7 @@ struct WorkoutClock: View {
         .accessibilityLabel(tr("Temps ") + Formatters.duration_string(seconds: engine.liveMetrics.elapsedActiveSeconds))
     }
 
-    static func text(_ seconds: Double, precise: Bool) -> String {
+    nonisolated static func text(_ seconds: Double, precise: Bool) -> String {
         let total = max(0, Int(seconds)), minutes = total / 60 % 60, rest = total % 60
         if total >= 3_600 { return String(format: "%d:%02d:%02d", total / 3_600, minutes, rest) }
         guard precise else { return String(format: "%d:%02d", minutes, rest) }

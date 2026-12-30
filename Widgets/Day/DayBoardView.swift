@@ -104,7 +104,7 @@ struct DayBoardView: View {
 
     private func span(_ seconds: TimeInterval) -> String {
         let minutes = Int((seconds / 60).rounded())
-        return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(String(format: "%02d", minutes % 60))"
+        return minutes < 60 ? "\(minutes) min" : tr("\(minutes / 60) h \(String(format: "%02d", minutes % 60))")
     }
 
     // MARK: Énergie et stress
@@ -209,7 +209,8 @@ private struct NightRing: View {
 
     private static let colors: [SleepNight.Stage: Color] = [
         .awake: DayBoardView.tone(0xFF6E52, 0xFF7A5C), .rem: DayBoardView.tone(0x38B0EE, 0x5AC8FA),
-        .core: DayBoardView.tone(0x0A7AFF, 0x2F8CFF), .deep: DayBoardView.tone(0x35349D, 0x5A57D6)
+        .core: DayBoardView.tone(0x0A7AFF, 0x2F8CFF), .deep: DayBoardView.tone(0x35349D, 0x5A57D6),
+        .asleep: DayBoardView.tone(0x9DBCE6, 0x7F9DC9)
     ]
 
     var body: some View {

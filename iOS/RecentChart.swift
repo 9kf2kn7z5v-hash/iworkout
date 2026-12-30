@@ -5,7 +5,7 @@ import iWorkoutShared
 /// Courbe des trente dernières minutes, axe des valeurs à droite comme dans l'app Exercice. Dessinée par la
 /// montre et par son aperçu dans les réglages de l'iPhone.
 struct RecentChart: View {
-    struct Dot: Identifiable { let id: Int; let date: Date; let value: Double; let run: Int }
+    struct Dot: Identifiable, Equatable { let id: Int; let date: Date; let value: Double; let run: Int }
     let dots: [Dot]
     let color: Color
     /// Écart minimal affiché, pour ne pas transformer un terrain plat en montagne.
@@ -58,7 +58,11 @@ struct RecentChart: View {
     }
 
     init(_ samples: [(Date, Double)], color: Color, span: Double, unit: String, empty: String, now: Date = Date()) {
-        dots = Self.dots(samples, now: now)
+        self.init(dots: Self.dots(samples, now: now), color: color, span: span, unit: unit, empty: empty)
+    }
+
+    init(dots: [Dot], color: Color, span: Double, unit: String, empty: String) {
+        self.dots = dots
         self.color = color; self.span = span; self.unit = unit; self.empty = empty
     }
 }

@@ -9,7 +9,7 @@ enum SignedPercentFormat {
         if value > 0 {
             sign = "+"
         }
-        return "\(sign)\(Formatters.number_string(value, decimals: 1)) %"
+        return tr("\(sign)\(Formatters.number_string(value, decimals: 1)) %")
     }
 
     static func whole(_ value: Double) -> String { String(format: "%+d %%", Int(value.rounded())) }

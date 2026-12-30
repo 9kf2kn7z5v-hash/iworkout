@@ -22,6 +22,7 @@ struct PeriodBarChart: View {
     var showsMean = true
     /// Valeurs en heures : graduations « 30 min », « 1 h 30 ».
     var isDuration = false
+    @Environment(\.openCard) private var openCard
     @State private var selection: Date?
 
     private var selected: PeriodBar? {
@@ -37,7 +38,7 @@ struct PeriodBarChart: View {
 
     var body: some View {
         // Lus une fois : la barre touchée était recherchée de nouveau pour chaque barre.
-        let selected = self.selected, fill = self.fill, readout = self.readout
+        let selected = self.selected, readout = self.readout
         VStack(alignment: .leading, spacing: 6) {
             Text(readout)
                 .font(IWTheme.labelMedium()).monospacedDigit()
@@ -45,9 +46,9 @@ struct PeriodBarChart: View {
                 .lineLimit(1).minimumScaleFactor(0.75)
             Chart {
                 ForEach(bars) { bar in
-                    BarMark(x: .value(tr("Période"), bar.date, unit: unit), y: .value(tr("Valeur"), bar.value), width: .ratio(IWTheme.isLiquid ? 0.54 : 0.66))
-                        .foregroundStyle(fill.opacity(selected == nil || selected?.date == bar.date ? 1 : 0.4))
-                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: IWTheme.isLiquid || IWTheme.isEditorial ? 5 : 3, topTrailingRadius: IWTheme.isLiquid || IWTheme.isEditorial ? 5 : 3))
+                    BarMark(x: .value(tr("Période"), bar.date, unit: unit), y: .value(tr("Valeur"), bar.value), width: .ratio(0.58))
+                        .foregroundStyle(tint.opacity(selected == nil || selected?.date == bar.date ? 1 : 0.4))
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5))
                 }
                 if let mean, mean > 0 {
                     RuleMark(y: .value(tr("Moyenne"), mean))
@@ -93,13 +94,9 @@ struct PeriodBarChart: View {
         }
     }
 
-    private var fill: AnyShapeStyle {
-        IWTheme.isLiquid ? AnyShapeStyle(LinearGradient(colors: [tint, tint.opacity(0.45)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(tint)
-    }
-
     private var readout: String {
         if let selected { return "\(period(selected.date)) · \(format(selected.value))" }
-        return mean.map { tr("Moyenne · \(format($0))") } ?? tr("Touche une barre pour lire sa valeur")
+        return mean.map { tr("Moyenne · \(format($0))") } ?? (openCard == nil ? tr("Touche une barre pour lire sa valeur") : tr("Maintiens le doigt sur le graphique pour lire une valeur"))
     }
 
     /// Début de chaque barre, puis fin de la dernière, pour centrer aussi son libellé.

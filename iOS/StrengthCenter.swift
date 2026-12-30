@@ -12,8 +12,10 @@ final class StrengthCenter {
     private var overrides: [UUID: StrengthLog] = [:]
 
     func use(_ activities: [RunningSession]) {
-        sessions = activities.filter(\.isStrength).sorted { $0.startDate > $1.startDate }
+        let known = activities.filter(\.isStrength).sorted { $0.startDate > $1.startDate }
+        if known != sessions { sessions = known }
         rebuild()
+        warm_mannequin()
         Task {
             do { overrides = try await StrengthStore.shared.load(); issue = nil } catch { issue = tr("Tes corrections de musculation n’ont pas pu être lues. Déverrouille l’iPhone puis réessaie.") }
             rebuild()
@@ -33,6 +35,16 @@ final class StrengthCenter {
         overrides = try await StrengthStore.shared.set(log, for: SessionJournal.key(session))
         rebuild()
     }
+
+    /// Peint d'avance le mannequin des dernières séances : la page s'ouvre sans attendre.
+    private func warm_mannequin() {
+        guard !isWarm, !history.items.isEmpty else { return }
+        isWarm = true
+        let kind = Mannequin(rawValue: UserDefaults.standard.string(forKey: Mannequin.key) ?? "") ?? .male
+        let muscles = Array(Set(history.items.suffix(6).flatMap { $0.log.muscles }))
+        Task.detached(priority: .utility) { MannequinArt.prepare(kind, muscles: muscles) }
+    }
+    @ObservationIgnored private var isWarm = false
 
     private func rebuild() {
         let fresh = StrengthHistory(sessions.compactMap { session in

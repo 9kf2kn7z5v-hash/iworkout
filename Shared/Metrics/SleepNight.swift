@@ -14,13 +14,15 @@ import Foundation
 /// courte plafonne le score, même parfaitement régulière et continue.
 public struct SleepNight: Codable, Equatable, Sendable {
     public enum Stage: Int, Codable, CaseIterable, Sendable {
-        case awake, rem, core, deep
+        /// `asleep` : sommeil réel, dont Santé ne précise pas la phase.
+        case awake, rem, core, deep, asleep
         init?(_ name: String) {
             switch name {
             case "éveillé": self = .awake
             case "paradoxal": self = .rem
             case "essentiel": self = .core
             case "profond": self = .deep
+            case "non spécifié": self = .asleep
             default: return nil
             }
         }
@@ -30,6 +32,7 @@ public struct SleepNight: Codable, Equatable, Sendable {
             case .rem: tr("paradoxal")
             case .core: tr("lent")
             case .deep: tr("profond")
+            case .asleep: tr("sans phase")
             }
         }
     }
@@ -73,7 +76,8 @@ public struct SleepNight: Codable, Equatable, Sendable {
         start = night.start
         end = night.end
         asleep = night.totalSleepSeconds
-        phases = SleepRecoveryMath.normalized_segments(segments).filter { $0.start >= night.start && $0.end <= night.end }
+        let parts = SleepRecoveryMath.normalized_segments(segments).filter { $0.start >= night.start && $0.end <= night.end }
+        phases = SleepRecoveryMath.bridged(parts)
             .compactMap { segment in Stage(segment.stageName).map { Phase(stage: $0, start: segment.start, end: segment.end) } }
 
         let others = nights.filter { $0.end < night.start }
@@ -85,26 +89,27 @@ public struct SleepNight: Codable, Equatable, Sendable {
         let recent = Array(others.sorted { $0.start < $1.start }.suffix(13))
 
         let duration = part(asleep, zero: need * 0.55, full: need)
-        var parts = [Criterion(kind: .duration, weight: 40, value: duration)]
+        var criteria = [Criterion(kind: .duration, weight: 40, value: duration)]
         if recent.count >= 5, let bed = RunningMath.median(recent.map(bedtime)), let wake = RunningMath.median(recent.map(waking)) {
-            parts.append(Criterion(kind: .regularity, weight: 20, value: part((abs(bedtime(night) - bed) + abs(waking(night) - wake)) / 2, zero: 150 * 60, full: 30 * 60)))
+            criteria.append(Criterion(kind: .regularity, weight: 20, value: part((abs(bedtime(night) - bed) + abs(waking(night) - wake)) / 2, zero: 150 * 60, full: 30 * 60)))
         }
         // Un trou de mesure au milieu de la nuit compte comme de l'éveil, pas comme du sommeil.
+        // Un vrai lever n'est plus du temps au lit : il compte une fois, comme un réveil long.
         let awake = max(night.stageSeconds["éveillé"] ?? 0, night.duration - asleep - (night.stageSeconds["indéterminé"] ?? 0))
-        parts.append(Criterion(kind: .efficiency, weight: 12, value: part(asleep / (asleep + awake), zero: 0.7, full: 0.92)))
-        parts.append(Criterion(kind: .wakes, weight: 8, value: part(Double(phases.filter { $0.stage == .awake && $0.end.timeIntervalSince($0.start) > 300 }.count), zero: 5, full: 1)))
+        criteria.append(Criterion(kind: .efficiency, weight: 12, value: part(asleep / (asleep + awake), zero: 0.7, full: 0.92)))
+        criteria.append(Criterion(kind: .wakes, weight: 8, value: part(Double(parts.filter { $0.stageName == "éveillé" && $0.end.timeIntervalSince($0.start) > 300 }.count + (night.breaks?.count ?? 0)), zero: 5, full: 1)))
         let deep = night.stageSeconds["profond"] ?? 0, rem = night.stageSeconds["paradoxal"] ?? 0
-        if deep + rem + (night.stageSeconds["essentiel"] ?? 0) >= asleep * 0.8 { parts.append(Criterion(kind: .stages, weight: 10, value: part((deep + rem) / asleep, zero: 0.1, full: 0.35))) }
+        if deep + rem + (night.stageSeconds["essentiel"] ?? 0) >= asleep * 0.8 { criteria.append(Criterion(kind: .stages, weight: 10, value: part((deep + rem) / asleep, zero: 0.1, full: 0.35))) }
         func variability(_ episode: SleepRecoveryMath.Episode) -> Double? {
-            RunningMath.median(hrv.filter { $0.value.isFinite && $0.value > 0 && $0.timestamp >= episode.start && $0.timestamp <= episode.end }.map { log($0.value) })
+            RunningMath.median(hrv.filter { $0.value.isFinite && $0.value > 0 && episode.contains($0.timestamp) }.map { log($0.value) })
         }
         let past = recent.compactMap(variability)
         if past.count >= 7, let current = variability(night) {
             let mean = past.reduce(0, +) / Double(past.count), spread = max(0.05, SessionRecords.standard_deviation(past))
-            parts.append(Criterion(kind: .recovery, weight: 10, value: part((current - mean) / spread, zero: -2, full: -0.25)))
+            criteria.append(Criterion(kind: .recovery, weight: 10, value: part((current - mean) / spread, zero: -2, full: -0.25)))
         }
-        let whole = parts.reduce(0) { $0 + $1.weight * $1.value } / parts.reduce(0) { $0 + $1.weight }
-        criteria = parts
+        let whole = criteria.reduce(0) { $0 + $1.weight * $1.value } / criteria.reduce(0) { $0 + $1.weight }
+        self.criteria = criteria
         score = Int((100 * min(whole, 0.5 + 0.5 * duration)).rounded())
     }
 }

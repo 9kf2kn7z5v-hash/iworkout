@@ -64,12 +64,40 @@ final class WatchSettingsUITests: ScreenCase {
         }
     }
 
-    private func restore() {
+    /// Les deux écrans de musculation se composent : données, ordre et dessins.
+    func test04_strength_screens_are_composed() {
+        launch("home", page: "watch")
+        open("watch-sport-strength")
+        expect(any("watch-screen-sets"))
+        restore("sets")
+        shot("montre-musculation")
+        open("watch-screen-sets")
+        XCTAssertEqual(expect(any("watch-preview")).value as? String, "Fréquence cardiaque, Mannequin")
+        for name in ["Séries faites", "Poids soulevé"] {
+            any("watch-metric-add").tap()
+            expect(app.buttons[name]).tap()
+        }
+        reveal(any("watch-part-figure"))
+        any("watch-part-figure").switches.firstMatch.tap()
+        reveal(any("watch-preview"))
+        XCTAssertEqual(any("watch-preview").value as? String, "Fréquence cardiaque, Séries faites, Poids soulevé")
+        shot("montre-series")
+        back()
+        open("watch-screen-strength")
+        XCTAssertEqual(expect(any("watch-preview")).value as? String, "Durée, Fréquence cardiaque, Calories actives, Anneaux d’activité, Jauge d’intensité")
+        shot("montre-intensite")
+        back()
+        restore("sets")
+        open("watch-screen-sets")
+        XCTAssertEqual(expect(any("watch-preview")).value as? String, "Fréquence cardiaque, Mannequin")
+    }
+
+    private func restore(_ screen: String = "rings") {
         let button = any("watch-reset")
         reveal(button)
         guard button.isEnabled else { return }
         button.tap()
         expect(app.buttons["Rétablir"]).tap()
-        reveal(any("watch-show-rings"))
+        reveal(any("watch-show-" + screen))
     }
 }

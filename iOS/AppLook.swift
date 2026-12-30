@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import iWorkoutShared
 
-/// Dessin de l'app. « Simple » est le design d'origine ; « Liquide » reprend les icônes :
-/// verre, transparence, rubans et lueurs.
+/// Dessin de l'app. « Simple » : cartes pleines sur un fond calme. « Liquide » : cartes translucides
+/// sur une lumière à deux teintes. Formes, espacements et mouvements sont les mêmes.
 enum AppDesign: String, CaseIterable, Identifiable {
     case simple, liquid
     var id: String { rawValue }
@@ -40,12 +40,18 @@ struct Tone: Sendable {
 /// Thèmes de couleur. Les couleurs des mesures (allure, cœur, zones…) ne changent jamais :
 /// seuls l'accent, les fonds, les textes et le tracé suivent le thème.
 enum AppPalette: String, CaseIterable, Identifiable, Sendable {
-    case classique, orchidee, lagon, menthe, foret, citron, corail, indigo, encre
+    case classique, crepuscule, cerisier, boreale, dune, or, graphite, orchidee, lagon, menthe, foret, citron, corail, indigo, encre
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .classique: tr("Classique")
+        case .crepuscule: tr("Crépuscule")
+        case .cerisier: tr("Cerisier")
+        case .boreale: tr("Boréale")
+        case .dune: tr("Dune")
+        case .or: tr("Or")
+        case .graphite: tr("Graphite")
         case .orchidee: tr("Orchidée")
         case .lagon: tr("Lagon")
         case .menthe: tr("Menthe")
@@ -60,83 +66,71 @@ enum AppPalette: String, CaseIterable, Identifiable, Sendable {
     /// Couleurs prêtes à l'emploi, construites une seule fois.
     struct Colors: Sendable {
         let accent, background, surface, text, secondary, separator, route: Color
-        /// Texte secondaire et filets posés sur le verre.
-        let glassSecondary, glassSeparator: Color
-        /// Dégradé du fond liquide, du haut vers le bas.
-        let pale, deep: [Color]
-        /// Lueur du coin, reflet et fin des rubans.
-        let glow, gleam, flow: Color
+        /// Lumière posée en haut du fond, et seconde teinte du fond liquide.
+        let glow, aura: Color
         let routeTone: Tone
-        /// Couleur vive en haut de l'écran, qui se fond dans le fond, et lueur qui l'accompagne.
-        /// Nil pour les thèmes au fond uni.
-        let wash: (top: Color, middle: Color, glow: Color)?
-        private let glassLight, glassDark: Color
+        /// Thème à deux teintes : le fond montre toujours ses deux lumières.
+        let isDuo: Bool
 
-        /// Verre d'une carte, assez dense pour rester lisible au-dessus d'un ruban.
-        func card(dark: Bool) -> Color { dark ? glassDark : glassLight }
-
-        init(accent: Tone, background: Tone, surface: Tone, text: Tone, secondary: Tone, separator: Tone, route: Tone? = nil,
-             pale: [UInt], deep: [UInt], glow: UInt, gleam: UInt, flow: UInt, wash: (top: Tone, middle: Tone, glow: Tone)? = nil) {
-            self.wash = wash.map { ($0.top.color, $0.middle.color, $0.glow.color) }
+        init(accent: Tone, background: Tone, surface: Tone, text: Tone, secondary: Tone, separator: Tone, route: Tone, glow: Tone, aura: Tone, isDuo: Bool = false) {
             self.accent = accent.color; self.background = background.color; self.surface = surface.color
             self.text = text.color; self.secondary = secondary.color; self.separator = separator.color
-            self.glassSecondary = self.text.opacity(0.76); self.glassSeparator = self.text.opacity(0.16)
-            self.routeTone = route ?? accent
-            self.route = self.routeTone.color
-            self.glassLight = Color.white.opacity(0.66); self.glassDark = Tone(deep[2], deep[2]).color.opacity(0.52)
-            self.pale = pale.map { Tone($0, $0).color }
-            self.deep = deep.map { Tone($0, $0).color }
-            self.glow = Tone(glow, glow).color; self.gleam = Tone(gleam, gleam).color; self.flow = Tone(flow, flow).color
+            self.routeTone = route; self.route = route.color
+            self.glow = glow.color; self.aura = aura.color
+            self.isDuo = isDuo
         }
     }
 
-    var colors: Colors { Self.table[self] ?? Self.fallback }
+    var colors: Colors { Self.table[self]! }
 
-    private static let fallback = Colors(
-        accent: Tone(0x245EE8, 0x7199FF), background: Tone(0xF4F6F9, 0x0D1117), surface: Tone(0xFFFFFF, 0x171D27),
-        text: Tone(0x172033, 0xF5F7FA), secondary: Tone(0x5C697F, 0xA6B0C0), separator: Tone(0xE2E7EF, 0x2A3443), route: Tone(0xF05938, 0xFF6B4A),
-        pale: [0xDCE8FF, 0xC9DAFB, 0xC2CCF5], deep: [0x173F9E, 0x0F2766, 0x0A1638], glow: 0x8FD6FF, gleam: 0x5EA2FF, flow: 0x7A6BFF)
-
+    /// Valeurs calculées par `scripts/palettes.py` : une ou deux teintes par thème, des clartés proches partout.
+    /// « Encre » est réglé à la main : crème, bleu nuit et bleu pâle.
     private static let table: [AppPalette: Colors] = [
-        .classique: fallback,
-        // Fond ivoire, cartes blanches, texte noir et tracé violet vif.
+        .classique: Colors(
+            accent: Tone(0x3564E4, 0x9FBDFE), background: Tone(0xF4F6FA, 0x090B10), surface: Tone(0xFFFFFF, 0x16191F), text: Tone(0x171C27, 0xF4F6F9),
+            secondary: Tone(0x5E636F, 0xA4A9B4), separator: Tone(0xE3E5EA, 0x2A2E35), route: Tone(0xF05938, 0xFF6B4A), glow: Tone(0xD7E3FE, 0x1F2E53), aura: Tone(0xCCEDFE, 0x022B3C)),
         .orchidee: Colors(
-            accent: Tone(0x9A1FC4, 0xDE8BFF), background: Tone(0xF1F0EE, 0x100E12), surface: Tone(0xFFFFFF, 0x1D1A20),
-            text: Tone(0x111012, 0xF8F6F9), secondary: Tone(0x68646B, 0xB3ACB8), separator: Tone(0xE3E0DC, 0x37323B), route: Tone(0xC82DE0, 0xDD55F2),
-            pale: [0xF8E6FD, 0xEAD6F8, 0xDCD3F7], deep: [0x6A1C86, 0x3C1460, 0x1C0B36], glow: 0xFFB8E6, gleam: 0xE07BFF, flow: 0x8B6BFF),
+            accent: Tone(0x923FB3, 0xD9A3F3), background: Tone(0xF7F5F8, 0x0D0A0E), surface: Tone(0xFFFFFF, 0x1B171D), text: Tone(0x1F1823, 0xF7F5F8),
+            secondary: Tone(0x67606B, 0xADA6B0), separator: Tone(0xE7E4E8, 0x302C32), route: Tone(0xAF50D6, 0xD58AF7), glow: Tone(0xEED9F9, 0x3C2446), aura: Tone(0xE3E3FE, 0x232142)),
         .lagon: Colors(
-            accent: Tone(0x006C94, 0x5CECF2), background: Tone(0xEEF6F8, 0x07161E), surface: Tone(0xFFFFFF, 0x0F2530),
-            text: Tone(0x06283D, 0xF4FCFF), secondary: Tone(0x466475, 0xAECBD8), separator: Tone(0xDAE8ED, 0x203D4B), route: Tone(0x007FA8, 0x3FDCE6),
-            pale: [0xD6F7F2, 0xBDE6F5, 0xB3D1F2], deep: [0x086B78, 0x053B5C, 0x031F3D], glow: 0x9EF5BF, gleam: 0x33F2ED, flow: 0x338CF2),
-        // Bleu mentholé : cyan clair en haut, lueur bleue, puis presque blanc.
+            accent: Tone(0x0F789B, 0x77CCF1), background: Tone(0xF3F7F8, 0x070C0E), surface: Tone(0xFFFFFF, 0x131A1D), text: Tone(0x121E23, 0xF3F6F8),
+            secondary: Tone(0x59666C, 0xA0ACB1), separator: Tone(0xE1E6E9, 0x282F33), route: Tone(0x0095C2, 0x00C4FE), glow: Tone(0xC5EBFB, 0x013649), aura: Tone(0xCBF0ED, 0x002F2D)),
         .menthe: Colors(
-            accent: Tone(0x005F78, 0x7DF0FF), background: Tone(0xF5FBFD, 0x07141B), surface: Tone(0xFFFFFF, 0x10232D),
-            text: Tone(0x04202B, 0xF3FDFF), secondary: Tone(0x365A69, 0xB2D3DE), separator: Tone(0xD9EAF0, 0x23404D), route: Tone(0x0077B6, 0x5FF0FF),
-            pale: [0x84E2F4, 0xC2EAFB, 0xF5FBFD], deep: [0x0B6680, 0x0A3C5E, 0x07141B], glow: 0x8CF7FF, gleam: 0x7DB4FF, flow: 0x9FD0FF,
-            wash: (Tone(0x8ADAEE, 0x0B5F78), Tone(0xBFE8FA, 0x0A3348), Tone(0xA6CEFF, 0x20508F))),
+            accent: Tone(0x277B6A, 0x72D6BF), background: Tone(0xF3F7F6, 0x070D0B), surface: Tone(0xFFFFFF, 0x131B19), text: Tone(0x121F1C, 0xF3F7F6),
+            secondary: Tone(0x5A6763, 0xA1ADA9), separator: Tone(0xE1E7E5, 0x28302E), route: Tone(0x04A087, 0x00D2B2), glow: Tone(0xC7EEE3, 0x033B31), aura: Tone(0xCBEEFA, 0x002D39)),
         .foret: Colors(
-            accent: Tone(0x1B7048, 0x74DDA3), background: Tone(0xF1F4EE, 0x0B130E), surface: Tone(0xFFFFFF, 0x15211A),
-            text: Tone(0x14251B, 0xF3F9F4), secondary: Tone(0x586B5E, 0xA9BBAF), separator: Tone(0xDFE6DC, 0x2A3A30), route: Tone(0x138A50, 0x5BE39A),
-            pale: [0xE1F6DF, 0xC9EBD4, 0xBCDDD3], deep: [0x1C6A45, 0x0F4336, 0x082420], glow: 0xE2F59A, gleam: 0x6BEBA5, flow: 0x2FA38F),
-        // Citron vert : le jaune-vert vif colore le fond ; en clair, l'accent est foncé pour rester lisible.
+            accent: Tone(0x337D46, 0x85D795), background: Tone(0xF4F7F4, 0x080D09), surface: Tone(0xFFFFFF, 0x151B16), text: Tone(0x151F17, 0xF4F7F4),
+            secondary: Tone(0x5D675E, 0xA3ACA5), separator: Tone(0xE2E7E3, 0x2A302B), route: Tone(0x00A649, 0x63CF7D), glow: Tone(0xD0EDD4, 0x183A20), aura: Tone(0xCBF0EA, 0x002F2A)),
         .citron: Colors(
-            accent: Tone(0x4A6500, 0xD6FF2E), background: Tone(0xFBFDF3, 0x0F1307), surface: Tone(0xFFFFFF, 0x1C2210),
-            text: Tone(0x161C05, 0xFAFDEF), secondary: Tone(0x545E38, 0xBEC8A2), separator: Tone(0xE6ECD2, 0x363F22), route: Tone(0x5A8F00, 0xC8FF2E),
-            pale: [0xDDFF55, 0xEBFF9E, 0xFBFDF3], deep: [0x5A7400, 0x33460A, 0x0F1307], glow: 0xF0FF5A, gleam: 0x9BFF9E, flow: 0xB6FFD0,
-            wash: (Tone(0xE0FC70, 0x445900), Tone(0xEAFF9A, 0x2C3B08), Tone(0x8CFF98, 0x1A5E37))),
+            accent: Tone(0x61730F, 0xB1CE45), background: Tone(0xF5F6F2, 0x0B0C07), surface: Tone(0xFFFFFF, 0x181A13), text: Tone(0x1A1E12, 0xF5F6F3),
+            secondary: Tone(0x626559, 0xA8ABA0), separator: Tone(0xE4E6E1, 0x2D2F28), route: Tone(0x7C9404, 0xA5C135), glow: Tone(0xDFE9C5, 0x2C350A), aura: Tone(0xD6EFD7, 0x142E17)),
         .corail: Colors(
-            accent: Tone(0xC93C0E, 0xFF7A4A), background: Tone(0xFAF4F0, 0x15100E), surface: Tone(0xFFFFFF, 0x241B18),
-            text: Tone(0x2A1812, 0xFDF6F3), secondary: Tone(0x765F56, 0xC4B0A8), separator: Tone(0xEDE1DA, 0x3E302B), route: Tone(0xF04E14, 0xFF6A33),
-            pale: [0xFFEBDD, 0xFFD9CC, 0xF9CCD3], deep: [0x8C3520, 0x5C1F2C, 0x2C1020], glow: 0xFFE08A, gleam: 0xFF9C73, flow: 0xF0608A),
+            accent: Tone(0xC04718, 0xFBA181), background: Tone(0xF9F5F3, 0x0F0A08), surface: Tone(0xFFFFFF, 0x1E1714), text: Tone(0x241814, 0xF8F5F3),
+            secondary: Tone(0x6C605B, 0xB2A6A2), separator: Tone(0xE9E4E2, 0x332C29), route: Tone(0xDC4902, 0xFF885D), glow: Tone(0xFED9CB, 0x492315), aura: Tone(0xFFDBDE, 0x3B191E)),
         .indigo: Colors(
-            accent: Tone(0x4A3FD6, 0xABA6FF), background: Tone(0xF4F3FB, 0x0B0A17), surface: Tone(0xFFFFFF, 0x181629),
-            text: Tone(0x1A1736, 0xF6F5FE), secondary: Tone(0x646082, 0xB1ADCC), separator: Tone(0xE3E1F1, 0x312E4B),
-            pale: [0xE6E4FF, 0xD5D6FB, 0xC9CFF6], deep: [0x37309A, 0x211C66, 0x100D33], glow: 0xA8C8FF, gleam: 0x8F88FF, flow: 0x4FA8FF),
-        // Bleu nuit, crème et bleu pâle.
+            accent: Tone(0x604BDB, 0xB4B4FF), background: Tone(0xF5F5F9, 0x0A0B10), surface: Tone(0xFFFFFF, 0x18181F), text: Tone(0x1A1A26, 0xF5F5F9),
+            secondary: Tone(0x61626F, 0xA8A8B3), separator: Tone(0xE4E5EA, 0x2D2D35), route: Tone(0x7966FF, 0xA6A4FE), glow: Tone(0xDFE0FE, 0x2C2A52), aura: Tone(0xD7E8FE, 0x112742)),
+        .crepuscule: Colors(
+            accent: Tone(0x7447BD, 0xC8B0FF), background: Tone(0xF6F3FA, 0x0E0A13), surface: Tone(0xFEFDFF, 0x1D1824), text: Tone(0x1D1924, 0xF6F5F8),
+            secondary: Tone(0x625E69, 0xAEAAB4), separator: Tone(0xE4E1E9, 0x312D37), route: Tone(0xDC5208, 0xF8875A), glow: Tone(0xFFD5B9, 0x532600), aura: Tone(0xE3D8FE, 0x331F54), isDuo: true),
+        .cerisier: Colors(
+            accent: Tone(0xB23B70, 0xF2A4C0), background: Tone(0xFBF1F4, 0x13080C), surface: Tone(0xFEFDFE, 0x23161A), text: Tone(0x24171B, 0xF8F4F5),
+            secondary: Tone(0x695C60, 0xB4A8AC), separator: Tone(0xE9E0E2, 0x372B2E), route: Tone(0xD94777, 0xF67F9F), glow: Tone(0xFFCFE1, 0x4F2237), aura: Tone(0xF5DBBA, 0x412700), isDuo: true),
+        .boreale: Colors(
+            accent: Tone(0x21755D, 0x74DBB9), background: Tone(0xF0F5FC, 0x070C15), surface: Tone(0xFDFEFE, 0x151B26), text: Tone(0x161C26, 0xF4F6F9),
+            secondary: Tone(0x5B616A, 0xA7ADB6), separator: Tone(0xDFE3EA, 0x292F39), route: Tone(0x06A671, 0x49CD95), glow: Tone(0xBEEED5, 0x0A412C), aura: Tone(0xE0D9FF, 0x2F2351), isDuo: true),
+        .dune: Colors(
+            accent: Tone(0x9A4F26, 0xEFAF8E), background: Tone(0xF9F3EC, 0x120A03), surface: Tone(0xFFFDFC, 0x22190D), text: Tone(0x231A0F, 0xF8F5F2),
+            secondary: Tone(0x675F54, 0xB3ABA1), separator: Tone(0xE8E2DA, 0x362D23), route: Tone(0xDC5208, 0xF8875A), glow: Tone(0xF0DCC1, 0x433117), aura: Tone(0xF5D8CC, 0x41251A), isDuo: true),
+        .or: Colors(
+            accent: Tone(0x82631A, 0xE1BA69), background: Tone(0xF6F4EF, 0x0F0C06), surface: Tone(0xFEFEFC, 0x1E1B13), text: Tone(0x1F1B14, 0xF6F6F4),
+            secondary: Tone(0x636059, 0xAFACA5), separator: Tone(0xE5E3DE, 0x322F28), route: Tone(0xB47B03, 0xE29D09), glow: Tone(0xECDEC0, 0x403316), aura: Tone(0xECDCCE, 0x392A1C), isDuo: true),
+        .graphite: Colors(
+            accent: Tone(0x2B2E33, 0xEDEEF1), background: Tone(0xF4F4F6, 0x000000), surface: Tone(0xFDFEFE, 0x16171A), text: Tone(0x1B1C1E, 0xF5F6F6),
+            secondary: Tone(0x5F6063, 0xABACAF), separator: Tone(0xE2E3E5, 0x2E2F32), route: Tone(0xF05938, 0xFF6B4A), glow: Tone(0xDCE0E7, 0x0C0E14), aura: Tone(0xDEDFE3, 0x050608), isDuo: true),
         .encre: Colors(
-            accent: Tone(0x2B5C87, 0xD3E7F7), background: Tone(0xFAF2E3, 0x122436), surface: Tone(0xFFFCF6, 0x1B3248),
-            text: Tone(0x122436, 0xFFFFFF), secondary: Tone(0x4C6074, 0xB0C6D9), separator: Tone(0xE8DDC8, 0x2C4862), route: Tone(0x2B5C87, 0x8CC4EE),
-            pale: [0xFAF2E3, 0xE6EEF2, 0xCFE0EC], deep: [0x1D3C58, 0x152B41, 0x0D1B2A], glow: 0xDDF3E8, gleam: 0x7FAED2, flow: 0xD3E7F7)
+            accent: Tone(0x2B5C87, 0xD3E7F7), background: Tone(0xE3ECF1, 0x122436), surface: Tone(0xFFFCF6, 0x1E3A55), text: Tone(0x122436, 0xFFFFFF),
+            secondary: Tone(0x4C6074, 0xB0C6D9), separator: Tone(0xE8DDC8, 0x2C4862), route: Tone(0x2B5C87, 0x8CC4EE), glow: Tone(0xD9E8F2, 0x1D3C58), aura: Tone(0xBAD4E6, 0x0D1B2A))
     ]
 }
 
@@ -240,7 +234,7 @@ struct AppearanceSettings: View {
                         Spacer()
                         Text(look.palette.title).foregroundStyle(IWTheme.textSecondary)
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 6) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 14) {
                         ForEach(AppPalette.allCases) { swatch($0) }
                     }
                 }
@@ -260,23 +254,35 @@ struct AppearanceSettings: View {
         }
         .navigationTitle(tr("Apparence")).navigationBarTitleDisplayMode(.inline)
         .onChange(of: look.appearance) { look.apply_appearance() }
+        .sensoryFeedback(.selection, trigger: look.palette)
     }
 
+    /// Aperçu d'un thème : son fond, une carte et son accent.
     private func swatch(_ palette: AppPalette) -> some View {
         let colors = palette.colors, selected = palette == look.palette
         return Button { withAnimation(.smooth) { look.chosenPalette = palette } } label: {
-            ZStack {
-                Circle().fill(colors.wash?.top ?? colors.background)
-                Circle().trim(from: 0, to: 0.5).fill(colors.accent).rotationEffect(.degrees(-45))
-                Circle().strokeBorder(IWTheme.separator, lineWidth: 1)
+            VStack(spacing: 6) {
+                ZStack(alignment: .bottom) {
+                    LinearGradient(colors: colors.isDuo ? [colors.glow, colors.aura, colors.background] : [colors.glow, colors.background], startPoint: .topLeading, endPoint: colors.isDuo ? .bottomTrailing : .bottomLeading)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Capsule().fill(colors.text.opacity(0.75)).frame(width: 26, height: 4)
+                        Capsule().fill(colors.accent).frame(height: 7)
+                    }
+                    .padding(9).background(colors.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous)).padding(8)
+                }
+                .frame(height: 66)
+                .clipShape(RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius, style: .continuous)
+                        .strokeBorder(selected ? colors.accent : IWTheme.separator, lineWidth: selected ? 2.5 : 1)
+                }
+                .scaleEffect(selected ? 1.04 : 1).animation(.bouncy(duration: 0.4, extraBounce: 0.15), value: selected)
+                Text(palette.title).font(.caption.weight(selected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
+                    .foregroundStyle(selected ? IWTheme.textPrimary : IWTheme.textSecondary)
             }
-            .frame(width: 34, height: 34)
-            .padding(4)
-            .overlay { Circle().strokeBorder(colors.accent, lineWidth: selected ? 2.5 : 0) }
-            .frame(minHeight: IWTheme.touchTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IWCardPressStyle())
         .accessibilityLabel(tr("Thème ") + palette.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("palette-" + palette.rawValue)
@@ -336,11 +342,8 @@ struct ThemedForm<Content: View>: View {
 extension View {
     /// Titres et notes de section : le gris du système se perd sur un fond coloré. Le troisième niveau
     /// colore le fond des boutons − et + : sans lui, ils devenaient presque noirs.
-    /// Sans « if » : une branche recréait la liste au changement de thème et la ramenait tout en haut.
     fileprivate func readable_sections() -> some View {
-        let themed = IWTheme.hasBackdrop
-        return foregroundStyle(themed ? IWTheme.textPrimary : .primary, themed ? IWTheme.textSecondary : .secondary,
-                               themed ? IWTheme.textPrimary.opacity(0.3) : Color(uiColor: .tertiaryLabel))
+        foregroundStyle(IWTheme.textPrimary, IWTheme.textSecondary, IWTheme.textPrimary.opacity(0.3))
     }
 
     /// Faire défiler range le clavier et retire le curseur : sans cela, iOS ressort le clavier
@@ -387,7 +390,7 @@ struct DisclosureChevron: View {
 
     var body: some View {
         if !isPrinted {
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(IWTheme.textSecondary).accessibilityHidden(true)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(IWTheme.textFaint).accessibilityHidden(true)
         }
     }
 }

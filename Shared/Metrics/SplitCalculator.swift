@@ -22,9 +22,6 @@ public enum SplitCalculator {
     /// (un échantillon tous les ~50 m ou moins).
     public static let minSamplesPerKmForHundredMeters = 20.0
 
-    /// Deadband altimétrique en mètres : les variations inférieures sont considérées comme du bruit.
-    public static let elevationDeadbandMeters = ElevationAnalyzer.deadbandMeters
-
     /// Durée maximale entre deux échantillons pour qu'un point de franchissement soit « fiable ».
     public static let maxBoundaryGapSeconds: TimeInterval = 30
     /// Au-delà de cette valeur, la fiabilité du point de franchissement passe à « moyenne ».

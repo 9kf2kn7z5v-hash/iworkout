@@ -12,7 +12,7 @@ struct HeartZonesStrip: View {
     let width: CGFloat
     let blockHeight: CGFloat
 
-    static func color(_ index: Int?) -> Color {
+    nonisolated static func color(_ index: Int?) -> Color {
         switch index {
         case 1: Color(red: 0.24, green: 0.6, blue: 1)
         case 2: Color(red: 0.2, green: 0.86, blue: 0.86)

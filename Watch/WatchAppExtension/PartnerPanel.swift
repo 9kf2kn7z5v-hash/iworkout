@@ -56,7 +56,7 @@ struct PartnerPanel: View {
     }
 
     private var remaining: String {
-        let left = tr("Reste ") + Formatters.distance_string(meters: progress.remaining)
+        let left = tr("Reste \(Formatters.distance_string(meters: progress.remaining))")
         guard let end = progress.projection else { return left }
         return left + " · " + Date().addingTimeInterval(max(0, end - elapsed)).text(date: .omitted, time: .shortened)
     }
@@ -89,8 +89,7 @@ struct WayBackBadge: View {
     @Environment(WorkoutEngine.self) private var engine
 
     var body: some View {
-        let points = engine.currentSession?.gpsPoints ?? []
-        if let start = points.first(where: { $0.hasValidCoordinate && (0...50).contains($0.horizontalAccuracy) }), let here = engine.liveMetrics.lastPosition ?? points.last,
+        if let points = engine.currentSession?.gpsPoints, let start = points.first(where: { $0.hasValidCoordinate && (0...50).contains($0.horizontalAccuracy) }), let here = engine.liveMetrics.lastPosition ?? points.last,
            let way = WayBack(from: CoursePin(here.latitude, here.longitude), to: CoursePin(start.latitude, start.longitude)) {
             let heading = engine.direction.headingDegrees
             HStack(spacing: 5) {
