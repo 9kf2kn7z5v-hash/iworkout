@@ -11,7 +11,7 @@ struct WeatherText {
     func speedValue(_ metersPerSecond: Double) -> Double { imperial ? UnitConversion.mph(from_kmh: metersPerSecond * 3.6) : metersPerSecond * 3.6 }
     var speedUnit: String { imperial ? "mph" : "km/h" }
     func speed(_ metersPerSecond: Double) -> String { "\(Formatters.number_string(speedValue(metersPerSecond), decimals: 0)) \(speedUnit)" }
-    static func degrees(_ value: Double) -> String { value.rounded().formatted(.number.precision(.fractionLength(0))).replacingOccurrences(of: "-0", with: "0") + "°" }
+    static func degrees(_ value: Double) -> String { value.rounded().formatted(.number.locale(.app).precision(.fractionLength(0))).replacingOccurrences(of: "-0", with: "0") + "°" }
     static func percent(_ value: Double) -> String { "\(Int(value.rounded())) %" }
     static func millimeters(_ value: Double) -> String { "\(Formatters.number_string(value, decimals: value < 10 ? 1 : 0)) mm" }
     /// Probabilité ou, quand elle contredit un ciel de pluie, la quantité prévue.
@@ -19,10 +19,10 @@ struct WeatherText {
         if condition?.isWet == true, (chance ?? 0) < 30 { return amount.flatMap { $0 >= 0.1 ? millimeters($0) : nil } }
         return chance.map(percent)
     }
-    static func hour(_ date: Date) -> String { "\(Calendar.current.component(.hour, from: date)) h" }
-    static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+    static func hour(_ date: Date) -> String { AppLanguage.hourText(Calendar.current.component(.hour, from: date)) }
+    static func time(_ date: Date) -> String { date.text(date: .omitted, time: .shortened) }
     static func uv(_ value: Double) -> String {
-        switch value.rounded() { case ..<3: "faible"; case ..<6: "modéré"; case ..<8: "élevé"; case ..<11: "très élevé"; default: "extrême" }
+        switch value.rounded() { case ..<3: tr("faible"); case ..<6: tr("modéré"); case ..<8: tr("élevé"); case ..<11: tr("très élevé"); default: tr("extrême") }
     }
 }
 
@@ -31,7 +31,7 @@ struct WindArrow: View {
     let from: Double
     var body: some View {
         Image(systemName: "arrow.up").rotationEffect(.degrees(WindMath.travel_direction(from_degrees: from)))
-            .accessibilityLabel("Vent venant de \(WindMath.cardinal_name(from))")
+            .accessibilityLabel(tr(grouped: "Vent venant de \(WindMath.cardinal_name(from))"))
     }
 }
 
@@ -62,17 +62,17 @@ struct LocalConditionsPage: View {
                 }
                 if let air = model.local.air { AirPanel(air: air) }
                 if model.local.weather == nil, model.local.air == nil {
-                    UnavailableNote(message: "Aucune mesure pour le moment. Reviens à l’accueil pour l’activer ou réessayer.", systemImage: "cloud")
+                    UnavailableNote(message: tr("Aucune mesure pour le moment. Reviens à l’accueil pour l’activer ou réessayer."), systemImage: "cloud")
                 }
                 if let weather = model.local.weather {
-                    Text("Prévisions Open-Meteo pour une zone d’environ dix kilomètres, relevé de \(WeatherText.time(weather.observedAt)).")
+                    Text(tr(grouped: "Prévisions Open-Meteo pour une zone d’environ dix kilomètres, relevé de \(WeatherText.time(weather.observedAt))."))
                         .font(.caption).foregroundStyle(IWTheme.textSecondary).multilineTextAlignment(.center)
                 }
             }
             .padding(.horizontal, IWTheme.marginH).padding(.vertical, IWTheme.cardPadding)
         }
         .screen_background()
-        .navigationTitle("Météo et pollens").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(tr("Météo et pollens")).navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh_local(force: true) }
     }
 
@@ -87,21 +87,21 @@ struct LocalConditionsPage: View {
 
     private func now(_ weather: WeatherSnapshot, _ outlook: WeatherOutlook?) -> some View {
         OverviewPanel {
-            heading(model.local.place ?? "Autour de toi", "location.fill", guide: .temperature)
+            heading(model.local.place ?? tr("Autour de toi"), "location.fill", guide: .temperature)
             HStack(spacing: 16) {
                 WeatherGlyph(symbol: weather.displaySymbol).font(.system(size: 52)).frame(width: 72)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(WeatherText.degrees(weather.temperatureCelsius))C").font(.system(size: 46, weight: .semibold, design: IWTheme.numbers)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
-                    Text([weather.condition?.label, "ressenti \(WeatherText.degrees(weather.apparentTemperatureCelsius))"].compactMap { $0 }.joined(separator: " · "))
+                    Text([weather.condition?.label, tr("ressenti \(WeatherText.degrees(weather.apparentTemperatureCelsius))")].compactMap { $0 }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                     if let day = outlook?.today(Date()) {
-                        Text("Min \(WeatherText.degrees(day.low)) · max \(WeatherText.degrees(day.high))").font(.subheadline).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+                        Text(tr(grouped: "Min \(WeatherText.degrees(day.low)) · max \(WeatherText.degrees(day.high))")).font(.subheadline).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
                     }
                 }
             }
             if let outlook {
                 let rain = rainNote(weather, outlook)
-                Label(rain ?? "Pas de pluie annoncée dans les 24 h", systemImage: rain == nil ? "umbrella" : "umbrella.fill")
+                Label(rain ?? tr("Pas de pluie annoncée dans les 24 h"), systemImage: rain == nil ? "umbrella" : "umbrella.fill")
                     .font(.subheadline.weight(.medium)).foregroundStyle(IWTheme.textPrimary)
             }
         }
@@ -112,21 +112,21 @@ struct LocalConditionsPage: View {
     private func rainNote(_ weather: WeatherSnapshot, _ outlook: WeatherOutlook) -> String? {
         let date = Date()
         if weather.condition?.isWet == true || (weather.precipitationIntensityMmH ?? 0) > 0 {
-            let end = outlook.nextDry(from: date).map { ", jusque vers \(WeatherText.hour($0.date))" } ?? ", au moins 24 h"
-            return (weather.condition == .snow ? "Neige" : "Pluie") + " en ce moment" + end
+            let end = outlook.nextDry(from: date).map { tr(", jusque vers \(WeatherText.hour($0.date))") } ?? tr(", au moins 24 h")
+            return (weather.condition == .snow ? tr("Neige") : tr("Pluie")) + tr(" en ce moment") + end
         }
-        return outlook.nextRain(from: date).map { ($0.condition == .snow ? "Neige" : "Pluie") + " probable vers \(WeatherText.hour($0.date))" }
+        return outlook.nextRain(from: date).map { ($0.condition == .snow ? tr("Neige") : tr("Pluie")) + tr(" probable vers \(WeatherText.hour($0.date))") }
     }
 
     private func advice(_ hour: WeatherOutlook.Hour) -> some View {
         let today = Calendar.current.isDateInToday(hour.date)
-        let facts = ["ressenti \(WeatherText.degrees(hour.feels ?? hour.temperature))", hour.rainChance.map { "pluie \(WeatherText.percent($0))" },
-                     hour.gustMs.map { "rafales \(text.speed($0))" }].compactMap { $0 }
+        let facts = [tr("ressenti \(WeatherText.degrees(hour.feels ?? hour.temperature))"), hour.rainChance.map { tr("pluie \(WeatherText.percent($0))") },
+                     hour.gustMs.map { tr("rafales \(text.speed($0))") }].compactMap { $0 }
         return OverviewPanel {
-            heading("Meilleur moment pour courir", "figure.run")
-            Text("\(today ? "Aujourd’hui" : "Demain") vers \(WeatherText.hour(hour.date))").font(.title3.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+            heading(tr("Meilleur moment pour courir"), "figure.run")
+            Text(tr(grouped: "\(today ? tr("Aujourd’hui") : tr("Demain")) vers \(WeatherText.hour(hour.date))")).font(.title3.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
             Text(facts.joined(separator: " · ")).font(.subheadline).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
-            Text("Suggestion d’iWorkout pour les 24 h à venir, de jour : température douce, peu de pluie, peu de vent et UV modérés.")
+            Text(tr("Suggestion d’iWorkout pour les 24 h à venir, de jour : température douce, peu de pluie, peu de vent et UV modérés."))
                 .font(.caption).foregroundStyle(IWTheme.textSecondary).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -138,12 +138,12 @@ struct LocalConditionsPage: View {
     private func hours(_ outlook: WeatherOutlook) -> some View {
         let hours = outlook.upcoming(24, from: Date())
         return OverviewPanel {
-            heading("Les 24 prochaines heures", "clock")
+            heading(tr("Les 24 prochaines heures"), "clock")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 18) {
                     ForEach(hours) { hour in
                         VStack(spacing: 7) {
-                            Text(hour.id == hours.first?.id ? "Maint." : WeatherText.hour(hour.date)).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                            Text(hour.id == hours.first?.id ? tr("Maint.") : WeatherText.hour(hour.date)).font(.caption).foregroundStyle(IWTheme.textSecondary)
                             WeatherGlyph(symbol: hour.symbol).font(.title3).frame(height: 26)
                             Text(WeatherText.degrees(hour.temperature)).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
                             Text(WeatherText.rain(chance: hour.rainChance, amount: hour.rain, condition: hour.condition) ?? "–").font(.caption2).foregroundStyle(IWTheme.metricRain)
@@ -152,15 +152,15 @@ struct LocalConditionsPage: View {
                         }
                         .monospacedDigit()
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel([WeatherText.hour(hour.date), hour.condition?.label, "\(WeatherText.degrees(hour.temperature))C", WeatherText.rain(chance: hour.rainChance, amount: hour.rain, condition: hour.condition).map { "pluie \($0)" },
-                                             hour.gustMs.map { "rafales \(text.speed($0))" }].compactMap { $0 }.joined(separator: ", "))
+                        .accessibilityLabel([WeatherText.hour(hour.date), hour.condition?.label, "\(WeatherText.degrees(hour.temperature))C", WeatherText.rain(chance: hour.rainChance, amount: hour.rain, condition: hour.condition).map { tr("pluie \($0)") },
+                                             hour.gustMs.map { tr("rafales \(text.speed($0))") }].compactMap { $0 }.joined(separator: ", "))
                     }
                 }
                 .padding(.vertical, 2)
             }
-            Text("Température, pluie (probabilité ou quantité), direction et force des rafales en \(text.speedUnit).").font(.caption).foregroundStyle(IWTheme.textSecondary)
+            Text(tr(grouped: "Température, pluie (probabilité ou quantité), direction et force des rafales en \(text.speedUnit).")).font(.caption).foregroundStyle(IWTheme.textSecondary)
             Divider()
-            Picker("Courbe", selection: $curve) { ForEach(Curve.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+            Picker(tr("Courbe"), selection: $curve) { ForEach(Curve.allCases) { Text(tr(stored: $0.rawValue)).tag($0) } }.pickerStyle(.segmented)
             plot(hours)
         }
         .accessibilityElement(children: .contain)
@@ -178,16 +178,16 @@ struct LocalConditionsPage: View {
             return value.map { (hour.date, $0) }
         }
         let color = switch curve { case .temperature: IWTheme.metricPace; case .rain: IWTheme.metricRain; case .gusts: IWTheme.metricCadence; case .uv: IWTheme.metricPower }
-        let unit = switch curve { case .temperature: "°"; case .rain: " %"; case .gusts: " \(text.speedUnit)"; case .uv: "" }
+        let unit = switch curve { case .temperature: "°"; case .rain: tr(" %"); case .gusts: " \(text.speedUnit)"; case .uv: "" }
         if points.count > 1, let high = points.max(by: { $0.value < $1.value }), let low = points.min(by: { $0.value < $1.value }) {
             let ceiling = curve == .rain ? 100 : max(high.value * 1.1, curve == .uv ? 3 : 10)
-            Text(high.value == 0 ? "Zéro sur toute la période" : "Maximum \(Formatters.number_string(high.value, decimals: 0))\(unit) vers \(WeatherText.hour(high.date))")
+            Text(high.value == 0 ? tr("Zéro sur toute la période") : tr("Maximum \(Formatters.number_string(high.value, decimals: 0))\(unit) vers \(WeatherText.hour(high.date))"))
                 .font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textSecondary)
             Chart(points, id: \.date) { point in
                 if curve == .temperature {
-                    LineMark(x: .value("Heure", point.date), y: .value(curve.rawValue, point.value)).interpolationMethod(.monotone).foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    LineMark(x: .value(tr("Heure"), point.date), y: .value(curve.rawValue, point.value)).interpolationMethod(.monotone).foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 } else {
-                    BarMark(x: .value("Heure", point.date, unit: .hour), y: .value(curve.rawValue, point.value), width: .ratio(0.62)).foregroundStyle(color).cornerRadius(2)
+                    BarMark(x: .value(tr("Heure"), point.date, unit: .hour), y: .value(curve.rawValue, point.value), width: .ratio(0.62)).foregroundStyle(color).cornerRadius(2)
                 }
             }
             .chartYScale(domain: curve == .temperature ? (low.value - 2).rounded(.down)...(high.value + 2).rounded(.up) : 0...ceiling)
@@ -204,9 +204,9 @@ struct LocalConditionsPage: View {
                 }
             }
             .frame(height: 140)
-            .accessibilityLabel("\(curve.rawValue) : de \(Formatters.number_string(low.value, decimals: 0)) à \(Formatters.number_string(high.value, decimals: 0))\(unit)")
+            .accessibilityLabel(tr(grouped: "\(tr(stored: curve.rawValue)) : de \(Formatters.number_string(low.value, decimals: 0)) à \(Formatters.number_string(high.value, decimals: 0))\(unit)"))
         } else {
-            UnavailableNote(message: "Aucune prévision pour cette mesure.", systemImage: "chart.xyaxis.line")
+            UnavailableNote(message: tr("Aucune prévision pour cette mesure."), systemImage: "chart.xyaxis.line")
         }
     }
 
@@ -221,33 +221,33 @@ struct LocalConditionsPage: View {
     private func tiles(_ weather: WeatherSnapshot, _ outlook: WeatherOutlook?) -> [Tile] {
         let date = Date(), hour = outlook?.upcoming(1, from: date).first, day = outlook?.today(date)
         var tiles: [Tile] = []
-        if let gust = weather.windGustMs { tiles.append(Tile(title: "Rafales", symbol: "wind", value: text.speed(gust), note: day?.gustMs.map { "jusqu’à \(text.speed($0)) aujourd’hui" })) }
-        if let wind = weather.windSpeedMs { tiles.append(Tile(title: "Vent moyen", symbol: "wind.circle", value: text.speed(wind), note: weather.windFromDegrees.map { "vient de \(WindMath.cardinal_name($0))" })) }
-        if let humidity = weather.humidity { tiles.append(Tile(title: "Humidité", symbol: "humidity", value: WeatherText.percent(humidity * 100), note: hour?.dewPoint.map { "point de rosée \(WeatherText.degrees($0))" })) }
-        if let rain = day?.rain { tiles.append(Tile(title: "Pluie du jour", symbol: "drop", value: WeatherText.millimeters(rain), note: day?.rainChance.flatMap { $0 < 30 && rain >= 0.1 ? nil : "probabilité \(WeatherText.percent($0))" })) }
-        if let uv = hour?.uv { tiles.append(Tile(title: "Indice UV", symbol: "sun.max", value: Formatters.number_string(uv, decimals: 0), note: "\(WeatherText.uv(uv))\(day?.uv.map { " · max \(Formatters.number_string($0, decimals: 0))" } ?? "")")) }
-        if let clouds = hour?.clouds { tiles.append(Tile(title: "Nuages", symbol: "cloud", value: WeatherText.percent(clouds * 100))) }
-        if let meters = hour?.visibilityMeters { tiles.append(Tile(title: "Visibilité", symbol: "eye", value: Formatters.distance_string(meters: meters, unitSystem: model.settings.unitSystem))) }
+        if let gust = weather.windGustMs { tiles.append(Tile(title: tr("Rafales"), symbol: "wind", value: text.speed(gust), note: day?.gustMs.map { tr("jusqu’à \(text.speed($0)) aujourd’hui") })) }
+        if let wind = weather.windSpeedMs { tiles.append(Tile(title: tr("Vent moyen"), symbol: "wind.circle", value: text.speed(wind), note: weather.windFromDegrees.map { tr("vient de \(WindMath.cardinal_name($0))") })) }
+        if let humidity = weather.humidity { tiles.append(Tile(title: tr("Humidité"), symbol: "humidity", value: WeatherText.percent(humidity * 100), note: hour?.dewPoint.map { tr("point de rosée \(WeatherText.degrees($0))") })) }
+        if let rain = day?.rain { tiles.append(Tile(title: tr("Pluie du jour"), symbol: "drop", value: WeatherText.millimeters(rain), note: day?.rainChance.flatMap { $0 < 30 && rain >= 0.1 ? nil : tr("probabilité \(WeatherText.percent($0))") })) }
+        if let uv = hour?.uv { tiles.append(Tile(title: tr("Indice UV"), symbol: "sun.max", value: Formatters.number_string(uv, decimals: 0), note: "\(WeatherText.uv(uv))\(day?.uv.map { tr(" · max \(Formatters.number_string($0, decimals: 0))") } ?? "")")) }
+        if let clouds = hour?.clouds { tiles.append(Tile(title: tr("Nuages"), symbol: "cloud", value: WeatherText.percent(clouds * 100))) }
+        if let meters = hour?.visibilityMeters { tiles.append(Tile(title: tr("Visibilité"), symbol: "eye", value: Formatters.distance_string(meters: meters, unitSystem: model.settings.unitSystem))) }
         if let pressure = weather.pressureHpa {
-            let trend = outlook?.pressureTrend(at: date).map { abs($0) < 1 ? "stable" : $0 > 0 ? "en hausse" : "en baisse" }
-            tiles.append(Tile(title: "Pression", symbol: "barometer", value: "\(Int(pressure.rounded())) hPa", note: trend))
+            let trend = outlook?.pressureTrend(at: date).map { abs($0) < 1 ? tr("stable") : $0 > 0 ? tr("en hausse") : tr("en baisse") }
+            tiles.append(Tile(title: tr("Pression"), symbol: "barometer", value: "\(Int(pressure.rounded())) hPa", note: trend))
         }
         if let sunrise = day?.sunrise, let sunset = day?.sunset {
             let light = Int(sunset.timeIntervalSince(sunrise) / 60)
-            tiles.append(Tile(title: "Lever du soleil", symbol: "sunrise", value: WeatherText.time(sunrise), note: "\(light / 60) h \(String(format: "%02d", light % 60)) de jour"))
-            tiles.append(Tile(title: "Coucher du soleil", symbol: "sunset", value: WeatherText.time(sunset), note: remaining(sunset)))
+            tiles.append(Tile(title: tr("Lever du soleil"), symbol: "sunrise", value: WeatherText.time(sunrise), note: tr("\(light / 60) h \(String(format: "%02d", light % 60)) de jour")))
+            tiles.append(Tile(title: tr("Coucher du soleil"), symbol: "sunset", value: WeatherText.time(sunset), note: remaining(sunset)))
         }
         return tiles
     }
 
     private func remaining(_ sunset: Date) -> String {
         let minutes = Int(sunset.timeIntervalSinceNow / 60)
-        return minutes <= 0 ? "déjà couché" : minutes < 60 ? "dans \(minutes) min" : "dans \(minutes / 60) h \(String(format: "%02d", minutes % 60))"
+        return minutes <= 0 ? tr("déjà couché") : minutes < 60 ? tr("dans \(minutes) min") : tr("dans \(minutes / 60) h \(String(format: "%02d", minutes % 60))")
     }
 
     private func measures(_ weather: WeatherSnapshot, _ outlook: WeatherOutlook?) -> some View {
         OverviewPanel {
-            heading("En détail", "list.bullet.rectangle")
+            heading(tr("En détail"), "list.bullet.rectangle")
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 18) {
                 ForEach(tiles(weather, outlook)) { tile in
                     VStack(alignment: .leading, spacing: 3) {
@@ -271,11 +271,11 @@ struct LocalConditionsPage: View {
     private func week(_ days: [WeatherOutlook.Day]) -> some View {
         let low = days.map(\.low).min() ?? 0, span = max(1, (days.map(\.high).max() ?? 1) - low)
         return OverviewPanel {
-            heading("Les jours à venir", "calendar")
+            heading(tr("Les jours à venir"), "calendar")
             ForEach(days) { day in
                 VStack(spacing: 6) {
                     HStack(spacing: 10) {
-                        Text(Calendar.current.isDateInToday(day.date) ? "Auj." : day.date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "fr_FR"))).capitalized)
+                        Text(Calendar.current.isDateInToday(day.date) ? tr("Auj.") : day.date.formatted(.dateTime.locale(.app).weekday(.abbreviated)).capitalized)
                             .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary).frame(width: 44, alignment: .leading)
                         WeatherGlyph(symbol: day.condition?.symbol() ?? "cloud.fill").font(.body).frame(width: 28)
                         Text(WeatherText.degrees(day.low)).foregroundStyle(IWTheme.textSecondary).frame(width: 32, alignment: .trailing)
@@ -295,7 +295,7 @@ struct LocalConditionsPage: View {
                         if let gust = day.gustMs {
                             HStack(spacing: 4) {
                                 if let from = day.windFrom { WindArrow(from: from).fontWeight(.bold).foregroundStyle(IWTheme.accent) }
-                                Text("rafales \(text.speed(gust))")
+                                Text(tr(grouped: "rafales \(text.speed(gust))"))
                             }
                         }
                         Spacer(minLength: 0)

@@ -37,7 +37,7 @@ struct WorkoutCompassPage: View {
                             .font(.system(size: button * 0.34, weight: .semibold, design: .rounded))
                     }
                     .position(x: area.size.width - edge - button / 2, y: area.size.height - button * 0.92)
-                    .accessibilityLabel("\(weather.condition?.label ?? "Température"), \(WatchTheme.number(weather.temperatureCelsius)) degrés")
+                    .accessibilityLabel(tr(grouped: "\(weather.condition?.label ?? tr("Température")), \(WatchTheme.number(weather.temperatureCelsius)) degrés"))
                 }
                 HStack(spacing: 4) {
                     Image(systemName: "mountain.2.fill").font(.system(size: button * 0.32))
@@ -46,7 +46,7 @@ struct WorkoutCompassPage: View {
                 .padding(.horizontal, 7).frame(height: button * 0.48)
                 .background(WatchTheme.card, in: Capsule())
                 .position(x: area.size.width / 2, y: area.size.height - button * 0.6)
-                .accessibilityElement(children: .ignore).accessibilityLabel("Altitude " + altitude)
+                .accessibilityElement(children: .ignore).accessibilityLabel(tr("Altitude ") + altitude)
             }
         }
         .ignoresSafeArea()
@@ -63,10 +63,10 @@ struct WorkoutCompassPage: View {
     }
 
     static func description(_ weather: WeatherSnapshot, heading: Double?) -> String {
-        let speed = (weather.windGustMs ?? weather.windSpeedMs).map { "\(weather.windGustMs == nil ? "" : ", rafales") à \(WatchTheme.number(WindMath.kmh(from_ms: $0))) kilomètres par heure" } ?? ""
+        let speed = (weather.windGustMs ?? weather.windSpeedMs).map { tr("\(weather.windGustMs == nil ? "" : tr(", rafales")) à \(WatchTheme.number(WindMath.kmh(from_ms: $0))) kilomètres par heure") } ?? ""
         guard let from = weather.windFromDegrees, let heading,
-              let side = WindRelativeMath.side(wind_from: from, runner_heading: heading) else { return "Vent" + speed }
-        return "Vent \(side.spoken)\(speed)"
+              let side = WindRelativeMath.side(wind_from: from, runner_heading: heading) else { return tr("Vent") + speed }
+        return tr("Vent \(side.spoken)\(speed)")
     }
 }
 
@@ -159,7 +159,7 @@ struct MiniCompass: View {
             withAnimation(.easeOut(duration: 0.4)) { turn = unwrapped(value, after: turn) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([heading.map { "Cap \(CompassDial.cardinal($0))" } ?? "Boussole, cap indisponible",
+        .accessibilityLabel([heading.map { tr("Cap \(CompassDial.cardinal($0))") } ?? tr("Boussole, cap indisponible"),
                              weather.map { WorkoutCompassPage.description($0, heading: heading) }].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
@@ -183,7 +183,7 @@ struct MiniCompass: View {
         VStack(spacing: -size * 0.045) {
             Text(speed ?? heading.map(CompassDial.cardinal) ?? "–")
                 .font(.system(size: size * (speed == nil ? 0.29 : 0.33), weight: .bold, design: .rounded)).foregroundStyle(.white)
-            Text(speed != nil ? (weather?.windGustMs == nil ? "VENT" : "RAFALES") : heading.map { "\(Int($0.rounded()) % 360)°" } ?? "CAP")
+            Text(speed != nil ? (weather?.windGustMs == nil ? tr("VENT") : tr("RAFALES")) : heading.map { "\(Int($0.rounded()) % 360)°" } ?? tr("CAP"))
                 .font(.system(size: size * (speed == nil ? 0.17 : 0.125), weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.75))
         }
         .monospacedDigit().lineLimit(1).fixedSize()
@@ -224,8 +224,8 @@ fileprivate struct CompassDial: View {
                     VStack(spacing: -size * 0.012) {
                         Text(heading.map { "\(Self.cardinal($0)) \(reliable ? "" : "~")\(Int($0.rounded()) % 360)°" } ?? "")
                             .font(.system(size: size * 0.085, weight: .medium)).monospacedDigit()
-                        Text(side.rawValue).font(.system(size: size * (side == .front || side == .back ? 0.165 : 0.115), weight: .black, design: .rounded))
-                        Text(speed.map { "\(isGust ? "Raf. " : "")\(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h" } ?? "Vent")
+                        Text(tr(stored: side.rawValue)).font(.system(size: size * (side == .front || side == .back ? 0.165 : 0.115), weight: .black, design: .rounded))
+                        Text(speed.map { "\(isGust ? tr("Raf. ") : "")\(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h" } ?? tr("Vent"))
                             .font(.system(size: size * 0.07, weight: .bold, design: .rounded)).monospacedDigit()
                     }
                     .foregroundStyle(.black).lineLimit(1).fixedSize()
@@ -250,7 +250,7 @@ fileprivate struct CompassDial: View {
             withAnimation(.linear(duration: 0.2)) { turn = unwrapped(value, after: turn) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(heading.map { "Cap \(Self.cardinal($0)), \(Int($0.rounded()) % 360) degrés" } ?? "Cap indisponible")
+        .accessibilityLabel(heading.map { tr("Cap \(Self.cardinal($0)), \(Int($0.rounded()) % 360) degrés") } ?? tr("Cap indisponible"))
     }
 
     private var side: WindRelativeMath.Side? {
@@ -262,7 +262,7 @@ fileprivate struct CompassDial: View {
     static let orange = Color(red: 1, green: 0.42, blue: 0.13)
 
     static func cardinal(_ value: Double) -> String {
-        ["N", "NE", "E", "SE", "S", "SO", "O", "NO"][Int((WindMath.normalized_degrees(value) + 22.5) / 45) % 8]
+        ["N", "NE", "E", "SE", "S", tr("SO"), tr("O"), tr("NO")][Int((WindMath.normalized_degrees(value) + 22.5) / 45) % 8]
     }
 
     /// Rose dessinée une seule fois puis simplement tournée.
@@ -295,7 +295,7 @@ fileprivate struct CompassDial: View {
                             .foregroundStyle(CompassDial.orange)
                         layer.draw(mark, at: CGPoint(x: 0, y: -size * 0.413))
                     } else {
-                        let text = cardinal ? ["E", "S", "O"][index / 3 - 1] : "\(index * 30)"
+                        let text = cardinal ? ["E", "S", tr("O")][index / 3 - 1] : "\(index * 30)"
                         layer.draw(Text(text).font(.system(size: size * (cardinal ? 0.125 : 0.072), weight: cardinal ? .semibold : .bold,
                                                            design: cardinal ? .default : .monospaced)).foregroundStyle(.black),
                                    at: CGPoint(x: 0, y: -size * (cardinal ? 0.428 : 0.411)))

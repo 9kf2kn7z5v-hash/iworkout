@@ -19,12 +19,12 @@ struct MetricRow: View {
         switch metric {
         case .elapsed: WorkoutClock(size: size)
         case .distance: line(WatchTheme.number(live.distanceMeters / 1_000, decimals: 2), "KM")
-        case .pace: line(WatchTheme.pace(live.currentPaceSecPerKm), "/KM", "ALL.\u{A0}ACTU")
-        case .averagePace: line(WatchTheme.pace(live.avgPaceSecPerKm), "/KM", "ALL.\u{A0}MOY")
-        case .lastKilometer: line(WatchTheme.pace(last?.paceSecPerKm), "/KM", "DERNIER\nKM")
-        case .kilometer: line("\(Int(live.distanceMeters / 1_000) + 1)", "", "KILOMÈTRE\nEN COURS", WatchTheme.lime)
-        case .speed: line(speed(live.currentPaceSecPerKm), "KM/H", "VITESSE\nACTUELLE")
-        case .averageSpeed: line(speed(live.avgPaceSecPerKm), "KM/H", "VITESSE\nMOYENNE")
+        case .pace: line(WatchTheme.pace(live.currentPaceSecPerKm), "/KM", tr("ALL.\u{A0}ACTU"))
+        case .averagePace: line(WatchTheme.pace(live.avgPaceSecPerKm), "/KM", tr("ALL.\u{A0}MOY"))
+        case .lastKilometer: line(WatchTheme.pace(last?.paceSecPerKm), "/KM", tr("DERNIER\nKM"))
+        case .kilometer: line("\(Int(live.distanceMeters / 1_000) + 1)", "", tr("KILOMÈTRE\nEN COURS"), WatchTheme.lime)
+        case .speed: line(speed(live.currentPaceSecPerKm), "KM/H", tr("VITESSE\nACTUELLE"))
+        case .averageSpeed: line(speed(live.avgPaceSecPerKm), "KM/H", tr("VITESSE\nMOYENNE"))
         case .heart:
             if showsZone {
                 ViewThatFits(in: .horizontal) {
@@ -36,18 +36,18 @@ struct MetricRow: View {
             } else {
                 MetricLine(value: WatchTheme.number(live.heartRateBpm), unit: "BPM", heart: true, size: size)
             }
-        case .averageHeart: line(WatchTheme.number(session.flatMap { RunningMath.mean($0.heartRateSamples.map(\.value)) }), "BPM", "FC\nMOYENNE")
+        case .averageHeart: line(WatchTheme.number(session.flatMap { RunningMath.mean($0.heartRateSamples.map(\.value)) }), "BPM", tr("FC\nMOYENNE"))
         case .zoneTime:
             let seconds = live.zoneIndex.flatMap { index in session.map { Self.zone_seconds($0)[index] ?? 0 } }
             line(seconds.map { WorkoutClock.text($0, precise: false) } ?? "--:--", "",
-                 live.zoneIndex.map { "DANS LA\nZONE \($0)" } ?? "HORS\nZONE", WatchTheme.zone(live.zoneIndex))
-        case .power: line(WatchTheme.number(live.powerWatts), "W", "PUISSANCE\nACTUELLE", WatchTheme.power)
-        case .averagePower: line(WatchTheme.number(session.flatMap(Self.average_power)), "W", "PUISSANCE\nMOYENNE")
-        case .cadence: line(WatchTheme.number(live.cadenceSpm), "PPM", "CADENCE", WatchTheme.wind)
-        case .stride: line(WatchTheme.number(session?.strideLengthSamples.last?.value, decimals: 2), "M", "LONGUEUR\nDE FOULÉE")
-        case .contact: line(WatchTheme.number(session?.groundContactTimeMsSamples.last?.value), "MS", "CONTACT\nAU SOL")
-        case .oscillation: line(WatchTheme.number(session?.verticalOscillationCmSamples.last?.value, decimals: 1), "CM", "OSCILLATION\nVERTICALE")
-        case .calories: line(WatchTheme.number(live.activeEnergyKcal), "", "CAL\nACTIVES")
+                 live.zoneIndex.map { tr("DANS LA\nZONE \($0)") } ?? tr("HORS\nZONE"), WatchTheme.zone(live.zoneIndex))
+        case .power: line(WatchTheme.number(live.powerWatts), "W", tr("PUISSANCE\nACTUELLE"), WatchTheme.power)
+        case .averagePower: line(WatchTheme.number(session.flatMap(Self.average_power)), "W", tr("PUISSANCE\nMOYENNE"))
+        case .cadence: line(WatchTheme.number(live.cadenceSpm), tr("PPM"), tr("CADENCE"), WatchTheme.wind)
+        case .stride: line(WatchTheme.number(session?.strideLengthSamples.last?.value, decimals: 2), "M", tr("LONGUEUR\nDE FOULÉE"))
+        case .contact: line(WatchTheme.number(session?.groundContactTimeMsSamples.last?.value), "MS", tr("CONTACT\nAU SOL"))
+        case .oscillation: line(WatchTheme.number(session?.verticalOscillationCmSamples.last?.value, decimals: 1), "CM", tr("OSCILLATION\nVERTICALE"))
+        case .calories: line(WatchTheme.number(live.activeEnergyKcal), "", tr("CAL\nACTIVES"))
         case .moveRing:
             ViewThatFits(in: .horizontal) {
                 MoveRingLine(move: rings?.move, size: size)
@@ -57,10 +57,10 @@ struct MetricRow: View {
                 MoveRingLine(move: rings?.move, size: size * 0.42)
             }
         case .rings: ActivityRingsRow(summary: rings?.summary)
-        case .climb: line(WatchTheme.number(live.elevationGainMeters), "M", "DÉNIVELÉ\nPOSITIF", WatchTheme.elevation)
-        case .altitude: line(WatchTheme.number(live.lastPosition.flatMap { $0.hasValidAltitude ? $0.altitude : nil }), "M", "ALTITUDE\nACTUELLE")
-        case .wind: line(WatchTheme.number(weather?.windSpeedMs.map { WindMath.kmh(from_ms: $0) }), "KM/H", "VENT", WatchTheme.wind)
-        case .temperature: line(WatchTheme.number(weather?.temperatureCelsius) + "°", "", "TEMPÉ-\nRATURE")
+        case .climb: line(WatchTheme.number(live.elevationGainMeters), "M", tr("DÉNIVELÉ\nPOSITIF"), WatchTheme.elevation)
+        case .altitude: line(WatchTheme.number(live.lastPosition.flatMap { $0.hasValidAltitude ? $0.altitude : nil }), "M", tr("ALTITUDE\nACTUELLE"))
+        case .wind: line(WatchTheme.number(weather?.windSpeedMs.map { WindMath.kmh(from_ms: $0) }), "KM/H", tr("VENT"), WatchTheme.wind)
+        case .temperature: line(WatchTheme.number(weather?.temperatureCelsius) + "°", "", tr("TEMPÉ-\nRATURE"))
         }
     }
 
@@ -69,7 +69,7 @@ struct MetricRow: View {
     private func line(_ value: String, _ unit: String, _ label: String = "", _ color: Color = .white) -> some View {
         // À côté de la boussole, la place manque : l'unité cède d'abord, puis le nom s'abrège. Il ne disparaît
         // jamais, car lui seul distingue l'allure actuelle de l'allure moyenne.
-        let short = label.replacingOccurrences(of: "ACTUELLE", with: "ACT.").replacingOccurrences(of: "MOYENNE", with: "MOY.")
+        let short = label.replacingOccurrences(of: tr("ACTUELLE"), with: tr("ACT.")).replacingOccurrences(of: tr("MOYENNE"), with: tr("MOY."))
         let kept = label.isEmpty ? unit : ""
         return ViewThatFits(in: .horizontal) {
             MetricLine(value: value, unit: unit, label: label, color: color, size: size)
@@ -87,7 +87,7 @@ struct MetricRow: View {
                 // Zone tactile plus grande que la pastille, sans décaler la ligne.
                 ZoneBadge(zone: engine.liveMetrics.zoneIndex, size: size).padding(10).contentShape(Rectangle()).padding(-10)
             }
-            .buttonStyle(.plain).allowsHitTesting(openZones != nil).accessibilityHint("Ouvre les zones cardiaques")
+            .buttonStyle(.plain).allowsHitTesting(openZones != nil).accessibilityHint(tr("Ouvre les zones cardiaques"))
             .accessibilityIdentifier("zone-badge")
         }
     }

@@ -9,11 +9,26 @@ public struct TrainingBlock: Identifiable, Codable, Hashable, Sendable {
         case stretch = "Étirements", group = "Série"
         public var recovery: Bool { self == .rest || self == .activeRest }
         public var stationary: Bool { self == .rest || self == .stretch }
+
+        /// Nom affiché ; la valeur enregistrée ne change pas.
+        public func title(for sport: WorkoutSport) -> String {
+            guard self == .free, !sport.isRun else { return tr(stored: rawValue) }
+            return sport == .walk ? tr("Marche libre") : tr("Exercice libre")
+        }
     }
 
     public enum Goal: String, CaseIterable, Codable, Sendable {
         case time = "Durée", meters = "Distance", calories = "Calories actives"
         case ascent = "Dénivelé positif", open = "Validation manuelle"
+
+        /// Vrai si la montre peut mesurer cette fin d'étape pendant ce sport.
+        public func isAvailable(for sport: WorkoutSport) -> Bool {
+            switch self {
+            case .time, .calories, .open: true
+            case .meters: sport.hasDistance
+            case .ascent: sport.isOutdoor
+            }
+        }
     }
 
     public enum Target: String, CaseIterable, Codable, Sendable {
@@ -27,7 +42,7 @@ public struct TrainingBlock: Identifiable, Codable, Hashable, Sendable {
             case .speed: "km/h"
             case .heart, .heartZone: "bpm"
             case .watts, .powerZone: "W"
-            case .cadence: "pas/min"
+            case .cadence: tr("pas/min")
             }
         }
 
@@ -41,6 +56,15 @@ public struct TrainingBlock: Identifiable, Codable, Hashable, Sendable {
             case .cadence: 1...400
             }
         }
+        /// Vrai si la montre peut mesurer cette cible pendant ce sport.
+        public func isAvailable(for sport: WorkoutSport) -> Bool {
+            switch self {
+            case .none, .heart, .heartZone: true
+            case .pace, .speed: sport.hasDistance
+            case .watts, .powerZone, .cadence: sport.isRun
+            }
+        }
+
         /// Cibles dont la plage peut glisser du début à la fin de l'étape.
         public var canProgress: Bool { [.pace, .speed, .heart, .watts, .cadence].contains(self) }
 
@@ -112,26 +136,43 @@ public struct TrainingBlock: Identifiable, Codable, Hashable, Sendable {
         (endLower, endUpper) = (lower + room, upper + room)
     }
 
-    public var title: String { name.isEmpty ? role.rawValue : name }
+    public var title: String { title(for: .run) }
+    public func title(for sport: WorkoutSport) -> String { name.isEmpty ? role.title(for: sport) : name }
+
+    /// Vrai si la montre peut suivre cette étape, et celles qu'elle contient, pendant ce sport.
+    public func isAvailable(for sport: WorkoutSport) -> Bool {
+        role == .group ? children.allSatisfy { $0.isAvailable(for: sport) } : goal.isAvailable(for: sport) && target.isAvailable(for: sport)
+    }
+
+    /// La même étape sans ce que ce sport ne mesure pas : fin à valider soi-même, cible libre.
+    public func adapted(to sport: WorkoutSport) -> Self {
+        var copy = self
+        copy.children = children.map { $0.adapted(to: sport) }
+        guard role != .group else { return copy }
+        if !goal.isAvailable(for: sport) { copy.goal = .open }
+        if !target.isAvailable(for: sport) { copy.target = .none }
+        if !copy.canProgress { copy.setProgressive(false) }
+        return copy
+    }
     public var goalText: String {
         switch goal {
         case .time: Formatters.duration_string(seconds: value)
         case .meters: Formatters.number_string(value, decimals: 0) + " m"
-        case .ascent: Formatters.number_string(value, decimals: 0) + " m D+"
+        case .ascent: Formatters.number_string(value, decimals: 0) + tr(" m D+")
         case .calories: Formatters.number_string(value, decimals: 0) + " kcal"
-        case .open: "Manuel"
+        case .open: tr("Manuel")
         }
     }
     public var targetText: String {
         switch target {
-        case .none: "Libre"
-        case .heartZone: "FC · Z\(zone)"
-        case .powerZone: "Z\(zone) · \(target.formatted(lower)) à \(target.formatted(upper))"
+        case .none: tr("Libre")
+        case .heartZone: tr("FC · Z\(zone)")
+        case .powerZone: tr("Z\(zone) · \(target.formatted(lower)) à \(target.formatted(upper))")
         default:
             if isProgressive, let endLower, let endUpper {
                 "\(target.formatted((lower + upper) / 2)) → \(target.formatted((endLower + endUpper) / 2))"
             } else {
-                "\(target.formatted(lower)) à \(target.formatted(upper))"
+                tr("\(target.formatted(lower)) à \(target.formatted(upper))")
             }
         }
     }
@@ -201,8 +242,9 @@ public enum TrainingProblem: String, LocalizedError, Sendable {
     case empty = "Chaque séance et chaque série doit contenir au moins une étape."
     case tooLong = "Limite de 250 étapes développées, 50 répétitions et 4 niveaux de séries."
     case goal = "Vérifie les objectifs et les durées. Le repos et les étirements sont statiques."
+    case sport = "Certaines étapes ont une fin ou une cible que ce type d’activité ne mesure pas."
     case target = "Vérifie les cibles. Le minimum doit être inférieur au maximum et les valeurs dans la plage indiquée."
-    public var errorDescription: String? { rawValue }
+    public var errorDescription: String? { tr(stored: rawValue) }
 }
 
 public struct TrainingProgram: Codable, Hashable, Identifiable, Sendable {
@@ -212,12 +254,43 @@ public struct TrainingProgram: Codable, Hashable, Identifiable, Sendable {
     public var blocks: [TrainingBlock]
     /// Allure de référence explicitement réglable pour les blocs sans cible d'allure.
     public var easyPace: Double
+    /// Absent des séances créées avant le choix du type d'activité : ce sont des courses en extérieur.
+    private var sport: WorkoutSport?
+    /// Exercices d'une séance de musculation ; `blocks` en est alors déduit. nil pour les autres séances.
+    public private(set) var exercises: [StrengthExercise]?
 
-    public init(name: String, blocks: [TrainingBlock], easyPace: Double = 360) {
+    public init(name: String, blocks: [TrainingBlock], easyPace: Double = 360, activity: WorkoutSport = .run) {
         self.name = name
         self.blocks = blocks
         self.easyPace = easyPace
+        self.activity = activity
     }
+
+    public var activity: WorkoutSport {
+        get { sport ?? .run }
+        // La course en extérieur reste absente du fichier : une ancienne séance et sa copie restent égales.
+        set { sport = newValue == .run ? nil : newValue }
+    }
+
+    public mutating func setExercises(_ new: [StrengthExercise]) {
+        activity = .strength
+        exercises = new
+        blocks = Self.blocks(new)
+    }
+
+    /// Change le type d'activité. L'allure de référence suit si elle n'a pas été réglée.
+    public mutating func setActivity(_ new: WorkoutSport) {
+        if easyPace == Self.defaultPace(activity) { easyPace = Self.defaultPace(new) }
+        activity = new
+    }
+
+    private static func defaultPace(_ sport: WorkoutSport) -> Double { sport == .walk ? 660 : 360 }
+
+    /// Vrai si la séance peut guider ce sport : une course prévue dehors se fait aussi sur tapis.
+    public func fits(_ sport: WorkoutSport) -> Bool { activity == sport || activity.isRun && sport.isRun }
+
+    public var suitsActivity: Bool { blocks.allSatisfy { $0.isAvailable(for: activity) } }
+    public mutating func adaptToActivity() { blocks = blocks.map { $0.adapted(to: activity) } }
 
     public func expanded(zones: HeartRateZones = .defaults) throws -> [TrainingBlock] {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw TrainingProblem.name }
@@ -244,10 +317,13 @@ public struct TrainingProgram: Codable, Hashable, Identifiable, Sendable {
                           b.goal == .open || (1...1_000_000).contains(b.value),
                           !b.role.stationary || (b.goal == .time || b.goal == .open)
                     else { throw TrainingProblem.goal }
+                    guard b.isAvailable(for: activity) else { throw TrainingProblem.sport }
                     guard (1...7).contains(b.zone), b.target == .none || b.envelope(zones) != nil
                     else { throw TrainingProblem.target }
                     var step = b
                     step.place = place.isEmpty ? nil : place
+                    // La montre et l'app Exercice n'affichent que l'étape : elle porte déjà le bon nom.
+                    if !activity.isRun, step.name.isEmpty, step.role == .free { step.name = step.title(for: activity) }
                     steps.append(step)
                 }
             }
@@ -272,7 +348,7 @@ public struct TrainingProgram: Codable, Hashable, Identifiable, Sendable {
         var minutes = [0.0, 0.0, 0.0]
         for block in steps {
             let prediction = block.estimate(easyPace: easyPace)
-            guard let time = prediction.seconds, let distance = prediction.meters else {
+            guard let time = prediction.seconds, let distance = activity.hasDistance ? prediction.meters : 0 else {
                 unknown += 1
                 continue
             }
@@ -292,13 +368,13 @@ public struct TrainingProgram: Codable, Hashable, Identifiable, Sendable {
         return [
             Self(name: "3 × 5 × 400 m · 3′50″/km", blocks: [
                 .init(.warmup, .time, 1200, target: .heartZone, zone: 2),
-                .init(.work, .time, 300, name: "Accélération progressive", target: .pace, lower: 325, upper: 345,
+                .init(.work, .time, 300, name: tr("Accélération progressive"), target: .pace, lower: 325, upper: 345,
                       rpe: 5, endLower: 265, endUpper: 280),
                 series,
-                .init(.work, .time, 600, name: "Seuil", target: .heartZone, zone: 4),
+                .init(.work, .time, 600, name: tr("Seuil"), target: .heartZone, zone: 4),
                 .init(.cooldown, .time, 900)
             ]),
-            Self(name: "Endurance · 45 min", blocks: [
+            Self(name: tr("Endurance · 45 min"), blocks: [
                 .init(.warmup, .time, 600), .init(.free, .time, 1800, target: .heartZone, zone: 2),
                 .init(.cooldown, .time, 300)
             ]),
@@ -307,7 +383,7 @@ public struct TrainingProgram: Codable, Hashable, Identifiable, Sendable {
                 .init(.group, children: [.init(.work, .time, 30, rpe: 8)], iterations: 10, recoverySeconds: 30),
                 .init(.cooldown, .time, 600)
             ]),
-            Self(name: "Côtes · 6 × 30 m D+", blocks: [
+            Self(name: tr("Côtes · 6 × 30 m D+"), blocks: [
                 .init(.warmup, .time, 900),
                 .init(.group, children: [.init(.work, .ascent, 30), .init(.activeRest, .open)], iterations: 6),
                 .init(.cooldown, .time, 600)

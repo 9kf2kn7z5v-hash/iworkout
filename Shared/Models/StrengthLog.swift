@@ -8,16 +8,16 @@ public enum Muscle: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .chest: "Pectoraux"
-        case .back: "Dos"
-        case .shoulders: "Épaules"
-        case .biceps: "Biceps"
-        case .triceps: "Triceps"
-        case .abs: "Abdos"
-        case .glutes: "Fessiers"
-        case .quads: "Quadriceps"
-        case .hamstrings: "Ischios"
-        case .calves: "Mollets"
+        case .chest: tr("Pectoraux")
+        case .back: tr("Dos")
+        case .shoulders: tr("Épaules")
+        case .biceps: tr("Biceps")
+        case .triceps: tr("Triceps")
+        case .abs: tr("Abdos")
+        case .glutes: tr("Fessiers")
+        case .quads: tr("Quadriceps")
+        case .hamstrings: tr("Ischios")
+        case .calves: tr("Mollets")
         }
     }
 
@@ -62,6 +62,19 @@ public struct StrengthSet: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// Répétitions et poids voulus pour une série. Zéro vaut « pas noté ».
+public struct StrengthTarget: Codable, Hashable, Sendable {
+    public let reps: Int?
+    public let kilos: Double?
+
+    public init(reps: Int? = nil, kilos: Double? = nil) {
+        self.reps = reps.flatMap { $0 > 0 ? $0 : nil }
+        self.kilos = kilos.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    public var isEmpty: Bool { reps == nil && kilos == nil }
+}
+
 /// Muscles et séries d'une séance de musculation. Aucune horloge ici : l'appelant donne l'heure.
 public struct StrengthLog: Codable, Hashable, Sendable {
     /// Muscles prévus ou travaillés, dans l'ordre choisi.
@@ -70,6 +83,15 @@ public struct StrengthLog: Codable, Hashable, Sendable {
     /// Muscle en cours, et début de la série ouverte.
     public private(set) var current: Muscle?
     public private(set) var openSince: Date?
+    /// Réglage fait par l'utilisateur pour la série en cours ou la suivante ; nil s'il n'a rien changé.
+    public private(set) var planned: StrengthTarget?
+    /// Exercices préparés sur l'iPhone ; nil pour une séance libre.
+    public private(set) var program: StrengthPlan?
+
+    public init(program: StrengthPlan) {
+        self.init(muscles: program.exercises.map(\.muscle))
+        self.program = program
+    }
 
     public init(muscles: [Muscle] = [], sets: [StrengthSet] = []) {
         self.muscles = []
@@ -86,7 +108,9 @@ public struct StrengthLog: Codable, Hashable, Sendable {
     public func count(_ muscle: Muscle) -> Int { sets.filter { $0.muscle == muscle }.count }
 
     /// Change de muscle. Une série ouverte suit : c'est la correction d'un mauvais choix.
+    /// Hors d'une série, le réglage prévu pour l'ancien muscle ne vaut plus.
     public mutating func choose(_ muscle: Muscle) {
+        if muscle != current, !isWorking { planned = nil }
         if !muscles.contains(muscle) { muscles.append(muscle) }
         current = muscle
     }
@@ -96,14 +120,32 @@ public struct StrengthLog: Codable, Hashable, Sendable {
         openSince = max(date, sets.last?.end ?? date)
     }
 
-    /// Ferme la série ouverte, avec les répétitions et le poids proposés.
+    /// Répétitions et poids de la série en cours ou de la suivante.
+    public mutating func plan(_ target: StrengthTarget) {
+        guard current != nil else { return }
+        planned = target
+    }
+
+    /// Ferme la série ouverte, avec les répétitions et le poids réglés, sinon ceux proposés.
     @discardableResult
     public mutating func finish(at date: Date, reps: Int? = nil, kilos: Double? = nil) -> StrengthSet? {
         guard let start = openSince, let current else { return nil }
-        openSince = nil
-        let set = StrengthSet(muscle: current, start: start, end: max(start, date), reps: reps, kilos: kilos)
+        let target = planned ?? StrengthTarget(reps: reps, kilos: kilos)
+        openSince = nil; planned = nil
+        let set = StrengthSet(muscle: current, start: start, end: max(start, date), reps: target.reps, kilos: target.kilos)
         sets.append(set)
+        // Exercice prévu terminé : le suivant se présente seul.
+        if let step = doneStep, step.isLast, let next = nextExercise(after: step.index) { self.current = next.muscle }
         return set
+    }
+
+    /// Change le repos en cours, et ceux qui le suivent dans l'exercice tant qu'ils étaient les mêmes.
+    public mutating func setProgramRest(_ seconds: Int) {
+        guard let step = doneStep else { return }
+        let rests = step.exercise.allRests, first = step.number - 1
+        for index in rests.indices.dropFirst(first).prefix(while: { rests[$0] == rests[first] }) {
+            program?.exercises[step.index].setRest(seconds, after: index)
+        }
     }
 
     /// Dernière série notée du muscle : elle sert de proposition pour la suivante.
@@ -124,7 +166,7 @@ public struct StrengthLog: Codable, Hashable, Sendable {
         copy.finish(at: date)
         let worked = Set(copy.sets.map(\.muscle))
         if !worked.isEmpty { copy.muscles.removeAll { !worked.contains($0) } }
-        copy.current = nil
+        copy.current = nil; copy.planned = nil
         return copy
     }
 
@@ -197,6 +239,6 @@ extension StrengthLog {
     public mutating func drop(_ muscle: Muscle) {
         muscles.removeAll { $0 == muscle }
         sets.removeAll { $0.muscle == muscle }
-        if current == muscle { current = muscles.first }
+        if current == muscle { current = muscles.first; planned = nil }
     }
 }

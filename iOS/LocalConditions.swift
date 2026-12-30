@@ -123,19 +123,19 @@ struct LocalConditionsCard: View {
     private var local: LocalConditions { model.local }
 
     var body: some View {
-        AthleteCard(title: "Météo et pollens", systemImage: backdrop == nil ? "cloud.sun" : local.weather?.displaySymbol ?? "cloud.sun", identifier: "conditions-card", backdrop: backdrop) {
+        AthleteCard(title: tr("Météo et pollens"), systemImage: backdrop == nil ? "cloud.sun" : local.weather?.displaySymbol ?? "cloud.sun", identifier: "conditions-card", backdrop: backdrop) {
             LocalConditionsPage()
         } content: {
             switch local.phase {
-            case .loading: RowsSkeleton(rows: 2, label: "Lecture de la météo")
+            case .loading: RowsSkeleton(rows: 2, label: tr("Lecture de la météo"))
             case .needsPermission:
-                invitation("Ta position approximative sert à trouver la météo et les pollens autour de toi.", "Afficher la météo d’ici") { local.allow() }
+                invitation(tr("Ta position approximative sert à trouver la météo et les pollens autour de toi."), tr("Afficher la météo d’ici")) { local.allow() }
             case .denied:
-                invitation("La position est refusée : la météo d’ici ne peut pas être lue.", "Ouvrir Réglages") {
+                invitation(tr("La position est refusée : la météo d’ici ne peut pas être lue."), tr("Ouvrir Réglages")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             case .failed:
-                invitation("La météo est injoignable pour le moment.", "Réessayer") { Task { await model.refresh_local(force: true) } }
+                invitation(tr("La météo est injoignable pour le moment."), tr("Réessayer")) { Task { await model.refresh_local(force: true) } }
             case .ready:
                 VStack(alignment: .leading, spacing: 12) {
                     if let weather = local.weather { sky(weather) }
@@ -174,7 +174,7 @@ struct LocalConditionsCard: View {
                     Spacer(minLength: 0)
                     if backdrop == nil { WeatherGlyph(symbol: weather.displaySymbol).font(.system(size: 26)).accessibilityHidden(true) }
                 }
-                Text([weather.condition?.label, "ressenti \(WeatherText.degrees(weather.apparentTemperatureCelsius))", local.place].compactMap { $0 }.joined(separator: "  ·  "))
+                Text([weather.condition?.label, tr("ressenti \(WeatherText.degrees(weather.apparentTemperatureCelsius))"), local.place].compactMap { $0 }.joined(separator: "  ·  "))
                     .font(.footnote).foregroundStyle(secondary)
             }
             if let day {
@@ -197,23 +197,23 @@ struct LocalConditionsCard: View {
                     if let from = weather.windFromDegrees { WindArrow(from: from).font(.caption2.weight(.semibold)).foregroundStyle(accent) }
                     Text(text.speed(speed)).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(primary)
                 }
-                Text([weather.windGustMs == nil ? "vent" : "rafales", weather.windFromDegrees.map(WindMath.cardinal_name)].compactMap { $0 }.joined(separator: " "))
+                Text([weather.windGustMs == nil ? tr("vent") : tr("rafales"), weather.windFromDegrees.map(WindMath.cardinal_name)].compactMap { $0 }.joined(separator: " "))
                     .font(.caption2).foregroundStyle(secondary)
             }
         }
     }
 
     @ViewBuilder private func facts(_ day: WeatherOutlook.Day, spread: Bool) -> some View {
-        fact("thermometer.low", "\(WeatherText.degrees(day.low)) / \(WeatherText.degrees(day.high))", "Minimum et maximum")
+        fact("thermometer.low", "\(WeatherText.degrees(day.low)) / \(WeatherText.degrees(day.high))", tr("Minimum et maximum"))
         if let rain = WeatherText.rain(chance: day.rainChance, amount: day.rain, condition: day.condition) {
             if spread { Spacer(minLength: 8) }
-            fact("drop", rain, "Pluie")
+            fact("drop", rain, tr("Pluie"))
         }
         if let sunrise = day.sunrise, let sunset = day.sunset {
             if spread { Spacer(minLength: 8) }
-            fact("sunrise", WeatherText.time(sunrise), "Lever du soleil")
+            fact("sunrise", WeatherText.time(sunrise), tr("Lever du soleil"))
             if spread { Spacer(minLength: 8) }
-            fact("sunset", WeatherText.time(sunset), "Coucher du soleil")
+            fact("sunset", WeatherText.time(sunset), tr("Coucher du soleil"))
         }
     }
 
@@ -227,7 +227,7 @@ struct LocalConditionsCard: View {
 
     private func breath(_ air: AirSnapshot) -> some View {
         let present = air.species.filter { $0.level != .none }
-        let pollen = present.first.map { "Pollen \($0.level.label.lowercased())" } ?? (air.hasPollen ? "Aucun pollen" : nil)
+        let pollen = present.first.map { tr("Pollen \($0.level.label.lowercased())") } ?? (air.hasPollen ? tr("Aucun pollen") : nil)
         return HStack(spacing: 6) {
             if let pollen {
                 dot(present.first?.level.color ?? IWTheme.metricElevation)
@@ -237,7 +237,7 @@ struct LocalConditionsCard: View {
             Spacer(minLength: 8)
             if let quality = air.quality {
                 dot(quality.color)
-                Text("Air \(quality.label.lowercased())").foregroundStyle(primary).layoutPriority(1)
+                Text(tr(grouped: "Air \(quality.label.lowercased())")).foregroundStyle(primary).layoutPriority(1)
             }
         }
         .font(.caption)

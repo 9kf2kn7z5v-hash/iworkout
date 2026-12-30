@@ -49,7 +49,7 @@ public struct RaceProjection: Identifiable, Sendable {
     public var id: Double { target }
 
     public var confidence: Int { confidenceParts.reduce(0) { $0 + $1.points } }
-    public var confidenceLabel: String { confidence >= 70 ? "Élevée" : confidence >= 45 ? "Modérée" : "Faible" }
+    public var confidenceLabel: String { confidence >= 70 ? tr("Élevée") : confidence >= 45 ? tr("Modérée") : tr("Faible") }
     /// Écart avec le record, positif si la projection est plus lente.
     public var gap: TimeInterval? { record.map { realistic - $0.seconds } }
 }
@@ -145,9 +145,9 @@ public struct RaceProjector: Sendable {
     private func confidence(_ target: Double, recent: [PhysiologyProfile.Performance], longest: Double) -> [RaceProjection.ConfidencePart] {
         let nearest = recent.min { abs(log($0.effort.meters / target)) < abs(log($1.effort.meters / target)) }
         let distance: (Int, String) = {
-            guard let nearest else { return (0, "Aucun effort proche du maximum en 90 jours") }
+            guard let nearest else { return (0, tr("Aucun effort proche du maximum en 90 jours")) }
             let gap = abs(log(nearest.effort.meters / target))
-            let label = "Effort le plus proche : \(SessionRecords.distanceLabel(nearest.effort.meters))"
+            let label = tr("Effort le plus proche : \(SessionRecords.distanceLabel(nearest.effort.meters))")
             return (gap <= log(1.34) ? 40 : gap <= log(2.2) ? 28 : gap <= log(4.3) ? 15 : 6, label)
         }()
         let age = recent.map { now.timeIntervalSince($0.effort.sessionDate) / 86_400 }.min()
@@ -156,13 +156,13 @@ public struct RaceProjector: Sendable {
         let tracking = level.map { min(20, $0.runs * 2 + (profile.calibration == nil ? 0 : 6)) } ?? 0
         let ratio = min(1, longest / target / 0.8)
         return [
-            .init(title: "Effort comparable", points: distance.0, maximum: 40, detail: distance.1),
-            .init(title: "Fraîcheur", points: freshness, maximum: 20,
-                  detail: age.map { "Dernier effort soutenu il y a \(Int($0)) j" } ?? "Aucun effort récent"),
-            .init(title: "Suivi cardiaque", points: tracking, maximum: 20,
-                  detail: level.map { "\($0.runs) sorties exploitables en 42 jours" } ?? "Trop peu de sorties avec fréquence cardiaque"),
-            .init(title: "Endurance spécifique", points: Int((20 * ratio).rounded()), maximum: 20,
-                  detail: longest > 0 ? "Plus longue sortie en 8 semaines : \(Formatters.distance_string(meters: longest))" : "Aucune sortie en 8 semaines"),
+            .init(title: tr("Effort comparable"), points: distance.0, maximum: 40, detail: distance.1),
+            .init(title: tr("Fraîcheur"), points: freshness, maximum: 20,
+                  detail: age.map { tr("Dernier effort soutenu il y a \(Int($0)) j") } ?? tr("Aucun effort récent")),
+            .init(title: tr("Suivi cardiaque"), points: tracking, maximum: 20,
+                  detail: level.map { tr("\($0.runs) sorties exploitables en 42 jours") } ?? tr("Trop peu de sorties avec fréquence cardiaque")),
+            .init(title: tr("Endurance spécifique"), points: Int((20 * ratio).rounded()), maximum: 20,
+                  detail: longest > 0 ? tr("Plus longue sortie en 8 semaines : \(Formatters.distance_string(meters: longest))") : tr("Aucune sortie en 8 semaines")),
         ]
     }
 
@@ -179,59 +179,59 @@ public struct RaceProjector: Sendable {
                let today = profile.trend.level(at: now) {
                 let change = 100 * (today.value / then.value - 1)
                 if abs(change) < 1 {
-                    result.append(.init(title: "Forme aérobie", detail: "À fréquence cardiaque égale, ton allure est la même qu’à l’époque du record.", direction: .neutral))
+                    result.append(.init(title: tr("Forme aérobie"), detail: tr("À fréquence cardiaque égale, ton allure est la même qu’à l’époque du record."), direction: .neutral))
                 } else {
-                    result.append(.init(title: "Forme aérobie",
-                                        detail: "D’après la relation allure/fréquence cardiaque, ta forme est \(number(abs(change), 1)) % \(change > 0 ? "au-dessus" : "en dessous") de celle de l’époque du record.",
+                    result.append(.init(title: tr("Forme aérobie"),
+                                        detail: tr("D’après la relation allure/fréquence cardiaque, ta forme est \(number(abs(change), 1)) % \(change > 0 ? tr("au-dessus") : tr("en dessous")) de celle de l’époque du record."),
                                         direction: change > 0 ? .faster : .slower))
                 }
             }
             let before = kilometers(before: record.sessionDate)
             if days > 45, before > 5, abs(weekly / before - 1) >= 0.15 {
-                result.append(.init(title: "Volume",
-                                    detail: "\(number(weekly)) km par semaine sur les 8 dernières semaines, contre \(number(before)) avant le record.",
+                result.append(.init(title: tr("Volume"),
+                                    detail: tr("\(number(weekly)) km par semaine sur les 8 dernières semaines, contre \(number(before)) avant le record."),
                                     direction: weekly > before ? .faster : .slower))
             }
         }
         if let nearest = recent.min(by: { abs(log($0.effort.meters / target)) < abs(log($1.effort.meters / target)) }) {
             let label = SessionRecords.distanceLabel(nearest.effort.meters)
-            let date = nearest.effort.sessionDate.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "fr_FR")))
+            let date = nearest.effort.sessionDate.formatted(.dateTime.locale(.app).day().month(.wide))
             let near = abs(log(nearest.effort.meters / target)) <= log(1.34)
-            result.append(.init(title: "Effort récent",
-                                detail: "\(label) en \(Formatters.duration_string(seconds: nearest.effort.seconds)) le \(date), couru près du maximum." +
-                                    (near ? "" : " Cette distance reste éloignée de l’objectif : l’extrapolation élargit la fourchette."),
+            result.append(.init(title: tr("Effort récent"),
+                                detail: tr("\(label) en \(Formatters.duration_string(seconds: nearest.effort.seconds)) le \(date), couru près du maximum.") +
+                                    (near ? "" : tr(" Cette distance reste éloignée de l’objectif : l’extrapolation élargit la fourchette.")),
                                 direction: near ? .neutral : .uncertain))
         } else {
-            result.append(.init(title: "Pas d’effort de référence",
-                                detail: "Aucune course proche du maximum depuis 90 jours. La projection repose sur l’allure de tes sorties à fréquence cardiaque connue.",
+            result.append(.init(title: tr("Pas d’effort de référence"),
+                                detail: tr("Aucune course proche du maximum depuis 90 jours. La projection repose sur l’allure de tes sorties à fréquence cardiaque connue."),
                                 direction: .uncertain))
         }
         if target >= 15_000 {
             let covered = longest / target
-            result.append(.init(title: "Sortie longue",
-                                detail: longest > 0 ? "\(Formatters.distance_string(meters: longest)) au plus en 8 semaines, soit \(number(100 * min(1, covered))) % de la distance." : "Aucune sortie en 8 semaines.",
+            result.append(.init(title: tr("Sortie longue"),
+                                detail: longest > 0 ? tr("\(Formatters.distance_string(meters: longest)) au plus en 8 semaines, soit \(number(100 * min(1, covered))) % de la distance.") : tr("Aucune sortie en 8 semaines."),
                                 direction: covered >= 0.7 ? .neutral : .slower))
         }
         if let marathonModel {
-            result.append(.init(title: "Volume et marathon",
-                                detail: "Avec \(number(weekly)) km par semaine, le modèle de Vickers et Vertosick donne \(Formatters.duration_string(seconds: marathonModel)). Dans leur étude, la règle de Riegel était trop optimiste d’au moins 10 minutes pour la moitié des coureurs.",
+            result.append(.init(title: tr("Volume et marathon"),
+                                detail: tr("Avec \(number(weekly)) km par semaine, le modèle de Vickers et Vertosick donne \(Formatters.duration_string(seconds: marathonModel)). Dans leur étude, la règle de Riegel était trop optimiste d’au moins 10 minutes pour la moitié des coureurs."),
                                 direction: weekly >= 60 ? .neutral : .slower))
         }
         if let ratio = load.ratio {
             if ratio > 1.2 {
-                result.append(.init(title: "Fatigue", detail: "Ta charge des derniers jours dépasse de \(number(100 * (ratio - 1))) % ton niveau habituel.", direction: .slower))
+                result.append(.init(title: tr("Fatigue"), detail: tr("Ta charge des derniers jours dépasse de \(number(100 * (ratio - 1))) % ton niveau habituel."), direction: .slower))
             } else if ratio < 0.6 {
-                result.append(.init(title: "Fraîcheur", detail: "Charge récente faible : tu es reposé, mais la forme s’entretient peu.", direction: .neutral))
+                result.append(.init(title: tr("Fraîcheur"), detail: tr("Charge récente faible : tu es reposé, mais la forme s’entretient peu."), direction: .neutral))
             }
         }
         if profile.enduranceSamples >= 3, abs(profile.enduranceSlope) >= 0.01, target >= 15_000 {
-            result.append(.init(title: "Tenue sur la durée",
-                                detail: profile.enduranceSlope < 0 ? "Tes efforts longs valent un peu moins que tes efforts courts." : "Tu tiens mieux que la moyenne sur les longues distances.",
+            result.append(.init(title: tr("Tenue sur la durée"),
+                                detail: profile.enduranceSlope < 0 ? tr("Tes efforts longs valent un peu moins que tes efforts courts.") : tr("Tu tiens mieux que la moyenne sur les longues distances."),
                                 direction: profile.enduranceSlope < 0 ? .slower : .faster))
         }
         if let appleIndex, let index = profile.index, let time = AerobicModel.seconds(meters: target, index: appleIndex) {
-            result.append(.init(title: "VO₂max Apple",
-                                detail: "\(number(appleIndex, 1)) mL/kg/min, soit \(Formatters.duration_string(seconds: time)) selon le modèle. Comparaison seulement : cette valeur n’entre pas dans le calcul (\(number(index, 1)) d’après tes courses).",
+            result.append(.init(title: tr("VO₂max Apple"),
+                                detail: tr("\(number(appleIndex, 1)) mL/kg/min, soit \(Formatters.duration_string(seconds: time)) selon le modèle. Comparaison seulement : cette valeur n’entre pas dans le calcul (\(number(index, 1)) d’après tes courses)."),
                                 direction: .neutral))
         }
         return result

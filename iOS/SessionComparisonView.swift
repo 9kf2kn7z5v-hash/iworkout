@@ -26,16 +26,16 @@ struct SessionComparisonView: View {
                     metrics
                     pace
                 } else if model.digests.phase.isLoading || model.digests.isWorking {
-                    RowsSkeleton(rows: 5, label: "Lecture des séances")
+                    RowsSkeleton(rows: 5, label: tr("Lecture des séances"))
                 } else {
-                    UnavailableNote(message: "Choisis au moins deux séances à comparer.", systemImage: "arrow.left.arrow.right")
+                    UnavailableNote(message: tr("Choisis au moins deux séances à comparer."), systemImage: "arrow.left.arrow.right")
                 }
             }
             .padding(.horizontal, IWTheme.marginH)
             .padding(.vertical, IWTheme.cardPadding)
         }
         .screen_background()
-        .navigationTitle("Comparaison")
+        .navigationTitle(tr("Comparaison"))
         .folds_tab_bar()
         .sheet(isPresented: $picking) { ComparisonPicker(chosen: $chosen) }
         .onAppear(perform: choose)
@@ -66,24 +66,24 @@ struct SessionComparisonView: View {
     }
 
     private var selection: some View {
-        SectionCard(title: "Séances", systemImage: "arrow.left.arrow.right", tint: IWTheme.accent) {
+        SectionCard(title: tr("Séances"), systemImage: "arrow.left.arrow.right", tint: IWTheme.accent) {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 HStack(spacing: 10) {
                     Circle().fill(Self.colors[index]).frame(width: 10, height: 10).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(letter(index)) · \(item.start.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))))").font(IWTheme.labelMedium())
-                        Text("\(item.activity) · \(Formatters.distance_string(meters: item.meters, unitSystem: units))").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                        Text("\(letter(index)) · \(item.start.formatted(.dateTime.locale(.app).day().month(.wide).year()))").font(IWTheme.labelMedium())
+                        Text("\(tr(stored: item.activity)) · \(Formatters.distance_string(meters: item.meters, unitSystem: units))").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
                     }
                     Spacer()
                     Button { touched = true; chosen.removeAll { $0 == item.id } } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(IWTheme.textSecondary).frame(width: 44, height: 44)
                     }
-                    .accessibilityLabel("Retirer la séance \(letter(index))")
+                    .accessibilityLabel(tr(grouped: "Retirer la séance \(letter(index))"))
                 }
             }
             if items.count < Self.limit {
                 Button { touched = true; picking = true } label: {
-                    Label("Ajouter une séance", systemImage: "plus.circle").font(IWTheme.labelMedium()).frame(minHeight: IWTheme.touchTarget)
+                    Label(tr("Ajouter une séance"), systemImage: "plus.circle").font(IWTheme.labelMedium()).frame(minHeight: IWTheme.touchTarget)
                 }
                 .accessibilityIdentifier("comparison-add")
             }
@@ -95,24 +95,24 @@ struct SessionComparisonView: View {
     private var metrics: some View {
         let load = model.digests.athlete?.load.loads ?? [:]
         let rows: [(String, (SessionDigest) -> String?)] = [
-            ("Distance", { Formatters.distance_string(meters: $0.meters, unitSystem: units) }),
-            ("Temps actif", { Formatters.duration_string(seconds: $0.activeSeconds) }),
-            ("Allure", { $0.pace.map { Formatters.pace_string(sec_per_km: $0, unitSystem: units) } }),
-            ("Allure à plat", { $0.adjustedPace.map { Formatters.pace_string(sec_per_km: $0, unitSystem: units) } }),
-            ("FC moyenne", { $0.meanHeart.map { "\(Int($0.rounded())) bpm" } }),
-            ("FC max", { $0.maxHeart.map { "\(Int($0.rounded())) bpm" } }),
-            ("Efficacité", { $0.efficiency.map { Formatters.number_string($0, decimals: 2) + " m/batt." } }),
-            ("Découplage", { $0.decoupling.map { SignedPercentFormat.string($0) } }),
-            ("Dénivelé +", { $0.ascent.map { "\(Int($0.rounded())) m" } }),
-            ("Puissance", { $0.power.map { "\(Int($0.rounded())) W" } }),
-            ("Cadence", { $0.cadence.map { "\(Int($0.rounded())) pas/min" } }),
-            ("Foulée", { $0.stride.map { Formatters.number_string($0, decimals: 2) + " m" } }),
-            ("Régularité", { $0.paceVariability.map { "± " + Formatters.number_string($0, decimals: 1) + " %" } }),
-            ("Charge", { item in load[item.id].map { Formatters.number_string($0.value, decimals: 0) + ($0.isEstimated ? " est." : "") } }),
-            ("Température", { $0.temperature.map { "\(Int($0.rounded())) °C" } }),
+            (tr("Distance"), { Formatters.distance_string(meters: $0.meters, unitSystem: units) }),
+            (tr("Temps actif"), { Formatters.duration_string(seconds: $0.activeSeconds) }),
+            (tr("Allure"), { $0.pace.map { Formatters.pace_string(sec_per_km: $0, unitSystem: units) } }),
+            (tr("Allure à plat"), { $0.adjustedPace.map { Formatters.pace_string(sec_per_km: $0, unitSystem: units) } }),
+            (tr("FC moyenne"), { $0.meanHeart.map { "\(Int($0.rounded())) bpm" } }),
+            (tr("FC max"), { $0.maxHeart.map { "\(Int($0.rounded())) bpm" } }),
+            (tr("Efficacité"), { $0.efficiency.map { Formatters.number_string($0, decimals: 2) + tr(" m/batt.") } }),
+            (tr("Découplage"), { $0.decoupling.map { SignedPercentFormat.string($0) } }),
+            (tr("Dénivelé +"), { $0.ascent.map { "\(Int($0.rounded())) m" } }),
+            (tr("Puissance"), { $0.power.map { "\(Int($0.rounded())) W" } }),
+            (tr("Cadence"), { $0.cadence.map { tr("\(Int($0.rounded())) pas/min") } }),
+            (tr("Foulée"), { $0.stride.map { Formatters.number_string($0, decimals: 2) + " m" } }),
+            (tr("Régularité"), { $0.paceVariability.map { "± " + Formatters.number_string($0, decimals: 1) + tr(" %") } }),
+            (tr("Charge"), { item in load[item.id].map { Formatters.number_string($0.value, decimals: 0) + ($0.isEstimated ? tr(" est.") : "") } }),
+            (tr("Température"), { $0.temperature.map { "\(Int($0.rounded())) °C" } }),
         ]
         let shown = rows.filter { row in items.contains { row.1($0) != nil } }
-        return SectionCard(title: "Mesures", systemImage: "tablecells", tint: IWTheme.accent) {
+        return SectionCard(title: tr("Mesures"), systemImage: "tablecells", tint: IWTheme.accent) {
             ScrollView(.horizontal, showsIndicators: false) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
@@ -135,7 +135,7 @@ struct SessionComparisonView: View {
                 }
             }
             if shown.contains(where: { row in items.contains { row.1($0) == nil } }) {
-                Text("— : mesure absente de cette séance.").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                Text(tr("— : mesure absente de cette séance.")).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
             }
         }
     }
@@ -154,10 +154,10 @@ struct SessionComparisonView: View {
             }
         }
         let waiting = items.contains { splits[$0.id] == nil && !unreadable.contains($0.id) }
-        return SectionCard(title: "Allure par kilomètre", systemImage: "speedometer", tint: IWTheme.metricPace) {
+        return SectionCard(title: tr("Allure par kilomètre"), systemImage: "speedometer", tint: IWTheme.metricPace) {
             if points.isEmpty {
-                if waiting { ChartSkeleton(height: 190, label: "Lecture des temps de passage") }
-                else { UnavailableNote(message: "Aucun kilomètre complet à comparer.", systemImage: "speedometer") }
+                if waiting { ChartSkeleton(height: 190, label: tr("Lecture des temps de passage")) }
+                else { UnavailableNote(message: tr("Aucun kilomètre complet à comparer."), systemImage: "speedometer") }
             } else {
                 let chosenKilometer = kilometer.map { $0.rounded() }
                 if let chosenKilometer {
@@ -165,13 +165,13 @@ struct SessionComparisonView: View {
                         .map { "\(letter($0.index)) \(Formatters.pace_tick_string(secondsPerUnit: $0.pace, unitSystem: units))" }.joined(separator: "   "))
                         .font(IWTheme.labelMedium()).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
                 } else {
-                    Text("Touche le graphique pour lire un kilomètre").font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textSecondary)
+                    Text(tr("Touche le graphique pour lire un kilomètre")).font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textSecondary)
                 }
                 Chart {
                     ForEach(points) { point in
-                        LineMark(x: .value("Km", point.kilometer), y: .value("Allure", point.pace), series: .value("Séance", letter(point.index)))
+                        LineMark(x: .value("Km", point.kilometer), y: .value(tr("Allure"), point.pace), series: .value(tr("Séance"), letter(point.index)))
                             .foregroundStyle(Self.colors[point.index]).lineStyle(StrokeStyle(lineWidth: 2))
-                        PointMark(x: .value("Km", point.kilometer), y: .value("Allure", point.pace))
+                        PointMark(x: .value("Km", point.kilometer), y: .value(tr("Allure"), point.pace))
                             .foregroundStyle(Self.colors[point.index]).symbolSize(24)
                     }
                     if let chosenKilometer {
@@ -188,10 +188,10 @@ struct SessionComparisonView: View {
                 .inspectChart($kilometer)
                 .frame(height: 190)
                 .accessibilityIdentifier("comparison-pace")
-                if waiting { Text("Une séance est encore en cours de lecture.").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary) }
+                if waiting { Text(tr("Une séance est encore en cours de lecture.")).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary) }
             }
             if items.contains(where: { unreadable.contains($0.id) }) {
-                LoadFailureNote(message: "Une séance n’a pas pu être relue.") { Task { await load() } }
+                LoadFailureNote(message: tr("Une séance n’a pas pu être relue.")) { Task { await load() } }
             }
         }
     }
@@ -210,14 +210,14 @@ private struct ComparisonPicker: View {
                     dismiss()
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.start.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "fr_FR")))).font(IWTheme.labelMedium())
-                        Text("\(item.activity) · \(Formatters.distance_string(meters: item.meters, unitSystem: model.settings.unitSystem)) · \(Formatters.duration_string(seconds: item.activeSeconds))")
+                        Text(item.start.formatted(.dateTime.locale(.app).weekday(.wide).day().month(.wide).year())).font(IWTheme.labelMedium())
+                        Text("\(tr(stored: item.activity)) · \(Formatters.distance_string(meters: item.meters, unitSystem: model.settings.unitSystem)) · \(Formatters.duration_string(seconds: item.activeSeconds))")
                             .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
                     }
                 }
             }
-            .navigationTitle("Ajouter une séance").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .navigationTitle(tr("Ajouter une séance")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Fermer")) { dismiss() } } }
         }
     }
 }

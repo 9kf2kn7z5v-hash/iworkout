@@ -33,11 +33,11 @@ struct UsualRoutesPage: View {
     @Environment(PhoneAppModel.self) private var model
 
     var body: some View {
-        AthletePage(title: "Parcours habituels") { athlete in
+        AthletePage(title: tr("Parcours habituels")) { athlete in
             if athlete.routes.isEmpty {
                 if model.digests.isPreparing { IndexingNote(done: model.digests.done, total: model.digests.total) }
                 else {
-                    UnavailableNote(message: "Aucun parcours couru au moins deux fois dans le même sens.", systemImage: "map", unlock: "refaire une boucle connue.")
+                    UnavailableNote(message: tr("Aucun parcours couru au moins deux fois dans le même sens."), systemImage: "map", unlock: tr("refaire une boucle connue."))
                 }
             }
             ForEach(athlete.routes) { route in
@@ -47,9 +47,9 @@ struct UsualRoutesPage: View {
                             .background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(model.units.distance(route.meters)).font(.headline)
-                            Text("\(route.passages.count) passages").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                            Text(tr(grouped: "\(route.passages.count) passages")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                             if let best = route.best {
-                                Text("Meilleur : \(Formatters.duration_string(seconds: best.seconds)) · \(model.units.paceText(model.units.pace(best.pace)))")
+                                Text(tr(grouped: "Meilleur : \(Formatters.duration_string(seconds: best.seconds)) · \(model.units.paceText(model.units.pace(best.pace)))"))
                                     .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
                             }
                         }
@@ -63,7 +63,7 @@ struct UsualRoutesPage: View {
                 .buttonStyle(IWCardPressStyle())
                 .accessibilityIdentifier("usual-route")
             }
-            Text("Deux sorties sont rapprochées si leur longueur diffère de moins de 10 %, et si départ, arrivée et tracé se superposent. Le sens compte.")
+            Text(tr("Deux sorties sont rapprochées si leur longueur diffère de moins de 10 %, et si départ, arrivée et tracé se superposent. Le sens compte."))
                 .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
         }
     }
@@ -84,27 +84,27 @@ struct UsualRoutePage: View {
                     }
                 }
                 .frame(height: 220).clipShape(RoundedRectangle(cornerRadius: IWTheme.cardCornerRadius))
-                .accessibilityLabel("Carte du parcours, \(units.distance(route.meters))")
+                .accessibilityLabel(tr(grouped: "Carte du parcours, \(units.distance(route.meters))"))
                 if let best = route.best, let origin = session(best.id) {
                     NavigationLink { RouteWorkshop(session: origin) } label: {
-                        Label("Courir contre mon meilleur passage", systemImage: "figure.run.circle").frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
+                        Label(tr("Courir contre mon meilleur passage"), systemImage: "figure.run.circle").frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
                     }
                     .iw_prominent()
                 }
-                SectionCard(title: "Évolution", systemImage: "chart.xyaxis.line", tint: IWTheme.metricPace) {
+                SectionCard(title: tr("Évolution"), systemImage: "chart.xyaxis.line", tint: IWTheme.metricPace) {
                     let values = route.passages.reversed().map { DatedValue(id: $0.id, date: $0.date, value: units.pace($0.pace)) }
                     TrendPlot(values: values, average: [], tint: IWTheme.metricPace, format: units.paceText, tick: units.paceText, reversed: true, identifier: "route-history")
                     comparison(units)
                 }
-                SectionCard(title: "Classement", systemImage: "list.number", tint: IWTheme.accent) {
+                SectionCard(title: tr("Classement"), systemImage: "list.number", tint: IWTheme.accent) {
                     ForEach(Array(route.passages.sorted { $0.pace < $1.pace }.enumerated()), id: \.element.id) { index, item in
                         NavigationLink { DigestDestination(id: item.id) } label: {
-                            RunningResultRow(title: "\(index + 1). \(item.date.formatted(.dateTime.day().month(.abbreviated).year()))",
+                            RunningResultRow(title: "\(index + 1). \(item.date.formatted(.dateTime.locale(.app).day().month(.abbreviated).year()))",
                                              value: Formatters.duration_string(seconds: item.seconds), caption: conditions(item, units))
                         }
                         .buttonStyle(.plain)
                     }
-                    Text("Classé par allure : la distance mesurée varie un peu d’un passage à l’autre.").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                    Text(tr("Classé par allure : la distance mesurée varie un peu d’un passage à l’autre.")).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
                 }
             }
             .padding(.horizontal, IWTheme.marginH).padding(.vertical, IWTheme.cardPadding)
@@ -119,7 +119,7 @@ struct UsualRoutePage: View {
         var parts = [units.paceText(units.pace(item.pace))]
         if let heart = item.meanHeart { parts.append("\(units.number(heart)) bpm") }
         if let temperature = item.temperature { parts.append("\(units.number(temperature)) °C") }
-        if let ascent = item.ascent { parts.append("D+ \(units.height(ascent))") }
+        if let ascent = item.ascent { parts.append(tr("D+ \(units.height(ascent))")) }
         return parts.joined(separator: " · ")
     }
 
@@ -128,13 +128,13 @@ struct UsualRoutePage: View {
         if let last = route.passages.first, route.passages.count >= 3 {
             let before = Array(route.passages.dropFirst())
             let usual = RunningMath.median(before.map(\.pace)) ?? last.pace
-            MetricRow("Dernier passage", value: "\(units.paceText(units.pace(last.pace)))").font(.subheadline)
-            MetricRow("Habitude", value: "\(units.paceText(units.pace(usual)))").font(.subheadline)
+            MetricRow(tr("Dernier passage"), value: "\(units.paceText(units.pace(last.pace)))").font(.subheadline)
+            MetricRow(tr("Habitude"), value: "\(units.paceText(units.pace(usual)))").font(.subheadline)
             if let heart = last.meanHeart, let normal = RunningMath.median(before.compactMap(\.meanHeart)) {
-                MetricRow("Fréquence cardiaque", value: "\(Int(heart.rounded())) bpm, habitude \(Int(normal.rounded()))").font(.subheadline)
+                MetricRow(tr("Fréquence cardiaque"), value: tr("\(Int(heart.rounded())) bpm, habitude \(Int(normal.rounded()))")).font(.subheadline)
             }
             if let efficiency = last.efficiency, let normal = RunningMath.median(before.compactMap(\.efficiency)), normal > 0 {
-                MetricRow("Efficacité, relief retiré", value: SignedPercentFormat.string(100 * (efficiency / normal - 1))).font(.subheadline)
+                MetricRow(tr("Efficacité, relief retiré"), value: SignedPercentFormat.string(100 * (efficiency / normal - 1))).font(.subheadline)
             }
         }
     }
@@ -160,31 +160,31 @@ struct HeatmapPage: View {
         let tracks = model.digests.digests.filter { !yearOnly || Date().timeIntervalSince($0.start) <= 365 * 86_400 }.compactMap(\.track)
         VStack(spacing: 0) {
             if tracks.isEmpty {
-                if model.digests.isWorking || model.digests.phase.isLoading { ProgressView("Lecture des tracés…").frame(maxHeight: .infinity) }
-                else { ContentUnavailableView("Aucun tracé GPS", systemImage: "map", description: Text("Une sortie enregistrée dehors apparaîtra ici.")) }
+                if model.digests.isWorking || model.digests.phase.isLoading { ProgressView(tr("Lecture des tracés…")).frame(maxHeight: .infinity) }
+                else { ContentUnavailableView(tr("Aucun tracé GPS"), systemImage: "map", description: Text(tr("Une sortie enregistrée dehors apparaîtra ici."))) }
             } else {
                 TrackMap(tracks: tracks)
-                    .accessibilityLabel("Carte de \(tracks.count) sorties")
+                    .accessibilityLabel(tr(grouped: "Carte de \(tracks.count) sorties"))
                 VStack(alignment: .leading, spacing: 8) {
-                    Picker("Période", selection: $yearOnly) {
-                        Text("Tout l’historique").tag(false)
-                        Text("12 mois").tag(true)
+                    Picker(tr("Période"), selection: $yearOnly) {
+                        Text(tr("Tout l’historique")).tag(false)
+                        Text(tr("12 mois")).tag(true)
                     }
                     .pickerStyle(.segmented)
                     if let coverage {
-                        MetricRow("Routes différentes parcourues", value: model.units.distance(coverage.distinct))
-                        MetricRow("Nouvelles ces 30 jours", value: "\(model.units.distance(coverage.month)) sur \(model.units.distance(coverage.monthTotal))")
+                        MetricRow(tr("Routes différentes parcourues"), value: model.units.distance(coverage.distinct))
+                        MetricRow(tr("Nouvelles ces 30 jours"), value: tr("\(model.units.distance(coverage.month)) sur \(model.units.distance(coverage.monthTotal))"))
                         if let last = coverage.discoveries.first {
                             NavigationLink { DigestDestination(id: last.id) } label: {
-                                Label("Dernière découverte : \(model.units.distance(last.meters)) le \(last.date.formatted(.dateTime.day().month(.wide)))", systemImage: "sparkles")
+                                Label(tr(grouped: "Dernière découverte : \(model.units.distance(last.meters)) le \(last.date.formatted(.dateTime.locale(.app).day().month(.wide)))"), systemImage: "sparkles")
                             }
                         }
-                    } else { RowsSkeleton(rows: 2, label: "Calcul des routes parcourues") }
+                    } else { RowsSkeleton(rows: 2, label: tr("Calcul des routes parcourues")) }
                 }
                 .font(.subheadline).padding()
             }
         }
-        .navigationTitle("Ma carte").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(tr("Ma carte")).navigationBarTitleDisplayMode(.inline)
         .screen_background()
         .task(id: model.digests.revision) {
             let source = model.digests.digests

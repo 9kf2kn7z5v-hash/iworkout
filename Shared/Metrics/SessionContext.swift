@@ -11,10 +11,10 @@ public struct SessionContext: Sendable {
 
         public var label: String {
             switch self {
-            case .light: "Séance légère"
-            case .upkeep: "Séance d’entretien"
-            case .building: "Séance de développement"
-            case .demanding: "Séance très exigeante"
+            case .light: tr("Séance légère")
+            case .upkeep: tr("Séance d’entretien")
+            case .building: tr("Séance de développement")
+            case .demanding: tr("Séance très exigeante")
             }
         }
     }
@@ -172,7 +172,7 @@ public struct SessionContext: Sendable {
                                   caveat: nil, sessions: [digest.id], priority: priority))
         }
         func pace(_ value: Double) -> String { Formatters.pace_string(sec_per_km: value, unitSystem: settings.unitSystem) }
-        func percent(_ value: Double) -> String { Formatters.number_string(value, decimals: 0) + " %" }
+        func percent(_ value: Double) -> String { Formatters.number_string(value, decimals: 0) + tr(" %") }
         let isRepeated = digest.repetitions.count >= 3
         let isRace = digest.intent == .race
 
@@ -180,12 +180,12 @@ public struct SessionContext: Sendable {
         if digest.isRun, !isRepeated, digest.meters >= 5_000, let first = digest.firstHalfSeconds, let second = digest.secondHalfSeconds, first > 0, second > 0 {
             let change = 100 * (second / first - 1)
             let half = digest.meters / 2000
-            let evidence = [("Première moitié", pace(first / half)), ("Deuxième moitié", pace(second / half))]
+            let evidence = [(tr("Première moitié"), pace(first / half)), (tr("Deuxième moitié"), pace(second / half))]
             if change >= 3 {
-                add(.intervals, .caution, "Deuxième moitié plus lente de \(percent(change))",
-                    isRace ? "Un départ à \(pace((first + second) / 2 / half)) aurait réparti le même temps sur toute la course." : "Partir plus lentement aiderait à tenir l’allure jusqu’au bout.", evidence, 80)
+                add(.intervals, .caution, tr("Deuxième moitié plus lente de \(percent(change))"),
+                    isRace ? tr("Un départ à \(pace((first + second) / 2 / half)) aurait réparti le même temps sur toute la course.") : tr("Partir plus lentement aiderait à tenir l’allure jusqu’au bout."), evidence, 80)
             } else if change <= -2 {
-                add(.intervals, .progress, "Fini plus vite que commencé", "La deuxième moitié est plus rapide de \(percent(-change)).", evidence, 40)
+                add(.intervals, .progress, tr("Fini plus vite que commencé"), tr("La deuxième moitié est plus rapide de \(percent(-change))."), evidence, 40)
             }
         }
 
@@ -196,12 +196,12 @@ public struct SessionContext: Sendable {
             let start = speeds.prefix(half).reduce(0, +) / Double(half), end = speeds.suffix(quarter).reduce(0, +) / Double(quarter)
             if start > 0, end > 0 {
                 let loss = 100 * (start / end - 1)
-                let evidence = [("Première moitié", pace(1000 / start)), ("Dernier quart", pace(1000 / end))]
+                let evidence = [(tr("Première moitié"), pace(1000 / start)), (tr("Dernier quart"), pace(1000 / end))]
                 if loss >= 2 {
-                    add(.intervals, .caution, "Dernières répétitions plus lentes de \(percent(loss))",
-                        "Commencer autour de \(pace(1000 / (speeds.reduce(0, +) / Double(speeds.count)))) permettrait de toutes les tenir.", evidence, 85)
+                    add(.intervals, .caution, tr("Dernières répétitions plus lentes de \(percent(loss))"),
+                        tr("Commencer autour de \(pace(1000 / (speeds.reduce(0, +) / Double(speeds.count)))) permettrait de toutes les tenir."), evidence, 85)
                 } else {
-                    add(.intervals, .progress, "Répétitions tenues jusqu’au bout", "Le dernier quart est à moins de 2 % de la première moitié.", evidence, 45)
+                    add(.intervals, .progress, tr("Répétitions tenues jusqu’au bout"), tr("Le dernier quart est à moins de 2 % de la première moitié."), evidence, 45)
                 }
             }
         }
@@ -211,9 +211,9 @@ public struct SessionContext: Sendable {
             let seconds = impact.intensity.seconds, total = impact.intensity.totalSeconds
             if total > 0, seconds[1] / total >= 0.5, seconds[2] / total < 0.2 {
                 let limit = 0.89 * threshold
-                let easy = digest.speed(atHeart: limit - 3).flatMap { $0 > 0 ? " Aujourd’hui, cela correspondait à \(pace(1000 / $0)) sur le plat." : nil } ?? ""
-                add(.intensity, .neutral, "\(percent(100 * seconds[1] / total)) du temps en intensité modérée",
-                    "Pour une sortie d’endurance, reste sous \(Int(limit.rounded())) bpm.\(easy)", [("Premier seuil estimé", "\(Int(limit.rounded())) bpm")], 60)
+                let easy = digest.speed(atHeart: limit - 3).flatMap { $0 > 0 ? tr(" Aujourd’hui, cela correspondait à \(pace(1000 / $0)) sur le plat.") : nil } ?? ""
+                add(.intensity, .neutral, tr("\(percent(100 * seconds[1] / total)) du temps en intensité modérée"),
+                    tr("Pour une sortie d’endurance, reste sous \(Int(limit.rounded())) bpm.\(easy)"), [(tr("Premier seuil estimé"), "\(Int(limit.rounded())) bpm")], 60)
             }
         }
 
@@ -221,19 +221,19 @@ public struct SessionContext: Sendable {
         if digest.activeSeconds >= 3_600, !isRepeated, let drift = digest.decoupling, digest.hasReliableHeart {
             if drift >= 5 {
                 let heat = (digest.temperature ?? 0) >= 22
-                add(.drift, .caution, "L’efficacité baisse de \(percent(drift)) en deuxième moitié",
-                    heat ? "La chaleur (\(Int((digest.temperature ?? 0).rounded())) °C) explique une partie de l’écart." : "Des sorties longues à allure stable font reculer ce moment.",
-                    [("Découplage", Formatters.number_string(drift, decimals: 1) + " %")], 65)
+                add(.drift, .caution, tr("L’efficacité baisse de \(percent(drift)) en deuxième moitié"),
+                    heat ? tr("La chaleur (\(Int((digest.temperature ?? 0).rounded())) °C) explique une partie de l’écart.") : tr("Des sorties longues à allure stable font reculer ce moment."),
+                    [(tr("Découplage"), Formatters.number_string(drift, decimals: 1) + tr(" %"))], 65)
             } else if drift < 3 {
-                add(.drift, .progress, "Endurance solide", "Moins de 3 % d’efficacité perdue entre les deux moitiés.", [("Découplage", Formatters.number_string(drift, decimals: 1) + " %")], 35)
+                add(.drift, .progress, tr("Endurance solide"), tr("Moins de 3 % d’efficacité perdue entre les deux moitiés."), [(tr("Découplage"), Formatters.number_string(drift, decimals: 1) + tr(" %"))], 35)
             }
         }
 
         // Suite à donner.
         if let hours = impact?.recoveryHours, hours >= 18 {
-            add(.recovery, .neutral, hours >= 36 ? "Garde deux jours faciles" : "Garde un jour facile",
-                "Ta fatigue modélisée met environ \(Int(hours.rounded())) h à revenir à ton niveau habituel. Tes sensations priment.",
-                [("Récupération estimée", "\(Int(hours.rounded())) h")], 70)
+            add(.recovery, .neutral, hours >= 36 ? tr("Garde deux jours faciles") : tr("Garde un jour facile"),
+                tr("Ta fatigue modélisée met environ \(Int(hours.rounded())) h à revenir à ton niveau habituel. Tes sensations priment."),
+                [(tr("Récupération estimée"), "\(Int(hours.rounded())) h")], 70)
         }
         return result.sorted { $0.priority > $1.priority }
     }

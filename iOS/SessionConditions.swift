@@ -41,12 +41,12 @@ struct WindExposureRow: View {
     static let facingColor = IWTheme.metricPace
     static let behindColor = IWTheme.metricElevation
 
-    private func share(_ seconds: Double) -> String { Formatters.number_string(seconds / exposure.total * 100, decimals: 0) + " %" }
+    private func share(_ seconds: Double) -> String { Formatters.number_string(seconds / exposure.total * 100, decimals: 0) + tr(" %") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Label("Vent de face ou en partie", systemImage: "wind").foregroundStyle(IWTheme.textSecondary)
+                Label(tr("Vent de face ou en partie"), systemImage: "wind").foregroundStyle(IWTheme.textSecondary)
                 Spacer(minLength: 8)
                 Text(Formatters.duration_string(seconds: exposure.facing)).fontWeight(.semibold).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
             }
@@ -62,9 +62,9 @@ struct WindExposureRow: View {
             }
             .frame(height: 8).accessibilityHidden(true)
             HStack {
-                key("De face ou de côté", share(exposure.facing), Self.facingColor)
+                key(tr("De face ou de côté"), share(exposure.facing), Self.facingColor)
                 Spacer(minLength: 8)
-                key("Dans le dos", share(exposure.behind), Self.behindColor)
+                key(tr("Dans le dos"), share(exposure.behind), Self.behindColor)
             }
         }
         .accessibilityElement(children: .combine)
@@ -109,9 +109,9 @@ extension PollenLevel {
 extension AirSnapshot {
     /// Résumé d'une ligne, pour l'en-tête d'une séance.
     var headline: String? {
-        let air = quality.map { "Air \($0.label.lowercased())" }
+        let air = quality.map { tr("Air \($0.label.lowercased())") }
         let pollen = worstPollen.map { worst in
-            worst.level == .none ? "pas de pollen" : "pollen \(worst.level.label.lowercased()) (\(worst.species.label.lowercased()))"
+            worst.level == .none ? tr("pas de pollen") : tr("pollen \(worst.level.label.lowercased()) (\(worst.species.label.lowercased()))")
         }
         let parts = [air, pollen].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
@@ -138,17 +138,17 @@ struct AirPanel: View {
     let air: AirSnapshot
 
     private var pollutants: [(String, String)] {
-        [("PM2,5", air.fineParticles), ("PM10", air.coarseParticles), ("NO₂", air.nitrogenDioxide), ("Ozone", air.ozone)].compactMap { name, value in
+        [("PM2,5", air.fineParticles), ("PM10", air.coarseParticles), ("NO₂", air.nitrogenDioxide), (tr("Ozone"), air.ozone)].compactMap { name, value in
             value.map { (name, Formatters.number_string($0, decimals: 0)) }
         }
     }
 
     var body: some View {
         OverviewPanel {
-            Label("Air et pollens", systemImage: "allergens").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+            Label(tr("Air et pollens"), systemImage: "allergens").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
                 .accessibilityAddTraits(.isHeader)
             if let quality = air.quality, let index = air.europeanAQI {
-                measure("Qualité de l’air", quality.label, "indice \(Formatters.number_string(index, decimals: 0))",
+                measure(tr("Qualité de l’air"), quality.label, tr("indice \(Formatters.number_string(index, decimals: 0))"),
                         level: quality.rawValue + 1, count: AirQualityLevel.allCases.count, color: quality.color)
             }
             if !pollutants.isEmpty {
@@ -160,13 +160,13 @@ struct AirPanel: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
-                        .accessibilityValue("microgrammes par mètre cube")
+                        .accessibilityValue(tr("microgrammes par mètre cube"))
                     }
                 }
             }
             Divider()
             pollen
-            Text("Estimations du modèle européen Copernicus, par Open-Meteo, à \(air.observedAt.formatted(date: .omitted, time: .shortened)). Polluants en µg/m³, pollens en grains/m³. Le niveau de pollen suit la moyenne du jour.")
+            Text(tr(grouped: "Estimations du modèle européen Copernicus, par Open-Meteo, à \(air.observedAt.text(date: .omitted, time: .shortened)). Polluants en µg/m³, pollens en grains/m³. Le niveau de pollen suit la moyenne du jour."))
                 .font(.caption).foregroundStyle(IWTheme.textSecondary).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .contain)
@@ -176,21 +176,21 @@ struct AirPanel: View {
     @ViewBuilder private var pollen: some View {
         let present = air.species.filter { $0.level != .none }, absent = air.species.filter { $0.level == .none }
         if !air.hasPollen {
-            Text("Pollens : aucune donnée pour cette date ou ce lieu.").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+            Text(tr("Pollens : aucune donnée pour cette date ou ce lieu.")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
         } else if present.isEmpty {
-            Label("Aucun pollen dans l’air ce jour-là", systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(IWTheme.textPrimary)
+            Label(tr("Aucun pollen dans l’air ce jour-là"), systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(IWTheme.textPrimary)
         } else {
             ForEach(present, id: \.species) { item in
                 measure(item.species.label, item.level.label, grains(item.pollen.hour), level: item.level.rawValue, count: 4, color: item.level.color, guide: .pollen)
             }
             if !absent.isEmpty {
-                Text("Absents : \(absent.map { $0.species.label.lowercased() }.joined(separator: ", ")).").font(.caption).foregroundStyle(IWTheme.textSecondary)
+                Text(tr(grouped: "Absents : \(absent.map { $0.species.label.lowercased() }.joined(separator: ", ")).")).font(.caption).foregroundStyle(IWTheme.textSecondary)
             }
         }
     }
 
     private func grains(_ value: Double) -> String {
-        value > 0 && value < 1 ? "< 1 grain/m³" : Formatters.number_string(value, decimals: 0) + " grains/m³"
+        value > 0 && value < 1 ? tr("< 1 grain/m³") : Formatters.number_string(value, decimals: 0) + tr(" grains/m³")
     }
 
     private func measure(_ title: String, _ label: String, _ value: String, level: Int, count: Int, color: Color, guide: MetricGuide? = nil) -> some View {

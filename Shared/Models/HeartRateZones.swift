@@ -8,6 +8,9 @@ public struct HeartRateZone: Codable, Hashable, Sendable {
     /// Borne supérieure de la zone en bpm (valeur incluse), modifiable dans les réglages.
     public var upperBoundBpm: Double
 
+    /// Nom affiché ; le nom enregistré reste en français.
+    public var title: String { tr(stored: name) }
+
     public init(index: Int, name: String, upperBoundBpm: Double) {
         self.index = index
         self.name = name
@@ -77,9 +80,9 @@ public struct HeartRateZones: Codable, Hashable, Sendable {
         let index = zone_index(for_bpm: bpm)
         for zone in zones {
             if zone.index == index {
-                return zone.name
+                return zone.title
             }
         }
-        return "Zone \(index)"
+        return tr("Zone \(index)")
     }
 }

@@ -88,7 +88,7 @@ final class SessionDetailModel {
         if sections.contains(where: reading.isPending) { return .loading }
         let failed = sections.filter(reading.failed.contains)
         guard !failed.isEmpty else { return figures == nil ? .loading : .ready }
-        return .failed("La lecture de \(failed.map(\.label).formatted(.list(type: .and).locale(Locale(identifier: "fr_FR")))) dans Santé a échoué. L’iPhone était peut-être verrouillé.")
+        return .failed(tr("La lecture de \(failed.map(\.label).formatted(.list(type: .and).locale(.app))) dans Santé a échoué. L’iPhone était peut-être verrouillé."))
     }
 
     // MARK: - Cycle de vie
@@ -157,7 +157,7 @@ final class SessionDetailModel {
             await present(session)
         case .stored:
             guard let full = await app.load_session(session.id) else {
-                if !Task.isCancelled { phases[.measures] = .failed("Cette séance n’est plus lisible sur cet iPhone.") }
+                if !Task.isCancelled { phases[.measures] = .failed(tr("Cette séance n’est plus lisible sur cet iPhone.")) }
                 return
             }
             await present(full)
@@ -174,13 +174,13 @@ final class SessionDetailModel {
                 partialTask?.cancel()
                 guard !Task.isCancelled else { return }
                 guard let result else {
-                    phases[.measures] = .failed("Cette activité n’existe plus dans Santé.")
+                    phases[.measures] = .failed(tr("Cette activité n’existe plus dans Santé."))
                     return
                 }
                 reading = result
                 await present(await Self.convert(result, zones: app.settings.heartRateZones, keeping: session))
             } catch {
-                if !Task.isCancelled { phases[.measures] = .failed("Santé n’a pas pu être lue. Déverrouille l’iPhone et vérifie l’autorisation d’accès.") }
+                if !Task.isCancelled { phases[.measures] = .failed(tr("Santé n’a pas pu être lue. Déverrouille l’iPhone et vérifie l’autorisation d’accès.")) }
                 return
             }
         }

@@ -16,11 +16,11 @@ struct CourseInsights: View {
     var body: some View {
         let units = model.units
         Section {
-            MetricRow("Distance", value: units.distance(plan.total))
-            MetricRow("Temps cible", value: Formatters.duration_string(seconds: plan.duration))
-            MetricRow("Allure moyenne", value: units.paceString(plan.duration * 1000 / plan.total))
+            MetricRow(tr("Distance"), value: units.distance(plan.total))
+            MetricRow(tr("Temps cible"), value: Formatters.duration_string(seconds: plan.duration))
+            MetricRow(tr("Allure moyenne"), value: units.paceString(plan.duration * 1000 / plan.total))
             passages(units)
-        } header: { Text("Plan de course") }
+        } header: { Text(tr("Plan de course")) }
         if !plan.pins.isEmpty { relief(units) }
         effort(units)
         if let weather, let from = weather.windFromDegrees, let wind = CourseWind(plan, from: from) { windSection(wind, weather, units) }
@@ -32,13 +32,13 @@ struct CourseInsights: View {
         Section {
             if let profile {
                 HStack {
-                    figure("D+", units.height(profile.ascent), "arrow.up.right")
-                    figure("D−", units.height(profile.descent), "arrow.down.right")
-                    figure("Pente max", percent(profile.steepestClimb), "mountain.2")
+                    figure(tr("D+"), units.height(profile.ascent), "arrow.up.right")
+                    figure(tr("D−"), units.height(profile.descent), "arrow.down.right")
+                    figure(tr("Pente max"), percent(profile.steepestClimb), "mountain.2")
                 }
                 ProfileChart(profile: profile, meter: $meter, units: units)
                 VStack(spacing: 6) {
-                    let shares = [("Montée", profile.uphillMeters, Color.orange), ("Plat", profile.flatMeters, Color.secondary), ("Descente", profile.downhillMeters, Color.cyan)]
+                    let shares = [(tr("Montée"), profile.uphillMeters, Color.orange), (tr("Plat"), profile.flatMeters, Color.secondary), (tr("Descente"), profile.downhillMeters, Color.cyan)]
                     GeometryReader { area in
                         HStack(spacing: 2) {
                             ForEach(shares, id: \.0) { item in
@@ -51,27 +51,27 @@ struct CourseInsights: View {
                     }
                 }.font(.subheadline)
                 if profile.climbs.isEmpty {
-                    Text("Aucune montée d’au moins 15 m et 3 % sur ce parcours.").font(.footnote).foregroundStyle(IWTheme.textSecondary)
+                    Text(tr("Aucune montée d’au moins 15 m et 3 % sur ce parcours.")).font(.footnote).foregroundStyle(IWTheme.textSecondary)
                 }
                 ForEach(profile.climbs) { climb in
                     LabeledContent {
                         Text("+" + units.height(climb.gain)).monospacedDigit()
                     } label: {
-                        Text("Montée au km " + units.number(climb.startMeters / 1000, 1))
-                        Text("\(units.distance(climb.length)) à \(percent(climb.grade)), maximum \(percent(climb.steepest))")
+                        Text(tr("Montée au km ") + units.number(climb.startMeters / 1000, 1))
+                        Text(tr(grouped: "\(units.distance(climb.length)) à \(percent(climb.grade)), maximum \(percent(climb.steepest))"))
                     }
                 }
                 Text(plan.modeledTerrain == true
-                     ? "Altitudes estimées par un modèle de terrain à mailles de 90 m : un pont, un tunnel ou une butte courte peuvent manquer."
-                     : "Altitudes du fichier ou du GPS, lissées sur une centaine de mètres.")
+                     ? tr("Altitudes estimées par un modèle de terrain à mailles de 90 m : un pont, un tunnel ou une butte courte peuvent manquer.")
+                     : tr("Altitudes du fichier ou du GPS, lissées sur une centaine de mètres."))
                     .font(.footnote).foregroundStyle(IWTheme.textSecondary)
             } else {
-                Text("Ce tracé n’a pas d’altitude.").foregroundStyle(IWTheme.textSecondary)
-                Button(action: addTerrain) { Label("Ajouter le relief", systemImage: "mountain.2") }
+                Text(tr("Ce tracé n’a pas d’altitude.")).foregroundStyle(IWTheme.textSecondary)
+                Button(action: addTerrain) { Label(tr("Ajouter le relief"), systemImage: "mountain.2") }
                     .accessibilityIdentifier("course-terrain")
-                Text("Des positions du parcours sont envoyées à Open-Meteo pour lire l’altitude du terrain.").font(.footnote).foregroundStyle(IWTheme.textSecondary)
+                Text(tr("Des positions du parcours sont envoyées à Open-Meteo pour lire l’altitude du terrain.")).font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }
-        } header: { Text("Relief") }
+        } header: { Text(tr("Relief")) }
         .task(id: plan.pins) {
             let source = plan
             profile = await Task.detached { CourseProfile(source) }.value
@@ -92,37 +92,37 @@ struct CourseInsights: View {
                                 projections: model.digests.athlete?.projections ?? [])
         Section {
             if let profile, profile.equivalentMeters > plan.total * 1.005 {
-                MetricRow("Même effort sur plat", value: units.distance(profile.equivalentMeters))
+                MetricRow(tr("Même effort sur plat"), value: units.distance(profile.equivalentMeters))
             }
             if let usual = needs.usualSeconds {
-                MetricRow("À ton rythme habituel", value: Formatters.duration_string(seconds: usual))
+                MetricRow(tr("À ton rythme habituel"), value: Formatters.duration_string(seconds: usual))
             }
             if let race = needs.raceSeconds {
-                MetricRow("En course, d’après tes projections", value: Formatters.duration_string(seconds: race))
+                MetricRow(tr("En course, d’après tes projections"), value: Formatters.duration_string(seconds: race))
                 if plan.duration < race * 0.97 {
-                    Label("L’objectif est plus rapide que ta projection actuelle.", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                    Label(tr("L’objectif est plus rapide que ta projection actuelle."), systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                 }
             }
             if let kcal = needs.kilocalories {
-                MetricRow("Dépense active", value: "environ \(units.number((kcal / 10).rounded() * 10)) kcal")
+                MetricRow(tr("Dépense active"), value: tr("environ \(units.number((kcal / 10).rounded() * 10)) kcal"))
             }
             if let water = CourseNeeds.water(seconds: plan.duration, temperature: weather?.temperatureCelsius) {
-                MetricRow("Eau pendant la course", value: "\(units.number(water.lowerBound, 1)) à \(units.number(water.upperBound, 1)) L")
+                MetricRow(tr("Eau pendant la course"), value: tr("\(units.number(water.lowerBound, 1)) à \(units.number(water.upperBound, 1)) L"))
             }
             if let carbs = CourseNeeds.carbohydrates(seconds: plan.duration) {
-                MetricRow("Glucides pendant la course", value: "\(units.number(carbs.lowerBound)) à \(units.number(carbs.upperBound)) g")
+                MetricRow(tr("Glucides pendant la course"), value: tr("\(units.number(carbs.lowerBound)) à \(units.number(carbs.upperBound)) g"))
             }
             if needs.usualSeconds == nil, needs.raceSeconds == nil {
-                Text("Trois sorties d’au moins 2 km permettront d’estimer ton temps sur ce parcours.").foregroundStyle(IWTheme.textSecondary)
+                Text(tr("Trois sorties d’au moins 2 km permettront d’estimer ton temps sur ce parcours.")).foregroundStyle(IWTheme.textSecondary)
             }
-        } header: { Text("Effort et besoins") } footer: { Text(note(needs)) }
+        } header: { Text(tr("Effort et besoins")) } footer: { Text(note(needs)) }
     }
 
     private func note(_ needs: CourseNeeds) -> String {
         var parts = [String]()
-        if needs.usualSeconds != nil { parts.append("Temps calculé sur l’allure médiane de tes \(needs.paceRuns) dernières sorties\(profile == nil ? "" : ", relief compris").") }
-        if needs.kilocalories != nil { parts.append("Dépense d’après tes \(needs.energyRuns) dernières sorties mesurées.") }
-        if plan.duration >= 45 * 60 { parts.append("Eau et glucides : repères généraux pour les sports d’endurance, à ajuster à ta soif et à ce que tu supportes.") }
+        if needs.usualSeconds != nil { parts.append(tr("Temps calculé sur l’allure médiane de tes \(needs.paceRuns) dernières sorties\(profile == nil ? "" : tr(", relief compris")).")) }
+        if needs.kilocalories != nil { parts.append(tr("Dépense d’après tes \(needs.energyRuns) dernières sorties mesurées.")) }
+        if plan.duration >= 45 * 60 { parts.append(tr("Eau et glucides : repères généraux pour les sports d’endurance, à ajuster à ta soif et à ce que tu supportes.")) }
         return parts.joined(separator: " ")
     }
 
@@ -132,17 +132,17 @@ struct CourseInsights: View {
         Section {
             ForEach([WindRelativeMath.Side.front, .back, .left, .right], id: \.self) { side in
                 if let meters = wind.meters[side], meters >= 50 {
-                    LabeledContent(side == .front ? "Vent de face" : side == .back ? "Vent de dos" : side == .left ? "Vent de gauche" : "Vent de droite", value: units.distance(meters))
+                    LabeledContent(side == .front ? tr("Vent de face") : side == .back ? tr("Vent de dos") : side == .left ? tr("Vent de gauche") : tr("Vent de droite"), value: units.distance(meters))
                 }
             }
             if let stretch = wind.longestHeadwind, stretch.upperBound - stretch.lowerBound >= 200 {
-                Text("Plus longue portion face au vent : du km \(units.number(stretch.lowerBound / 1000, 1)) au km \(units.number(stretch.upperBound / 1000, 1)).")
+                Text(tr(grouped: "Plus longue portion face au vent : du km \(units.number(stretch.lowerBound / 1000, 1)) au km \(units.number(stretch.upperBound / 1000, 1))."))
             }
             if (weather.windSpeedMs ?? 0) >= 3, wind.reversalHelps {
-                Label("Inverser le parcours te laisserait plus de vent de dos pour finir.", systemImage: "arrow.triangle.2.circlepath")
+                Label(tr("Inverser le parcours te laisserait plus de vent de dos pour finir."), systemImage: "arrow.triangle.2.circlepath")
             }
-        } header: { Text("Vent sur le parcours") } footer: {
-            Text("Direction prévue au départ, supposée stable. Les bâtiments et les arbres ne sont pas pris en compte.")
+        } header: { Text(tr("Vent sur le parcours")) } footer: {
+            Text(tr("Direction prévue au départ, supposée stable. Les bâtiments et les arbres ne sont pas pris en compte."))
         }
     }
 
@@ -150,7 +150,7 @@ struct CourseInsights: View {
 
     private func passages(_ units: UnitText) -> some View {
         let step = units.imperial ? 1609.344 : 1000.0
-        return DisclosureGroup("Temps de passage") {
+        return DisclosureGroup(tr("Temps de passage")) {
             ForEach(1...max(1, Int(ceil(plan.total / step))), id: \.self) { index in
                 let end = min(plan.total, Double(index) * step), start = Double(index - 1) * step
                 let target = plan.time(at: end)
@@ -161,7 +161,7 @@ struct CourseInsights: View {
         }
     }
 
-    private func percent(_ grade: Double) -> String { Formatters.number_string(grade * 100, decimals: 1) + " %" }
+    private func percent(_ grade: Double) -> String { Formatters.number_string(grade * 100, decimals: 1) + tr(" %") }
 }
 
 private struct ShareLabel: LabelStyle {
@@ -182,26 +182,26 @@ private struct ProfileChart: View {
         let low = shown.map(\.altitude).min() ?? 0, high = shown.map(\.altitude).max() ?? 1
         let floor = low - max(5, (high - low) * 0.15), scale = units.imperial ? 1 / 0.3048 : 1
         VStack(alignment: .leading, spacing: 6) {
-            Text(meter.map { "Km \(units.number($0 / 1000, 1)) · \(units.height(profile.altitude(at: $0)))" } ?? "De \(units.height(low)) à \(units.height(high))")
+            Text(meter.map { "Km \(units.number($0 / 1000, 1)) · \(units.height(profile.altitude(at: $0)))" } ?? tr("De \(units.height(low)) à \(units.height(high))"))
                 .font(.subheadline.weight(.medium)).monospacedDigit()
             Chart {
                 ForEach(profile.climbs) { climb in
-                    RectangleMark(xStart: .value("Début", units.length(climb.startMeters)), xEnd: .value("Fin", units.length(climb.endMeters)))
+                    RectangleMark(xStart: .value(tr("Début"), units.length(climb.startMeters)), xEnd: .value(tr("Fin"), units.length(climb.endMeters)))
                         .foregroundStyle(.orange.opacity(0.16))
                 }
                 ForEach(shown, id: \.meters) { sample in
-                    AreaMark(x: .value("Distance", units.length(sample.meters)), yStart: .value("Base", floor * scale), yEnd: .value("Altitude", sample.altitude * scale))
+                    AreaMark(x: .value(tr("Distance"), units.length(sample.meters)), yStart: .value(tr("Base"), floor * scale), yEnd: .value(tr("Altitude"), sample.altitude * scale))
                         .foregroundStyle(LinearGradient(colors: [IWTheme.accent.opacity(0.45), IWTheme.accent.opacity(0.05)], startPoint: .top, endPoint: .bottom))
-                    LineMark(x: .value("Distance", units.length(sample.meters)), y: .value("Altitude", sample.altitude * scale))
+                    LineMark(x: .value(tr("Distance"), units.length(sample.meters)), y: .value(tr("Altitude"), sample.altitude * scale))
                         .foregroundStyle(IWTheme.accent).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 }
-                if let meter { RuleMark(x: .value("Repère", units.length(meter))).foregroundStyle(.primary.opacity(0.6)) }
+                if let meter { RuleMark(x: .value(tr("Repère"), units.length(meter))).foregroundStyle(.primary.opacity(0.6)) }
             }
             .chartYScale(domain: floor * scale...(high + max(3, (high - low) * 0.1)) * scale)
             .chartXScale(domain: 0...units.length(profile.total))
             .inspectChart(Binding(get: { meter.map(units.length) }, set: { meter = $0.map { $0 * (units.imperial ? 1609.344 : 1000) } }))
             .frame(height: 150)
-            .accessibilityLabel("Profil altimétrique, dénivelé positif \(units.height(profile.ascent))")
+            .accessibilityLabel(tr(grouped: "Profil altimétrique, dénivelé positif \(units.height(profile.ascent))"))
         }
     }
 }
@@ -248,36 +248,36 @@ struct LoopBuilder: View {
             ThemedForm {
                 Section {
                     if pace != nil {
-                        Picker("Objectif", selection: $byDuration) { Text("Distance").tag(false); Text("Durée").tag(true) }.pickerStyle(.segmented)
+                        Picker(tr("Objectif"), selection: $byDuration) { Text(tr("Distance")).tag(false); Text(tr("Durée")).tag(true) }.pickerStyle(.segmented)
                     }
                     if byDuration {
-                        Stepper("\(minutes) minutes", value: $minutes, in: 10...240, step: 5)
-                        if let pace { MetricRow("À ton rythme habituel", value: "\(model.units.distance(target)) · \(model.units.paceString(pace))") }
+                        Stepper(tr(grouped: "\(minutes) minutes"), value: $minutes, in: 10...240, step: 5)
+                        if let pace { MetricRow(tr("À ton rythme habituel"), value: "\(model.units.distance(target)) · \(model.units.paceString(pace))") }
                     } else {
                         Stepper(model.units.distance(km * 1000), value: $km, in: 1...40, step: 0.5)
                     }
-                    Picker("Relief", selection: $terrain) { ForEach(Terrain.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    Picker(tr("Relief"), selection: $terrain) { ForEach(Terrain.allCases, id: \.self) { Text(tr(stored: $0.rawValue)).tag($0) } }
                     Button { Task { await search() } } label: {
-                        if let progress { ProgressView(value: progress) { Text("Recherche de boucles…") } }
-                        else { Label(candidates.isEmpty ? "Proposer des boucles" : "Proposer d’autres boucles", systemImage: "arrow.triangle.capsulepath") }
+                        if let progress { ProgressView(value: progress) { Text(tr("Recherche de boucles…")) } }
+                        else { Label(candidates.isEmpty ? tr("Proposer des boucles") : tr("Proposer d’autres boucles"), systemImage: "arrow.triangle.capsulepath") }
                     }
                     .disabled(progress != nil).accessibilityIdentifier("find-loops")
                 } footer: {
-                    Text("Plans reçoit le départ et des étapes\(terrain == .any ? "" : " ; Open-Meteo reçoit des positions du tracé pour lire le relief"). Le revêtement et l’éclairage ne sont pas connus : vérifie la boucle avant de partir.")
+                    Text(tr(grouped: "Plans reçoit le départ et des étapes\(terrain == .any ? "" : tr(" ; Open-Meteo reçoit des positions du tracé pour lire le relief")). Le revêtement et l’éclairage ne sont pas connus : vérifie la boucle avant de partir."))
                 }
                 if let problem { Text(problem).foregroundStyle(IWTheme.textSecondary) }
                 ForEach(candidates) { item in
                     Section {
                         Map(interactionModes: []) { MapPolyline(coordinates: item.pins.map(\.coordinate)).stroke(IWTheme.accent, lineWidth: 4) }
                             .frame(height: 170).listRowInsets(EdgeInsets()).allowsHitTesting(false)
-                            .accessibilityLabel("Boucle de \(model.units.distance(item.meters))")
-                        LabeledContent(model.units.distance(item.meters), value: item.profile.map { "D+ " + model.units.height($0.ascent) } ?? "")
-                        Button("Utiliser cette boucle") { choose(item.pins); dismiss() }.accessibilityIdentifier("use-loop")
+                            .accessibilityLabel(tr(grouped: "Boucle de \(model.units.distance(item.meters))"))
+                        LabeledContent(model.units.distance(item.meters), value: item.profile.map { tr("D+ ") + model.units.height($0.ascent) } ?? "")
+                        Button(tr("Utiliser cette boucle")) { choose(item.pins); dismiss() }.accessibilityIdentifier("use-loop")
                     }
                 }
             }
-            .navigationTitle("Boucle automatique").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .navigationTitle(tr("Boucle automatique")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Fermer")) { dismiss() } } }
         }
     }
 
@@ -303,8 +303,8 @@ struct LoopBuilder: View {
         case .hilly: found.sort { ($0.profile?.ascent ?? -1) > ($1.profile?.ascent ?? -1) }
         }
         candidates = found
-        if found.isEmpty { problem = "Plans n’a pas trouvé de boucle à pied depuis ce départ. Essaie une autre distance ou un autre point." }
-        else if terrain != .any, found.contains(where: { $0.profile == nil }) { problem = "Le relief n’a pas pu être lu pour toutes les boucles." }
+        if found.isEmpty { problem = tr("Plans n’a pas trouvé de boucle à pied depuis ce départ. Essaie une autre distance ou un autre point.") }
+        else if terrain != .any, found.contains(where: { $0.profile == nil }) { problem = tr("Le relief n’a pas pu être lu pour toutes les boucles.") }
     }
 
     /// Deux essais : le premier mesure les détours des rues, le second corrige la taille.
@@ -365,7 +365,7 @@ struct CourseLibraryPage: View {
 
     var body: some View {
         ThemedList {
-            if library.isEmpty { ContentUnavailableView("Aucun parcours enregistré", systemImage: "bookmark", description: Text("Prépare un parcours, puis touche « Enregistrer dans mes parcours ».")) }
+            if library.isEmpty { ContentUnavailableView(tr("Aucun parcours enregistré"), systemImage: "bookmark", description: Text(tr("Prépare un parcours, puis touche « Enregistrer dans mes parcours »."))) }
             ForEach(library) { course in
                 Button { open(course); dismiss() } label: {
                     HStack(spacing: 12) {
@@ -375,29 +375,29 @@ struct CourseLibraryPage: View {
                         .frame(width: 54, height: 54).background(IWTheme.background, in: RoundedRectangle(cornerRadius: IWTheme.tileCornerRadius))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(course.title).font(.headline)
-                            Text("\(model.units.distance(course.total)) · \(Formatters.duration_string(seconds: course.duration)) · \(course.strategy.rawValue)")
+                            Text("\(model.units.distance(course.total)) · \(Formatters.duration_string(seconds: course.duration)) · \(tr(stored: course.strategy.rawValue))")
                                 .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
-                            if course.id == activeID { Label("Partenaire actif", systemImage: "figure.run").font(.caption).foregroundStyle(.green) }
+                            if course.id == activeID { Label(tr("Partenaire actif"), systemImage: "figure.run").font(.caption).foregroundStyle(.green) }
                         }
                     }
                 }
                 .foregroundStyle(.primary).accessibilityIdentifier("course-item")
                 .swipeActions(allowsFullSwipe: false) {
-                    Button("Supprimer", role: .destructive) { condemned = course }
-                    Button("Renommer") { name = course.title; renamed = course }.tint(.blue)
+                    SwipeButton(tr("Supprimer"), "trash", .delete) { condemned = course }
+                    SwipeButton(tr("Renommer"), "pencil", .edit) { name = course.title; renamed = course }
                 }
                 .contextMenu {
-                    Button("Renommer", systemImage: "pencil") { name = course.title; renamed = course }
-                    Button("Dupliquer", systemImage: "plus.square.on.square") { run { library.append(try CourseStorage.duplicate(course)) } }
-                    Button("Supprimer", systemImage: "trash", role: .destructive) { condemned = course }
+                    Button(tr("Renommer"), systemImage: "pencil") { name = course.title; renamed = course }
+                    Button(tr("Dupliquer"), systemImage: "plus.square.on.square") { run { library.append(try CourseStorage.duplicate(course)) } }
+                    Button(tr("Supprimer"), systemImage: "trash", role: .destructive) { condemned = course }
                 }
             }
         }
-        .navigationTitle("Mes parcours").navigationBarTitleDisplayMode(.inline)
-        .alert("Renommer", isPresented: Binding(get: { renamed != nil }, set: { if !$0 { renamed = nil } })) {
-            TextField("Nom", text: $name)
-            Button("Annuler", role: .cancel) {}
-            Button("Enregistrer") {
+        .navigationTitle(tr("Mes parcours")).navigationBarTitleDisplayMode(.inline)
+        .alert(tr("Renommer"), isPresented: Binding(get: { renamed != nil }, set: { if !$0 { renamed = nil } })) {
+            TextField(tr("Nom"), text: $name)
+            Button(tr("Annuler"), role: .cancel) {}
+            Button(tr("Enregistrer")) {
                 guard var course = renamed, !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                 course.title = name.trimmingCharacters(in: .whitespaces)
                 run {
@@ -406,12 +406,12 @@ struct CourseLibraryPage: View {
                 }
             }
         }
-        .confirmationDialog("Supprimer définitivement « \(condemned?.title ?? "") » ?", isPresented: Binding(get: { condemned != nil }, set: { if !$0 { condemned = nil } }),
+        .confirmationDialog(tr(grouped: "Supprimer définitivement « \(condemned?.title ?? "") » ?"), isPresented: Binding(get: { condemned != nil }, set: { if !$0 { condemned = nil } }),
                             titleVisibility: .visible, presenting: condemned) { course in
-            Button("Supprimer le parcours", role: .destructive) { run { try CourseStorage.delete(course.id); library.removeAll { $0.id == course.id } } }
-            Button("Annuler", role: .cancel) {}
+            Button(tr("Supprimer le parcours"), role: .destructive) { run { try CourseStorage.delete(course.id); library.removeAll { $0.id == course.id } } }
+            Button(tr("Annuler"), role: .cancel) {}
         }
-        .alert("Parcours", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} } message: { Text(problem ?? "") }
+        .alert(tr("Parcours"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} } message: { Text(problem ?? "") }
     }
 
     private func run(_ work: () throws -> Void) { do { try work() } catch { problem = error.localizedDescription } }

@@ -26,10 +26,10 @@ public struct SleepNight: Codable, Equatable, Sendable {
         }
         public var label: String {
             switch self {
-            case .awake: "éveillé"
-            case .rem: "paradoxal"
-            case .core: "lent"
-            case .deep: "profond"
+            case .awake: tr("éveillé")
+            case .rem: tr("paradoxal")
+            case .core: tr("lent")
+            case .deep: tr("profond")
             }
         }
     }
@@ -48,12 +48,12 @@ public struct SleepNight: Codable, Equatable, Sendable {
         public var id: Kind { kind }
         public var label: String {
             switch kind {
-            case .duration: "Durée"
-            case .regularity: "Régularité"
-            case .efficiency: "Continuité"
-            case .wakes: "Réveils longs"
-            case .stages: "Profond et paradoxal"
-            case .recovery: "Variabilité cardiaque"
+            case .duration: tr("Durée")
+            case .regularity: tr("Régularité")
+            case .efficiency: tr("Continuité")
+            case .wakes: tr("Réveils longs")
+            case .stages: tr("Profond et paradoxal")
+            case .recovery: tr("Variabilité cardiaque")
             }
         }
     }
@@ -65,7 +65,7 @@ public struct SleepNight: Codable, Equatable, Sendable {
     public let score: Int
     /// Nil pour une nuit enregistrée avant que le détail du score soit gardé.
     public let criteria: [Criterion]?
-    public var word: String { score >= 85 ? "excellent" : score >= 70 ? "bon" : score >= 50 ? "moyen" : "faible" }
+    public var word: String { score >= 85 ? tr("excellent") : score >= 70 ? tr("bon") : score >= 50 ? tr("moyen") : tr("faible") }
 
     public init?(_ segments: [SleepRecoveryMath.SleepSegment], hrv: [MetricSample] = [], now: Date, calendar: Calendar = .current) {
         let nights = SleepRecoveryMath.episodes_from_segments(segments).filter { $0.duration >= SleepRecoveryMath.minEpisodeSeconds && $0.end <= now }

@@ -2,15 +2,14 @@ import SwiftUI
 import Charts
 import iWorkoutShared
 
-private let french = Locale(identifier: "fr_FR")
 
 private extension SleepRecoveryMath.Episode {
     /// « Cette nuit », ou les deux dates qu'elle relie.
     var title: String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(end) { return "Cette nuit" }
-        let last = end.formatted(.dateTime.day().month(.wide).locale(french))
-        return calendar.isDate(start, inSameDayAs: end) ? "Nuit du \(last)" : "Nuit du \(start.formatted(.dateTime.day().locale(french))) au \(last)"
+        if calendar.isDateInToday(end) { return tr("Cette nuit") }
+        let last = end.formatted(.dateTime.locale(.app).day().month(.wide))
+        return calendar.isDate(start, inSameDayAs: end) ? tr("Nuit du \(last)") : tr("Nuit du \(start.formatted(.dateTime.locale(.app).day())) au \(last)")
     }
 }
 
@@ -46,9 +45,9 @@ private struct SleepScoreLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("\(score.score)").font(.system(.title, design: IWTheme.numbers, weight: .semibold)).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
-            Text("sur 100 · \(score.word)").font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textSecondary)
+            Text(tr(grouped: "sur 100 · \(score.word)")).font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textSecondary)
             Spacer(minLength: 0)
-            Text("Score estimé").font(.caption).foregroundStyle(IWTheme.textSecondary)
+            Text(tr("Score estimé")).font(.caption).foregroundStyle(IWTheme.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -61,7 +60,7 @@ struct SleepCard: View {
     private let columns = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
 
     var body: some View {
-        AthleteCard(title: "Sommeil", systemImage: "bed.double.fill", tint: IWTheme.accent, identifier: "sleep-card") {
+        AthleteCard(title: tr("Sommeil"), systemImage: "bed.double.fill", tint: IWTheme.accent, identifier: "sleep-card") {
             SleepView()
         } content: {
             if let report = center.latest {
@@ -70,14 +69,14 @@ struct SleepCard: View {
                     ForEach(Self.facts(report), id: \.0) { SleepTile(title: $0.0, value: $0.1) }
                 }
                 NavigationLink { SleepView() } label: {
-                    Label("Tout le détail de la nuit", systemImage: "list.bullet.rectangle").font(IWTheme.labelMedium()).foregroundStyle(IWTheme.accent)
+                    Label(tr("Tout le détail de la nuit"), systemImage: "list.bullet.rectangle").font(IWTheme.labelMedium()).foregroundStyle(IWTheme.accent)
                         .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
                 }
                 .accessibilityIdentifier("sleep-open")
             } else if center.isLoaded {
-                UnavailableNote(message: "Aucune nuit mesurée ces dernières semaines.", systemImage: "moon.zzz",
-                                unlock: "porter la montre la nuit et autoriser iWorkout à lire le sommeil dans Santé.")
-            } else { RowsSkeleton(rows: 3, label: "Lecture de la nuit") }
+                UnavailableNote(message: tr("Aucune nuit mesurée ces dernières semaines."), systemImage: "moon.zzz",
+                                unlock: tr("porter la montre la nuit et autoriser iWorkout à lire le sommeil dans Santé."))
+            } else { RowsSkeleton(rows: 3, label: tr("Lecture de la nuit")) }
         }
         .task { await center.refresh() }
     }
@@ -85,10 +84,10 @@ struct SleepCard: View {
     /// L'essentiel seulement : le reste est dans le détail.
     private static func facts(_ report: SleepReport) -> [(String, String)] {
         let heart = SleepRange(report.detail.heartRateSamples)
-        return [("Couché", SleepFormat.hour(report.figures.bedtime)), ("Réveil", SleepFormat.hour(report.figures.wokeUp)),
-                ("Temps de sommeil", SleepFormat.span(report.figures.asleep)),
-                ("FC min", heart.map { number($0.low.value, "bpm") } ?? "—"), ("FC moyenne", heart.map { number($0.mean, "bpm") } ?? "—"),
-                ("Score", report.score.map { "\($0.score)/100" } ?? "—")]
+        return [(tr("Couché"), SleepFormat.hour(report.figures.bedtime)), (tr("Réveil"), SleepFormat.hour(report.figures.wokeUp)),
+                (tr("Temps de sommeil"), SleepFormat.span(report.figures.asleep)),
+                (tr("FC min"), heart.map { number($0.low.value, "bpm") } ?? "—"), (tr("FC moyenne"), heart.map { number($0.mean, "bpm") } ?? "—"),
+                (tr("Score"), report.score.map { "\($0.score)/100" } ?? "—")]
     }
 }
 
@@ -135,7 +134,7 @@ private struct SleepBar: View {
             .frame(height: 30)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Phases du sommeil")
+            .accessibilityLabel(tr("Phases du sommeil"))
             .accessibilityValue(legend.map { stage in "\(stage.label) \(SleepFormat.span(phases.filter { $0.stage == stage }.reduce(0) { $0 + $1.seconds }))" }.joined(separator: ", "))
             .accessibilityIdentifier("sleep-bar")
             // Toujours sur une ligne, de bord à bord : un texte agrandi rétrécit au lieu de passer dessous.
@@ -186,18 +185,18 @@ struct SleepView: View {
                     picker(index)
                     if let report = center.reports[night.end] {
                         content(report).id(night.end)
-                    } else { RowsSkeleton(rows: 10, label: "Lecture de la nuit") }
+                    } else { RowsSkeleton(rows: 10, label: tr("Lecture de la nuit")) }
                     SleepTrends(nights: center.nights, hearts: center.hearts, wellness: wellness)
-                    ProvenanceLine(text: "Source : \(night.sourceName), dans Santé. Ce sont des tendances, jamais un diagnostic. Le score de sommeil d’Apple n’est pas accessible aux autres apps.")
+                    ProvenanceLine(text: tr("Source : \(night.sourceName), dans Santé. Ce sont des tendances, jamais un diagnostic. Le score de sommeil d’Apple n’est pas accessible aux autres apps."))
                 } else if center.isLoaded {
-                    UnavailableNote(message: "Aucune nuit mesurée ces dernières semaines.", systemImage: "moon.zzz",
-                                    unlock: "porter la montre la nuit et autoriser iWorkout à lire le sommeil dans Santé.")
-                } else { RowsSkeleton(rows: 10, label: "Lecture des nuits") }
+                    UnavailableNote(message: tr("Aucune nuit mesurée ces dernières semaines."), systemImage: "moon.zzz",
+                                    unlock: tr("porter la montre la nuit et autoriser iWorkout à lire le sommeil dans Santé."))
+                } else { RowsSkeleton(rows: 10, label: tr("Lecture des nuits")) }
             }
             .padding(.horizontal, IWTheme.marginH).padding(.vertical, IWTheme.cardPadding)
         }
         .screen_background()
-        .navigationTitle("Sommeil").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(tr("Sommeil")).navigationBarTitleDisplayMode(.inline)
         .folds_tab_bar()
         .refreshable { await center.refresh(force: true) }
         .task { await center.refresh(); await model.refresh_wellness() }
@@ -211,12 +210,12 @@ struct SleepView: View {
 
     private func picker(_ index: Int) -> some View {
         HStack {
-            step("chevron.left", "Nuit précédente", to: index - 1)
+            step("chevron.left", tr("Nuit précédente"), to: index - 1)
             Spacer(minLength: 4)
             Text(center.nights[index].title).font(.headline).foregroundStyle(IWTheme.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
                 .accessibilityIdentifier("sleep-night-title")
             Spacer(minLength: 4)
-            step("chevron.right", "Nuit suivante", to: index + 1)
+            step("chevron.right", tr("Nuit suivante"), to: index + 1)
         }
     }
 
@@ -240,15 +239,15 @@ struct SleepView: View {
         continuity(report.figures)
         heart(report)
         let past = habits(before: report.night)
-        SleepMeasureCard(title: "Respiration", symbol: "lungs.fill", tint: IWTheme.metricCadence, unit: "/min", decimals: 1, samples: report.detail.respiratoryRateSamples,
-                         usual: median(past, \.respiratoryRate), unlock: "porter la montre la nuit, avec le suivi du sommeil activé.")
+        SleepMeasureCard(title: tr("Respiration"), symbol: "lungs.fill", tint: IWTheme.metricCadence, unit: "/min", decimals: 1, samples: report.detail.respiratoryRateSamples,
+                         usual: median(past, \.respiratoryRate), unlock: tr("porter la montre la nuit, avec le suivi du sommeil activé."))
         breathing(report)
-        SleepMeasureCard(title: "Variabilité cardiaque", symbol: "waveform.path.ecg", tint: IWTheme.metricPower, unit: "ms", decimals: 0, samples: report.detail.hrvSdnnSamples,
-                         guide: .variability, usual: median(past, \.hrv), night: report.night.end, unlock: "porter la montre la nuit.")
-        SleepMeasureCard(title: "Oxygène dans le sang", symbol: "drop.fill", tint: IWTheme.metricRain, unit: "%", decimals: 0, samples: report.detail.oxygenSamples,
-                         usual: nil, unlock: "une montre compatible, avec « Mesures d’oxygène dans le sang » activé pendant le sommeil.")
-        SleepMeasureCard(title: "Température du poignet", symbol: "thermometer.medium", tint: IWTheme.metricPace, unit: "°C", decimals: 1, samples: report.detail.wristTemperatureCelsiusSamples,
-                         usual: median(past, \.wristTemperature), showsGap: true, unlock: "une Apple Watch Series 8 ou plus récente, portée environ cinq nuits.")
+        SleepMeasureCard(title: tr("Variabilité cardiaque"), symbol: "waveform.path.ecg", tint: IWTheme.metricPower, unit: "ms", decimals: 0, samples: report.detail.hrvSdnnSamples,
+                         guide: .variability, usual: median(past, \.hrv), night: report.night.end, unlock: tr("porter la montre la nuit."))
+        SleepMeasureCard(title: tr("Oxygène dans le sang"), symbol: "drop.fill", tint: IWTheme.metricRain, unit: "%", decimals: 0, samples: report.detail.oxygenSamples,
+                         usual: nil, unlock: tr("une montre compatible, avec « Mesures d’oxygène dans le sang » activé pendant le sommeil."))
+        SleepMeasureCard(title: tr("Température du poignet"), symbol: "thermometer.medium", tint: IWTheme.metricPace, unit: "°C", decimals: 1, samples: report.detail.wristTemperatureCelsiusSamples,
+                         usual: median(past, \.wristTemperature), showsGap: true, unlock: tr("une Apple Watch Series 8 ou plus récente, portée environ cinq nuits."))
         balance(report)
     }
 
@@ -264,7 +263,7 @@ struct SleepView: View {
     }
 
     private func scoring(_ score: SleepNight) -> some View {
-        SectionCard(title: "Score de la nuit", systemImage: "gauge.with.dots.needle.67percent") {
+        SectionCard(title: tr("Score de la nuit"), systemImage: "gauge.with.dots.needle.67percent") {
             SleepScoreLine(score: score)
             ForEach(score.criteria ?? []) { part in
                 HStack(spacing: 10) {
@@ -281,7 +280,7 @@ struct SleepView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            PlainHint("Estimation d’iWorkout, sans valeur médicale. Un critère non mesuré est écarté, et une nuit trop courte plafonne le score.")
+            PlainHint(tr("Estimation d’iWorkout, sans valeur médicale. Un critère non mesuré est écarté, et une nuit trop courte plafonne le score."))
         }
     }
 
@@ -291,34 +290,34 @@ struct SleepView: View {
             usual.map { usual in
                 let late = SleepFigures.clock(date, wakingDay: report.night.end) - usual, minutes = Int((abs(late) / 60).rounded())
                 let base = SleepFormat.hour(Calendar.current.startOfDay(for: report.night.end).addingTimeInterval(usual))
-                return minutes < 5 ? "\(base) · à l’heure" : "\(base) · \(SleepFormat.span(abs(late))) plus \(late > 0 ? "tard" : "tôt")"
+                return minutes < 5 ? tr("\(base) · à l’heure") : tr("\(base) · \(SleepFormat.span(abs(late))) plus \(late > 0 ? tr("tard") : tr("tôt"))")
             }
         }
-        return SectionCard(title: "Horaires", systemImage: "clock") {
+        return SectionCard(title: tr("Horaires"), systemImage: "clock") {
             VStack(spacing: 6) {
-                DetailRow(title: "Coucher", value: SleepFormat.hour(figures.bedtime))
-                if let usual = gap(figures.bedtime, report.usualBedtime) { DetailRow(title: "Coucher habituel", value: usual) }
-                DetailRow(title: "Endormissement", value: SleepFormat.hour(figures.fellAsleep))
-                if let latency = figures.latency { DetailRow(title: "Temps pour s’endormir", value: SleepFormat.span(latency)) }
-                DetailRow(title: "Milieu de la nuit", value: SleepFormat.hour(figures.middle))
-                DetailRow(title: "Réveil", value: SleepFormat.hour(figures.wokeUp))
-                DetailRow(title: "Lever", value: SleepFormat.hour(figures.rise))
-                if let usual = gap(figures.rise, report.usualRise) { DetailRow(title: "Lever habituel", value: usual) }
+                DetailRow(title: tr("Coucher"), value: SleepFormat.hour(figures.bedtime))
+                if let usual = gap(figures.bedtime, report.usualBedtime) { DetailRow(title: tr("Coucher habituel"), value: usual) }
+                DetailRow(title: tr("Endormissement"), value: SleepFormat.hour(figures.fellAsleep))
+                if let latency = figures.latency { DetailRow(title: tr("Temps pour s’endormir"), value: SleepFormat.span(latency)) }
+                DetailRow(title: tr("Milieu de la nuit"), value: SleepFormat.hour(figures.middle))
+                DetailRow(title: tr("Réveil"), value: SleepFormat.hour(figures.wokeUp))
+                DetailRow(title: tr("Lever"), value: SleepFormat.hour(figures.rise))
+                if let usual = gap(figures.rise, report.usualRise) { DetailRow(title: tr("Lever habituel"), value: usual) }
                 Divider()
-                DetailRow(title: "Temps de sommeil", value: SleepFormat.span(figures.asleep))
-                DetailRow(title: "Temps au lit", value: SleepFormat.span(figures.inBed))
-                DetailRow(title: "Efficacité", value: number(figures.efficiency * 100, "%"))
+                DetailRow(title: tr("Temps de sommeil"), value: SleepFormat.span(figures.asleep))
+                DetailRow(title: tr("Temps au lit"), value: SleepFormat.span(figures.inBed))
+                DetailRow(title: tr("Efficacité"), value: number(figures.efficiency * 100, "%"))
                 ForEach(report.naps, id: \.start) { nap in
-                    DetailRow(title: "Autre sommeil, \(SleepFormat.hour(nap.start)) – \(SleepFormat.hour(nap.end))", value: SleepFormat.span(nap.totalSleepSeconds))
+                    DetailRow(title: tr("Autre sommeil, \(SleepFormat.hour(nap.start)) – \(SleepFormat.hour(nap.end))"), value: SleepFormat.span(nap.totalSleepSeconds))
                 }
             }
-            if !figures.hasBedRecord { PlainHint("Santé n’a pas de temps « au lit » pour cette nuit : le coucher et le lever sont le début et la fin de la mesure.") }
+            if !figures.hasBedRecord { PlainHint(tr("Santé n’a pas de temps « au lit » pour cette nuit : le coucher et le lever sont le début et la fin de la mesure.")) }
         }
         .accessibilityIdentifier("sleep-schedule")
     }
 
     private func phases(_ figures: SleepFigures) -> some View {
-        SectionCard(title: "Phases", systemImage: "chart.bar.fill") {
+        SectionCard(title: tr("Phases"), systemImage: "chart.bar.fill") {
             if figures.stages.contains(where: { $0.stage != .awake }) {
                 ForEach(figures.stages) { item in
                     let look = SleepStage(rawValue: item.stage.rawValue) ?? .core
@@ -330,36 +329,36 @@ struct SleepView: View {
                             Text(SleepFormat.span(item.seconds) + (item.share.map { " · \(Int(($0 * 100).rounded())) %" } ?? "")).font(.subheadline.weight(.semibold)).monospacedDigit()
                         }
                         .foregroundStyle(IWTheme.textPrimary)
-                        Text("\(item.count) période\(item.count > 1 ? "s" : "") · la plus longue \(SleepFormat.span(item.longest))" + (item.heart.map { " · FC \(number($0, "bpm"))" } ?? ""))
+                        Text(tr(grouped: "\(item.count) période\(item.count > 1 ? "s" : "") · la plus longue \(SleepFormat.span(item.longest))") + (item.heart.map { tr(" · FC \(number($0, "bpm"))") } ?? ""))
                             .font(IWTheme.label()).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
                     }
                     .accessibilityElement(children: .combine)
                 }
                 Divider()
                 VStack(spacing: 6) {
-                    if let delay = figures.firstDeep { DetailRow(title: "Premier sommeil profond", value: "après \(SleepFormat.span(delay))") }
-                    if let delay = figures.firstREM { DetailRow(title: "Premier sommeil paradoxal", value: "après \(SleepFormat.span(delay))") }
-                    if let cycles = figures.cycles { DetailRow(title: "Cycles, estimation", value: "\(cycles)") }
+                    if let delay = figures.firstDeep { DetailRow(title: tr("Premier sommeil profond"), value: tr("après \(SleepFormat.span(delay))")) }
+                    if let delay = figures.firstREM { DetailRow(title: tr("Premier sommeil paradoxal"), value: tr("après \(SleepFormat.span(delay))")) }
+                    if let cycles = figures.cycles { DetailRow(title: tr("Cycles, estimation"), value: "\(cycles)") }
                 }
             } else {
-                UnavailableNote(message: "Santé ne donne que la durée de cette nuit, pas ses phases.", systemImage: "moon.zzz", unlock: "porter l’Apple Watch la nuit, avec le suivi du sommeil activé.")
+                UnavailableNote(message: tr("Santé ne donne que la durée de cette nuit, pas ses phases."), systemImage: "moon.zzz", unlock: tr("porter l’Apple Watch la nuit, avec le suivi du sommeil activé."))
             }
         }
     }
 
     private func continuity(_ figures: SleepFigures) -> some View {
-        SectionCard(title: "Réveils", systemImage: "eye") {
+        SectionCard(title: tr("Réveils"), systemImage: "eye") {
             VStack(spacing: 6) {
-                DetailRow(title: "Réveils pendant la nuit", value: "\(figures.wakes.count)")
+                DetailRow(title: tr("Réveils pendant la nuit"), value: "\(figures.wakes.count)")
                 if !figures.wakes.isEmpty {
-                    DetailRow(title: "De plus de 5 minutes", value: "\(figures.wakes.filter { $0.duration > 300 }.count)")
-                    DetailRow(title: "Temps éveillé après l’endormissement", value: SleepFormat.span(figures.awakeAfterSleep))
-                    DetailRow(title: "Réveil le plus long", value: SleepFormat.span(figures.wakes.map(\.duration).max() ?? 0))
+                    DetailRow(title: tr("De plus de 5 minutes"), value: "\(figures.wakes.filter { $0.duration > 300 }.count)")
+                    DetailRow(title: tr("Temps éveillé après l’endormissement"), value: SleepFormat.span(figures.awakeAfterSleep))
+                    DetailRow(title: tr("Réveil le plus long"), value: SleepFormat.span(figures.wakes.map(\.duration).max() ?? 0))
                 }
-                DetailRow(title: "Plus longue période sans réveil", value: SleepFormat.span(figures.longestStretch))
+                DetailRow(title: tr("Plus longue période sans réveil"), value: SleepFormat.span(figures.longestStretch))
             }
             if !figures.wakes.isEmpty {
-                DisclosureGroup("Heure de chaque réveil") {
+                DisclosureGroup(tr("Heure de chaque réveil")) {
                     VStack(spacing: 6) {
                         ForEach(figures.wakes, id: \.start) { DetailRow(title: "\(SleepFormat.hour($0.start)) – \(SleepFormat.hour($0.end))", value: SleepFormat.span($0.duration)) }
                     }
@@ -375,41 +374,41 @@ struct SleepView: View {
         let resting = wellness.first { Calendar.current.isDate($0.day, inSameDayAs: report.night.end) }?.restingHeart
         let samples = report.detail.heartRateSamples, middle = report.figures.middle
         let halves = [samples.filter { $0.timestamp < middle }, samples.filter { $0.timestamp >= middle }].map { SleepRange($0)?.mean }
-        return SleepMeasureCard(title: "Fréquence cardiaque", symbol: "heart.fill", tint: IWTheme.metricHeartRate, unit: "bpm", decimals: 0, samples: samples, guide: .sleepHeart, usual: nil,
-                                rows: [("Première moitié de la nuit", halves[0].map { number($0, "bpm") }), ("Seconde moitié de la nuit", halves[1].map { number($0, "bpm") }),
-                                       ("FC au repos du jour", resting.map { number($0, "bpm") }),
-                                       ("FC min habituelle", others.count >= 5 ? RunningMath.median(others.map(\.low)).map { "\(number($0, "bpm")) · \(others.count) nuits" } : nil),
-                                       ("FC moyenne habituelle", others.count >= 5 ? RunningMath.median(others.map(\.mean)).map { "\(number($0, "bpm")) · \(others.count) nuits" } : nil)],
-                                unlock: "porter la montre la nuit.")
+        return SleepMeasureCard(title: tr("Fréquence cardiaque"), symbol: "heart.fill", tint: IWTheme.metricHeartRate, unit: "bpm", decimals: 0, samples: samples, guide: .sleepHeart, usual: nil,
+                                rows: [(tr("Première moitié de la nuit"), halves[0].map { number($0, "bpm") }), (tr("Seconde moitié de la nuit"), halves[1].map { number($0, "bpm") }),
+                                       (tr("FC au repos du jour"), resting.map { number($0, "bpm") }),
+                                       (tr("FC min habituelle"), others.count >= 5 ? RunningMath.median(others.map(\.low)).map { tr("\(number($0, "bpm")) · \(others.count) nuits") } : nil),
+                                       (tr("FC moyenne habituelle"), others.count >= 5 ? RunningMath.median(others.map(\.mean)).map { tr("\(number($0, "bpm")) · \(others.count) nuits") } : nil)],
+                                unlock: tr("porter la montre la nuit."))
     }
 
     private func breathing(_ report: SleepReport) -> some View {
-        SectionCard(title: "Troubles respiratoires", systemImage: "wind", tint: IWTheme.metricCadence) {
+        SectionCard(title: tr("Troubles respiratoires"), systemImage: "wind", tint: IWTheme.metricCadence) {
             if let breathing = report.breathing {
                 VStack(spacing: 6) {
-                    if let value = breathing.disturbances { DetailRow(title: "Perturbations", value: Formatters.number_string(value, decimals: 1)) }
-                    if let elevated = breathing.isElevated { DetailRow(title: "Niveau selon Apple", value: elevated ? "élevé" : "non élevé") }
-                    if breathing.alerts > 0 { DetailRow(title: "Signalements d’apnée possible, 30 jours", value: "\(breathing.alerts)") }
+                    if let value = breathing.disturbances { DetailRow(title: tr("Perturbations"), value: Formatters.number_string(value, decimals: 1)) }
+                    if let elevated = breathing.isElevated { DetailRow(title: tr("Niveau selon Apple"), value: elevated ? tr("élevé") : tr("non élevé")) }
+                    if breathing.alerts > 0 { DetailRow(title: tr("Signalements d’apnée possible, 30 jours"), value: "\(breathing.alerts)") }
                 }
-                PlainHint("Mesure d’Apple. En cas de niveau souvent élevé ou de signalement, parles-en à un médecin.")
+                PlainHint(tr("Mesure d’Apple. En cas de niveau souvent élevé ou de signalement, parles-en à un médecin."))
             } else {
-                UnavailableNote(message: "Non mesurés pendant cette nuit.", systemImage: "wind",
-                                unlock: "une Apple Watch Series 9 ou plus récente, et l’accès « Troubles respiratoires » d’iWorkout dans Santé.")
+                UnavailableNote(message: tr("Non mesurés pendant cette nuit."), systemImage: "wind",
+                                unlock: tr("une Apple Watch Series 9 ou plus récente, et l’accès « Troubles respiratoires » d’iWorkout dans Santé."))
             }
         }
     }
 
     @ViewBuilder private func balance(_ report: SleepReport) -> some View {
-        SectionCard(title: "Besoin et dette", systemImage: "scalemass", guide: .sleep) {
+        SectionCard(title: tr("Besoin et dette"), systemImage: "scalemass", guide: .sleep) {
             if let balance = SleepBalance(wellness.filter { $0.day <= report.night.end }, now: report.night.end) {
                 let gap = report.figures.asleep - balance.need
                 VStack(spacing: 6) {
-                    DetailRow(title: "Besoin estimé", value: SleepFormat.span(balance.need))
-                    DetailRow(title: "Cette nuit-là", value: "\(gap >= 0 ? "+" : "−")\(SleepFormat.span(abs(gap)))")
-                    DetailRow(title: "Dette sur 14 nuits", value: SleepFormat.span(balance.debt))
-                    DetailRow(title: "Durée habituelle", value: SleepFormat.span(balance.median))
+                    DetailRow(title: tr("Besoin estimé"), value: SleepFormat.span(balance.need))
+                    DetailRow(title: tr("Cette nuit-là"), value: "\(gap >= 0 ? "+" : "−")\(SleepFormat.span(abs(gap)))")
+                    DetailRow(title: tr("Dette sur 14 nuits"), value: SleepFormat.span(balance.debt))
+                    DetailRow(title: tr("Durée habituelle"), value: SleepFormat.span(balance.median))
                 }
-            } else { UnavailableNote(message: "Pas encore assez de nuits.", systemImage: "moon.zzz", unlock: "au moins 7 nuits mesurées, dont 5 sur deux semaines.") }
+            } else { UnavailableNote(message: tr("Pas encore assez de nuits."), systemImage: "moon.zzz", unlock: tr("au moins 7 nuits mesurées, dont 5 sur deux semaines.")) }
         }
     }
 }
@@ -443,26 +442,26 @@ private struct SleepMeasureCard: View {
         SectionCard(title: title, systemImage: symbol, tint: tint, guide: guide) {
             if let range = SleepRange(samples) {
                 if range.count > 1 {
-                    StatChipsRow(stats: [("Min", text(range.low.value)), ("Moyenne", text(range.mean)), ("Max", text(range.high.value))])
+                    StatChipsRow(stats: [(tr("Min"), text(range.low.value)), (tr("Moyenne"), text(range.mean)), (tr("Max"), text(range.high.value))])
                 } else { Text(text(range.mean)).font(IWTheme.cardValue()).foregroundStyle(IWTheme.textPrimary) }
                 if let reading = reading(range) { VariabilityRange(reading: reading).padding(.vertical, 4) }
                 if range.count > 2 { chart(range) }
                 VStack(spacing: 6) {
                     if range.count > 1 {
-                        DetailRow(title: "La plus basse", value: "à \(SleepFormat.hour(range.low.timestamp))")
-                        DetailRow(title: "La plus haute", value: "à \(SleepFormat.hour(range.high.timestamp))")
+                        DetailRow(title: tr("La plus basse"), value: tr("à \(SleepFormat.hour(range.low.timestamp))"))
+                        DetailRow(title: tr("La plus haute"), value: tr("à \(SleepFormat.hour(range.high.timestamp))"))
                     }
                     ForEach(rows.filter { $0.1 != nil }, id: \.0) { DetailRow(title: $0.0, value: $0.1 ?? "") }
                     if let usual {
-                        DetailRow(title: "Ton habitude, \(usual.nights) nuits", value: text(usual.value))
+                        DetailRow(title: tr("Ton habitude, \(usual.nights) nuits"), value: text(usual.value))
                         if showsGap {
                             let gap = range.mean - usual.value
-                            DetailRow(title: "Écart", value: "\(gap >= 0 ? "+" : "−")\(text(abs(gap)))")
+                            DetailRow(title: tr("Écart"), value: "\(gap >= 0 ? "+" : "−")\(text(abs(gap)))")
                         }
                     }
-                    if range.count > 1 { DetailRow(title: "Relevés", value: "\(range.count)") }
+                    if range.count > 1 { DetailRow(title: tr("Relevés"), value: "\(range.count)") }
                 }
-            } else { UnavailableNote(message: "Non mesurée pendant cette nuit.", systemImage: symbol, unlock: unlock) }
+            } else { UnavailableNote(message: tr("Non mesurée pendant cette nuit."), systemImage: symbol, unlock: unlock) }
         }
         .environment(\.variabilityReading, SleepRange(samples).flatMap(reading))
     }
@@ -475,20 +474,20 @@ private struct SleepMeasureCard: View {
     private func chart(_ range: SleepRange) -> some View {
         let margin = max((range.high.value - range.low.value) * 0.12, 0.5)
         return Chart(samples, id: \.timestamp) { sample in
-            LineMark(x: .value("Heure", sample.timestamp), y: .value(unit, sample.value)).foregroundStyle(tint).interpolationMethod(.monotone)
-            if samples.count < 25 { PointMark(x: .value("Heure", sample.timestamp), y: .value(unit, sample.value)).foregroundStyle(tint).symbolSize(18) }
+            LineMark(x: .value(tr("Heure"), sample.timestamp), y: .value(unit, sample.value)).foregroundStyle(tint).interpolationMethod(.monotone)
+            if samples.count < 25 { PointMark(x: .value(tr("Heure"), sample.timestamp), y: .value(unit, sample.value)).foregroundStyle(tint).symbolSize(18) }
         }
         .selectable_date_metric_chart(samples) { text($0) }
         .chartYScale(domain: (range.low.value - margin)...(range.high.value + margin))
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine().foregroundStyle(IWTheme.separator)
-                AxisValueLabel(format: .dateTime.hour().minute()).font(.caption2)
+                AxisValueLabel(format: .dateTime.locale(.app).hour().minute()).font(.caption2)
             }
         }
         .frame(height: 120)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), de \(text(range.low.value)) à \(text(range.high.value))")
+        .accessibilityLabel(tr(grouped: "\(title), de \(text(range.low.value)) à \(text(range.high.value))"))
     }
 }
 
@@ -506,8 +505,8 @@ private struct SleepTrends: View {
     }
 
     var body: some View {
-        SectionCard(title: "Tes dernières nuits", systemImage: "chart.xyaxis.line") {
-            Picker("Mesure", selection: $kind) { ForEach(Kind.allCases) { Text($0.rawValue).tag($0) } }
+        SectionCard(title: tr("Tes dernières nuits"), systemImage: "chart.xyaxis.line") {
+            Picker(tr("Mesure"), selection: $kind) { ForEach(Kind.allCases) { Text(tr(stored: $0.rawValue)).tag($0) } }
                 .pickerStyle(.menu).tint(IWTheme.accent).padding(.leading, -12)
                 .accessibilityIdentifier("sleep-trend-kind")
             switch kind {
@@ -531,7 +530,7 @@ private struct SleepTrends: View {
     @ViewBuilder private func curve(_ points: [(Date, Double)], _ tint: Color, _ unit: String, _ decimals: Int = 0) -> some View {
         if points.count >= 2 {
             NightTrend(values: points.map { DatedValue(date: $0.0, value: $0.1) }, tint: tint) { number($0, unit, decimals) }
-        } else { UnavailableNote(message: "Moins de deux nuits avec cette mesure.", systemImage: "moon.zzz", unlock: "porter la montre la nuit.") }
+        } else { UnavailableNote(message: tr("Moins de deux nuits avec cette mesure."), systemImage: "moon.zzz", unlock: tr("porter la montre la nuit.")) }
     }
 }
 
@@ -539,14 +538,14 @@ private struct SleepTrends: View {
 private struct SleepScheduleChart: View {
     let nights: [SleepRecoveryMath.Episode]
 
-    private func hour(_ value: Double) -> String { "\((Int(value.rounded()) % 24 + 24) % 24) h" }
+    private func hour(_ value: Double) -> String { AppLanguage.hourText((Int(value.rounded()) % 24 + 24) % 24) }
 
     var body: some View {
         let bars = nights.map { (day: Calendar.current.startOfDay(for: $0.end), from: SleepFigures.clock($0.start, wakingDay: $0.end) / 3_600, to: SleepFigures.clock($0.end, wakingDay: $0.end) / 3_600) }
         // Bornes entières : l'axe porte des heures rondes.
         let top = (bars.map(\.from).min() ?? -2).rounded(.down), bottom = max(top + 1, (bars.map(\.to).max() ?? 8).rounded(.up))
         Chart(bars, id: \.day) { bar in
-            BarMark(x: .value("Nuit", bar.day, unit: .day), yStart: .value("Coucher", bar.from), yEnd: .value("Lever", bar.to), width: .ratio(0.6))
+            BarMark(x: .value(tr("Nuit"), bar.day, unit: .day), yStart: .value(tr("Coucher"), bar.from), yEnd: .value(tr("Lever"), bar.to), width: .ratio(0.6))
                 .foregroundStyle(IWTheme.accent).cornerRadius(3)
         }
         .chartYScale(domain: [bottom, top])
@@ -556,10 +555,10 @@ private struct SleepScheduleChart: View {
                 AxisValueLabel { if let raw = value.as(Double.self) { Text(hour(raw)).font(.caption2).foregroundStyle(IWTheme.textSecondary) } }
             }
         }
-        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisValueLabel(format: .dateTime.day().month(.defaultDigits).locale(french)).font(.caption2) } }
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisValueLabel(format: .dateTime.locale(.app).day().month(.defaultDigits)).font(.caption2) } }
         .frame(height: 180)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Heures de coucher et de lever sur \(nights.count) nuits")
-        PlainHint("Chaque barre va du début à la fin de la nuit mesurée.")
+        .accessibilityLabel(tr(grouped: "Heures de coucher et de lever sur \(nights.count) nuits"))
+        PlainHint(tr("Chaque barre va du début à la fin de la nuit mesurée."))
     }
 }

@@ -13,7 +13,7 @@ struct MuscleFigure: View {
     /// Toucher un muscle le choisit.
     var select: ((Muscle) -> Void)? = nil
 
-    /// Sans choix, le mannequin suit le sexe du profil cardiaque.
+    /// Sans choix, le mannequin suit le sexe du profil.
     static func kind(_ stored: String, _ settings: AppSettings) -> Mannequin {
         Mannequin(rawValue: stored) ?? (settings.trimpGender == .female ? .female : .male)
     }
@@ -21,13 +21,13 @@ struct MuscleFigure: View {
     var body: some View {
         let kind = Self.kind(stored, model.settings)
         HStack(spacing: 24) {
-            side("Face", kind, back: false)
-            side("Dos", kind, back: true)
+            side(tr("Face"), kind, back: false)
+            side(tr("Dos"), kind, back: true)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mannequin de face et de dos")
-        .accessibilityValue(shown.isEmpty ? "Aucun muscle" : shown.map { muscle in muscle.title + (sets[muscle].map { ", " + StrengthText.sets($0) } ?? "") }.joined(separator: ". "))
+        .accessibilityLabel(tr("Mannequin de face et de dos"))
+        .accessibilityValue(shown.isEmpty ? tr("Aucun muscle") : shown.map { muscle in muscle.title + (sets[muscle].map { ", " + StrengthText.sets($0) } ?? "") }.joined(separator: ". "))
         .accessibilityIdentifier("mannequin-" + kind.rawValue)
     }
 
@@ -86,7 +86,7 @@ struct MannequinPicker: View {
     @AppStorage(Mannequin.key) private var stored = ""
 
     var body: some View {
-        Picker("Mannequin", selection: Binding(get: { MuscleFigure.kind(stored, model.settings) }, set: { kind in
+        Picker(tr("Mannequin"), selection: Binding(get: { MuscleFigure.kind(stored, model.settings) }, set: { kind in
             stored = kind.rawValue
             var settings = model.settings
             settings.mannequin = kind.rawValue

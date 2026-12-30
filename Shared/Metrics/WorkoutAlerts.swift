@@ -10,13 +10,13 @@ public enum SessionAlert: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .kilometer: "Chaque kilomètre"
-        case .segment: "Segments guidés"
-        case .zone: "Zone cardiaque"
-        case .state: "Départ, pause et fin"
-        case .touch: "Changement d’écran"
-        case .banner: "Afficher l’alerte"
-        case .largeDimmed: "Grands chiffres"
+        case .kilometer: tr("Chaque kilomètre")
+        case .segment: tr("Segments guidés")
+        case .zone: tr("Zone cardiaque")
+        case .state: tr("Départ, pause et fin")
+        case .touch: tr("Changement d’écran")
+        case .banner: tr("Afficher l’alerte")
+        case .largeDimmed: tr("Grands chiffres")
         }
     }
 

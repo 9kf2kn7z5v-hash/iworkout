@@ -18,10 +18,10 @@ enum StatsTheme: String, CaseIterable, Identifiable {
     /// Ce que le thème contient, en une ligne.
     var hint: String {
         switch self {
-        case .summary: "Ce que tu as couru, sur la période choisie."
-        case .form: "Où tu en es, et ce que l’entraînement demande à ton corps."
-        case .run: "Ta façon de courir, ton terrain et tes parcours, sur un an."
-        case .records: "Tes meilleurs temps, tes projections et tes plus grandes sorties."
+        case .summary: tr("Ce que tu as couru, sur la période choisie.")
+        case .form: tr("Où tu en es, et ce que l’entraînement demande à ton corps.")
+        case .run: tr("Ta façon de courir, ton terrain et tes parcours, sur un an.")
+        case .records: tr("Tes meilleurs temps, tes projections et tes plus grandes sorties.")
         }
     }
 }
@@ -44,7 +44,7 @@ struct StatsDashboardView: View {
                         PlainHint(theme.hint)
                     }
                     if model.statistics_catalog_failed {
-                        LoadFailureNote(message: "Santé est indisponible : seules les dernières séances lues sont comptées.") {
+                        LoadFailureNote(message: tr("Santé est indisponible : seules les dernières séances lues sont comptées.")) {
                             Task { await model.refresh_statistics_catalog() }
                         }
                     }
@@ -60,7 +60,7 @@ struct StatsDashboardView: View {
                 .padding(.vertical, IWTheme.cardPadding)
             }
             .screen_background()
-            .navigationTitle("Statistiques")
+            .navigationTitle(tr("Statistiques"))
             .refreshable {
                 await model.refresh_statistics_catalog()
                 await model.refresh_wellness(after: 0)
@@ -81,7 +81,7 @@ private struct StatsThemePicker: View {
                 Button { selection = theme } label: {
                     VStack(spacing: 5) {
                         Image(systemName: theme.symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).accessibilityHidden(true)
-                        Text(theme.rawValue).font(IWTheme.labelMedium()).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(tr(stored: theme.rawValue)).font(IWTheme.labelMedium()).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity, minHeight: 58)
                     .foregroundStyle(chosen ? IWTheme.onAccent : IWTheme.textPrimary)
@@ -135,8 +135,8 @@ struct SummaryTheme: View {
     }
 
     var body: some View {
-        Picker("Période", selection: $period) {
-            ForEach(StatsPeriod.allCases) { Text($0.rawValue).tag($0) }
+        Picker(tr("Période"), selection: $period) {
+            ForEach(StatsPeriod.allCases) { Text(tr(stored: $0.rawValue)).tag($0) }
         }
         .pickerStyle(.segmented)
         let figures = Figures(model.statistics_sessions, period: period, units: model.units)
@@ -154,27 +154,27 @@ struct SummaryTheme: View {
         let stats = figures.stats, units = model.units
         return SectionCard(title: period.title, systemImage: "gauge.with.dots.needle.50percent", tint: IWTheme.accent) {
             if stats.sessionCount == 0 {
-                if isReading { RowsSkeleton(rows: 3, label: "Lecture de l’historique") }
-                else { UnavailableNote(message: "Aucune course sur cette période.", systemImage: "figure.run", unlock: "choisir une période plus longue, ou enregistrer une sortie.") }
+                if isReading { RowsSkeleton(rows: 3, label: tr("Lecture de l’historique")) }
+                else { UnavailableNote(message: tr("Aucune course sur cette période."), systemImage: "figure.run", unlock: tr("choisir une période plus longue, ou enregistrer une sortie.")) }
             } else {
                 LazyVGrid(columns: guidedColumns, spacing: IWTheme.cardSpacing) {
-                    MetricCard(title: "Distance", value: units.distance(stats.totalDistanceMeters), systemImage: "map", tint: IWTheme.metricDistance)
-                    MetricCard(title: "Temps actif", value: Formatters.duration_string(seconds: stats.totalActiveSeconds), systemImage: "timer", tint: IWTheme.accent)
-                    MetricCard(title: "Courses", value: "\(stats.sessionCount)", systemImage: "figure.run", tint: IWTheme.accent)
+                    MetricCard(title: tr("Distance"), value: units.distance(stats.totalDistanceMeters), systemImage: "map", tint: IWTheme.metricDistance)
+                    MetricCard(title: tr("Temps actif"), value: Formatters.duration_string(seconds: stats.totalActiveSeconds), systemImage: "timer", tint: IWTheme.accent)
+                    MetricCard(title: tr("Courses"), value: "\(stats.sessionCount)", systemImage: "figure.run", tint: IWTheme.accent)
                     if let pace = stats.overallAvgPaceSecPerKm {
-                        MetricCard(title: "Allure moyenne", value: units.paceText(units.pace(pace)), systemImage: "speedometer", tint: IWTheme.metricPace)
+                        MetricCard(title: tr("Allure moyenne"), value: units.paceText(units.pace(pace)), systemImage: "speedometer", tint: IWTheme.metricPace)
                     }
-                    MetricCard(title: "Plus longue course", value: units.distance(stats.longestDistanceMeters), systemImage: "ruler", tint: IWTheme.metricElevation)
+                    MetricCard(title: tr("Plus longue course"), value: units.distance(stats.longestDistanceMeters), systemImage: "ruler", tint: IWTheme.metricElevation)
                     if let heart = stats.avgHeartRateBpm {
-                        MetricCard(title: "FC moyenne", value: "\(Int(heart.rounded())) bpm", systemImage: "heart.fill", tint: IWTheme.metricHeartRate)
+                        MetricCard(title: tr("FC moyenne"), value: "\(Int(heart.rounded())) bpm", systemImage: "heart.fill", tint: IWTheme.metricHeartRate)
                     }
                     if let energy = stats.totalCaloriesKcal {
-                        MetricCard(title: "Calories actives", value: "\(units.number(energy)) kcal", systemImage: "flame.fill", tint: IWTheme.metricPace)
+                        MetricCard(title: tr("Calories actives"), value: "\(units.number(energy)) kcal", systemImage: "flame.fill", tint: IWTheme.metricPace)
                     }
                 }
-                let missing = [stats.avgHeartRateBpm == nil ? "fréquence cardiaque" : nil, stats.totalCaloriesKcal == nil ? "calories" : nil].compactMap { $0 }
+                let missing = [stats.avgHeartRateBpm == nil ? tr("fréquence cardiaque") : nil, stats.totalCaloriesKcal == nil ? tr("calories") : nil].compactMap { $0 }
                 if !missing.isEmpty {
-                    Text("Sans \(missing.joined(separator: " ni ")) sur cette période.").font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                    Text(tr(grouped: "Sans \(missing.joined(separator: " ni ")) sur cette période.")).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
                 }
             }
         }
@@ -195,23 +195,23 @@ struct SummaryTheme: View {
         let unit: Calendar.Component = period.daily ? .day : .month, isDistance = measure == .distance, units = model.units
         let bars = isDistance ? figures.distance : figures.hours
         let format: (Double) -> String = { isDistance ? "\(units.number($0, 1)) \(units.lengthUnit)" : Formatters.duration_string(seconds: $0 * 3_600) }
-        return AthleteCard(title: "Volume par \(period.daily ? "jour" : "mois")", systemImage: "chart.bar.fill", tint: IWTheme.metricDistance, identifier: "volume-card") {
+        return AthleteCard(title: tr("Volume par \(period.daily ? tr("jour") : tr("mois"))"), systemImage: "chart.bar.fill", tint: IWTheme.metricDistance, identifier: "volume-card") {
             SportVolumeView(period: sports)
         } content: {
-            Picker("Mesure", selection: $measure) {
-                Text("Distance").tag(Measure.distance)
-                Text("Durée").tag(Measure.duration)
+            Picker(tr("Mesure"), selection: $measure) {
+                Text(tr("Distance")).tag(Measure.distance)
+                Text(tr("Durée")).tag(Measure.duration)
             }
             .pickerStyle(.segmented).accessibilityIdentifier("volume-measure")
-            if !period.daily, let last = bars.last { PlainHint("Dont \(format(last.value)) ce mois-ci.") }
+            if !period.daily, let last = bars.last { PlainHint(tr("Dont \(format(last.value)) ce mois-ci.")) }
             ChartStateView(phase: isReading && bars.isEmpty ? .loading : .ready, isEmpty: !bars.contains { $0.value > 0 }, height: 180,
-                           emptyMessage: isDistance ? "Aucune distance mesurée sur cette période." : "Aucune course sur cette période.", systemImage: "chart.bar.xaxis") {
+                           emptyMessage: isDistance ? tr("Aucune distance mesurée sur cette période.") : tr("Aucune course sur cette période."), systemImage: "chart.bar.xaxis") {
                 PeriodBarChart(bars: bars, unit: unit, tint: isDistance ? IWTheme.metricDistance : IWTheme.accent, format: format,
                                identifier: isDistance ? "stats-distance" : "stats-duration", currentIsPartial: !period.daily, isDuration: !isDistance)
                     .id(measure)
             }
             NavigationLink { SportVolumeView() } label: {
-                Label("Marche et autres sports, comparés à l’an dernier", systemImage: "figure.walk").font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                Label(tr("Marche et autres sports, comparés à l’an dernier"), systemImage: "figure.walk").font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
                     .frame(minHeight: IWTheme.touchTarget)
             }
             .accessibilityIdentifier("sport-volumes")
@@ -221,20 +221,20 @@ struct SummaryTheme: View {
     // MARK: - Évolution
 
     @ViewBuilder private func trends(_ figures: Figures) -> some View {
-        SectionCard(title: "Allure moyenne par course", systemImage: "speedometer", tint: IWTheme.metricPace) {
+        SectionCard(title: tr("Allure moyenne par course"), systemImage: "speedometer", tint: IWTheme.metricPace) {
             ChartStateView(phase: isReading && figures.pace.isEmpty ? .loading : .ready, isEmpty: figures.pace.count < 2, height: 170,
-                           emptyMessage: "Moins de deux courses avec allure sur cette période.", unlock: "choisir une période plus longue.", systemImage: "speedometer") {
+                           emptyMessage: tr("Moins de deux courses avec allure sur cette période."), unlock: tr("choisir une période plus longue."), systemImage: "speedometer") {
                 TrendPlot(values: figures.pace, average: TrendPlot.average(figures.pace), tint: IWTheme.metricPace, format: model.units.paceText,
                           tick: model.units.paceText, reversed: true, period: figures.range, identifier: "pace-trend-chart")
             }
             if figures.unusualPaces > 0 {
-                Text("\(figures.unusualPaces == 1 ? "1 course n’est pas montrée" : "\(figures.unusualPaces) courses ne sont pas montrées") : moins de 400 m, ou allure hors de 2 à 20 min/km.")
+                Text(tr(grouped: "\(figures.unusualPaces == 1 ? tr("1 course n’est pas montrée") : tr("\(figures.unusualPaces) courses ne sont pas montrées")) : moins de 400 m, ou allure hors de 2 à 20 min/km."))
                     .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
             }
         }
-        SectionCard(title: "FC moyenne par course", systemImage: "heart.fill", tint: IWTheme.metricHeartRate) {
+        SectionCard(title: tr("FC moyenne par course"), systemImage: "heart.fill", tint: IWTheme.metricHeartRate) {
             ChartStateView(phase: isReading && figures.heart.isEmpty ? .loading : .ready, isEmpty: figures.heart.count < 2, height: 170,
-                           emptyMessage: "Moins de deux courses avec fréquence cardiaque sur cette période.", unlock: "choisir une période plus longue, ou courir avec la montre au poignet.", systemImage: "heart.slash") {
+                           emptyMessage: tr("Moins de deux courses avec fréquence cardiaque sur cette période."), unlock: tr("choisir une période plus longue, ou courir avec la montre au poignet."), systemImage: "heart.slash") {
                 TrendPlot(values: figures.heart, average: TrendPlot.average(figures.heart), tint: IWTheme.metricHeartRate, format: { "\(Int($0.rounded())) bpm" },
                           period: figures.range, identifier: "heart-trend-chart")
             }
@@ -266,29 +266,29 @@ struct RecordsTheme: View {
         let runs = model.statistics_sessions, units = model.units
         var result: [Highlight] = []
         if let run = runs.max(by: { $0.distanceMeters < $1.distanceMeters }) {
-            result.append(Highlight(id: "Plus longue distance", value: units.distance(run.distanceMeters), session: run))
+            result.append(Highlight(id: tr("Plus longue distance"), value: units.distance(run.distanceMeters), session: run))
         }
         if let run = runs.max(by: { $0.activeDuration < $1.activeDuration }) {
-            result.append(Highlight(id: "Plus longue durée", value: Formatters.duration_string(seconds: run.activeDuration), session: run))
+            result.append(Highlight(id: tr("Plus longue durée"), value: Formatters.duration_string(seconds: run.activeDuration), session: run))
         }
         if let run = model.digests.runs.max(by: { ($0.ascent ?? 0) < ($1.ascent ?? 0) }), let ascent = run.ascent, ascent > 0,
            let session = runs.first(where: { $0.id == run.id }) {
-            result.append(Highlight(id: "Plus fort dénivelé", value: units.height(ascent), session: session))
+            result.append(Highlight(id: tr("Plus fort dénivelé"), value: units.height(ascent), session: session))
         }
         return result
     }
 
     private var longest: some View {
         let rows = highlights
-        return SectionCard(title: "Sorties remarquables", systemImage: "rosette", tint: IWTheme.metricPace) {
+        return SectionCard(title: tr("Sorties remarquables"), systemImage: "rosette", tint: IWTheme.metricPace) {
             if rows.isEmpty {
-                if isReading { RowsSkeleton(rows: 2, label: "Lecture de l’historique") }
-                else { UnavailableNote(message: "Aucune course enregistrée.", systemImage: "figure.run") }
+                if isReading { RowsSkeleton(rows: 2, label: tr("Lecture de l’historique")) }
+                else { UnavailableNote(message: tr("Aucune course enregistrée."), systemImage: "figure.run") }
             }
             ForEach(rows) { row in
                 NavigationLink { SessionDetailIOSView(session: row.session) } label: {
                     RunningResultRow(title: row.id, value: row.value,
-                                     caption: row.session.startDate.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))))
+                                     caption: row.session.startDate.formatted(.dateTime.locale(.app).day().month(.wide).year()))
                 }
                 .buttonStyle(.plain)
             }

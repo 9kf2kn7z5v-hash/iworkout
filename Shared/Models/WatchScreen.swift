@@ -11,30 +11,30 @@ public enum WatchMetric: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .elapsed: "Durée"
-        case .distance: "Distance"
-        case .pace: "Allure actuelle"
-        case .averagePace: "Allure moyenne"
-        case .lastKilometer: "Allure du dernier km"
-        case .kilometer: "Kilomètre en cours"
-        case .speed: "Vitesse actuelle"
-        case .averageSpeed: "Vitesse moyenne"
-        case .heart: "Fréquence cardiaque"
-        case .averageHeart: "FC moyenne"
-        case .zoneTime: "Temps dans la zone"
-        case .power: "Puissance actuelle"
-        case .averagePower: "Puissance moyenne"
-        case .cadence: "Cadence"
-        case .stride: "Longueur de foulée"
-        case .contact: "Contact au sol"
-        case .oscillation: "Oscillation verticale"
-        case .calories: "Calories actives"
-        case .moveRing: "Anneau Bouger"
-        case .rings: "Les trois anneaux"
-        case .climb: "Dénivelé positif"
-        case .altitude: "Altitude"
-        case .wind: "Vent"
-        case .temperature: "Température"
+        case .elapsed: tr("Durée")
+        case .distance: tr("Distance")
+        case .pace: tr("Allure actuelle")
+        case .averagePace: tr("Allure moyenne")
+        case .lastKilometer: tr("Allure du dernier km")
+        case .kilometer: tr("Kilomètre en cours")
+        case .speed: tr("Vitesse actuelle")
+        case .averageSpeed: tr("Vitesse moyenne")
+        case .heart: tr("Fréquence cardiaque")
+        case .averageHeart: tr("FC moyenne")
+        case .zoneTime: tr("Temps dans la zone")
+        case .power: tr("Puissance actuelle")
+        case .averagePower: tr("Puissance moyenne")
+        case .cadence: tr("Cadence")
+        case .stride: tr("Longueur de foulée")
+        case .contact: tr("Contact au sol")
+        case .oscillation: tr("Oscillation verticale")
+        case .calories: tr("Calories actives")
+        case .moveRing: tr("Anneau Bouger")
+        case .rings: tr("Les trois anneaux")
+        case .climb: tr("Dénivelé positif")
+        case .altitude: tr("Altitude")
+        case .wind: tr("Vent")
+        case .temperature: tr("Température")
         }
     }
 
@@ -77,9 +77,9 @@ public enum WatchCompassStyle: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .wind: "Vent"
-        case .heading: "Cap"
-        case .hidden: "Masquée"
+        case .wind: tr("Vent")
+        case .heading: tr("Cap")
+        case .hidden: tr("Masquée")
         }
     }
 }
@@ -91,15 +91,15 @@ public struct WatchScreen: Codable, Hashable, Sendable, Identifiable {
 
         public var title: String {
             switch self {
-            case .metrics: "Mesures"
-            case .strength: "Intensité et anneaux"
-            case .zones: "Zones cardiaques"
-            case .rings: "Anneaux d’activité"
-            case .elevation: "Dénivelé"
-            case .power: "Puissance"
-            case .compass: "Boussole"
-            case .partner: "Partenaire virtuel"
-            case .map: "Carte"
+            case .metrics: tr("Mesures")
+            case .strength: tr("Intensité et anneaux")
+            case .zones: tr("Zones cardiaques")
+            case .rings: tr("Anneaux d’activité")
+            case .elevation: tr("Dénivelé")
+            case .power: tr("Puissance")
+            case .compass: tr("Boussole")
+            case .partner: tr("Partenaire virtuel")
+            case .map: tr("Carte")
             }
         }
 
@@ -151,7 +151,8 @@ public struct WatchScreen: Codable, Hashable, Sendable, Identifiable {
 
     public var title: String {
         guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return kind.title }
-        return name
+        // Les écrans d'origine portent un nom français, traduit ici ; un nom choisi reste tel quel.
+        return tr(stored: name)
     }
 
     private enum CodingKeys: String, CodingKey { case id, kind, name, metrics, compass, isShown }

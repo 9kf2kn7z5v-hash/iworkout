@@ -9,44 +9,66 @@ struct HeartProfileSettings: View {
     var body: some View {
         ThemedForm {
             Section {
-                StepRow(title: "FC de repos", value: "\(model.settings.restingHeartRateBpm) bpm", identifier: "resting-heart") { step in
-                    change { $0.restingHeartRateBpm = min(120, max(40, $0.restingHeartRateBpm + step)) }
+                Toggle(tr("Suivre mes mesures"), isOn: Binding(get: { !manual }, set: { model.set_manual_heart_profile(!$0) }))
+                    .accessibilityIdentifier("heart-automatic")
+                StepRow(title: tr("FC de repos"), value: "\(model.settings.restingHeartRateBpm) bpm", note: restingNote, identifier: "resting-heart", isFixed: !manual) { step in
+                    change { $0.restingHeartRateBpm = min(120, max(30, $0.restingHeartRateBpm + step)) }
                 }
-                StepRow(title: "FC maximale", value: "\(model.settings.maxHeartRateBpm) bpm", identifier: "max-heart") { step in
+                StepRow(title: tr("FC maximale"), value: "\(model.settings.maxHeartRateBpm) bpm", note: maximumNote, identifier: "max-heart", isFixed: !manual) { step in
                     change { $0.maxHeartRateBpm = min(220, max(120, $0.maxHeartRateBpm + step)) }
                 }
-                Picker("Sexe", selection: Binding(get: { model.settings.trimpGender }, set: { value in change { $0.trimpGender = value } })) {
-                    Text("Homme").tag(TrimpCalculator.Gender.male)
-                    Text("Femme").tag(TrimpCalculator.Gender.female)
+                if !manual, case .measured(_, let session, _) = model.digests.heartProfile?.maximum {
+                    NavigationLink(tr("Voir la séance de cette FC maximale")) { DigestDestination(id: session) }
                 }
             } header: {
-                Text("Profil")
+                Text(tr("Fréquence cardiaque"))
             } footer: {
-                Text("Servent à estimer la charge de tes séances. Les séances déjà analysées gardent leur valeur jusqu’à un nouveau calcul.")
+                Text(tr(grouped: "Servent à estimer la charge de tes séances, recalculée quand elles changent. \(manual ? tr("Tu les règles toi-même.") : tr("Elles suivent tes mesures. Désactive l’option pour les régler toi-même."))"))
             }
             Section {
                 let zones = model.settings.heartRateZones.zones
                 // Position dans le tableau : zone.index commence à 1 et ne sert qu'à l'affichage.
                 ForEach(Array(zones.enumerated()), id: \.element.index) { position, zone in
-                    StepRow(title: "Z\(zone.index) · \(zone.name)", value: range(zones, position), tint: tint(zone.index), identifier: "zone-\(zone.index)") { step in
+                    StepRow(title: "Z\(zone.index) · \(zone.title)", value: range(zones, position), tint: tint(zone.index), identifier: "zone-\(zone.index)") { step in
                         move(position, by: Double(step))
                     }
                 }
                 Button { Task { await model.recalculate_zones_from_health() } } label: {
-                    Label("Reprendre les zones d’Apple", systemImage: "arrow.clockwise").foregroundStyle(IWTheme.accent)
+                    Label(tr("Reprendre les zones d’Apple"), systemImage: "arrow.clockwise").foregroundStyle(IWTheme.accent)
                 }
             } header: {
-                Text("Zones cardiaques, en battements par minute")
+                Text(tr("Zones cardiaques, en battements par minute"))
             } footer: {
-                Text((model.zoneRecalculationMessage ?? "Les zones d’Apple sont lues dans Santé quand elles existent.") + " Les boutons déplacent la limite haute de chaque zone. La montre reçoit les changements.")
+                Text((model.zoneRecalculationMessage ?? tr("Les zones d’Apple sont lues dans Santé quand elles existent.")) + tr(" Les boutons déplacent la limite haute de chaque zone. La montre reçoit les changements."))
             }
         }
-        .navigationTitle("Zones et profil cardiaque").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(tr("Zones et profil cardiaque")).navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var manual: Bool { model.settings.manualHeartProfile == true }
+
+    /// D'où vient la valeur affichée. Une valeur par défaut est annoncée comme telle.
+    private var restingNote: String? {
+        guard !manual else { return nil }
+        if let resting = model.digests.heartProfile?.resting { return tr("Médiane de \(resting.days) jours mesurés par ta montre, sur les 28 derniers") }
+        return model.digests.isReading || model.digests.athlete == nil ? tr("Lecture de tes mesures…") : tr("Pas encore assez de mesures dans Santé : dernière valeur connue")
+    }
+
+    private var maximumNote: String? {
+        guard !manual else { return nil }
+        switch model.digests.heartProfile?.maximum {
+        case .measured(_, _, let date)?:
+            return tr("Tenue 30 secondes dans ta séance du \(date.formatted(.dateTime.locale(.app).day().month(.wide).year()))")
+        case .age(_, let years, let highest)?:
+            return tr("Estimée d’après ton âge, \(years) ans") + (highest.map { tr(" : tes séances ne dépassent pas \($0) bpm") } ?? "")
+        case nil:
+            return model.digests.isReading || model.digests.athlete == nil ? tr("Lecture de tes séances…") : tr("Aucune séance assez intense : dernière valeur connue")
+        }
     }
 
     private func range(_ zones: [HeartRateZone], _ position: Int) -> String {
         let high = Int(zones[position].upperBoundBpm)
-        return position == 0 ? "jusqu’à \(high)" : "\(Int(zones[position - 1].upperBoundBpm) + 1) à \(high)"
+        return position == 0 ? tr("jusqu’à \(high)") : tr("\(Int(zones[position - 1].upperBoundBpm) + 1) à \(high)")
     }
 
     private func tint(_ index: Int) -> Color {
@@ -77,7 +99,10 @@ private struct StepRow: View {
     let title: String
     let value: String
     var tint: Color? = nil
+    var note: String? = nil
     let identifier: String
+    /// Valeur mesurée : elle se lit, elle ne se règle pas.
+    var isFixed = false
     let step: (Int) -> Void
 
     var body: some View {
@@ -86,16 +111,19 @@ private struct StepRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                 Text(value).font(.headline).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
+                if let note { Text(note).font(.caption).foregroundStyle(IWTheme.textSecondary).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 8)
-            button("minus", -1)
-            button("plus", 1)
+            if !isFixed {
+                button("minus", -1)
+                button("plus", 1)
+            }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(value)
-        .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
+        .accessibilityValue([value, note].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityAdjustableAction { if !isFixed { step($0 == .increment ? 1 : -1) } }
         .accessibilityIdentifier(identifier)
     }
 

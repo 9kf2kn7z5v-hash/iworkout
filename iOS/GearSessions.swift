@@ -25,27 +25,27 @@ struct GearSessionsView: View {
         let shown = self.shown, keys = Set(shown.map(SessionJournal.key))
         ThemedList {
             Section {
-                Picker("Sport", selection: $sport) {
-                    Text("Tous").tag(String?.none)
-                    ForEach(Set(model.gear.activities.map { Gear.sport($0.activityTypeName) }).sorted(), id: \.self) { Text($0).tag(Optional($0)) }
+                Picker(tr("Sport"), selection: $sport) {
+                    Text(tr("Tous")).tag(String?.none)
+                    ForEach(Set(model.gear.activities.map { Gear.sport($0.activityTypeName) }).sorted { tr(stored: $0) < tr(stored: $1) }, id: \.self) { Text(tr(stored: $0)).tag(Optional($0)) }
                 }
-                Toggle("Séances affectées seulement", isOn: $onlySelected)
-                Button(keys.isSubset(of: selection) ? "Tout désélectionner" : "Tout sélectionner") {
+                Toggle(tr("Séances affectées seulement"), isOn: $onlySelected)
+                Button(keys.isSubset(of: selection) ? tr("Tout désélectionner") : tr("Tout sélectionner")) {
                     if keys.isSubset(of: selection) { selection.subtract(keys) } else { selection.formUnion(keys) }
                 }
                 .disabled(keys.isEmpty)
-            } footer: { Text("\(shown.count) séances affichées, \(selection.intersection(keys).count) affectées.") }
+            } footer: { Text(tr(grouped: "\(shown.count) séances affichées, \(selection.intersection(keys).count) affectées.")) }
             Section { ForEach(shown) { row($0) } }
         }
         .navigationTitle(gear.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Enregistrer", action: save).disabled(selection == before || saving || !isReady).accessibilityIdentifier("gear-sessions-save")
+                Button(tr("Enregistrer"), action: save).disabled(selection == before || saving || !isReady).accessibilityIdentifier("gear-sessions-save")
             }
         }
         .onAppear(perform: prepare)
-        .alert("Enregistrement impossible", isPresented: $failed) { Button("OK", role: .cancel) {} } message: { Text("Ta sélection est toujours là. Réessaie dans un instant.") }
+        .alert(tr("Enregistrement impossible"), isPresented: $failed) { Button("OK", role: .cancel) {} } message: { Text(tr("Ta sélection est toujours là. Réessaie dans un instant.")) }
     }
 
     private func row(_ session: RunningSession) -> some View {
@@ -55,8 +55,8 @@ struct GearSessionsView: View {
             HStack(spacing: 12) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(isOn ? IWTheme.accent : IWTheme.textSecondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(session.name.flatMap { $0.isEmpty || $0.hasPrefix("Importée depuis") ? nil : $0 } ?? session.activityTypeName).foregroundStyle(IWTheme.textPrimary)
-                    Text([session.startDate.formatted(date: .abbreviated, time: .shortened),
+                    Text(session.name.flatMap { $0.isEmpty || $0.hasPrefix("Importée depuis") ? nil : $0 } ?? tr(stored: session.activityTypeName)).foregroundStyle(IWTheme.textPrimary)
+                    Text([session.startDate.text(date: .abbreviated, time: .shortened),
                           session.distanceMeters > 0 ? Formatters.distance_string(meters: session.distanceMeters, unitSystem: model.settings.unitSystem) : nil,
                           other].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
@@ -109,7 +109,7 @@ struct SessionGearCard: View {
         if isPrinted {
             let locker = model.gear.locker
             let names = (Gear.Kind.main.compactMap { locker.gear($0, for: session) } + locker.items.filter { $0.kind == .accessory && $0.parent == nil && locker.uses($0, in: session) }).map(\.name)
-            if !names.isEmpty { OverviewPanel { OverviewRow(title: "Équipement", value: names.joined(separator: ", ")) } }
+            if !names.isEmpty { OverviewPanel { OverviewRow(title: tr("Équipement"), value: names.joined(separator: ", ")) } }
         } else if SessionGearRows.isUseful(session, model.gear.locker) {
             OverviewPanel { SessionGearRows(session: session) }
         }
@@ -147,7 +147,7 @@ struct SessionGearRows: View {
         ForEach(Self.kinds(session, model.gear.locker) + (accessories.isEmpty ? [] : [.accessory]), id: \.self) { kind in
             if kind == .accessory { accessory_row(accessories) } else { row(kind) }
         }
-            .alert("Affectation non enregistrée", isPresented: $failed) { Button("OK", role: .cancel) {} } message: { Text("Réessaie dans un instant.") }
+            .alert(tr("Affectation non enregistrée"), isPresented: $failed) { Button("OK", role: .cancel) {} } message: { Text(tr("Réessaie dans un instant.")) }
     }
 
     private func row(_ kind: Gear.Kind) -> some View {
@@ -160,7 +160,7 @@ struct SessionGearRows: View {
                 Spacer(minLength: 8)
                 Menu {
                     Picker(kind.title, selection: slot) {
-                        Text(usual.map { "Par défaut : \($0.name)" } ?? "Par défaut : \(kind.none.lowercased())").tag(Slot.automatic)
+                        Text(usual.map { tr("Par défaut : \($0.name)") } ?? tr("Par défaut : \(kind.none.lowercased())")).tag(Slot.automatic)
                         ForEach(locker.items.filter { $0.kind == kind && (!$0.isArchived || $0.id == current?.id) }) { Text($0.name).tag(Slot.gear($0.id)) }
                         Text(kind.none).tag(Slot.none)
                     }

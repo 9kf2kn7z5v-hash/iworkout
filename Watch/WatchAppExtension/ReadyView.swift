@@ -37,22 +37,20 @@ struct ReadyView: View {
         .padding(.horizontal, 8)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button(action: close) { Image(systemName: "chevron.left") }.accessibilityLabel("Retour")
+                Button(action: close) { Image(systemName: "chevron.left") }.accessibilityLabel(tr("Retour"))
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { sheet = .screens } label: { Image(systemName: "rectangle.stack") }
-                    .accessibilityLabel("Écrans").accessibilityIdentifier("ready-screens")
+                    .accessibilityLabel(tr("Écrans")).accessibilityIdentifier("ready-screens")
             }
             ToolbarItemGroup(placement: .bottomBar) {
                 Button { sheet = .alerts } label: { Image(systemName: "bell.fill") }
-                    .accessibilityLabel("Vibrations et alertes").accessibilityIdentifier("ready-alerts")
+                    .accessibilityLabel(tr("Vibrations et alertes")).accessibilityIdentifier("ready-alerts")
                 Button(action: start) { Image(systemName: "play.fill").foregroundStyle(.black) }
                     .controlSize(.large).buttonStyle(.borderedProminent).buttonBorderShape(.circle).tint(WatchTheme.lime)
-                    .accessibilityLabel("Démarrer").accessibilityIdentifier("ready-start")
-                if sport.isRun {
-                    Button { sheet = .programs } label: { Image(systemName: "list.bullet") }
-                        .accessibilityLabel("Séances guidées").accessibilityIdentifier("ready-programs")
-                } else { Color.clear.frame(width: 36, height: 36).accessibilityHidden(true) }
+                    .accessibilityLabel(tr("Démarrer")).accessibilityIdentifier("ready-start")
+                Button { sheet = .programs } label: { Image(systemName: "list.bullet") }
+                    .accessibilityLabel(tr("Séances guidées")).accessibilityIdentifier("ready-programs")
             }
         }
         .sheet(item: $sheet) { WorkoutOptionsView(sheet: $0, sport: sport) }
@@ -75,10 +73,10 @@ struct ReadyView: View {
                     Text(WatchTheme.number(fresh)).font(.system(size: 34, weight: .medium, design: .rounded)).monospacedDigit()
                     Text("BPM").font(.system(size: 15, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.75))
                 }
-            } else { Text("Recherche du cœur").font(.system(size: 17, weight: .medium, design: .rounded)) }
+            } else { Text(tr("Recherche du cœur")).font(.system(size: 17, weight: .medium, design: .rounded)) }
         }
         .frame(minHeight: 40)
-        .accessibilityElement(children: .ignore).accessibilityLabel(fresh.map { "Fréquence cardiaque \(Int($0.rounded()))" } ?? "Recherche de la fréquence cardiaque")
+        .accessibilityElement(children: .ignore).accessibilityLabel(fresh.map { tr("Fréquence cardiaque \(Int($0.rounded()))") } ?? tr("Recherche de la fréquence cardiaque"))
     }
 
     private func row(_ symbol: String, _ color: Color, _ text: String, level: Int) -> some View {
@@ -104,7 +102,7 @@ struct WorkoutOptionsView: View {
             switch sheet {
             case .alerts: AlertOptions()
             case .screens: ScreenOptions(sport: sport)
-            case .programs: ProgramListView()
+            case .programs: ProgramListView(sport: sport)
             }
         }
         .presentationBackground(.black)
@@ -128,10 +126,10 @@ private struct AlertOptions: View {
         List {
             Section {
                 ForEach(SessionAlert.vibrations) { AlertToggle($0) }
-            } header: { Text("Vibrations") } footer: { Text("Les segments sont les étapes d’une séance guidée. Une zone est signalée après 10 secondes.") }
-            Section { AlertToggle(.banner) } header: { Text("À l’écran") } footer: { Text("Temps du kilomètre ou nouvelle zone, pendant quelques secondes.") }
+            } header: { Text(tr("Vibrations")) } footer: { Text(tr("Les segments sont les étapes d’une séance guidée. Une zone est signalée après 10 secondes.")) }
+            Section { AlertToggle(.banner) } header: { Text(tr("À l’écran")) } footer: { Text(tr("Temps du kilomètre ou nouvelle zone, pendant quelques secondes.")) }
         }
-        .navigationTitle("Alertes")
+        .navigationTitle(tr("Alertes"))
     }
 }
 
@@ -151,16 +149,16 @@ private struct ScreenOptions: View {
                     // Le dernier écran affiché reste.
                     .tint(WatchTheme.lime).disabled(isOn && shown.count == 1)
                 }
-            } header: { Text("Écrans affichés") } footer: { Text("L’ordre et les mesures se choisissent sur l’iPhone.") }
-            Section { AlertToggle(.largeDimmed) } header: { Text("Poignet baissé") } footer: {
-                Text("Garde seulement le temps, la distance, l’allure et le cœur, en grand.")
+            } header: { Text(tr("Écrans affichés")) } footer: { Text(tr("L’ordre et les mesures se choisissent sur l’iPhone.")) }
+            Section { AlertToggle(.largeDimmed) } header: { Text(tr("Poignet baissé")) } footer: {
+                Text(tr("Garde seulement le temps, la distance, l’allure et le cœur, en grand."))
             }
             Section {
-                Text("La durée d’éclairage appartient à la montre. Pour l’allonger : Réglages, Luminosité et affichage, puis Durée d’éveil : 70 secondes. Active aussi Toujours activé.")
+                Text(tr("La durée d’éclairage appartient à la montre. Pour l’allonger : Réglages, Luminosité et affichage, puis Durée d’éveil : 70 secondes. Active aussi Toujours activé."))
                     .font(.footnote)
-            } header: { Text("Écran qui s’éteint") }
+            } header: { Text(tr("Écran qui s’éteint")) }
         }
-        .navigationTitle("Écrans")
+        .navigationTitle(tr("Écrans"))
     }
 }
 

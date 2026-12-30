@@ -54,10 +54,10 @@ struct LauncherWidget: Widget {
             LauncherFace(icon: entry.icon)
                 .unredacted()
                 .containerBackground(.clear, for: .widget)
-                .accessibilityLabel("Ouvrir iWorkout")
+                .accessibilityLabel(tr("Ouvrir iWorkout"))
         }
-        .configurationDisplayName("Ouvrir iWorkout")
-        .description("Lance l’app d’un toucher depuis le cadran.")
+        .configurationDisplayName(tr("Ouvrir iWorkout"))
+        .description(tr("Lance l’app d’un toucher depuis le cadran."))
         .supportedFamilies([.accessoryCircular, .accessoryCorner])
     }
 }

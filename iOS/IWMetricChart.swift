@@ -167,7 +167,7 @@ struct ChartSelectionReadout: View {
     }
 
     private var readout: some View {
-        Text(value ?? "Touche le graphique pour lire une valeur")
+        Text(value ?? tr("Touche le graphique pour lire une valeur"))
             .font(.caption.monospacedDigit())
             .foregroundStyle(value == nil ? Color.secondary : tint)
             .lineLimit(1)
@@ -237,7 +237,7 @@ struct MetricPlot: View {
 
     private var summary: String {
         guard let stats = plot.stats else { return "" }
-        return "moyenne \(format(average ?? stats.mean)), de \(format(stats.min)) à \(format(stats.max))"
+        return tr("moyenne \(format(average ?? stats.mean)), de \(format(stats.min)) à \(format(stats.max))")
     }
 
     var body: some View {
@@ -290,7 +290,7 @@ struct MetricPlot: View {
         .accessibilityIdentifier(identifier)
         .accessibilityLabel(name)
         .accessibilityValue(selected.map(reading) ?? summary)
-        .accessibilityHint("Balaye vers le haut ou vers le bas pour parcourir les mesures.")
+        .accessibilityHint(tr("Balaye vers le haut ou vers le bas pour parcourir les mesures."))
         .accessibilityAdjustableAction { direction in
             let from = selection ?? (direction == .increment ? -total / 20 : total + total / 20)
             select(min(total, max(0, from + (direction == .increment ? total : -total) / 20)))

@@ -53,6 +53,8 @@ final class MemoriesUITests: ScreenCase {
 
     func testThemesChangeInPlace() {
         launch("settings")
+        reveal(any("appearance-settings"))
+        open("appearance-settings")
         reveal(any("palette-orchidee"))
         any("palette-orchidee").tap()
         expect(app.staticTexts["Orchidée"], 5)
@@ -67,6 +69,8 @@ final class MemoriesUITests: ScreenCase {
         shot("Accueil liquide")
         // Les réglages survivent au lancement suivant.
         launch("settings")
+        reveal(any("appearance-settings"))
+        open("appearance-settings")
         reveal(any("palette-orchidee"))
         XCTAssertTrue(any("palette-orchidee").isSelected)
         reveal(app.buttons["Simple"].firstMatch)
@@ -85,10 +89,28 @@ final class MemoriesUITests: ScreenCase {
         expect(app.staticTexts["Classique"], 5)
     }
 
+    /// Un titre de « Musique et allure » mène à sa séance, où la même écoute est affichée.
+    func testMediaLeadsToItsSession() {
+        launch("home", page: "media")
+        shot("Musique et allure")
+        expect(any("media-title")).tap()
+        // Entendu dans plusieurs séances, le titre en propose d'abord la liste.
+        expect(any("media-session-row")).tap()
+        reveal(any("session-media"))
+        expect(any("session-media"))
+        shot("Séance du titre")
+    }
+
     func testMediaOfASession() {
         launch("home", page: "session-media")
         expect(any("session-media"))
         expect(app.staticTexts["Écouté pendant la séance"])
+        // Les titres sont rangés sous leur app ; un son sans titre coupé cinq secondes ne fait qu'une ligne.
+        expect(app.staticTexts["Apple Music"])
+        reveal(app.staticTexts["Écouté pendant la séance"])
         shot("Écoutes")
+        reveal(app.staticTexts["iOS ne communique ni l’app ni le titre des sons non identifiés."])
+        let unnamed = any("session-media").staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "App non identifiée"))
+        XCTAssertEqual(Set(unnamed.allElementsBoundByIndex.map { Int($0.frame.minY / 30) }).count, 1, "Un son coupé quelques secondes ne fait qu'une ligne")
     }
 }

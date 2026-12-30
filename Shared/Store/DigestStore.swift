@@ -138,7 +138,9 @@ public actor DigestStore {
         let bounds = "\(session.startDate.timeIntervalSince1970)-\(session.endDate.timeIntervalSince1970)"
         let intent = session.intent?.rawValue ?? "-"
         // Seule la montre note les écoutes : ses séances sont relues une fois pour les y ajouter.
-        let media = session.sourceDevice == "watch" ? "|media" : ""
+        // Un titre retrouvé après coup change aussi l'empreinte.
+        let found = MediaMatcher.found(session.mediaEvents)
+        let media = session.sourceDevice == "watch" ? "|media" + (found > 0 ? "\(found)" : "") : ""
         return "\(session.dataSource)|\(session.revision)|\(session.importerVersion ?? 0)|\(bounds)|\(Int(session.distanceMeters.isFinite ? session.distanceMeters : 0))|\(intent)\(media)"
     }
 

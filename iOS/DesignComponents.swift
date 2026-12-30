@@ -136,7 +136,7 @@ struct UnavailableNote: View {
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
                 if let unlock {
-                    Text("Pour l’obtenir : \(unlock)")
+                    Text(tr(grouped: "Pour l’obtenir : \(unlock)"))
                         .font(IWTheme.label())
                         .foregroundStyle(IWTheme.textPrimary)
                 }
@@ -314,6 +314,8 @@ extension View {
 /// Range les éléments côte à côte et passe à la ligne quand la largeur manque.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// Étire les éléments pour remplir chaque ligne.
+    var fills = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         arrange(subviews, width: proposal.width ?? .infinity).size
@@ -328,7 +330,7 @@ struct FlowLayout: Layout {
     private func arrange(_ subviews: Subviews, width: CGFloat) -> (frames: [CGRect], size: CGSize) {
         var frames: [CGRect] = [], origin = CGPoint.zero, line: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
+            let size = view.sizeThatFits(ProposedViewSize(width: width.isFinite && !fills ? width : nil, height: nil))
             // Demi-point toléré : la largeur reçue est arrondie, le dernier élément passerait dessous sans raison.
             if origin.x > 0, origin.x + size.width > width + 0.5 {
                 origin = CGPoint(x: 0, y: origin.y + line + spacing)
@@ -338,6 +340,16 @@ struct FlowLayout: Layout {
             origin.x += size.width + spacing
             line = max(line, size.height)
             widest = max(widest, origin.x - spacing)
+        }
+        if fills, width.isFinite {
+            for line in Dictionary(grouping: frames.indices, by: { frames[$0].minY }).values {
+                let extra = (width - (line.map { frames[$0].maxX }.max() ?? width)) / CGFloat(line.count)
+                for (rank, index) in line.sorted().enumerated() {
+                    frames[index].origin.x += extra * CGFloat(rank)
+                    frames[index].size.width += extra
+                }
+            }
+            widest = width
         }
         return (frames, CGSize(width: widest, height: origin.y + line))
     }

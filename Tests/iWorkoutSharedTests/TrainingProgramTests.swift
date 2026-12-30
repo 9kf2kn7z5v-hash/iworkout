@@ -126,4 +126,67 @@ final class TrainingProgramTests: XCTestCase {
         XCTAssertEqual(result.events.last?.date, goal.date)
         XCTAssertTrue(try result.events.dropLast().allSatisfy { try $0.program.forecast().seconds <= 1800 })
     }
+
+    func testProgramsSavedBeforeActivityChoiceStayRuns() throws {
+        let plan = try XCTUnwrap(TrainingProgram.templates.first)
+        let data = try JSONEncoder().encode(plan)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("\"sport\""))
+        XCTAssertEqual(try JSONDecoder().decode(TrainingProgram.self, from: data).activity, .run)
+        for sport in WorkoutSport.allCases {
+            var copy = plan
+            copy.activity = sport
+            XCTAssertEqual(try JSONDecoder().decode(TrainingProgram.self, from: JSONEncoder().encode(copy)).activity, sport)
+        }
+        XCTAssertTrue(plan.fits(.run) && plan.fits(.treadmill))
+        XCTAssertFalse(plan.fits(.walk) || plan.fits(.strength))
+    }
+
+    func testStrengthRefusesDistanceThenAdapts() throws {
+        var plan = try XCTUnwrap(TrainingProgram.templates.first)
+        plan.setActivity(.strength)
+        XCTAssertFalse(plan.suitsActivity)
+        XCTAssertThrowsError(try plan.expanded()) { XCTAssertEqual($0 as? TrainingProblem, .sport) }
+        XCTAssertNil(GuidedRun(plan, zones: .defaults))
+        plan.adaptToActivity()
+        let forecast = try plan.forecast()
+        XCTAssertEqual(forecast.steps.count, 33)
+        XCTAssertEqual(forecast.meters, 0)
+        XCTAssertEqual(forecast.unknown, 15)
+        XCTAssertTrue(forecast.steps.allSatisfy { $0.goal != .meters && $0.target != .pace && !$0.isProgressive })
+        // La zone cardiaque se mesure aussi en musculation.
+        XCTAssertEqual(forecast.steps.first?.target, .heartZone)
+        XCTAssertNotNil(GuidedRun(plan, zones: .defaults))
+    }
+
+    func testWalkUsesItsOwnPaceAndNames() throws {
+        var plan = TrainingProgram(name: "Marche", blocks: [.init(.free, .time, 660)])
+        plan.setActivity(.walk)
+        XCTAssertEqual(plan.easyPace, 660)
+        XCTAssertEqual(try plan.forecast().meters, 1000, accuracy: 1e-6)
+        XCTAssertEqual(try plan.expanded().first?.title, "Marche libre")
+        plan.easyPace = 700
+        plan.setActivity(.run)
+        XCTAssertEqual(plan.easyPace, 700)
+        XCTAssertEqual(try plan.expanded().first?.title, "Course libre")
+    }
+
+    func testReuseKeepsActivity() {
+        var session = RunningSession(id: UUID(), startDate: epoch, endDate: epoch.addingTimeInterval(1800), sourceDevice: "Test")
+        session.activeDuration = 1800
+        session.activityTypeName = WorkoutSport.strength.activityName
+        XCTAssertEqual(TrainingReview.reuse(session).activity, .strength)
+        var log = StrengthLog(muscles: [.chest, .back])
+        log.add(.init(muscle: .chest, reps: 10, kilos: 40)); log.add(.init(muscle: .chest, reps: 8, kilos: 45)); log.add(.init(muscle: .back, reps: 12))
+        session.strength = log
+        let copy = TrainingReview.reuse(session)
+        XCTAssertEqual(copy.exercises?.map(\.muscle), [.chest, .back])
+        XCTAssertEqual(copy.exercises?.first?.sets, [.init(reps: 10, kilos: 40), .init(reps: 8, kilos: 45)])
+        XCTAssertNoThrow(try copy.expanded())
+        session.activityTypeName = WorkoutSport.walk.activityName
+        XCTAssertEqual(TrainingReview.reuse(session).activity, .walk)
+        session.activityTypeName = WorkoutSport.run.activityName
+        XCTAssertEqual(TrainingReview.reuse(session).activity, .run)
+        session.locationTypeName = "Intérieur"
+        XCTAssertEqual(TrainingReview.reuse(session).activity, .treadmill)
+    }
 }

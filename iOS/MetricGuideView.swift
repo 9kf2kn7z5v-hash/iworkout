@@ -21,7 +21,7 @@ struct GuideButton: View {
                 .frame(minWidth: 32, minHeight: height).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Explication : \(guide.title)")
+        .accessibilityLabel(tr(grouped: "Explication : \(guide.title)"))
         .accessibilityIdentifier("guide-\(guide.id)")
         .guide_sheet(guide, value: value, history: history, format: format, isPresented: $shown)
     }
@@ -66,7 +66,7 @@ struct GuidedArea<Content: View>: View {
         if let guide = guide ?? .named(title) {
             Button { shown = true } label: { content.contentShape(Rectangle()) }
                 .buttonStyle(IWCardPressStyle())
-                .accessibilityHint("Explique cette mesure")
+                .accessibilityHint(tr("Explique cette mesure"))
                 .guide_sheet(guide, value: value, isPresented: $shown)
         } else { content }
     }
@@ -112,7 +112,7 @@ struct GuideView: View {
                     VariabilityRange(reading: variability, showsNights: true).padding(14).iw_card(IWTheme.panelCornerRadius)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("En clair", systemImage: "lightbulb").font(.headline).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
+                    Label(tr("En clair"), systemImage: "lightbulb").font(.headline).foregroundStyle(IWTheme.textPrimary).accessibilityAddTraits(.isHeader)
                     Text(guide.plain).font(.body).foregroundStyle(IWTheme.textPrimary).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -121,26 +121,26 @@ struct GuideView: View {
                 .accessibilityIdentifier("guide-plain")
                 if history.count >= 3 {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Ton évolution").font(.headline)
+                        Text(tr("Ton évolution")).font(.headline)
                         TrendPlot(values: [], average: history, tint: IWTheme.accent, format: format, tick: format, identifier: "guide-history")
                     }
                 }
-                section("À quoi ça sert", guide.purpose)
-                section("Ce qu’il faut", guide.requires)
+                section(tr("À quoi ça sert"), guide.purpose)
+                section(tr("Ce qu’il faut"), guide.requires)
                 DisclosureGroup(isExpanded: $showsMethod) {
                     VStack(alignment: .leading, spacing: 18) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Valeur \(guide.nature.rawValue.lowercased())").font(.headline).foregroundStyle(IWTheme.textPrimary)
+                            Text(tr(grouped: "Valeur \(guide.nature.label.lowercased())")).font(.headline).foregroundStyle(IWTheme.textPrimary)
                             Text(guide.nature.meaning).font(.subheadline).foregroundStyle(IWTheme.textPrimary)
                         }
-                        section("Définition précise", guide.definition)
-                        section("Calcul", guide.method)
-                        section("Limites", guide.limits)
-                        if let source = guide.source { section("Sources", source) }
+                        section(tr("Définition précise"), guide.definition)
+                        section(tr("Calcul"), guide.method)
+                        section(tr("Limites"), guide.limits)
+                        if let source = guide.source { section(tr("Sources"), source) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12)
                 } label: {
-                    Text("Comment c’est calculé").font(.headline).foregroundStyle(IWTheme.textPrimary).frame(minHeight: IWTheme.touchTarget)
+                    Text(tr("Comment c’est calculé")).font(.headline).foregroundStyle(IWTheme.textPrimary).frame(minHeight: IWTheme.touchTarget)
                 }
                 .accessibilityIdentifier("guide-method")
             }
@@ -170,13 +170,13 @@ struct GuideLibrary: View {
                 NavigationLink { GuideView(guide: guide) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(guide.title)
-                        Text(guide.nature.rawValue).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                        Text(guide.nature.label).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
                     }
                 }
             }
         }
-        .searchable(text: $search, prompt: "Chercher une métrique")
-        .navigationTitle("Comprendre mes métriques")
+        .searchable(text: $search, prompt: tr("Chercher une métrique"))
+        .navigationTitle(tr("Comprendre mes métriques"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

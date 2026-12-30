@@ -365,9 +365,20 @@ extension MetricGuide {
     ]
 
     /// Fiche d'une mesure d'après le libellé affiché. Un libellé absent n'a pas de point info.
-    public static func named(_ title: String) -> MetricGuide? { titles[title] }
+    public static func named(_ title: String) -> MetricGuide? {
+        switch AppLanguage.current {
+        case .french: titles[title]
+        case .english: englishTitles[title]
+        case .spanish: spanishTitles[title]
+        }
+    }
 
-    static let titles: [String: MetricGuide] = {
+    static let titles = labelled { $0 }
+    private static let englishTitles = labelled { Translations.entries(.english).texts[$0] ?? $0 }
+    private static let spanishTitles = labelled { Translations.entries(.spanish).texts[$0] ?? $0 }
+
+    /// Deux libellés peuvent avoir la même traduction : le premier de la liste l'emporte.
+    private static func labelled(_ translate: (String) -> String) -> [String: MetricGuide] {
         let names: [(MetricGuide, String)] = [
             (distance, "Distance|Distance par jour|Distance par mois|Plus longue course|Sortie la plus longue|Distance moyenne|Plus longue distance"),
             (activeTime, "Temps actif|Durée|Durée par jour|Durée par mois|Durée active|Temps total|Temps de course|Pauses|Temps écoulé, pauses incluses|Temps écoulé|Part du temps actif|Durée moyenne"),
@@ -438,7 +449,12 @@ extension MetricGuide {
             (sessions, "Courses|Séances"),
         ]
         var result: [String: MetricGuide] = [:]
-        for (guide, list) in names { for name in list.split(separator: "|") { result[String(name)] = guide } }
+        for (guide, list) in names {
+            for name in list.split(separator: "|") {
+                let label = translate(String(name))
+                if result[label] == nil { result[label] = guide }
+            }
+        }
         return result
-    }()
+    }
 }

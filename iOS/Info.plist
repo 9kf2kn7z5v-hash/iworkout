@@ -39,6 +39,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>IWorkoutAdmin</key>
+	<string>$(IW_ADMIN)</string>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>iWorkout note les titres écoutés pendant tes séances pour les comparer à ton allure.</string>
 	<key>NSHealthShareUsageDescription</key>
@@ -51,6 +53,8 @@
 	<string>iWorkout enregistre dans Photos les images et les vidéos que tu choisis de garder.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>SpotifyClientID</key>
+	<string>$(SPOTIFY_CLIENT_ID)</string>
 	<key>StravaOAuthClientID</key>
 	<string>$(STRAVA_CLIENT_ID)</string>
 	<key>StravaTokenBrokerURL</key>

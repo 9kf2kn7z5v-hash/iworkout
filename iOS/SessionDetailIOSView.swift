@@ -9,20 +9,20 @@ enum SessionMetricRoute: String, Hashable, Identifiable {
 
     var title: String {
         switch self {
-        case .time: "Temps"
-        case .pace: "Allure"
-        case .speed: "Vitesse"
-        case .splits: "Splits et temps de passage"
-        case .power: "Puissance"
-        case .dynamics: "Dynamique de course"
-        case .elevation: "Dénivelé"
-        case .heart: "Fréquence cardiaque"
-        case .zones: "Zones cardiaques"
-        case .energy: "Énergie"
-        case .load: "Charge d’entraînement"
-        case .weather: "Météo"
-        case .previousNight, .nextNight: "Sommeil"
-        case .quality: "Qualité des données"
+        case .time: tr("Temps")
+        case .pace: tr("Allure")
+        case .speed: tr("Vitesse")
+        case .splits: tr("Splits et temps de passage")
+        case .power: tr("Puissance")
+        case .dynamics: tr("Dynamique de course")
+        case .elevation: tr("Dénivelé")
+        case .heart: tr("Fréquence cardiaque")
+        case .zones: tr("Zones cardiaques")
+        case .energy: tr("Énergie")
+        case .load: tr("Charge d’entraînement")
+        case .weather: tr("Météo")
+        case .previousNight, .nextNight: tr("Sommeil")
+        case .quality: tr("Qualité des données")
         }
     }
 }
@@ -91,29 +91,29 @@ struct SessionDetailIOSView: View {
         .sheet(isPresented: $showPicture) { SessionPictureView(detail: detail) }
         .sheet(isPresented: $showVideo) { SessionVideoView(session: detail.session, place: detail.place) }
         .navigationDestination(isPresented: $showTools) { WorkoutTools(session: detail.session) }
-        .confirmationDialog("Séparer les activités ?", isPresented: $confirmsSplit, titleVisibility: .visible) {
-            Button("Séparer", role: .destructive) { split() }
-            Button("Annuler", role: .cancel) {}
-        } message: { Text("Les activités d’origine réapparaissent telles quelles. La version réunie est supprimée.") }
-        .alert("Supprimer cette séance ?", isPresented: $confirmsDelete) {
-            Button("Supprimer", role: .destructive) { delete() }
-            Button("Annuler", role: .cancel) {}
+        .confirmationDialog(tr("Séparer les activités ?"), isPresented: $confirmsSplit, titleVisibility: .visible) {
+            Button(tr("Séparer"), role: .destructive) { split() }
+            Button(tr("Annuler"), role: .cancel) {}
+        } message: { Text(tr("Les activités d’origine réapparaissent telles quelles. La version réunie est supprimée.")) }
+        .alert(tr("Supprimer cette séance ?"), isPresented: $confirmsDelete) {
+            Button(tr("Supprimer"), role: .destructive) { delete() }
+            Button(tr("Annuler"), role: .cancel) {}
         } message: {
-            Text("Ses mesures et les photos que tu y as jointes seront effacées d’iWorkout, sur l’iPhone et la montre. Elle disparaît aussi de Santé et de Forme. C’est définitif.")
+            Text(tr("Ses mesures et les photos que tu y as jointes seront effacées d’iWorkout, sur l’iPhone et la montre. Elle disparaît aussi de Santé et de Forme. C’est définitif."))
         }
-        .alert("Séance supprimée d’iWorkout", isPresented: $healthPending) {
+        .alert(tr("Séance supprimée d’iWorkout"), isPresented: $healthPending) {
             Button("OK") { dismiss() }
         } message: {
-            Text("Sa copie dans Santé n’a pas encore pu être effacée. iWorkout réessaie à chaque ouverture, sur l’iPhone et sur la montre.")
+            Text(tr("Sa copie dans Santé n’a pas encore pu être effacée. iWorkout réessaie à chaque ouverture, sur l’iPhone et sur la montre."))
         }
-        .alert("Action impossible", isPresented: Binding(get: { exportFailure != nil }, set: { if !$0 { exportFailure = nil } })) {
+        .alert(tr("Action impossible"), isPresented: Binding(get: { exportFailure != nil }, set: { if !$0 { exportFailure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(exportFailure ?? "") }
     }
 
     private var title: String {
         let session = detail.session
-        return session.activityTypeName + (session.locationTypeName.lowercased().contains("extérieur") && !session.activityTypeName.lowercased().contains("extérieur") ? " (plein air)" : "")
+        return tr(stored: session.activityTypeName) + (session.locationTypeName.lowercased().contains("extérieur") && !session.activityTypeName.lowercased().contains("extérieur") ? tr(" (plein air)") : "")
     }
 
     // MARK: - Outils et export
@@ -126,17 +126,17 @@ struct SessionDetailIOSView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 let favorite = model.is_favorite(entry)
-                Button(favorite ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: favorite ? "star.slash" : "star") { model.toggle_favorite(entry) }
+                Button(favorite ? tr("Retirer des favoris") : tr("Ajouter aux favoris"), systemImage: favorite ? "star.slash" : "star") { model.toggle_favorite(entry) }
                     .accessibilityIdentifier("favorite-toggle")
-                Section("Partager") {
-                    Button("Vidéo du parcours", systemImage: "film") { showVideo = true }
+                Section(tr("Partager")) {
+                    Button(tr("Vidéo du parcours"), systemImage: "film") { showVideo = true }
                         .disabled(!detail.isComplete || detail.session.gpsPoints.count < 2)
                         .accessibilityIdentifier("session-video")
-                    Button("Photo", systemImage: "photo") { showPicture = true }.disabled(!detail.isComplete)
+                    Button(tr("Photo"), systemImage: "photo") { showPicture = true }.disabled(!detail.isComplete)
                         .accessibilityIdentifier("session-photo-export")
-                    Button("Story Instagram", systemImage: "camera.viewfinder") { showStory = true }.disabled(!detail.isComplete)
+                    Button(tr("Story Instagram"), systemImage: "camera.viewfinder") { showStory = true }.disabled(!detail.isComplete)
                     Button("Strava", systemImage: "arrow.up.forward.app") { showStrava = true }.disabled(!detail.isComplete)
-                    Menu("Exporter un fichier", systemImage: "square.and.arrow.up") {
+                    Menu(tr("Exporter un fichier"), systemImage: "square.and.arrow.up") {
                         Button("GPX") { export(.gpx) }.disabled(detail.session.gpsPoints.isEmpty)
                         Button("CSV") { export(.csv) }.disabled(detail.session.gpsPoints.isEmpty)
                         Button("JSON") { export(.json) }
@@ -144,24 +144,24 @@ struct SessionDetailIOSView: View {
                     .disabled(!detail.isComplete)
                 }
                 Section {
-                    Button("Modifier et outils", systemImage: "slider.horizontal.3") { showTools = true }.disabled(!detail.isComplete)
+                    Button(tr("Modifier et outils"), systemImage: "slider.horizontal.3") { showTools = true }.disabled(!detail.isComplete)
                         .accessibilityIdentifier("session-tools")
-                    Button("Personnaliser cette page", systemImage: "rectangle.3.group") { editsLayout = true }
+                    Button(tr("Personnaliser cette page"), systemImage: "rectangle.3.group") { editsLayout = true }
                         .accessibilityIdentifier("session-layout-menu")
-                    Button("Recalculer l’analyse", systemImage: "arrow.clockwise") { detail.recalculate(model) }
+                    Button(tr("Recalculer l’analyse"), systemImage: "arrow.clockwise") { detail.recalculate(model) }
                         .disabled(!detail.isComplete || detail.phase(.analysis) != .ready)
                     if model.merges.item(detail.session.id) != nil {
-                        Button("Séparer les activités réunies", systemImage: "arrow.triangle.branch") { confirmsSplit = true }
+                        Button(tr("Séparer les activités réunies"), systemImage: "arrow.triangle.branch") { confirmsSplit = true }
                     }
                 }
                 if model.can_delete(detail.session) {
                     Section {
-                        Button("Supprimer la séance", systemImage: "trash", role: .destructive) { confirmsDelete = true }
+                        Button(tr("Supprimer la séance"), systemImage: "trash", role: .destructive) { confirmsDelete = true }
                             .accessibilityIdentifier("session-delete")
                     }
                 }
             } label: {
-                Label("Options", systemImage: "ellipsis")
+                Label(tr("Options"), systemImage: "ellipsis")
             }
             .accessibilityIdentifier("session-options")
         }
@@ -171,7 +171,7 @@ struct SessionDetailIOSView: View {
         Task {
             do {
                 if try await model.delete_session(detail.session) { dismiss() } else { healthPending = true }
-            } catch { exportFailure = "La séance n’a pas pu être supprimée. Déverrouille l’iPhone puis réessaie." }
+            } catch { exportFailure = tr("La séance n’a pas pu être supprimée. Déverrouille l’iPhone puis réessaie.") }
         }
     }
 
@@ -180,7 +180,7 @@ struct SessionDetailIOSView: View {
             do {
                 try await model.undo_merge(detail.session.id)
                 dismiss()
-            } catch { exportFailure = "Les activités n’ont pas pu être séparées. Rien n’a changé." }
+            } catch { exportFailure = tr("Les activités n’ont pas pu être séparées. Rien n’a changé.") }
         }
     }
 
@@ -197,7 +197,7 @@ struct SessionDetailIOSView: View {
             let url = await Task.detached(priority: .userInitiated) { () -> URL? in
                 let data: Data?
                 switch format {
-                case .gpx: data = Data(SessionExporters.gpx_string(session: session, name: session.name ?? "Séance iWorkout").utf8)
+                case .gpx: data = Data(SessionExporters.gpx_string(session: session, name: session.name ?? tr("Séance iWorkout")).utf8)
                 case .csv: data = Data(SessionExporters.csv_string(session: session).utf8)
                 case .json: data = SessionExporters.json_data(session: session)
                 }
@@ -205,7 +205,7 @@ struct SessionDetailIOSView: View {
                 guard let data, (try? data.write(to: file, options: .atomic)) != nil else { return nil }
                 return file
             }.value
-            if let url { sharedFile = SharedFile(url: url) } else { exportFailure = "Le fichier \(format.rawValue.uppercased()) n’a pas pu être créé. Vérifie l’espace disponible." }
+            if let url { sharedFile = SharedFile(url: url) } else { exportFailure = tr("Le fichier \(format.rawValue.uppercased()) n’a pas pu être créé. Vérifie l’espace disponible.") }
         }
     }
 }

@@ -39,9 +39,9 @@ public struct SessionJournal: Codable, Sendable {
         case week, month, year
         public var label: String {
             switch self {
-            case .week: "Semaine"
-            case .month: "Mois"
-            case .year: "Année"
+            case .week: tr("Semaine")
+            case .month: tr("Mois")
+            case .year: tr("Année")
             }
         }
         public var component: Calendar.Component {

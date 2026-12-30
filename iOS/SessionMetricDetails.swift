@@ -30,7 +30,7 @@ struct SessionMetricScreen: View {
             if let shared {
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: shared) { Image(systemName: "square.and.arrow.up") }
-                        .accessibilityLabel("Partager la valeur")
+                        .accessibilityLabel(tr("Partager la valeur"))
                 }
             }
         }
@@ -44,7 +44,7 @@ struct SessionMetricScreen: View {
         case .energy: session.activeEnergyKcal.map { number($0, "kcal") }
         default: nil
         }
-        return value.map { "\(route.title) · \($0) · \(session.startDate.formatted(date: .abbreviated, time: .omitted))" }
+        return value.map { "\(route.title) · \($0) · \(session.startDate.text(date: .abbreviated, time: .omitted))" }
     }
 
     @ViewBuilder private var content: some View {
@@ -63,7 +63,7 @@ struct SessionMetricScreen: View {
             if let exposure = detail.windExposure {
                 OverviewPanel {
                     WindExposureRow(exposure: exposure)
-                    caption("Le vent compte comme de face dès qu’il ne vient pas du quart de cercle situé dans ton dos. Calcul : vent de l’heure la plus proche et direction du parcours, sans les pauses. Les rues et les arbres ne sont pas pris en compte.")
+                    caption(tr("Le vent compte comme de face dès qu’il ne vient pas du quart de cercle situé dans ton dos. Calcul : vent de l’heure la plus proche et direction du parcours, sans les pauses. Les rues et les arbres ne sont pas pris en compte."))
                 }
             }
             analysis_block(rows: 6) { WeatherCard(session: session, analysis: $0) }
@@ -89,7 +89,7 @@ struct SessionMetricScreen: View {
         } else if let failure = detail.phase(.measures).failure {
             LoadFailureNote(message: failure) { detail.retry(model) }
         } else {
-            OverviewPanel { RowsSkeleton(rows: rows, label: "Analyse de la séance en cours") }
+            OverviewPanel { RowsSkeleton(rows: rows, label: tr("Analyse de la séance en cours")) }
         }
     }
 
@@ -122,30 +122,30 @@ struct SessionMetricScreen: View {
         curve(isPace ? .pace : .speed, title: route.title, tint: IWTheme.metricPace, style: isPace ? .pace : .speed,
               average: isPace ? session.avgPaceSecPerKm : session.avgSpeedKmh,
               values: isPace
-                ? [("Moyenne", session.avgPaceSecPerKm.map(pace)), ("Meilleure", stats.map { pace($0.min) }), ("Équivalent plat", equivalent_pace.map(pace))]
-                : [("Moyenne", session.avgSpeedKmh.map(speed)), ("Maximum", (stats?.max ?? session.maxSpeedKmh).map(speed))],
+                ? [(tr("Moyenne"), session.avgPaceSecPerKm.map(pace)), (tr("Meilleure"), stats.map { pace($0.min) }), (tr("Équivalent plat"), equivalent_pace.map(pace))]
+                : [(tr("Moyenne"), session.avgSpeedKmh.map(speed)), (tr("Maximum"), (stats?.max ?? session.maxSpeedKmh).map(speed))],
               phase: detail.phase(.speed, .route, .distance),
-              missing: "Aucune vitesse horodatée pendant cette séance.", unlock: "enregistrer un parcours GPS ou la distance avec la montre.",
+              missing: tr("Aucune vitesse horodatée pendant cette séance."), unlock: tr("enregistrer un parcours GPS ou la distance avec la montre."),
               source: figures.map { (isPace ? $0.paceSource : $0.speedSource).label(unitSystem: unitSystem) },
               format: isPace ? pace : speed)
         if let halves = figures?.halves {
             let a = halves.halfDistanceM / halves.firstSeconds, b = halves.halfDistanceM / halves.secondSeconds
             let change = (b / a - 1) * 100
             OverviewPanel {
-                heading(abs(change) < 0.5 ? "Deux moitiés régulières" : change > 0 ? "Deuxième moitié plus rapide" : "Deuxième moitié plus lente")
+                heading(abs(change) < 0.5 ? tr("Deux moitiés régulières") : change > 0 ? tr("Deuxième moitié plus rapide") : tr("Deuxième moitié plus lente"))
                 HalfComparisonPlot(first: isPace ? pace(1000 / a) : speed(a * 3.6), second: isPace ? pace(1000 / b) : speed(b * 3.6),
                                    firstBetter: a >= b, fractions: (a / max(a, b), b / max(a, b)))
-                caption("Écart de vitesse : \(SignedPercentFormat.string(change)). Deux portions de \(distance(halves.halfDistanceM)), comptées en temps actif.")
+                caption(tr("Écart de vitesse : \(SignedPercentFormat.string(change)). Deux portions de \(distance(halves.halfDistanceM)), comptées en temps actif."))
             }
         }
         if let reserve = detail.reserve { EffortReservePanel(reserve: reserve) }
         if isPace, let equivalent_pace {
             OverviewPanel {
-                heading("Allure équivalente à plat")
-                OverviewRow(title: "Allure réelle", value: session.avgPaceSecPerKm.map(pace) ?? "—")
-                OverviewRow(title: "Équivalent plat", value: pace(equivalent_pace))
-                if let effort = figures?.effortMeters { OverviewRow(title: "Distance en km-effort", value: distance(effort)) }
-                caption("Allure : chaque portion est pondérée par le coût énergétique de sa pente (modèle de Minetti, 2002). Distance : 100 m de dénivelé positif comptent pour 1 km de plat, convention du km-effort. Deux repères différents, sans le vent ni la nature du sol.")
+                heading(tr("Allure équivalente à plat"))
+                OverviewRow(title: tr("Allure réelle"), value: session.avgPaceSecPerKm.map(pace) ?? "—")
+                OverviewRow(title: tr("Équivalent plat"), value: pace(equivalent_pace))
+                if let effort = figures?.effortMeters { OverviewRow(title: tr("Distance en km-effort"), value: distance(effort)) }
+                caption(tr("Allure : chaque portion est pondérée par le coût énergétique de sa pente (modèle de Minetti, 2002). Distance : 100 m de dénivelé positif comptent pour 1 km de plat, convention du km-effort. Deux repères différents, sans le vent ni la nature du sol."))
             }
         }
     }
@@ -160,16 +160,16 @@ struct SessionMetricScreen: View {
         analysis_block(rows: 8) { analysis in
             OverviewPanel {
                 HStack {
-                    heading("Variation des splits")
+                    heading(tr("Variation des splits"))
                     Spacer()
                     Menu {
-                        Picker("Mesure superposée", selection: $overlay) {
+                        Picker(tr("Mesure superposée"), selection: $overlay) {
                             ForEach(SplitsPlot.Overlay.allCases.filter { item in
                                 item == .none || analysis.kilometerSplits.contains { item.value($0) != nil }
-                            }) { Text($0.rawValue).tag($0) }
+                            }) { Text(tr(stored: $0.rawValue)).tag($0) }
                         }
                     } label: {
-                        Label(overlay == .none ? "Superposer" : overlay.rawValue, systemImage: "chevron.up.chevron.down")
+                        Label(overlay == .none ? tr("Superposer") : tr(stored: overlay.rawValue), systemImage: "chevron.up.chevron.down")
                             .font(.footnote.weight(.medium)).foregroundStyle(overlay == .none ? IWTheme.accent : overlay.color)
                     }
                 }
@@ -183,42 +183,42 @@ struct SessionMetricScreen: View {
 
     @ViewBuilder private var power_page: some View {
         let stats = figures?[.power].stats
-        curve(.power, title: "Puissance", tint: IWTheme.metricPower, style: .power, average: session.avgPower ?? stats?.mean,
-              values: [("Moyenne", (session.avgPower ?? stats?.mean).map { number($0, "W") }), ("Maximum", (session.maxPower ?? stats?.max).map { number($0, "W") })],
-              phase: detail.phase(.power), missing: "Aucune puissance mesurée pendant cette séance.",
-              unlock: "courir en extérieur avec une Apple Watch Series 6, SE 2 ou plus récente.",
-              source: "Santé · puissance de course mesurée par la montre ou le capteur") { number($0, "W") }
+        curve(.power, title: tr("Puissance"), tint: IWTheme.metricPower, style: .power, average: session.avgPower ?? stats?.mean,
+              values: [(tr("Moyenne"), (session.avgPower ?? stats?.mean).map { number($0, "W") }), (tr("Maximum"), (session.maxPower ?? stats?.max).map { number($0, "W") })],
+              phase: detail.phase(.power), missing: tr("Aucune puissance mesurée pendant cette séance."),
+              unlock: tr("courir en extérieur avec une Apple Watch Series 6, SE 2 ou plus récente."),
+              source: tr("Santé · puissance de course mesurée par la montre ou le capteur")) { number($0, "W") }
         if let figures, !figures.powerBins.isEmpty {
             OverviewPanel {
-                heading("Temps passé à chaque puissance")
+                heading(tr("Temps passé à chaque puissance"))
                 PowerDistributionPlot(bins: figures.powerBins)
             }
         }
         if let efforts = figures?.powerEfforts, efforts.count >= 2 {
             OverviewPanel {
-                heading("Courbe de puissance")
+                heading(tr("Courbe de puissance"))
                 PowerCurvePlot(efforts: efforts)
-                caption("Meilleure moyenne tenue sans interruption sur chaque durée, pendant cette séance.")
+                caption(tr("Meilleure moyenne tenue sans interruption sur chaque durée, pendant cette séance."))
             }
         }
         if let watts = detail.response?.meanPower {
             OverviewPanel {
-                heading("Régularité et rapport au poids")
-                if let variation = detail.response?.powerVariation { OverviewRow(title: "Variation de la puissance", value: number(variation, "%", 1)) }
-                if let mass = model.bodyMassKg { OverviewRow(title: "Puissance par kilo", value: number(watts / mass, "W/kg", 2)) }
-                caption(model.bodyMassKg == nil ? "Les W/kg s’affichent si ton poids est renseigné dans Santé." : "Poids le plus récent de Santé : \(number(model.bodyMassKg ?? 0, "kg", 1)).")
+                heading(tr("Régularité et rapport au poids"))
+                if let variation = detail.response?.powerVariation { OverviewRow(title: tr("Variation de la puissance"), value: number(variation, "%", 1)) }
+                if let mass = model.bodyMassKg { OverviewRow(title: tr("Puissance par kilo"), value: number(watts / mass, "W/kg", 2)) }
+                caption(model.bodyMassKg == nil ? tr("Les W/kg s’affichent si ton poids est renseigné dans Santé.") : tr("Poids le plus récent de Santé : \(number(model.bodyMassKg ?? 0, "kg", 1))."))
             }
         }
         if let drift = analysis?.drift, drift.usedPower, let percent = drift.decouplingPercent {
             OverviewPanel {
-                heading("Découplage puissance / fréquence cardiaque")
+                heading(tr("Découplage puissance / fréquence cardiaque"))
                 if let p1 = drift.firstHalfPowerW, let p2 = drift.secondHalfPowerW, drift.firstHalfHeartRateBpm > 0, drift.secondHalfHeartRateBpm > 0 {
                     let a = p1 / drift.firstHalfHeartRateBpm, b = p2 / drift.secondHalfHeartRateBpm
                     HalfComparisonPlot(first: number(a, "W/bpm", 2), second: number(b, "W/bpm", 2), firstBetter: a >= b,
                                        fractions: (a / max(a, b), b / max(a, b)))
                 }
-                OverviewRow(title: "Découplage", value: SignedPercentFormat.string(percent))
-                caption("Part d’efficacité perdue entre les deux moitiés du temps actif. Sous 5 %, l’effort reste généralement stable sur le plan aérobie.")
+                OverviewRow(title: tr("Découplage"), value: SignedPercentFormat.string(percent))
+                caption(tr("Part d’efficacité perdue entre les deux moitiés du temps actif. Sous 5 %, l’effort reste généralement stable sur le plan aérobie."))
             }
         }
     }
@@ -226,25 +226,25 @@ struct SessionMetricScreen: View {
     // MARK: - Dynamique
 
     @ViewBuilder private var dynamics_page: some View {
-        let watch = "courir en extérieur avec une Apple Watch Series 6, SE 2 ou plus récente."
-        dynamic(.cadence, "Cadence", IWTheme.metricCadence, "pas/min", 0, detail.phase(.steps), missing: "Aucune série de pas pendant cette séance.",
-                unlock: "enregistrer la séance avec une montre qui compte les pas.", source: "Pas de Santé, moyennés sur une minute glissante")
-        dynamic(.stride, "Longueur de pas", .indigo, "cm", 0, detail.phase(.stride), missing: "La longueur de pas n’a pas été mesurée.", unlock: watch, source: "Santé · longueur de foulée en course")
-        dynamic(.oscillation, "Oscillation verticale", IWTheme.metricPower, "cm", 1, detail.phase(.oscillation), missing: "L’oscillation verticale n’a pas été mesurée.", unlock: watch, source: "Santé · oscillation verticale en course")
-        dynamic(.contact, "Temps de contact au sol", IWTheme.metricDistance, "ms", 0, detail.phase(.contact), missing: "Le contact au sol n’a pas été mesuré.", unlock: watch, source: "Santé · contact au sol en course")
+        let watch = tr("courir en extérieur avec une Apple Watch Series 6, SE 2 ou plus récente.")
+        dynamic(.cadence, tr("Cadence"), IWTheme.metricCadence, tr("pas/min"), 0, detail.phase(.steps), missing: tr("Aucune série de pas pendant cette séance."),
+                unlock: tr("enregistrer la séance avec une montre qui compte les pas."), source: tr("Pas de Santé, moyennés sur une minute glissante"))
+        dynamic(.stride, tr("Longueur de pas"), .indigo, "cm", 0, detail.phase(.stride), missing: tr("La longueur de pas n’a pas été mesurée."), unlock: watch, source: tr("Santé · longueur de foulée en course"))
+        dynamic(.oscillation, tr("Oscillation verticale"), IWTheme.metricPower, "cm", 1, detail.phase(.oscillation), missing: tr("L’oscillation verticale n’a pas été mesurée."), unlock: watch, source: tr("Santé · oscillation verticale en course"))
+        dynamic(.contact, tr("Temps de contact au sol"), IWTheme.metricDistance, "ms", 0, detail.phase(.contact), missing: tr("Le contact au sol n’a pas été mesuré."), unlock: watch, source: tr("Santé · contact au sol en course"))
         OverviewPanel {
-            heading("Totaux et équilibre")
+            heading(tr("Totaux et équilibre"))
             if let steps = session.totalSteps ?? analysis?.strides?.totalSteps, steps > 0 {
-                OverviewRow(title: session.stepCountSource == .healthKit ? "Pas (Santé)" : "Pas (estimation)", value: number(steps, ""))
+                OverviewRow(title: session.stepCountSource == .healthKit ? tr("Pas (Santé)") : tr("Pas (estimation)"), value: number(steps, ""))
             }
             if let stride = analysis?.strides?.avgStrideLengthM {
-                OverviewRow(title: "Foulée complète (2 pas)", value: number(stride, "m", 2))
+                OverviewRow(title: tr("Foulée complète (2 pas)"), value: number(stride, "m", 2))
             }
             if let step = analysis?.strides?.avgStepLengthM, figures?[.stride].isEmpty == true {
-                OverviewRow(title: "Pas moyen (distance ÷ pas)", value: number(step, "m", 2))
+                OverviewRow(title: tr("Pas moyen (distance ÷ pas)"), value: number(step, "m", 2))
             }
-            if let ratio = detail.response?.verticalRatio { OverviewRow(title: "Rapport vertical", value: number(ratio, "%", 1)) }
-            caption("L’équilibre gauche/droite n’est fourni par aucun capteur Apple : il n’est donc pas affiché.")
+            if let ratio = detail.response?.verticalRatio { OverviewRow(title: tr("Rapport vertical"), value: number(ratio, "%", 1)) }
+            caption(tr("L’équilibre gauche/droite n’est fourni par aucun capteur Apple : il n’est donc pas affiché."))
         }
         FatigueChangesPanel(changes: detail.response?.changes ?? [])
     }
@@ -253,8 +253,8 @@ struct SessionMetricScreen: View {
                          missing: String, unlock: String, source: String) -> some View {
         let stats = figures?[key].stats
         return curve(key, title: title, tint: color, style: .cloud, average: stats?.mean,
-                     values: [("Minimum", stats.map { number($0.min, unit, decimals) }), ("Moyenne", stats.map { number($0.mean, unit, decimals) }),
-                              ("Maximum", stats.map { number($0.max, unit, decimals) })],
+                     values: [(tr("Minimum"), stats.map { number($0.min, unit, decimals) }), (tr("Moyenne"), stats.map { number($0.mean, unit, decimals) }),
+                              (tr("Maximum"), stats.map { number($0.max, unit, decimals) })],
                      phase: phase, missing: missing, unlock: unlock, source: source, identifier: "detail-chart-\(key.rawValue)", height: 170,
                      relief: false) { number($0, unit, decimals) }
     }
@@ -265,33 +265,33 @@ struct SessionMetricScreen: View {
         let report = analysis?.elevation
         let gain = report.flatMap { $0.positiveElevationAvailable == true ? $0.positiveElevationM : nil }
         let loss = report.flatMap { $0.negativeElevationAvailable == true ? $0.negativeElevationM : nil }
-        curve(.elevation, title: "Profil", tint: IWTheme.metricElevation, style: .elevation,
-              values: [("Dénivelé +", gain.map { number($0, "m") }), ("Dénivelé −", loss.map { number($0, "m") }), ("Maximum", figures?[.elevation].stats.map { number($0.max, "m") })],
-              phase: detail.phase(.route), missing: "Aucune altitude enregistrée pendant cette séance.", unlock: "enregistrer un parcours GPS en extérieur.",
+        curve(.elevation, title: tr("Profil"), tint: IWTheme.metricElevation, style: .elevation,
+              values: [(tr("Dénivelé +"), gain.map { number($0, "m") }), (tr("Dénivelé −"), loss.map { number($0, "m") }), (tr("Maximum"), figures?[.elevation].stats.map { number($0.max, "m") })],
+              phase: detail.phase(.route), missing: tr("Aucune altitude enregistrée pendant cette séance."), unlock: tr("enregistrer un parcours GPS en extérieur."),
               source: report.map(elevation_source), relief: false) { number($0, "m") }
         if let report {
             let total = report.uphillDistanceM + report.downhillDistanceM + report.flatDistanceM
             let rows: [(String, String?)] = [
-                ("Altitude de départ", report.startElevationM.map { number($0, "m") }),
-                ("Altitude d’arrivée", report.endElevationM.map { number($0, "m") }),
-                ("Dénivelé net", report.netElevationM.map { ($0 > 0 ? "+" : "") + number($0, "m") }),
-                ("Pente moyenne", report.meanSlope.map { number($0 * 100, "%", 1) }),
-                ("Plus forte montée", report.maxUphillSlope.map { number($0 * 100, "%", 1) }),
-                ("Plus forte descente", report.maxDownhillSlope.map { number($0 * 100, "%", 1) })
+                (tr("Altitude de départ"), report.startElevationM.map { number($0, "m") }),
+                (tr("Altitude d’arrivée"), report.endElevationM.map { number($0, "m") }),
+                (tr("Dénivelé net"), report.netElevationM.map { ($0 > 0 ? "+" : "") + number($0, "m") }),
+                (tr("Pente moyenne"), report.meanSlope.map { number($0 * 100, "%", 1) }),
+                (tr("Plus forte montée"), report.maxUphillSlope.map { number($0 * 100, "%", 1) }),
+                (tr("Plus forte descente"), report.maxDownhillSlope.map { number($0 * 100, "%", 1) })
             ]
             let known = rows.compactMap { row in row.1.map { (row.0, $0) } }
             if !known.isEmpty {
                 OverviewPanel {
-                    heading("Altitudes et pentes")
+                    heading(tr("Altitudes et pentes"))
                     ForEach(known, id: \.0) { OverviewRow(title: $0.0, value: $0.1) }
                 }
             }
             if total > 0 {
                 OverviewPanel {
-                    heading("Répartition du terrain")
-                    ShareBar(title: "Montée", fraction: report.uphillDistanceM / total, detail: distance(report.uphillDistanceM), color: IWTheme.metricPace)
-                    ShareBar(title: "Plat", fraction: report.flatDistanceM / total, detail: distance(report.flatDistanceM), color: IWTheme.metricElevation)
-                    ShareBar(title: "Descente", fraction: report.downhillDistanceM / total, detail: distance(report.downhillDistanceM), color: IWTheme.metricDistance)
+                    heading(tr("Répartition du terrain"))
+                    ShareBar(title: tr("Montée"), fraction: report.uphillDistanceM / total, detail: distance(report.uphillDistanceM), color: IWTheme.metricPace)
+                    ShareBar(title: tr("Plat"), fraction: report.flatDistanceM / total, detail: distance(report.flatDistanceM), color: IWTheme.metricElevation)
+                    ShareBar(title: tr("Descente"), fraction: report.downhillDistanceM / total, detail: distance(report.downhillDistanceM), color: IWTheme.metricDistance)
                 }
             }
         }
@@ -301,9 +301,9 @@ struct SessionMetricScreen: View {
     /// Provenance du dénivelé : valeur de la source, ou calcul depuis le tracé.
     private func elevation_source(_ report: ElevationAnalyzer.Report) -> String {
         switch report.elevationSource {
-        case .healthKit: "Dénivelé fourni par la source de l’activité ; profil et pentes tirés du tracé GPS"
-        case .calculated, .unavailable: report.trace.limitations ?? "Dénivelé indisponible"
-        default: "Dénivelé estimé depuis le tracé GPS ; les variations de moins de \(Int(ElevationAnalyzer.deadbandMeters)) m sont ignorées"
+        case .healthKit: tr("Dénivelé fourni par la source de l’activité ; profil et pentes tirés du tracé GPS")
+        case .calculated, .unavailable: report.trace.limitations.map { tr(stored: $0) } ?? tr("Dénivelé indisponible")
+        default: tr("Dénivelé estimé depuis le tracé GPS ; les variations de moins de \(Int(ElevationAnalyzer.deadbandMeters)) m sont ignorées")
         }
     }
 
@@ -311,14 +311,14 @@ struct SessionMetricScreen: View {
 
     @ViewBuilder private var heart_page: some View {
         let stats = figures?[.heart].stats
-        curve(.heart, title: "Fréquence cardiaque", tint: IWTheme.metricHeartRate, style: .heart, average: session.avgHeartRate ?? stats?.mean,
-              values: [("Minimum", (session.minHeartRate ?? stats?.min).map { number($0, "bpm") }), ("Moyenne", (session.avgHeartRate ?? stats?.mean).map { number($0, "bpm") }),
-                       ("Maximum", (session.maxHeartRate ?? stats?.max).map { number($0, "bpm") })],
-              phase: detail.phase(.heart), missing: "Aucune fréquence cardiaque pendant cette séance.", unlock: "porter la montre bien ajustée, ou une ceinture cardiaque.",
-              source: "Santé · \(session.heartRateSamples.count) mesures") { number($0, "bpm") }
+        curve(.heart, title: tr("Fréquence cardiaque"), tint: IWTheme.metricHeartRate, style: .heart, average: session.avgHeartRate ?? stats?.mean,
+              values: [(tr("Minimum"), (session.minHeartRate ?? stats?.min).map { number($0, "bpm") }), (tr("Moyenne"), (session.avgHeartRate ?? stats?.mean).map { number($0, "bpm") }),
+                       (tr("Maximum"), (session.maxHeartRate ?? stats?.max).map { number($0, "bpm") })],
+              phase: detail.phase(.heart), missing: tr("Aucune fréquence cardiaque pendant cette séance."), unlock: tr("porter la montre bien ajustée, ou une ceinture cardiaque."),
+              source: tr("Santé · \(session.heartRateSamples.count) mesures")) { number($0, "bpm") }
         if let density = figures?.heartDensity, !density.isEmpty {
             OverviewPanel {
-                heading("Profil de fréquence cardiaque")
+                heading(tr("Profil de fréquence cardiaque"))
                 HeartRateDensityPlot(density: density, zones: session.heartRateZones)
             }
         }
@@ -334,7 +334,7 @@ struct SessionMetricScreen: View {
         Vo2maxCard(session: session)
         if let points = figures?.energyByHeart, points.count >= 3 {
             OverviewPanel {
-                heading("Dépense selon la fréquence cardiaque")
+                heading(tr("Dépense selon la fréquence cardiaque"))
                 EnergyHeartPlot(points: points)
             }
         }
@@ -342,18 +342,18 @@ struct SessionMetricScreen: View {
 
     private func drift_card(_ drift: HRDriftCalculator.Report) -> some View {
         OverviewPanel {
-            heading("Dérive cardiaque")
-            OverviewRow(title: "FC 1ʳᵉ moitié", value: number(drift.firstHalfHeartRateBpm, "bpm"))
-            OverviewRow(title: "FC 2ᵉ moitié", value: number(drift.secondHalfHeartRateBpm, "bpm"))
-            OverviewRow(title: "Dérive", value: SignedPercentFormat.string(drift.heartRateDriftPercent))
+            heading(tr("Dérive cardiaque"))
+            OverviewRow(title: tr("FC 1ʳᵉ moitié"), value: number(drift.firstHalfHeartRateBpm, "bpm"))
+            OverviewRow(title: tr("FC 2ᵉ moitié"), value: number(drift.secondHalfHeartRateBpm, "bpm"))
+            OverviewRow(title: tr("Dérive"), value: SignedPercentFormat.string(drift.heartRateDriftPercent))
             if let decoupling = drift.decouplingPercent {
-                OverviewRow(title: "Découplage (\(drift.usedPower ? "puissance" : "vitesse")/FC)", value: SignedPercentFormat.string(decoupling))
+                OverviewRow(title: tr("Découplage (\(drift.usedPower ? tr("puissance") : tr("vitesse"))/FC)"), value: SignedPercentFormat.string(decoupling))
             }
             if let first = drift.firstHalfSpeedKmh, let second = drift.secondHalfSpeedKmh {
-                OverviewRow(title: "Vitesse 1ʳᵉ moitié", value: speed(first))
-                OverviewRow(title: "Vitesse 2ᵉ moitié", value: speed(second))
+                OverviewRow(title: tr("Vitesse 1ʳᵉ moitié"), value: speed(first))
+                OverviewRow(title: tr("Vitesse 2ᵉ moitié"), value: speed(second))
             }
-            caption(drift.influenceFactors)
+            caption(tr(stored: drift.influenceFactors))
         }
     }
 
@@ -363,34 +363,34 @@ struct SessionMetricScreen: View {
         let perMinute = session.activeDuration > 0 ? session.activeEnergyKcal.map { $0 * 60 / session.activeDuration } : nil
         if let figures, figures.energyRate.count >= 2 {
             OverviewPanel {
-                heading("Dépense par minute")
-                CurveValues(tint: IWTheme.metricPace, values: [("Moyenne", perMinute.map { number($0, "kcal/min", 1) }), ("Maximum", figures.energyPeak.map { number($0, "kcal/min", 1) })]
+                heading(tr("Dépense par minute"))
+                CurveValues(tint: IWTheme.metricPace, values: [(tr("Moyenne"), perMinute.map { number($0, "kcal/min", 1) }), (tr("Maximum"), figures.energyPeak.map { number($0, "kcal/min", 1) })]
                     .compactMap { item in item.1.map { (item.0, $0) } })
                 EnergyHistoryPlot(points: figures.energyRate, start: session.startDate, end: session.endDate, cumulative: false)
             }
             OverviewPanel {
-                heading("Énergie active cumulée")
+                heading(tr("Énergie active cumulée"))
                 EnergyHistoryPlot(points: figures.energyTotal, start: session.startDate, end: session.endDate, cumulative: true)
             }
         } else {
-            ChartStateView(phase: detail.phase(.energy), isEmpty: true, height: 200, emptyMessage: "La dépense n’a pas été enregistrée au fil de la séance.",
-                           unlock: "porter la montre pendant toute la séance.", systemImage: "flame", retry: { detail.retry(model) }) { EmptyView() }
+            ChartStateView(phase: detail.phase(.energy), isEmpty: true, height: 200, emptyMessage: tr("La dépense n’a pas été enregistrée au fil de la séance."),
+                           unlock: tr("porter la montre pendant toute la séance."), systemImage: "flame", retry: { detail.retry(model) }) { EmptyView() }
         }
         OverviewPanel {
-            heading("Totaux")
+            heading(tr("Totaux"))
             let rows: [(String, String?)] = [
-                ("Énergie active", session.activeEnergyKcal.map { number($0, "kcal", 1) }), ("Énergie totale", session.totalEnergyKcal.map { number($0, "kcal", 1) }),
-                ("Énergie active par minute", perMinute.map { number($0, "kcal/min", 1) }),
-                ("Énergie active par kilomètre", session.distanceMeters > 0 ? session.activeEnergyKcal.map { number($0 * 1000 / session.distanceMeters, "kcal/km", 1) } : nil)
+                (tr("Énergie active"), session.activeEnergyKcal.map { number($0, "kcal", 1) }), (tr("Énergie totale"), session.totalEnergyKcal.map { number($0, "kcal", 1) }),
+                (tr("Énergie active par minute"), perMinute.map { number($0, "kcal/min", 1) }),
+                (tr("Énergie active par kilomètre"), session.distanceMeters > 0 ? session.activeEnergyKcal.map { number($0 * 1000 / session.distanceMeters, "kcal/km", 1) } : nil)
             ]
             let known = rows.compactMap { row in row.1.map { (row.0, $0) } }
-            if known.isEmpty { caption("Santé n’a enregistré aucune dépense pour cette séance.") }
+            if known.isEmpty { caption(tr("Santé n’a enregistré aucune dépense pour cette séance.")) }
             ForEach(known, id: \.0) { OverviewRow(title: $0.0, value: $0.1) }
-            caption("Estimation de Santé. L’énergie totale ajoute à l’énergie active celle que le corps dépense au repos.")
+            caption(tr("Estimation de Santé. L’énergie totale ajoute à l’énergie active celle que le corps dépense au repos."))
         }
         if let points = figures?.energyByHeart, points.count >= 3 {
             OverviewPanel {
-                heading("Dépense selon la fréquence cardiaque")
+                heading(tr("Dépense selon la fréquence cardiaque"))
                 EnergyHeartPlot(points: points)
             }
         }
@@ -402,17 +402,17 @@ struct SessionMetricScreen: View {
         analysis_block(rows: 4) { analysis in
             if let trimp = analysis.trimp {
                 OverviewPanel {
-                    heading("Charge cardiaque (TRIMP)")
-                    OverviewRow(title: "Total", value: number(trimp.totalTrimp, ""))
-                    if let value = trimp.trimpPerKm { OverviewRow(title: "Par kilomètre", value: number(value, "", 1), guide: .load) }
-                    if let value = trimp.trimpPerMinute { OverviewRow(title: "Par minute", value: number(value, "", 2), guide: .load) }
-                    caption("Méthode de Banister : la durée est pondérée par la part de la réserve cardiaque utilisée. Estimation sportive, sans valeur médicale.")
+                    heading(tr("Charge cardiaque (TRIMP)"))
+                    OverviewRow(title: tr("Total"), value: number(trimp.totalTrimp, ""))
+                    if let value = trimp.trimpPerKm { OverviewRow(title: tr("Par kilomètre"), value: number(value, "", 1), guide: .load) }
+                    if let value = trimp.trimpPerMinute { OverviewRow(title: tr("Par minute"), value: number(value, "", 2), guide: .load) }
+                    caption(tr("Méthode de Banister : la durée est pondérée par la part de la réserve cardiaque utilisée. Estimation sportive, sans valeur médicale."))
                 }
                 if trimp.totalTrimp > 0 { OverviewPanel { TrainingFocusPanel(report: trimp) } }
                 SessionLoadHistory(session: session, current: trimp)
             } else {
-                UnavailableNote(message: "La charge ne peut pas être calculée : la fréquence cardiaque manque ou ne couvre pas assez la séance.",
-                                systemImage: "heart.slash", unlock: "porter la montre bien ajustée pendant toute la séance.")
+                UnavailableNote(message: tr("La charge ne peut pas être calculée : la fréquence cardiaque manque ou ne couvre pas assez la séance."),
+                                systemImage: "heart.slash", unlock: tr("porter la montre bien ajustée pendant toute la séance."))
             }
         }
     }
@@ -421,19 +421,19 @@ struct SessionMetricScreen: View {
 
     @ViewBuilder private var night_page: some View {
         if detail.recovery == nil, detail.phase(.nights).isLoading {
-            OverviewPanel { RowsSkeleton(rows: 6, label: "Lecture de la nuit en cours") }
+            OverviewPanel { RowsSkeleton(rows: 6, label: tr("Lecture de la nuit en cours")) }
         } else {
             let isNext = showsNextNight ?? (route == .nextNight)
-            Picker("Nuit", selection: Binding(get: { isNext }, set: { showsNextNight = $0 })) {
-                Text("Nuit précédente").tag(false)
-                Text("Nuit suivante").tag(true)
+            Picker(tr("Nuit"), selection: Binding(get: { isNext }, set: { showsNextNight = $0 })) {
+                Text(tr("Nuit précédente")).tag(false)
+                Text(tr("Nuit suivante")).tag(true)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("night-picker")
-            SleepNightCard(title: isNext ? "Nuit suivante" : "Nuit précédente", systemImage: isNext ? "moon.zzz" : "bed.double",
+            SleepNightCard(title: isNext ? tr("Nuit suivante") : tr("Nuit précédente"), systemImage: isNext ? "moon.zzz" : "bed.double",
                            detail: isNext ? detail.recovery?.nightDetail : detail.recovery?.previousNightDetail,
                            isWindowClosed: !isNext || RecoveryService.is_window_closed(sessionEnd: session.endDate, now: Date()),
-                           noEpisodeMessage: isNext ? "Aucun sommeil enregistré la nuit suivant cette séance." : "Aucun sommeil enregistré la nuit précédant cette séance.",
+                           noEpisodeMessage: isNext ? tr("Aucun sommeil enregistré la nuit suivant cette séance.") : tr("Aucun sommeil enregistré la nuit précédant cette séance."),
                            recoveryReport: isNext ? detail.recovery : nil) { detail.refresh_nights(model) }
                 .id(isNext)
         }
@@ -442,7 +442,7 @@ struct SessionMetricScreen: View {
     @ViewBuilder private var quality_page: some View {
         if let figures, !figures.accuracyDensity.isEmpty {
             OverviewPanel {
-                heading("Signal GPS")
+                heading(tr("Signal GPS"))
                 AccuracyPlot(figures: figures)
             }
         }
@@ -573,39 +573,39 @@ private struct SessionLoadHistory: View {
         let chosen = selection.flatMap { date in points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) } }
         OverviewPanel {
             HStack(spacing: 0) {
-                Text("Intensité par rapport aux séances précédentes").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
-                GuideDot(title: "Charge")
+                Text(tr("Intensité par rapport aux séances précédentes")).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+                GuideDot(title: tr("Charge"))
             }
-            Picker("Période", selection: $period) { ForEach(Period.allCases) { Text($0.rawValue).tag($0) } }
+            Picker(tr("Période"), selection: $period) { ForEach(Period.allCases) { Text(tr(stored: $0.rawValue)).tag($0) } }
                 .pickerStyle(.segmented)
                 .onChange(of: period) { selection = nil }
             ChartStateView(phase: model.digests.isWorking || model.digests.phase.isLoading ? .loading : .ready, isEmpty: others.isEmpty, height: 210,
-                           emptyMessage: "Aucune autre séance du même sport avec une fréquence cardiaque suffisante sur cette période.",
-                           unlock: "choisir une période plus longue.") {
+                           emptyMessage: tr("Aucune autre séance du même sport avec une fréquence cardiaque suffisante sur cette période."),
+                           unlock: tr("choisir une période plus longue.")) {
                 Chart {
                     ForEach(points) { point in
-                        PointMark(x: .value("Date", point.date), y: .value("TRIMP/min", point.rate))
+                        PointMark(x: .value(tr("Date"), point.date), y: .value("TRIMP/min", point.rate))
                             .foregroundStyle(point.id == session.id ? IWTheme.accent : IWTheme.metricPace.opacity(0.6))
                             .symbolSize(max(24, min(170, point.minutes * 1.6)))
                     }
-                    if let chosen { RuleMark(x: .value("Sélection", chosen.date)).foregroundStyle(IWTheme.textSecondary) }
+                    if let chosen { RuleMark(x: .value(tr("Sélection"), chosen.date)).foregroundStyle(IWTheme.textSecondary) }
                 }
                 .chartXScale(domain: session.startDate.addingTimeInterval(-Double(period.days) * 86_400)...session.startDate.addingTimeInterval(Double(period.days) * 1_730))
                 .chartYScale(domain: .automatic(includesZero: false))
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
+                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.locale(.app).day().month(.abbreviated)) } }
                 .chartYAxisLabel("TRIMP/min")
                 .inspectChart($selection)
                 .frame(height: 210)
-                .accessibilityLabel("Intensité des séances sur la période")
+                .accessibilityLabel(tr("Intensité des séances sur la période"))
                 ChartSelectionReadout(value: chosen.map {
-                    "\($0.date.formatted(date: .abbreviated, time: .omitted)) · \(Formatters.number_string($0.rate, decimals: 2)) TRIMP/min · \(Formatters.duration_string(seconds: $0.minutes * 60))"
+                    "\($0.date.text(date: .abbreviated, time: .omitted)) · \(Formatters.number_string($0.rate, decimals: 2)) TRIMP/min · \(Formatters.duration_string(seconds: $0.minutes * 60))"
                 }, tint: IWTheme.accent)
                 if others.count >= 5, let rate = current.trimpPerMinute {
                     let easier = Double(others.filter { $0.rate < rate }.count) / Double(others.count) * 100
-                    Text("Plus intense que \(Formatters.number_string(easier, decimals: 0)) % de tes \(others.count) séances comparables sur la période.")
+                    Text(tr(grouped: "Plus intense que \(Formatters.number_string(easier, decimals: 0)) % de tes \(others.count) séances comparables sur la période."))
                         .font(.footnote).foregroundStyle(IWTheme.textPrimary)
                 }
-                Text("La taille des points représente la durée. En bleu, cette séance.")
+                Text(tr("La taille des points représente la durée. En bleu, cette séance."))
                     .font(.caption).foregroundStyle(IWTheme.textSecondary)
             }
         }
@@ -622,25 +622,25 @@ struct WorkoutTimeDetail: View {
         }.sorted { $0.start < $1.start }
     }
 
-    private func clock(_ date: Date) -> String { date.formatted(date: .omitted, time: .standard) }
+    private func clock(_ date: Date) -> String { date.text(date: .omitted, time: .standard) }
 
     var body: some View {
         let elapsed = session.endDate.timeIntervalSince(session.startDate)
         OverviewPanel {
-            Text("Temps").font(.headline).foregroundStyle(IWTheme.textPrimary)
-            OverviewRow(title: "Départ", value: clock(session.startDate))
-            OverviewRow(title: "Arrivée", value: clock(session.endDate))
-            OverviewRow(title: "Temps actif", value: Formatters.duration_string(seconds: session.activeDuration))
-            OverviewRow(title: "Temps écoulé, pauses incluses", value: Formatters.duration_string(seconds: elapsed))
+            Text(tr("Temps")).font(.headline).foregroundStyle(IWTheme.textPrimary)
+            OverviewRow(title: tr("Départ"), value: clock(session.startDate))
+            OverviewRow(title: tr("Arrivée"), value: clock(session.endDate))
+            OverviewRow(title: tr("Temps actif"), value: Formatters.duration_string(seconds: session.activeDuration))
+            OverviewRow(title: tr("Temps écoulé, pauses incluses"), value: Formatters.duration_string(seconds: elapsed))
             if elapsed > 0 {
-                ShareBar(title: "Part du temps actif", fraction: min(1, session.activeDuration / elapsed), detail: nil, color: IWTheme.metricElevation)
+                ShareBar(title: tr("Part du temps actif"), fraction: min(1, session.activeDuration / elapsed), detail: nil, color: IWTheme.metricElevation)
             }
         }
         if pauses.isEmpty {
-            Text("Aucune pause enregistrée.").font(.footnote).foregroundStyle(IWTheme.textSecondary).padding(.horizontal, 4)
+            Text(tr("Aucune pause enregistrée.")).font(.footnote).foregroundStyle(IWTheme.textSecondary).padding(.horizontal, 4)
         } else {
             OverviewPanel {
-                Text(pauses.count == 1 ? "1 pause" : "\(pauses.count) pauses").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+                Text(pauses.count == 1 ? tr("1 pause") : tr("\(pauses.count) pauses")).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
                 ForEach(Array(pauses.enumerated()), id: \.offset) { index, pause in
                     if index > 0 { Divider() }
                     OverviewRow(title: "\(clock(pause.start)) → \(clock(pause.end))",

@@ -15,8 +15,8 @@ public enum SessionRecords {
     public static func distanceLabel(_ meters: Double) -> String {
         switch meters {
         case 1_609.344: return "1 mile"
-        case 21_097.5: return "Semi-marathon"
-        case 42_195: return "Marathon"
+        case 21_097.5: return tr("Semi-marathon")
+        case 42_195: return tr("Marathon")
         default:
             if meters < 1_000 { return "\(Formatters.number_string(meters, decimals: 0)) m" }
             return "\(Formatters.number_string(meters / 1000, decimals: 0)) km"

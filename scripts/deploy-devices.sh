@@ -227,6 +227,7 @@ stage_build() {
         -derivedDataPath "$DERIVED" \
         -allowProvisioningUpdates \
         WATCH_ICON="$watch_icon" \
+        IW_ADMIN=YES \
         build || fail "build iOS échoué : vérifier les erreurs de signature (team, entitlements) dans la sortie ci-dessus."
 
     banner "BUILD watchOS ($SCHEME_WATCH, $CONFIG, signature automatique)"

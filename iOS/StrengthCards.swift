@@ -16,7 +16,7 @@ struct StrengthPanel<Content: View>: View {
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("overview-" + card.rawValue)
                 Spacer(minLength: 0)
                 if let edit {
-                    Button("Modifier", action: edit).font(.subheadline).frame(minHeight: 32).accessibilityIdentifier("strength-edit")
+                    Button(tr("Modifier"), action: edit).font(.subheadline).frame(minHeight: 32).accessibilityIdentifier("strength-edit")
                 }
             }
             content
@@ -49,9 +49,9 @@ struct StrengthSessionCards: View {
                 }
             } else if card == .muscles {
                 StrengthPanel(card: card, icon: "figure.strengthtraining.traditional") {
-                    Text("Quels muscles as-tu travaillés ?").font(.headline)
-                    PlainHint("Indique-les pour suivre ta semaine et ta progression.")
-                    Button { edits = true } label: { Text("Choisir les muscles").frame(maxWidth: .infinity, minHeight: 32) }
+                    Text(tr("Quels muscles as-tu travaillés ?")).font(.headline)
+                    PlainHint(tr("Indique-les pour suivre ta semaine et ta progression."))
+                    Button { edits = true } label: { Text(tr("Choisir les muscles")).frame(maxWidth: .infinity, minHeight: 32) }
                         .buttonStyle(.borderedProminent).foregroundStyle(IWTheme.onAccent).accessibilityIdentifier("strength-add")
                 }
             }
@@ -89,13 +89,13 @@ struct StrengthSessionCards: View {
                 }
                 .frame(height: 10).accessibilityHidden(true)
             }
-            OverviewRow(title: "Temps sous effort", value: Formatters.duration_string(seconds: work))
-            OverviewRow(title: "Durée moyenne d’une série", value: Formatters.duration_string(seconds: work / Double(max(1, report.lines.filter { $0.work != nil }.count))))
-            if let mean = report.meanRest { OverviewRow(title: "Repos moyen", value: Formatters.duration_string(seconds: mean)) }
-            if let longest = report.lines.compactMap(\.rest).max(), report.lines.count > 2 { OverviewRow(title: "Repos le plus long", value: Formatters.duration_string(seconds: longest)) }
+            OverviewRow(title: tr("Temps sous effort"), value: Formatters.duration_string(seconds: work))
+            OverviewRow(title: tr("Durée moyenne d’une série"), value: Formatters.duration_string(seconds: work / Double(max(1, report.lines.filter { $0.work != nil }.count))))
+            if let mean = report.meanRest { OverviewRow(title: tr("Repos moyen"), value: Formatters.duration_string(seconds: mean)) }
+            if let longest = report.lines.compactMap(\.rest).max(), report.lines.count > 2 { OverviewRow(title: tr("Repos le plus long"), value: Formatters.duration_string(seconds: longest)) }
             if let drop = report.meanDrop {
-                OverviewRow(title: "Baisse du cœur au repos", value: "−\(Formatters.number_string(drop, decimals: 0)) bpm")
-                PlainHint("De combien ton cœur ralentit en moyenne entre deux séries.")
+                OverviewRow(title: tr("Baisse du cœur au repos"), value: tr("−\(Formatters.number_string(drop, decimals: 0)) bpm"))
+                PlainHint(tr("De combien ton cœur ralentit en moyenne entre deux séries."))
             }
         }
     }
@@ -112,25 +112,25 @@ struct StrengthSessionCards: View {
                             Circle().fill(part.muscle.color).frame(width: 10, height: 10)
                             Text(part.muscle.title).fontWeight(.semibold).foregroundStyle(IWTheme.textPrimary)
                             if let best = part.heaviest, let record, best > record {
-                                Label("Plus lourd", systemImage: "trophy.fill").font(.caption.weight(.semibold)).foregroundStyle(IWTheme.metricElevation)
+                                Label(tr("Plus lourd"), systemImage: "trophy.fill").font(.caption.weight(.semibold)).foregroundStyle(IWTheme.metricElevation)
                             }
                             Spacer(minLength: 4)
-                            Text("comparé au " + before.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "fr_FR"))))
+                            Text(tr("comparé au ") + before.date.formatted(.dateTime.locale(.app).day().month(.abbreviated)))
                                 .font(.caption).foregroundStyle(IWTheme.textSecondary)
                         }
                         FlowLayout(spacing: 14) {
-                            figure("Séries", "\(part.sets)", StrengthText.change(Double(part.sets - before.part.sets)))
+                            figure(tr("Séries"), "\(part.sets)", StrengthText.change(Double(part.sets - before.part.sets)))
                             if let volume = part.volume {
-                                figure("Total", StrengthText.volume(volume), before.part.volume.flatMap { StrengthText.change((volume - $0).rounded(), " kg") })
+                                figure(tr("Total"), StrengthText.volume(volume), before.part.volume.flatMap { StrengthText.change((volume - $0).rounded(), " kg") })
                             }
-                            if let best = part.heaviest { figure("Maximum", StrengthText.kilos(best), before.part.heaviest.flatMap { StrengthText.change(best - $0, " kg") }) }
+                            if let best = part.heaviest { figure(tr("Maximum"), StrengthText.kilos(best), before.part.heaviest.flatMap { StrengthText.change(best - $0, " kg") }) }
                         }
                     }
                     .font(.subheadline).accessibilityElement(children: .combine)
                     if part.id != rows.last?.0.id { Divider() }
                 }
-                PlainHint("Tous les exercices d’un même muscle sont comparés ensemble.")
-                NavigationLink { StrengthPage(muscle: rows.first?.0.muscle) } label: { Label("Toute ma progression", systemImage: "chart.xyaxis.line").font(.subheadline.weight(.semibold)).frame(minHeight: IWTheme.touchTarget) }
+                PlainHint(tr("Tous les exercices d’un même muscle sont comparés ensemble."))
+                NavigationLink { StrengthPage(muscle: rows.first?.0.muscle) } label: { Label(tr("Toute ma progression"), systemImage: "chart.xyaxis.line").font(.subheadline.weight(.semibold)).frame(minHeight: IWTheme.touchTarget) }
             }
         }
     }
@@ -164,7 +164,7 @@ struct StrengthWeek: View {
         let history = model.strength.history, sets = history.sets(in: interval), most = max(1, sets.values.max() ?? 1)
         let late = Muscle.allCases.compactMap { muscle in history.days_since(muscle, now: now).flatMap { $0 >= 7 ? (muscle, $0) : nil } }.sorted { $0.1 > $1.1 }
         VStack(alignment: .leading, spacing: 10) {
-            Text("Semaine du \(interval.start.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "fr_FR")))) · \(StrengthText.sets(sets.values.reduce(0, +)))")
+            Text(tr(grouped: "Semaine du \(interval.start.formatted(.dateTime.locale(.app).day().month(.wide))) · \(StrengthText.sets(sets.values.reduce(0, +)))"))
                 .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             ForEach(Muscle.allCases.filter { sets[$0] != nil }.sorted { sets[$0]! > sets[$1]! }) { muscle in
                 HStack(spacing: 8) {
@@ -175,16 +175,16 @@ struct StrengthWeek: View {
                 .font(.subheadline)
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(muscle.title), \(StrengthText.sets(sets[muscle]!))")
             }
-            if sets.isEmpty { PlainHint("Aucune série notée cette semaine.") }
+            if sets.isEmpty { PlainHint(tr("Aucune série notée cette semaine.")) }
             if !late.isEmpty {
                 Divider()
-                Text("À ne pas oublier").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+                Text(tr("À ne pas oublier")).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
                 ForEach(late, id: \.0) { muscle, days in
                     HStack(spacing: 8) {
                         Circle().fill(muscle.color).frame(width: 10, height: 10)
                         Text(muscle.title).foregroundStyle(IWTheme.textPrimary)
                         Spacer()
-                        Text("rien depuis \(days) jours").foregroundStyle(IWTheme.textSecondary).monospacedDigit()
+                        Text(tr(grouped: "rien depuis \(days) jours")).foregroundStyle(IWTheme.textSecondary).monospacedDigit()
                     }
                     .font(.subheadline).accessibilityElement(children: .combine)
                 }
@@ -211,17 +211,17 @@ private struct StrengthFlow: View {
         let beats = self.beats, values = beats.map(\.bpm)
         let low = ((values.min() ?? 60) / 10).rounded(.down) * 10 - 10, high = ((values.max() ?? 160) / 10).rounded(.up) * 10
         VStack(alignment: .leading, spacing: 8) {
-            Text(picked.map(text) ?? "Touche une série pour la détailler.").font(.footnote).monospacedDigit()
+            Text(picked.map(text) ?? tr("Touche une série pour la détailler.")).font(.footnote).monospacedDigit()
                 .foregroundStyle(picked == nil ? IWTheme.textSecondary : IWTheme.textPrimary).frame(minHeight: 18)
             Chart {
                 ForEach(report.lines.filter { $0.entry.start != nil && $0.entry.end != nil }) { line in
-                    RectangleMark(xStart: .value("Début", minute(line.entry.start!)), xEnd: .value("Fin", minute(line.entry.end!)),
-                                  yStart: .value("Bas", low), yEnd: .value("Haut", high))
+                    RectangleMark(xStart: .value(tr("Début"), minute(line.entry.start!)), xEnd: .value(tr("Fin"), minute(line.entry.end!)),
+                                  yStart: .value(tr("Bas"), low), yEnd: .value(tr("Haut"), high))
                         .foregroundStyle(line.entry.muscle.color.opacity(picked == nil || picked?.id == line.id ? 0.55 : 0.2))
                         .cornerRadius(3)
                 }
                 ForEach(beats) { beat in
-                    LineMark(x: .value("Minute", beat.minute), y: .value("bpm", beat.bpm)).foregroundStyle(IWTheme.metricHeartRate)
+                    LineMark(x: .value(tr("Minute"), beat.minute), y: .value("bpm", beat.bpm)).foregroundStyle(IWTheme.metricHeartRate)
                         .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 }
             }
@@ -242,7 +242,7 @@ private struct StrengthFlow: View {
                 }
             }
             .frame(height: beats.isEmpty ? 60 : 180)
-            .accessibilityElement(children: .ignore).accessibilityLabel("Séries et fréquence cardiaque")
+            .accessibilityElement(children: .ignore).accessibilityLabel(tr("Séries et fréquence cardiaque"))
             .accessibilityValue(report.lines.map(text).joined(separator: ". "))
             FlowLayout(spacing: 12) {
                 ForEach(report.parts.filter { $0.sets > 0 }) { part in
@@ -254,7 +254,7 @@ private struct StrengthFlow: View {
                 if !beats.isEmpty {
                     HStack(spacing: 5) {
                         Capsule().fill(IWTheme.metricHeartRate).frame(width: 14, height: 2)
-                        Text("Cœur").foregroundStyle(IWTheme.textSecondary)
+                        Text(tr("Cœur")).foregroundStyle(IWTheme.textSecondary)
                     }
                 }
             }
@@ -268,7 +268,7 @@ private struct StrengthFlow: View {
     }
 
     private func text(_ line: StrengthReport.Line) -> String {
-        ["\(line.entry.muscle.title), série \(line.rank)", line.work.map { Formatters.duration_string(seconds: $0) }, StrengthSetList.load(line.entry),
+        [tr("\(line.entry.muscle.title), série \(line.rank)"), line.work.map { Formatters.duration_string(seconds: $0) }, StrengthSetList.load(line.entry),
          line.peak.map { "\(Int($0.rounded())) bpm" }].compactMap { $0 }.joined(separator: " · ")
     }
 }
@@ -278,13 +278,13 @@ private struct StrengthSetList: View {
     @State private var showsAll = false
 
     static func load(_ entry: StrengthSet) -> String? {
-        let parts = [entry.reps.map { "\($0) rép." }, entry.kilos.map(StrengthText.kilos)].compactMap { $0 }
+        let parts = [entry.reps.map { tr("\($0) rép.") }, entry.kilos.map(StrengthText.kilos)].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " × ")
     }
 
     var body: some View {
         if report.lines.isEmpty {
-            PlainHint("Aucune série notée. Touche « Modifier » pour en ajouter.")
+            PlainHint(tr("Aucune série notée. Touche « Modifier » pour en ajouter."))
         }
         let lines = showsAll || report.lines.count <= 8 ? report.lines : Array(report.lines.prefix(6))
         ForEach(lines) { line in
@@ -293,7 +293,7 @@ private struct StrengthSetList: View {
                     .frame(width: 26, height: 26).background(line.entry.muscle.color.opacity(0.16), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(line.entry.muscle.title).foregroundStyle(IWTheme.textPrimary)
-                    let times = [line.work.map(StrengthText.clock), line.rest.map { "repos " + StrengthText.clock($0) },
+                    let times = [line.work.map(StrengthText.clock), line.rest.map { tr("repos ") + StrengthText.clock($0) },
                                  line.peak.map { "\(Int($0.rounded())) bpm" }].compactMap { $0 }
                     if !times.isEmpty { Text(times.joined(separator: " · ")).font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary).lineLimit(1).minimumScaleFactor(0.8) }
                 }
@@ -303,7 +303,7 @@ private struct StrengthSetList: View {
             .font(.subheadline).accessibilityElement(children: .combine)
         }
         if report.lines.count > 8 {
-            Button(showsAll ? "Réduire" : "Voir les \(report.lines.count) séries") { showsAll.toggle() }.font(.subheadline.weight(.semibold)).frame(minHeight: 36)
+            Button(showsAll ? tr("Réduire") : tr("Voir les \(report.lines.count) séries")) { showsAll.toggle() }.font(.subheadline.weight(.semibold)).frame(minHeight: 36)
         }
     }
 }
@@ -327,7 +327,7 @@ struct StrengthEditor: View {
                 Section {
                     MuscleFigure(sets: [:], muscles: log.muscles, height: 300, select: toggle)
                     FlowLayout(spacing: 8) { ForEach(Muscle.allCases) { chip($0) } }.padding(.vertical, 4)
-                } header: { Text("Muscles travaillés") } footer: { Text("Touche un muscle sur le mannequin, ou son nom.") }
+                } header: { Text(tr("Muscles travaillés")) } footer: { Text(tr("Touche un muscle sur le mannequin, ou son nom.")) }
                 ForEach(log.muscles) { muscle in
                     Section {
                         ForEach(Array(log.sets.filter { $0.muscle == muscle }.enumerated()), id: \.element.id) { index, entry in
@@ -337,29 +337,30 @@ struct StrengthEditor: View {
                             let own = log.sets.filter { $0.muscle == muscle }
                             for index in offsets { log.remove(own[index].id) }
                         }
-                        Button { add(muscle) } label: { Label("Ajouter une série", systemImage: "plus") }.accessibilityIdentifier("add-set-" + muscle.rawValue)
+                        Button { add(muscle) } label: { Label(tr("Ajouter une série"), systemImage: "plus") }.accessibilityIdentifier("add-set-" + muscle.rawValue)
                     } header: { Text(muscle.title) }
                 }
                 if model.strength.is_corrected(session) {
                     Section {
-                        Button(session.strength == nil ? "Effacer ma saisie" : "Revenir aux séries de la montre", role: .destructive) { save(nil) }
+                        Button(session.strength == nil ? tr("Effacer ma saisie") : tr("Revenir aux séries de la montre"), role: .destructive) { save(nil) }
                     }
                 }
                 if let failure { Section { Text(failure).foregroundStyle(IWTheme.metricHeartRate) } }
             }
-            .navigationTitle("Musculation").navigationBarTitleDisplayMode(.inline)
+            .selects_numbers_on_focus()
+            .navigationTitle(tr("Musculation")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { if log == original { dismiss() } else { confirmsCancel = true } } }
-                ToolbarItem(placement: .confirmationAction) { Button("Enregistrer") { save(log) }.disabled(log == original).accessibilityIdentifier("strength-save") }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Annuler")) { if log == original { dismiss() } else { confirmsCancel = true } } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Enregistrer")) { save(log) }.disabled(log == original).accessibilityIdentifier("strength-save") }
             }
             .interactiveDismissDisabled(log != original)
-            .confirmationDialog("Abandonner tes changements ?", isPresented: $confirmsCancel, titleVisibility: .visible) {
-                Button("Abandonner", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) {}
+            .confirmationDialog(tr("Abandonner tes changements ?"), isPresented: $confirmsCancel, titleVisibility: .visible) {
+                Button(tr("Abandonner"), role: .destructive) { dismiss() }
+                Button(tr("Continuer"), role: .cancel) {}
             }
-            .confirmationDialog("Retirer ce muscle et ses séries ?", isPresented: Binding(get: { dropped != nil }, set: { if !$0 { dropped = nil } }), titleVisibility: .visible, presenting: dropped) { muscle in
-                Button("Retirer « \(muscle.title) »", role: .destructive) { log.drop(muscle) }
-                Button("Annuler", role: .cancel) {}
+            .confirmationDialog(tr("Retirer ce muscle et ses séries ?"), isPresented: Binding(get: { dropped != nil }, set: { if !$0 { dropped = nil } }), titleVisibility: .visible, presenting: dropped) { muscle in
+                Button(tr(grouped: "Retirer « \(muscle.title) »"), role: .destructive) { log.drop(muscle) }
+                Button(tr("Annuler"), role: .cancel) {}
             }
         }
         .onAppear {
@@ -397,23 +398,25 @@ struct StrengthEditor: View {
 
     private func save(_ value: StrengthLog?) {
         Task {
-            do { try await model.strength.save(value, for: session); dismiss() } catch { failure = "L’enregistrement a échoué. Déverrouille l’iPhone puis réessaie." }
+            do { try await model.strength.save(value, for: session); dismiss() } catch { failure = tr("L’enregistrement a échoué. Déverrouille l’iPhone puis réessaie.") }
         }
     }
 }
 
-private struct SetFields: View {
+struct SetFields: View {
     let rank: Int
     let entry: StrengthSet
+    var title: String? = nil
     let change: (Int?, Double?) -> Void
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("Série \(rank)").foregroundStyle(IWTheme.textPrimary)
+            Text(title ?? tr("Série \(rank)")).foregroundStyle(IWTheme.textPrimary)
             Spacer(minLength: 0)
-            field("rép.", value: Binding(get: { entry.reps }, set: { change($0.map { min(999, $0) }, entry.kilos) }), format: .number, keyboard: .numberPad, name: "Répétitions")
+            field(tr("rép."), value: Binding(get: { entry.reps }, set: { change($0.map { min(999, $0) }, entry.kilos) }), format: .number, keyboard: .numberPad, name: tr("Répétitions"))
                 .accessibilityIdentifier("reps-\(entry.muscle.rawValue)-\(rank)")
-            field("kg", value: Binding(get: { entry.kilos }, set: { change(entry.reps, $0.map { min(999, $0) }) }), format: .number.precision(.fractionLength(0...2)).locale(Locale(identifier: "fr_FR")), keyboard: .decimalPad, name: "Poids en kilos")
+            field("kg", value: Binding(get: { entry.kilos }, set: { change(entry.reps, $0.map { min(999, $0) }) }), format: .number.locale(.app).precision(.fractionLength(0...2)), keyboard: .decimalPad, name: tr("Poids en kilos"))
+                .accessibilityIdentifier("kilos-\(entry.muscle.rawValue)-\(rank)")
         }
     }
 
@@ -422,8 +425,18 @@ private struct SetFields: View {
             TextField("–", value: value, format: format).keyboardType(keyboard).multilineTextAlignment(.trailing).monospacedDigit()
                 .frame(width: 52, height: 36).padding(.horizontal, 6)
                 .background(IWTheme.textSecondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                .accessibilityLabel(name + ", série \(rank)")
+                .accessibilityLabel(name + tr(", série \(rank)"))
             Text(unit).font(.footnote).foregroundStyle(IWTheme.textSecondary)
+        }
+    }
+}
+
+extension View {
+    /// Toucher une case de chiffres sélectionne sa valeur : le nombre tapé la remplace au lieu de s'y ajouter.
+    func selects_numbers_on_focus() -> some View {
+        onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            guard let field = note.object as? UITextField, [.numberPad, .decimalPad].contains(field.keyboardType) else { return }
+            Task { @MainActor in field.selectAll(nil) }
         }
     }
 }
@@ -445,8 +458,8 @@ struct StrengthPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
                 if model.strength.history.isEmpty {
-                    UnavailableNote(message: "Aucun muscle noté pour l’instant.", systemImage: "dumbbell",
-                                    unlock: "lancer une séance « Musculation » sur la montre, ou ouvrir une ancienne séance et choisir ses muscles.")
+                    UnavailableNote(message: tr("Aucun muscle noté pour l’instant."), systemImage: "dumbbell",
+                                    unlock: tr("lancer une séance « Musculation » sur la montre, ou ouvrir une ancienne séance et choisir ses muscles."))
                 } else {
                     week_card
                     muscle_card
@@ -456,20 +469,20 @@ struct StrengthPage: View {
             }
             .padding(.horizontal, IWTheme.marginH).padding(.vertical, IWTheme.cardPadding)
         }
-        .screen_background().navigationTitle("Musculation")
+        .screen_background().navigationTitle(tr("Musculation"))
     }
 
     @ViewBuilder private var week_card: some View {
         let calendar = Calendar.current, day = calendar.date(byAdding: .weekOfYear, value: -weeksAgo, to: Date()) ?? Date()
         if let interval = calendar.dateInterval(of: .weekOfYear, for: day) {
-            SectionCard(title: weeksAgo == 0 ? "Cette semaine" : "Semaine passée", systemImage: "calendar") {
+            SectionCard(title: weeksAgo == 0 ? tr("Cette semaine") : tr("Semaine passée"), systemImage: "calendar") {
                 HStack {
-                    Button { weeksAgo += 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Semaine précédente")
+                    Button { weeksAgo += 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel(tr("Semaine précédente"))
                         .disabled((model.strength.history.items.first?.date ?? Date()) >= interval.start)
                     Spacer()
                     MuscleFigure(sets: model.strength.history.sets(in: interval), height: 170)
                     Spacer()
-                    Button { weeksAgo -= 1 } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel("Semaine suivante").disabled(weeksAgo == 0)
+                    Button { weeksAgo -= 1 } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel(tr("Semaine suivante")).disabled(weeksAgo == 0)
                 }
                 StrengthWeek(interval: interval, now: min(Date(), interval.end.addingTimeInterval(-1)))
             }
@@ -482,28 +495,28 @@ struct StrengthPage: View {
         if let chosen = muscle.flatMap({ known.contains($0) ? $0 : nil }) ?? known.first {
             let steps = model.strength.history.steps(chosen).filter { $0.part.sets > 0 }
             let values = steps.compactMap { step in value(step.part).map { DatedValue(id: step.id, date: step.date, value: $0) } }
-            SectionCard(title: "Progression", systemImage: "chart.line.uptrend.xyaxis") {
-                Picker("Muscle", selection: Binding(get: { chosen }, set: { muscle = $0 })) { ForEach(known) { Text($0.title).tag($0) } }
+            SectionCard(title: tr("Progression"), systemImage: "chart.line.uptrend.xyaxis") {
+                Picker(tr("Muscle"), selection: Binding(get: { chosen }, set: { muscle = $0 })) { ForEach(known) { Text($0.title).tag($0) } }
                     .pickerStyle(.menu).labelsHidden().accessibilityIdentifier("strength-muscle")
-                Picker("Mesure", selection: $measure) { ForEach(Measure.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                Picker(tr("Mesure"), selection: $measure) { ForEach(Measure.allCases, id: \.self) { Text(tr(stored: $0.rawValue)).tag($0) } }.pickerStyle(.segmented)
                 if values.count >= 2 {
                     Chart(values, id: \.id) { item in
-                        LineMark(x: .value("Date", item.date), y: .value(measure.rawValue, item.value)).foregroundStyle(chosen.color)
-                        PointMark(x: .value("Date", item.date), y: .value(measure.rawValue, item.value)).foregroundStyle(chosen.color)
+                        LineMark(x: .value(tr("Date"), item.date), y: .value(measure.rawValue, item.value)).foregroundStyle(chosen.color)
+                        PointMark(x: .value(tr("Date"), item.date), y: .value(measure.rawValue, item.value)).foregroundStyle(chosen.color)
                     }
                     .chartYScale(domain: .automatic(includesZero: measure != .heaviest))
                     .frame(height: 170)
-                    .accessibilityLabel("Progression, \(chosen.title)")
+                    .accessibilityLabel(tr(grouped: "Progression, \(chosen.title)"))
                 } else {
-                    PlainHint(measure == .sets || !steps.isEmpty && values.count == 1 ? "La courbe apparaîtra à la deuxième séance de ce muscle."
-                              : "Note le poids et les répétitions de tes séries pour voir cette courbe.")
+                    PlainHint(measure == .sets || !steps.isEmpty && values.count == 1 ? tr("La courbe apparaîtra à la deuxième séance de ce muscle.")
+                              : tr("Note le poids et les répétitions de tes séries pour voir cette courbe."))
                 }
                 if let last = steps.last {
-                    OverviewRow(title: "Dernière fois", value: last.date.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "fr_FR"))))
-                    OverviewRow(title: "Séries", value: "\(last.part.sets)")
-                    if let best = steps.compactMap(\.part.heaviest).max() { OverviewRow(title: "Poids le plus lourd", value: StrengthText.kilos(best)) }
+                    OverviewRow(title: tr("Dernière fois"), value: last.date.formatted(.dateTime.locale(.app).day().month(.wide)))
+                    OverviewRow(title: tr("Séries"), value: "\(last.part.sets)")
+                    if let best = steps.compactMap(\.part.heaviest).max() { OverviewRow(title: tr("Poids le plus lourd"), value: StrengthText.kilos(best)) }
                 }
-                PlainHint("Tous les exercices d’un même muscle sont comparés ensemble.")
+                PlainHint(tr("Tous les exercices d’un même muscle sont comparés ensemble."))
             }
         }
     }
@@ -518,13 +531,13 @@ struct StrengthPage: View {
 
     @ViewBuilder private var recent_card: some View {
         if !model.strength.sessions.isEmpty {
-            SectionCard(title: "Dernières séances", systemImage: "clock.arrow.circlepath") {
+            SectionCard(title: tr("Dernières séances"), systemImage: "clock.arrow.circlepath") {
                 ForEach(model.strength.sessions.prefix(12)) { session in
                     NavigationLink { SessionDetailIOSView(session: session) } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(session.startDate.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "fr_FR")))).foregroundStyle(IWTheme.textPrimary)
-                                Text(model.strength.log(session).map { $0.muscles.map(\.title).joined(separator: ", ") } ?? "Muscles à préciser")
+                                Text(session.startDate.formatted(.dateTime.locale(.app).weekday(.wide).day().month(.wide))).foregroundStyle(IWTheme.textPrimary)
+                                Text(model.strength.log(session).map { $0.muscles.map(\.title).joined(separator: ", ") } ?? tr("Muscles à préciser"))
                                     .font(.caption).foregroundStyle(IWTheme.textSecondary).lineLimit(2).multilineTextAlignment(.leading)
                             }
                             Spacer()
@@ -548,8 +561,8 @@ struct StrengthLiveCard: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(live.muscle?.title ?? "Muscle à choisir").font(.title3.weight(.semibold)).foregroundStyle(live.muscle?.color ?? IWTheme.textPrimary)
-                Text(live.isWorking ? "Série en cours" : live.since == nil ? "Prêt" : "Repos").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                Text(live.muscle?.title ?? tr("Muscle à choisir")).font(.title3.weight(.semibold)).foregroundStyle(live.muscle?.color ?? IWTheme.textPrimary)
+                Text(live.isWorking ? tr("Série en cours") : live.since == nil ? tr("Prêt") : tr("Repos")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -557,7 +570,7 @@ struct StrengthLiveCard: View {
                     Text(timerInterval: since...since.addingTimeInterval(86_400), countsDown: false).font(.title2.weight(.semibold)).monospacedDigit()
                         .multilineTextAlignment(.trailing).foregroundStyle(IWTheme.textPrimary)
                 }
-                Text("\(StrengthText.sets(live.sets)) terminée\(live.sets > 1 ? "s" : "")").font(.footnote).foregroundStyle(IWTheme.textSecondary)
+                Text(tr(grouped: "\(StrengthText.sets(live.sets)) terminée\(live.sets > 1 ? "s" : "")")).font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }
         }
         .padding(IWTheme.cardPadding).iw_card().accessibilityElement(children: .combine).accessibilityIdentifier("live-strength")

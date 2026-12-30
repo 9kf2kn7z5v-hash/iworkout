@@ -9,25 +9,25 @@ struct TrainingGoalsView: View {
     var body: some View {
         ThemedList {
             NavigationLink {
-                RacePreparationView(goal: TrainingRaceGoal(name: "Mon 10 km", meters: 10_000, seconds: 3000,
+                RacePreparationView(goal: TrainingRaceGoal(name: tr("Mon 10 km"), meters: 10_000, seconds: 3000,
                     date: Calendar.current.date(byAdding: .weekOfYear, value: 8, to: Date()) ?? Date()))
-            } label: { Label("Nouvel objectif", systemImage: "plus.circle.fill") }
-            Section("Mes compétitions") {
-                if goals.isEmpty { Text("Ajoute une course et choisis ton chrono cible.").foregroundStyle(IWTheme.textSecondary) }
+            } label: { Label(tr("Nouvel objectif"), systemImage: "plus.circle.fill") }
+            Section(tr("Mes compétitions")) {
+                if goals.isEmpty { Text(tr("Ajoute une course et choisis ton chrono cible.")).foregroundStyle(IWTheme.textSecondary) }
                 ForEach(goals) { goal in
                     NavigationLink {
                         RacePreparationView(goal: goal)
                     } label: {
                         VStack(alignment: .leading) {
                             Text(goal.name).font(.headline)
-                            Text(goal.date.formatted(date: .abbreviated, time: .shortened))
+                            Text(goal.date.text(date: .abbreviated, time: .shortened))
                             Text("\(Formatters.distance_string(meters: goal.meters)) · \(Formatters.duration_string(seconds: goal.seconds))")
                                 .font(.subheadline.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
                         }
                     }
                 }
             }
-        }.navigationTitle("Objectifs")
+        }.navigationTitle(tr("Objectifs"))
     }
 }
 
@@ -55,38 +55,38 @@ private struct RacePreparationView: View {
 
     var body: some View {
         ThemedList {
-            Section("Compétition") {
-                TextField("Nom de l’objectif", text: $goal.name)
-                DatePicker("Départ", selection: $goal.date)
-                Picker("Distance", selection: $goal.meters) {
+            Section(tr("Compétition")) {
+                TextField(tr("Nom de l’objectif"), text: $goal.name)
+                DatePicker(tr("Départ"), selection: $goal.date)
+                Picker(tr("Distance"), selection: $goal.meters) {
                     Text("5 km").tag(5000.0)
                     Text("10 km").tag(10000.0)
                     Text("15 km").tag(15000.0)
-                    Text("Semi").tag(21097.5)
-                    Text("Marathon").tag(42195.0)
+                    Text(tr("Semi")).tag(21097.5)
+                    Text(tr("Marathon")).tag(42195.0)
                 }
-                TimeControl(label: "Chrono", value: $goal.seconds, bounds: 300...86400, increment: 60)
-                LabeledContent("Chrono en secondes") {
-                    TextField("Secondes", value: $goal.seconds, format: .number.grouping(.never))
+                TimeControl(label: tr("Chrono"), value: $goal.seconds, bounds: 300...86400, increment: 60)
+                LabeledContent(tr("Chrono en secondes")) {
+                    TextField(tr("Secondes"), value: $goal.seconds, format: .number.locale(.app).grouping(.never))
                         .multilineTextAlignment(.trailing).keyboardType(.numberPad)
                 }
-                LabeledContent("Allure visée", value: Formatters.pace_string(sec_per_km: goal.pace))
-                Stepper("\(Plural.text(goal.daysPerWeek, "sortie")) par semaine au plus", value: $goal.daysPerWeek, in: 1...3)
+                LabeledContent(tr("Allure visée"), value: Formatters.pace_string(sec_per_km: goal.pace))
+                Stepper(tr(grouped: "\(Plural.text(goal.daysPerWeek, "sortie")) par semaine au plus"), value: $goal.daysPerWeek, in: 1...3)
             }
             if locked {
-                Text("Certaines séances futures sont synchronisées. Retire-les d’abord dans l’agenda pour réviser ce programme.").font(.footnote)
+                Text(tr("Certaines séances futures sont synchronisées. Retire-les d’abord dans l’agenda pour réviser ce programme.")).font(.footnote)
             } else if let proposal {
-                Section("Proposition à partir des 28 derniers jours") {
-                    LabeledContent("Sorties retenues", value: "\(proposal.recentCount)")
-                    LabeledContent("Référence hebdomadaire", value: Formatters.duration_string(seconds: proposal.weeklySeconds))
+                Section(tr("Proposition à partir des 28 derniers jours")) {
+                    LabeledContent(tr("Sorties retenues"), value: "\(proposal.recentCount)")
+                    LabeledContent(tr("Référence hebdomadaire"), value: Formatters.duration_string(seconds: proposal.weeklySeconds))
                     Text(proposal.notice)
-                    Button(isSaved ? "Actualiser mon calendrier" : "Ajouter à mon calendrier") { confirming = true }
+                    Button(isSaved ? tr("Actualiser mon calendrier") : tr("Ajouter à mon calendrier")) { confirming = true }
                         .disabled(library.syncing)
                 }
-                Section("Aperçu · \(Plural.text(proposal.events.count, "séance"))") {
+                Section(tr(grouped: "Aperçu · \(Plural.text(proposal.events.count, "séance"))")) {
                     ForEach(proposal.events) { event in
                         VStack(alignment: .leading) {
-                            Text(event.date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                            Text(event.date.text(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(IWTheme.textSecondary)
                             Text(event.program.name).font(.headline)
                             if let forecast = try? event.program.forecast(zones: event.zones) {
                                 Text("\(Plural.text(forecast.steps.count, "étape")) · \(Formatters.duration_string(seconds: forecast.seconds))")
@@ -96,29 +96,29 @@ private struct RacePreparationView: View {
                     }
                 }
             } else {
-                Text("Choisis une date future, un nom et un chrono compatible avec la distance.")
+                Text(tr("Choisis une date future, un nom et un chrono compatible avec la distance."))
             }
-            Section("Comment la proposition s’adapte") {
-                Text("À chaque actualisation, iWorkout utilise le plus petit volume entre les 7 derniers jours et la médiane des quatre semaines. La durée d’une sortie est plafonnée par la médiane récente et 90 minutes. L’allure de référence est la médiane des sorties.")
-                Text("La proposition couvre les 12 dernières semaines avant la course. Elle laisse au moins un jour entre deux sorties, saute les créneaux occupés et réduit la durée de 40 % la dernière semaine. La compétition est exclue de ces plafonds.")
-                Text("Ces choix de calendrier sont des règles de l’application. Le chrono est ton objectif personnel, sans garantie de faisabilité. L’envoi à la montre est optionnel depuis l’agenda.")
-                Link("Repères du NHS sur la récupération entre sorties", destination: URL(string: "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/")!)
+            Section(tr("Comment la proposition s’adapte")) {
+                Text(tr("À chaque actualisation, iWorkout utilise le plus petit volume entre les 7 derniers jours et la médiane des quatre semaines. La durée d’une sortie est plafonnée par la médiane récente et 90 minutes. L’allure de référence est la médiane des sorties."))
+                Text(tr("La proposition couvre les 12 dernières semaines avant la course. Elle laisse au moins un jour entre deux sorties, saute les créneaux occupés et réduit la durée de 40 % la dernière semaine. La compétition est exclue de ces plafonds."))
+                Text(tr("Ces choix de calendrier sont des règles de l’application. Le chrono est ton objectif personnel, sans garantie de faisabilité. L’envoi à la montre est optionnel depuis l’agenda."))
+                Link(tr("Repères du NHS sur la récupération entre sorties"), destination: URL(string: "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/")!)
             }.font(.footnote).foregroundStyle(IWTheme.textSecondary)
             if isSaved {
-                Button("Retirer cet objectif", role: .destructive) { removing = true }.disabled(locked || library.syncing)
+                Button(tr("Retirer cet objectif"), role: .destructive) { removing = true }.disabled(locked || library.syncing)
             }
         }
-        .navigationTitle("Préparation").navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Enregistrer cet objectif et remplacer ses seules séances futures locales non associées ?",
+        .navigationTitle(tr("Préparation")).navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(tr("Enregistrer cet objectif et remplacer ses seules séances futures locales non associées ?"),
                             isPresented: $confirming, titleVisibility: .visible) {
-            Button("Appliquer au calendrier") { store(delete: false) }
+            Button(tr("Appliquer au calendrier")) { store(delete: false) }
         }
-        .confirmationDialog("Retirer cet objectif et ses séances futures locales non associées ?",
+        .confirmationDialog(tr("Retirer cet objectif et ses séances futures locales non associées ?"),
                             isPresented: $removing, titleVisibility: .visible) {
-            Button("Retirer", role: .destructive) { store(delete: true) }
+            Button(tr("Retirer"), role: .destructive) { store(delete: true) }
         }
-        .alert("Calendrier", isPresented: .init(get: { library.error != nil }, set: { _ in library.error = nil })) {
-            Button("Fermer") { library.error = nil }
+        .alert(tr("Calendrier"), isPresented: .init(get: { library.error != nil }, set: { _ in library.error = nil })) {
+            Button(tr("Fermer")) { library.error = nil }
         } message: { Text(library.error ?? "") }
     }
 

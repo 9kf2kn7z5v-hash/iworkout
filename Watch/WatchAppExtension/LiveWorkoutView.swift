@@ -111,24 +111,24 @@ struct LiveWorkoutView: View {
         }
         // Comme dans l'app Exercice : une pause ou une reprise ramène aux mesures.
         .onChange(of: live.isPaused) { withAnimation { panel = .metrics } }
-        .confirmationDialog(confirmation == .discard ? "Abandonner la séance ?" : "Terminer la séance ?",
+        .confirmationDialog(confirmation == .discard ? tr("Abandonner la séance ?") : tr("Terminer la séance ?"),
                             isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
                             titleVisibility: .visible) {
             if confirmation == .discard {
-                Button("Abandonner", role: .destructive) {
+                Button(tr("Abandonner"), role: .destructive) {
                     Task {
                         await engine.discard_session()
                         engine.reset()
                     }
                 }
             } else {
-                Button("Terminer et enregistrer") { Task { await engine.end_session() } }
+                Button(tr("Terminer et enregistrer")) { Task { await engine.end_session() } }
             }
-            Button("Annuler", role: .cancel) { confirmation = nil }
+            Button(tr("Annuler"), role: .cancel) { confirmation = nil }
         } message: {
             Text(confirmation == .discard
-                 ? "La séance ne sera pas enregistrée. Les mesures déjà présentes dans Santé restent disponibles."
-                 : "Les données disponibles seront enregistrées dans Santé.")
+                 ? tr("La séance ne sera pas enregistrée. Les mesures déjà présentes dans Santé restent disponibles.")
+                 : tr("Les données disponibles seront enregistrées dans Santé."))
         }
     }
 
@@ -179,7 +179,7 @@ struct LiveWorkoutView: View {
         .environment(rings)
         // Deux touches sur l'écran, sur n'importe quelle page : la carte des rues autour de soi.
         .simultaneousGesture(TapGesture(count: 2).onEnded { if !showsMap { toggle_map() } }, including: engine.isIndoor ? .subviews : .all)
-        .accessibilityAction(named: "Carte") { if !engine.isIndoor { toggle_map() } }
+        .accessibilityAction(named: tr("Carte")) { if !engine.isIndoor { toggle_map() } }
         .overlay(alignment: .topLeading) {
             WorkoutBadge().padding(.leading, onCompass ? 12 : 16).padding(.top, onCompass ? 12 : 16)
                 .ignoresSafeArea()
@@ -275,30 +275,30 @@ struct LiveWorkoutView: View {
     private var controls: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                control("Terminer", "xmark", WatchTheme.heart) { StrongHaptic.tap.play(); confirmation = .end }
+                control(tr("Terminer"), "xmark", WatchTheme.heart) { StrongHaptic.tap.play(); confirmation = .end }
                     .accessibilityIdentifier("workout-end")
                 if live.isPaused {
-                    control("Reprendre", "arrow.clockwise", .green) { engine.resume_session() }
+                    control(tr("Reprendre"), "arrow.clockwise", .green) { engine.resume_session() }
                         .disabled(engine.state == .resuming).accessibilityIdentifier("workout-resume")
                 } else {
-                    control("Pause", "pause.fill", WatchTheme.time) { engine.pause_session() }
+                    control(tr("Pause"), "pause.fill", WatchTheme.time) { engine.pause_session() }
                         .accessibilityIdentifier("workout-pause")
                 }
-                control("Verrouiller", "drop.fill", WatchTheme.wind) {
+                control(tr("Verrouiller"), "drop.fill", WatchTheme.wind) {
                     WKInterfaceDevice.current().enableWaterLock()
                 }
                 if engine.guided != nil {
-                    control("Quitter le programme", "list.bullet.rectangle", WatchTheme.lime) { engine.leave_guided() }
+                    control(tr("Quitter le programme"), "list.bullet.rectangle", WatchTheme.lime) { engine.leave_guided() }
                 }
-                control("Abandonner", "trash.fill", .gray) { StrongHaptic.tap.play(); confirmation = .discard }
+                control(tr("Abandonner"), "trash.fill", .gray) { StrongHaptic.tap.play(); confirmation = .discard }
             }
             // Laisse un vide sous les réglages du coin.
             .padding(.horizontal, 6).padding(.top, 10)
         }
         .overlay(alignment: .topLeading) {
             HStack(spacing: 8) {
-                corner("bell.fill", "Vibrations et alertes") { options = .alerts }
-                corner("rectangle.stack", "Écrans") { options = .screens }
+                corner("bell.fill", tr("Vibrations et alertes")) { options = .alerts }
+                corner("rectangle.stack", tr("Écrans")) { options = .screens }
             }
             .padding(.leading, 16).padding(.top, 6).ignoresSafeArea()
         }
@@ -347,50 +347,50 @@ private struct WorkoutFinishView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 9) {
                 if let failure {
-                    Label("Séance interrompue", systemImage: "exclamationmark.triangle.fill")
+                    Label(tr("Séance interrompue"), systemImage: "exclamationmark.triangle.fill")
                         .font(.headline).foregroundStyle(.orange)
                     Text(failure).font(.footnote)
                 } else {
-                    Label(session == nil ? "Séance arrêtée" : "Séance terminée", systemImage: "checkmark.circle.fill")
+                    Label(session == nil ? tr("Séance arrêtée") : tr("Séance terminée"), systemImage: "checkmark.circle.fill")
                         .font(.headline).foregroundStyle(.green)
                 }
                 if let session {
-                    if sport.hasDistance { summary("Distance", WatchTheme.number(session.distanceMeters / 1_000, decimals: 2), "KM", WatchTheme.wind) }
-                    summary("Temps", Formatters.duration_string(seconds: session.activeDuration), "", WatchTheme.time)
+                    if sport.hasDistance { summary(tr("Distance"), WatchTheme.number(session.distanceMeters / 1_000, decimals: 2), "KM", WatchTheme.wind) }
+                    summary(tr("Temps"), Formatters.duration_string(seconds: session.activeDuration), "", WatchTheme.time)
                     if let log = session.strength { StrengthSummary(log: log) }
-                    if sport.hasDistance { summary("Allure moyenne", WatchTheme.pace(session.avgPaceSecPerKm), "/KM", .white) }
-                    summary("FC moyenne", WatchTheme.number(session.avgHeartRate), "BPM", WatchTheme.heart)
-                    if session.avgPower != nil { summary("Puissance moyenne", WatchTheme.number(session.avgPower), "W", WatchTheme.power) }
+                    if sport.hasDistance { summary(tr("Allure moyenne"), WatchTheme.pace(session.avgPaceSecPerKm), "/KM", .white) }
+                    summary(tr("FC moyenne"), WatchTheme.number(session.avgHeartRate), "BPM", WatchTheme.heart)
+                    if session.avgPower != nil { summary(tr("Puissance moyenne"), WatchTheme.number(session.avgPower), "W", WatchTheme.power) }
                     if sport.isOutdoor, let gain = session.hkElevationAscendedMeters ?? climb {
-                        summary("Dénivelé positif", WatchTheme.number(gain), "M", WatchTheme.elevation)
+                        summary(tr("Dénivelé positif"), WatchTheme.number(gain), "M", WatchTheme.elevation)
                     }
-                    if session.activeEnergyKcal != nil { summary("Calories actives", WatchTheme.number(session.activeEnergyKcal), "KCAL", .white) }
+                    if session.activeEnergyKcal != nil { summary(tr("Calories actives"), WatchTheme.number(session.activeEnergyKcal), "KCAL", .white) }
                     if let guided = session.guided {
                         let done = guided.laps.filter { !$0.isCut }.count
                         let measured = guided.laps.reduce(0) { $0 + $1.measuredSeconds }
-                        Label("\(done) sur \(guided.steps.count) étapes", systemImage: "list.bullet.rectangle")
+                        Label(tr(grouped: "\(done) sur \(guided.steps.count) étapes"), systemImage: "list.bullet.rectangle")
                         if measured > 0 {
                             let share = guided.laps.reduce(0) { $0 + $1.targetSeconds } / measured
-                            Text("Dans la cible \(share.formatted(.percent.precision(.fractionLength(0)))) du temps").font(.caption)
+                            Text(tr(grouped: "Dans la cible \(share.formatted(.percent.locale(.app).precision(.fractionLength(0)))) du temps")).font(.caption)
                         }
                     }
                     if let weather = session.weather.last {
                         Label {
                             Text([weather.condition?.label, WatchTheme.number(weather.temperatureCelsius) + " °C",
-                                  weather.windSpeedMs.map { "vent \(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h" },
-                                  weather.windGustMs.map { "rafales \(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h" }]
+                                  weather.windSpeedMs.map { tr("vent \(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h") },
+                                  weather.windGustMs.map { tr("rafales \(WatchTheme.number(WindMath.kmh(from_ms: $0))) km/h") }]
                                 .compactMap { $0 }.joined(separator: " · "))
                         } icon: { Image(systemName: weather.displaySymbol).symbolRenderingMode(.multicolor) }
                             .font(.footnote)
                     }
-                    if let vo2 { summary("VO₂ max", WatchTheme.number(vo2.valueMlPerKgMin, decimals: 1), "ML/KG/MIN", .white) }
+                    if let vo2 { summary(tr("VO₂ max"), WatchTheme.number(vo2.valueMlPerKgMin, decimals: 1), "ML/KG/MIN", .white) }
                 }
                 Button("OK", action: done).buttonStyle(.bordered).tint(WatchTheme.lime)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
         }
-        .navigationTitle("Résumé")
+        .navigationTitle(tr("Résumé"))
         .task {
             guard let session, let type = HKQuantityType.quantityType(forIdentifier: .vo2Max) else { return }
             if let existing = session.vo2maxAtDate { vo2 = existing; return }

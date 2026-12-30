@@ -15,13 +15,13 @@ public enum WeatherSnapshotSource: String, Codable, Hashable, Sendable {
     public var label: String {
         switch self {
         case .recorded:
-            return "Enregistrée par iWorkout"
+            return tr("Enregistrée par iWorkout")
         case .healthKitMetadata:
-            return "Métadonnées Santé de l'activité"
+            return tr("Métadonnées Santé de l'activité")
         case .openMeteoArchive:
-            return "Archive Open-Meteo"
+            return tr("Archive Open-Meteo")
         case .openMeteoForecast:
-            return "Prévision Open-Meteo"
+            return tr("Prévision Open-Meteo")
         }
     }
 }

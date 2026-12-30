@@ -1,8 +1,8 @@
 import Foundation
 
 /// Formats d'affichage partagés entre l'app iOS et l'app watchOS.
-/// Sans état partagé (compatible Swift 6 strict) et indépendants de la locale système :
-/// la virgule décimale française est appliquée explicitement.
+/// Sans état partagé (compatible Swift 6 strict) et indépendants de la région de l'appareil :
+/// la virgule décimale suit la langue de l'app, le point en anglais.
 public enum Formatters {
 
     /// Durée en "H:MM:SS" ou "MM:SS" selon la valeur.
@@ -40,13 +40,12 @@ public enum Formatters {
     /// Date d'une séance dans une liste : « Aujourd'hui · 09:36 », « Hier · 09:36 »,
     /// « ven. 25 déc. · 09:36 », et l'année seulement pour les années passées.
     public static func session_date(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
-        let french = Locale(identifier: "fr_FR")
-        let time = date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(french))
-        if calendar.isDate(date, inSameDayAs: now) { return "Aujourd’hui · \(time)" }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return "Hier · \(time)" }
+        let time = date.clockText
+        if calendar.isDate(date, inSameDayAs: now) { return tr("Aujourd’hui · \(time)") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return tr("Hier · \(time)") }
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        let day = sameYear ? date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(french))
-            : date.formatted(.dateTime.day().month(.abbreviated).year().locale(french))
+        let day = sameYear ? date.formatted(.dateTime.locale(.app).weekday(.abbreviated).day().month(.abbreviated))
+            : date.formatted(.dateTime.locale(.app).day().month(.abbreviated).year())
         return "\(day) · \(time)"
     }
 
@@ -131,11 +130,11 @@ public enum Formatters {
         return "--"
     }
 
-    /// Nombre décimal avec virgule française (ex. "5,4"), sans dépendance de locale.
+    /// « 5,4 », ou « 5.4 » en anglais.
     private static func decimal_string(_ value: Double, decimals: Int) -> String {
         let format = "%.\(decimals)f"
         let raw = String(format: format, value)
-        return raw.replacingOccurrences(of: ".", with: ",")
+        return AppLanguage.current == .english ? raw : raw.replacingOccurrences(of: ".", with: ",")
     }
 
     /// Nombre décimal à point (ex. "5.4"), pour les exports d'échange de données (CSV/GPX).
@@ -146,5 +145,7 @@ public enum Formatters {
 
 /// « 1 séance », « 3 séances ».
 public enum Plural {
-    public static func text(_ count: Int, _ word: String) -> String { "\(count) \(word)\(abs(count) > 1 ? "s" : "")" }
+    public static func text(_ count: Int, _ word: String) -> String {
+        Translations.plural(count, word) ?? "\(count) \(word)\(abs(count) > 1 ? "s" : "")"
+    }
 }

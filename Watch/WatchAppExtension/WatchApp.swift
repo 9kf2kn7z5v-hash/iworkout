@@ -24,7 +24,9 @@ struct iWorkoutWatchApp: App {
         let syncInstance = SyncCoordinator(store: store)
         let historyInstance = WatchHistoryProvider(store: store)
         self.settingsStore = settings
-        self.engine = WorkoutEngine(settings: Self.load_initial_settings())
+        let initial = Self.load_initial_settings()
+        AppLanguage.apply(Self.demoLanguage ?? initial.language, persists: Self.demoLanguage == nil)
+        self.engine = WorkoutEngine(settings: initial)
         self.sync = syncInstance
         self.history = historyInstance
         self.detail = SessionDetailProvider(
@@ -39,8 +41,22 @@ struct iWorkoutWatchApp: App {
         }
         // Vérification au simulateur : bibliothèque de modèles, sans iPhone jumelé.
         if ProcessInfo.processInfo.arguments.contains("--demo-programs") {
-            try? WatchProgramStorage.save(WatchPrograms(programs: TrainingProgram.templates, events: [], zones: .defaults))
+            let short = TrainingProgram(name: tr("Essai court"), exercises: [
+                .init(muscle: .chest, name: tr("Développé couché"), count: 2, reps: 10, kilos: 50, rest: 90),
+                .init(muscle: .back, sets: [.init(reps: 12, kilos: 40), .init(reps: 8, kilos: 47.5)], rest: 45)
+            ])
+            try? WatchProgramStorage.save(WatchPrograms(programs: TrainingProgram.templates + [short] + TrainingProgram.strengthTemplates, events: [], zones: .defaults))
         }
+        #endif
+    }
+
+    /// Langue des vérifications au simulateur (`--demo-language en`).
+    private static var demoLanguage: String? {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.firstIndex(of: "--demo-language").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+        #else
+        return nil
         #endif
     }
 
@@ -59,6 +75,7 @@ struct iWorkoutWatchApp: App {
                 .environment(engine)
                 .environment(history)
                 .environment(detail)
+                .environment(\.locale, .app)
         }
     }
 }
@@ -80,9 +97,9 @@ struct RootView: View {
             } else {
                 TabView {
                     HomeView()
-                        .tabItem { Label("Course", systemImage: "figure.run") }
+                        .tabItem { Label(tr("Course"), systemImage: "figure.run") }
                     HistoryView()
-                        .tabItem { Label("Historique", systemImage: "list.bullet") }
+                        .tabItem { Label(tr("Historique"), systemImage: "list.bullet") }
                 }
             }
         }
@@ -152,6 +169,7 @@ struct RootView: View {
             }
         }
         sync.on_settings_received = { [engine, settingsStore, detail] settings in
+            AppLanguage.apply(settings.language)
             engine.apply_settings(settings)
             settingsStore.save(settings)
             // Réglages à jour : invalide la mémoïsation du fournisseur de détail.

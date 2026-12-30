@@ -17,7 +17,7 @@ struct TrackMapView: View {
             if let course, !course.pins.isEmpty {
                 MapPolyline(coordinates: course.pins.map(\.coordinate)).stroke(.blue, lineWidth: 3)
                 if let ghost = course.coordinate(at: course.position(at: elapsed)) {
-                    Annotation("Cible", coordinate: ghost) {
+                    Annotation(tr("Cible"), coordinate: ghost) {
                         Image(systemName: "figure.run.circle.fill").foregroundStyle(.orange, .black)
                     }
                 }

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import iWorkoutShared
 
 /// Écran de vérification activable par argument de lancement (simulateur) :
 /// permet de capturer un écran précis sans interaction manuelle.
@@ -41,6 +42,9 @@ enum LaunchArguments {
         guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
         return arguments[index + 1]
     }
+
+    /// Langue des vérifications d'écran : le français, sauf avec `--demo-language en`, `es` ou `system`. Nil hors vérification.
+    static var language: String? { is_demo_mode ? value("--demo-language") ?? AppLanguage.french.rawValue : nil }
 
     /// Les tests d'écran ne déclenchent pas la demande de notifications, sauf avec `--demo-notify 1`.
     static var hides_permissions: Bool { is_demo_mode && value("--demo-notify") == nil }

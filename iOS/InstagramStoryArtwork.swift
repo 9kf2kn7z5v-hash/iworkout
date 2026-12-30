@@ -7,16 +7,16 @@ enum StoryElement: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .date: "Date"
-        case .city: "Ville"
-        case .route: "Tracé"
-        case .distance: "Distance"
-        case .time: "Temps"
-        case .pace: "Allure moyenne"
-        case .heart: "FC moyenne"
-        case .weather: "Météo"
-        case .temperature: "Température"
-        case .humidity: "Humidité"
+        case .date: tr("Date")
+        case .city: tr("Ville")
+        case .route: tr("Tracé")
+        case .distance: tr("Distance")
+        case .time: tr("Temps")
+        case .pace: tr("Allure moyenne")
+        case .heart: tr("FC moyenne")
+        case .weather: tr("Météo")
+        case .temperature: tr("Température")
+        case .humidity: tr("Humidité")
         }
     }
     var icon: String {
@@ -71,7 +71,7 @@ struct StoryContent {
     var hidden: Set<StoryElement> = []
 
     init(session: RunningSession, place: String?, unitSystem: UnitSystem) {
-        activity = session.activityTypeName
+        activity = tr(stored: session.activityTypeName)
         date = session.startDate
         let isMetric = unitSystem == .metric
         distance = session.distanceMeters > 0 ? Formatters.number_string(session.distanceMeters / (isMetric ? 1_000 : 1_609.344), decimals: 2) : nil
@@ -112,16 +112,16 @@ enum StoryTemplate: Int, CaseIterable, Identifiable {
     var name: String {
         switch self {
         case .classic: "iWorkout"
-        case .strama: "Parcours sombre"
+        case .strama: tr("Parcours sombre")
         case .morning: "Morning Run"
-        case .target: "Objectif néon"
+        case .target: tr("Objectif néon")
         case .race: "Running Race"
-        case .redTrack: "Piste rouge"
+        case .redTrack: tr("Piste rouge")
         case .orangeEvent: "Run Event"
         case .terracotta: "Terracotta"
-        case .cycling: "Parcours vert"
-        case .whiteTrack: "Running blanc"
-        case .emptyTrack: "Piste vide"
+        case .cycling: tr("Parcours vert")
+        case .whiteTrack: tr("Running blanc")
+        case .emptyTrack: tr("Piste vide")
         }
     }
 
@@ -250,7 +250,7 @@ struct InstagramStoryArtwork: View {
     // MARK: - Blocs
 
     private var date: String {
-        let text = content.date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "fr_FR")))
+        let text = content.date.formatted(.dateTime.locale(.app).weekday(.wide).day().month(.wide).year())
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
@@ -283,10 +283,10 @@ struct InstagramStoryArtwork: View {
 
     private var values: [(StoryElement, String, String, String)] {
         var result: [(StoryElement, String, String, String)] = []
-        if content.shows(.distance), let distance = content.distance { result.append((.distance, "Distance", "ruler", distance + " " + content.distanceUnit)) }
-        if content.shows(.time) { result.append((.time, "Temps", "stopwatch", content.time)) }
-        if content.shows(.pace), let pace = content.pace { result.append((.pace, "Allure moy.", "speedometer", pace)) }
-        if content.shows(.heart), let heart = content.heart { result.append((.heart, "FC moyenne", "heart.fill", heart)) }
+        if content.shows(.distance), let distance = content.distance { result.append((.distance, tr("Distance"), "ruler", distance + " " + content.distanceUnit)) }
+        if content.shows(.time) { result.append((.time, tr("Temps"), "stopwatch", content.time)) }
+        if content.shows(.pace), let pace = content.pace { result.append((.pace, tr("Allure moy."), "speedometer", pace)) }
+        if content.shows(.heart), let heart = content.heart { result.append((.heart, tr("FC moyenne"), "heart.fill", heart)) }
         return result
     }
 
@@ -423,7 +423,7 @@ struct InstagramStoryExportView: View {
             .navigationTitle("Story")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Fermer")) { dismiss() } }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("OK") { editing = false }
@@ -435,7 +435,7 @@ struct InstagramStoryExportView: View {
         .onChange(of: [session.gpsPoints.count, session.weather.count]) { prepare() }
         .onChange(of: place) { prepare() }
         .sheet(item: $shared) { ShareSheet(items: [$0.image]) }
-        .alert("Image impossible à créer", isPresented: $failed) { Button("OK", role: .cancel) {} }
+        .alert(tr("Image impossible à créer"), isPresented: $failed) { Button("OK", role: .cancel) {} }
     }
 
     private func prepare() {
@@ -454,7 +454,7 @@ struct InstagramStoryExportView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Aperçu de la story, modèle \(template.name)")
+                    .accessibilityLabel(tr(grouped: "Aperçu de la story, modèle \(template.name)"))
                     .accessibilityIdentifier("story-preview")
                 gallery(content)
             }
@@ -467,7 +467,7 @@ struct InstagramStoryExportView: View {
         .safeAreaInset(edge: .bottom) {
             if !editing {
                 Button { share(content) } label: {
-                    Label("Partager ou enregistrer l’image", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 32)
+                    Label(tr("Partager ou enregistrer l’image"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .iw_prominent()
                 .padding(.horizontal).padding(.vertical, 8)
@@ -483,7 +483,7 @@ struct InstagramStoryExportView: View {
         let absent = StoryElement.allCases.filter { !content.is_available($0) }
         return Section {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Touche pour cocher ou décocher.").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                Text(tr("Touche pour cocher ou décocher.")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                 FlowLayout {
                     ForEach(available) { element in
                         let shown = content.shows(element)
@@ -508,7 +508,7 @@ struct InstagramStoryExportView: View {
                 }
             }
             .padding(.vertical, 4)
-        } header: { Text("Données sur l’image · \(available.filter(content.shows).count) sur \(available.count)") }
+        } header: { Text(tr(grouped: "Données sur l’image · \(available.filter(content.shows).count) sur \(available.count)")) }
     }
 
     private func gallery(_ content: StoryContent) -> some View {
@@ -539,22 +539,22 @@ struct InstagramStoryExportView: View {
 
     private func corrections(_ content: StoryContent) -> some View {
         Section {
-            LabeledContent("Ville") {
-                TextField("Ville", text: Binding(get: { content.corrections.city ?? content.measuredCity ?? "" }, set: { value in correct { $0.city = value } }))
+            LabeledContent(tr("Ville")) {
+                TextField(tr("Ville"), text: Binding(get: { content.corrections.city ?? content.measuredCity ?? "" }, set: { value in correct { $0.city = value } }))
                     .multilineTextAlignment(.trailing).focused($editing).accessibilityIdentifier("story-city")
             }
-            Picker("Météo", selection: Binding(get: { content.condition }, set: { value in correct { $0.condition = value } })) {
-                if content.condition == nil { Text("Non renseignée").tag(WeatherCondition?.none) }
+            Picker(tr("Météo"), selection: Binding(get: { content.condition }, set: { value in correct { $0.condition = value } })) {
+                if content.condition == nil { Text(tr("Non renseignée")).tag(WeatherCondition?.none) }
                 ForEach(WeatherCondition.allCases) { Label($0.label, systemImage: $0.symbol()).tag(WeatherCondition?.some($0)) }
             }
             .accessibilityIdentifier("story-condition")
-            number("Température", unit: "°C", value: content.temperature, range: -60...60) { value in correct { $0.temperature = value } }
-            number("Humidité", unit: "%", value: content.humidity, range: 0...100) { value in correct { $0.humidity = value } }
+            number(tr("Température"), unit: "°C", value: content.temperature, range: -60...60) { value in correct { $0.temperature = value } }
+            number(tr("Humidité"), unit: "%", value: content.humidity, range: 0...100) { value in correct { $0.humidity = value } }
             if content.corrections != StoryCorrections() {
-                Button("Revenir aux données d’origine", systemImage: "arrow.uturn.backward") { correct { $0 = StoryCorrections() } }
+                Button(tr("Revenir aux données d’origine"), systemImage: "arrow.uturn.backward") { correct { $0 = StoryCorrections() } }
             }
-        } header: { Text("Corriger") } footer: {
-            Text("Les corrections ne changent que la story. Météo d’origine : \(content.measuredWeather?.source.label ?? "indisponible").")
+        } header: { Text(tr("Corriger")) } footer: {
+            Text(tr(grouped: "Les corrections ne changent que la story. Météo d’origine : \(content.measuredWeather?.source.label ?? tr("indisponible"))."))
         }
     }
 
@@ -570,9 +570,9 @@ struct InstagramStoryExportView: View {
 
     private func missing(_ element: StoryElement) -> String {
         switch element {
-        case .city, .weather, .temperature, .humidity: "à renseigner dans « Corriger »"
-        case .route: "séance sans parcours GPS"
-        default: "non mesuré pendant cette séance"
+        case .city, .weather, .temperature, .humidity: tr("à renseigner dans « Corriger »")
+        case .route: tr("séance sans parcours GPS")
+        default: tr("non mesuré pendant cette séance")
         }
     }
 

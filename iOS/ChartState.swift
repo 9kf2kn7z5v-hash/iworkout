@@ -22,7 +22,7 @@ enum LoadPhase: Equatable {
 /// graphique attendu pour que la page ne se décale pas à l'arrivée des données.
 struct ChartSkeleton: View {
     var height: CGFloat = 150
-    var label = "Lecture des mesures en cours"
+    var label = tr("Lecture des mesures en cours")
 
     var body: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -72,7 +72,7 @@ private struct SkeletonCurve: Shape {
 /// Lignes de texte en attente, aux dimensions des lignes définitives.
 struct RowsSkeleton: View {
     var rows = 3
-    var label = "Calcul en cours"
+    var label = tr("Calcul en cours")
 
     var body: some View {
         VStack(spacing: 12) {
@@ -103,7 +103,7 @@ struct LoadFailureNote: View {
                 .font(IWTheme.label())
                 .foregroundStyle(IWTheme.textPrimary)
             if let retry {
-                Button("Réessayer", systemImage: "arrow.clockwise", action: retry)
+                Button(tr("Réessayer"), systemImage: "arrow.clockwise", action: retry)
                     .font(IWTheme.labelMedium())
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("retry-loading")
@@ -122,7 +122,7 @@ struct ChartStateView<Content: View>: View {
     var isEmpty = false
     var height: CGFloat = 150
     /// Explication de l'absence, puis mesure qui la lèverait.
-    var emptyMessage = "Aucune mesure sur cette période."
+    var emptyMessage = tr("Aucune mesure sur cette période.")
     var unlock: String? = nil
     var systemImage = "chart.xyaxis.line"
     var retry: (() -> Void)? = nil
@@ -154,7 +154,7 @@ struct IndexingNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Préparation de l’historique · \(done) sur \(total)")
+            Text(tr(grouped: "Préparation de l’historique · \(done) sur \(total)"))
                 .font(IWTheme.label()).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
             ProgressView(value: Double(min(done, total)), total: Double(max(1, total)))
         }

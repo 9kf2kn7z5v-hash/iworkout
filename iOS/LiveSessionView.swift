@@ -21,7 +21,7 @@ struct LiveSessionView: View {
                     } else {
                         status(snapshot)
                         if sport(snapshot).isOutdoor {
-                            UnavailableNote(message: "La carte apparaîtra dès que la montre aura une position.", systemImage: "location.slash")
+                            UnavailableNote(message: tr("La carte apparaîtra dès que la montre aura une position."), systemImage: "location.slash")
                         }
                     }
                     main_card(snapshot)
@@ -38,7 +38,7 @@ struct LiveSessionView: View {
             .padding(.vertical, IWTheme.cardPadding)
         }
         .screen_background()
-        .navigationTitle("Suivi live")
+        .navigationTitle(tr("Suivi live"))
         .task { course = await Task.detached { CourseStorage.active()?.plan }.value }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name(ActiveCourse.key))) { _ in
             course = CourseStorage.active()?.plan
@@ -50,7 +50,7 @@ struct LiveSessionView: View {
 
     /// Séance terminée ou instantané disparu : note compacte sans valeur inventée.
     private var ended_note: some View {
-        UnavailableNote(message: "Aucune séance en cours. Démarre-la sur l’Apple Watch : elle s’affichera ici, avec la carte et les commandes.", systemImage: "figure.run.circle")
+        UnavailableNote(message: tr("Aucune séance en cours. Démarre-la sur l’Apple Watch : elle s’affichera ici, avec la carte et les commandes."), systemImage: "figure.run.circle")
     }
 
     // MARK: - État
@@ -63,7 +63,7 @@ struct LiveSessionView: View {
     }
 
     private func status(_ snapshot: LiveSessionSnapshot) -> some View {
-        Label(snapshot.isPaused ? "En pause" : sport(snapshot).title,
+        Label(snapshot.isPaused ? tr("En pause") : sport(snapshot).title,
               systemImage: snapshot.isPaused ? "pause.circle.fill" : "record.circle.fill")
             .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
             .padding(.horizontal, 12).padding(.vertical, 7)
@@ -79,16 +79,16 @@ struct LiveSessionView: View {
         return VStack(spacing: 12) {
             VStack(spacing: 0) {
                 LiveClock(snapshot: snapshot)
-                caption("Temps")
+                caption(tr("Temps"))
             }
             if sport(snapshot).hasDistance {
                 Divider()
                 HStack(alignment: .top, spacing: 0) {
-                    figure("Distance", distance_string(snapshot.distanceMeters), size: 28)
-                    figure("Allure", Formatters.pace_string(sec_per_km: snapshot.currentPaceSecPerKm, unitSystem: unit), size: 28)
+                    figure(tr("Distance"), distance_string(snapshot.distanceMeters), size: 28)
+                    figure(tr("Allure"), Formatters.pace_string(sec_per_km: snapshot.currentPaceSecPerKm, unitSystem: unit), size: 28)
                 }
                 HStack(spacing: 6) {
-                    Text("Allure moyenne").foregroundStyle(IWTheme.textSecondary)
+                    Text(tr("Allure moyenne")).foregroundStyle(IWTheme.textSecondary)
                     Text(Formatters.pace_string(sec_per_km: snapshot.avgPaceSecPerKm, unitSystem: unit))
                         .fontWeight(.semibold).monospacedDigit().foregroundStyle(IWTheme.textPrimary)
                 }
@@ -104,14 +104,14 @@ struct LiveSessionView: View {
     private func effort_card(_ snapshot: LiveSessionSnapshot) -> some View {
         VStack(spacing: 12) {
             HStack(alignment: .top, spacing: 0) {
-                figure("Fréquence cardiaque", whole(snapshot.heartRateBpm, "bpm"), size: 24, tint: IWTheme.metricHeartRate)
-                figure(zone_name(snapshot.zoneIndex), snapshot.zoneIndex.map { "Zone \($0)" } ?? "--", size: 24)
+                figure(tr("Fréquence cardiaque"), whole(snapshot.heartRateBpm, "bpm"), size: 24, tint: IWTheme.metricHeartRate)
+                figure(zone_name(snapshot.zoneIndex), snapshot.zoneIndex.map { tr("Zone \($0)") } ?? "--", size: 24)
             }
             if sport(snapshot).hasDistance {
                 Divider()
                 HStack(alignment: .top, spacing: 0) {
-                    figure("Cadence", whole(snapshot.cadenceSpm, "pas/min"), size: 20)
-                    if sport(snapshot).isRun { figure("Puissance", whole(snapshot.powerWatts, "W"), size: 20) }
+                    figure(tr("Cadence"), whole(snapshot.cadenceSpm, tr("pas/min")), size: 20)
+                    if sport(snapshot).isRun { figure(tr("Puissance"), whole(snapshot.powerWatts, "W"), size: 20) }
                 }
             }
         }
@@ -153,7 +153,7 @@ struct LiveSessionView: View {
             Button(role: .destructive) {
                 confirmsStop = true
             } label: {
-                Label("Arrêter", systemImage: "stop.fill")
+                Label(tr("Arrêter"), systemImage: "stop.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
             }
@@ -161,18 +161,18 @@ struct LiveSessionView: View {
             .tint(.red)
             .accessibilityIdentifier("live-stop")
             // Un contact involontaire, téléphone en main, mettrait fin à la séance de la montre.
-            .confirmationDialog("Terminer la séance ?", isPresented: $confirmsStop, titleVisibility: .visible) {
-                Button("Terminer et enregistrer", role: .destructive) { model.send_command(.stop) }
-                Button("Annuler", role: .cancel) {}
-            } message: { Text("La montre arrête la séance et l’enregistre.") }
+            .confirmationDialog(tr("Terminer la séance ?"), isPresented: $confirmsStop, titleVisibility: .visible) {
+                Button(tr("Terminer et enregistrer"), role: .destructive) { model.send_command(.stop) }
+                Button(tr("Annuler"), role: .cancel) {}
+            } message: { Text(tr("La montre arrête la séance et l’enregistre.")) }
         }
     }
 
     private func pause_resume_title(_ snapshot: LiveSessionSnapshot) -> String {
         if snapshot.isPaused {
-            return "Reprendre"
+            return tr("Reprendre")
         }
-        return "Pause"
+        return tr("Pause")
     }
 
     private func pause_resume_icon(_ snapshot: LiveSessionSnapshot) -> String {
@@ -189,18 +189,18 @@ struct LiveSessionView: View {
         VStack(spacing: 6) {
             HStack(spacing: 16) {
                 if sport(snapshot).isOutdoor, let value = snapshot.temperatureCelsius {
-                    Label(whole(value, "°C"), systemImage: "thermometer.medium").accessibilityLabel("Température " + whole(value, "°C"))
+                    Label(whole(value, "°C"), systemImage: "thermometer.medium").accessibilityLabel(tr("Température ") + whole(value, "°C"))
                 }
                 if let value = snapshot.watchBatteryPercent {
-                    Label(whole(value, "%"), systemImage: "applewatch").accessibilityLabel("Batterie de la montre " + whole(value, "%"))
+                    Label(whole(value, "%"), systemImage: "applewatch").accessibilityLabel(tr("Batterie de la montre ") + whole(value, "%"))
                 }
                 if UIDevice.current.batteryLevel >= 0 {
                     let value = whole(Double(UIDevice.current.batteryLevel) * 100, "%")
-                    Label(value, systemImage: "iphone").accessibilityLabel("Batterie de l’iPhone " + value)
+                    Label(value, systemImage: "iphone").accessibilityLabel(tr("Batterie de l’iPhone ") + value)
                 }
             }
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text("Reçu de la montre il y a \(max(0, Int(context.date.timeIntervalSince(snapshot.timestamp)))) s")
+                Text(tr(grouped: "Reçu de la montre il y a \(max(0, Int(context.date.timeIntervalSince(snapshot.timestamp)))) s"))
             }
         }
         .font(.footnote).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
@@ -219,7 +219,7 @@ struct LiveSessionView: View {
 
     private func zone_name(_ index: Int?) -> String {
         let zones = model.settings.heartRateZones.zones
-        guard let index, zones.indices.contains(index - 1) else { return "Zone cardiaque" }
+        guard let index, zones.indices.contains(index - 1) else { return tr("Zone cardiaque") }
         return zones[index - 1].name
     }
 }
@@ -272,7 +272,7 @@ private struct LiveMap: View {
                 })
                 .stroke(tint, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             }
-            Annotation("Position", coordinate: place) {
+            Annotation(tr("Position"), coordinate: place) {
                 Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(IWTheme.onAccent)
                     .frame(width: 34, height: 34).background(IWTheme.accent, in: Circle())
                     .overlay(Circle().strokeBorder(.white, lineWidth: 2.5)).shadow(color: .black.opacity(0.3), radius: 3)
@@ -288,7 +288,7 @@ private struct LiveMap: View {
                     Image(systemName: "location.fill").font(.system(size: 17, weight: .semibold))
                         .frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
                 }
-                .padding(10).accessibilityLabel("Recentrer la carte")
+                .padding(10).accessibilityLabel(tr("Recentrer la carte"))
             }
         }
         .onChange(of: camera.positionedByUser) { _, moved in if moved { follows = false } }

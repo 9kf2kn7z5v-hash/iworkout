@@ -45,12 +45,12 @@ struct PeriodBarChart: View {
                 .lineLimit(1).minimumScaleFactor(0.75)
             Chart {
                 ForEach(bars) { bar in
-                    BarMark(x: .value("Période", bar.date, unit: unit), y: .value("Valeur", bar.value), width: .ratio(IWTheme.isLiquid ? 0.54 : 0.66))
+                    BarMark(x: .value(tr("Période"), bar.date, unit: unit), y: .value(tr("Valeur"), bar.value), width: .ratio(IWTheme.isLiquid ? 0.54 : 0.66))
                         .foregroundStyle(fill.opacity(selected == nil || selected?.date == bar.date ? 1 : 0.4))
                         .clipShape(UnevenRoundedRectangle(topLeadingRadius: IWTheme.isLiquid || IWTheme.isEditorial ? 5 : 3, topTrailingRadius: IWTheme.isLiquid || IWTheme.isEditorial ? 5 : 3))
                 }
                 if let mean, mean > 0 {
-                    RuleMark(y: .value("Moyenne", mean))
+                    RuleMark(y: .value(tr("Moyenne"), mean))
                         .foregroundStyle(IWTheme.textSecondary.opacity(0.7))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 }
@@ -99,7 +99,7 @@ struct PeriodBarChart: View {
 
     private var readout: String {
         if let selected { return "\(period(selected.date)) · \(format(selected.value))" }
-        return mean.map { "Moyenne · \(format($0))" } ?? "Touche une barre pour lire sa valeur"
+        return mean.map { tr("Moyenne · \(format($0))") } ?? tr("Touche une barre pour lire sa valeur")
     }
 
     /// Début de chaque barre, puis fin de la dernière, pour centrer aussi son libellé.
@@ -115,20 +115,18 @@ struct PeriodBarChart: View {
     }
 
     private func label(_ date: Date) -> String {
-        let french = Locale(identifier: "fr_FR")
         switch unit {
-        case .month: return date.formatted(.dateTime.month(bars.count > 6 ? .narrow : .abbreviated).locale(french))
-        case .day where bars.count <= 8: return date.formatted(.dateTime.weekday(.abbreviated).locale(french))
-        default: return date.formatted(.dateTime.day().month(.defaultDigits).locale(french))
+        case .month: return date.formatted(.dateTime.locale(.app).month(bars.count > 6 ? .narrow : .abbreviated))
+        case .day where bars.count <= 8: return date.formatted(.dateTime.locale(.app).weekday(.abbreviated))
+        default: return date.formatted(.dateTime.locale(.app).day().month(.defaultDigits))
         }
     }
 
     private func period(_ date: Date) -> String {
-        let french = Locale(identifier: "fr_FR")
         switch unit {
-        case .month: return date.formatted(.dateTime.month(.wide).year().locale(french))
-        case .weekOfYear: return "Semaine du \(date.formatted(.dateTime.day().month(.wide).locale(french)))"
-        default: return date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(french))
+        case .month: return date.formatted(.dateTime.locale(.app).month(.wide).year())
+        case .weekOfYear: return tr("Semaine du \(date.formatted(.dateTime.locale(.app).day().month(.wide)))")
+        default: return date.formatted(.dateTime.locale(.app).weekday(.wide).day().month(.wide))
         }
     }
 }
@@ -220,7 +218,7 @@ struct TrendPlot: View {
     }
 
     private var dateFormat: Date.FormatStyle {
-        span.upperBound.timeIntervalSince(span.lowerBound) > 150 * 86_400 ? .dateTime.month(.abbreviated) : .dateTime.day().month(.abbreviated)
+        span.upperBound.timeIntervalSince(span.lowerBound) > 150 * 86_400 ? .dateTime.locale(.app).month(.abbreviated) : .dateTime.locale(.app).day().month(.abbreviated)
     }
 
     var body: some View {
@@ -231,16 +229,16 @@ struct TrendPlot: View {
                 .lineLimit(1).minimumScaleFactor(0.75)
             Chart {
                 ForEach(values) { item in
-                    PointMark(x: .value("Date", item.date), y: .value("Valeur", item.value))
+                    PointMark(x: .value(tr("Date"), item.date), y: .value(tr("Valeur"), item.value))
                         .foregroundStyle(tint.opacity(average.isEmpty ? 1 : 0.35)).symbolSize(average.isEmpty ? 40 : 18)
                 }
                 ForEach(average) { item in
-                    LineMark(x: .value("Date", item.date), y: .value("Valeur", item.value))
+                    LineMark(x: .value(tr("Date"), item.date), y: .value(tr("Valeur"), item.value))
                         .foregroundStyle(tint).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 }
                 if let selected {
-                    RuleMark(x: .value("Date", selected.date)).foregroundStyle(IWTheme.textSecondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
-                    PointMark(x: .value("Date", selected.date), y: .value("Valeur", selected.value)).foregroundStyle(tint).symbolSize(70)
+                    RuleMark(x: .value(tr("Date"), selected.date)).foregroundStyle(IWTheme.textSecondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
+                    PointMark(x: .value(tr("Date"), selected.date), y: .value(tr("Valeur"), selected.value)).foregroundStyle(tint).symbolSize(70)
                 }
             }
             .chartYScale(domain: .automatic(includesZero: false, reversed: reversed))
@@ -278,9 +276,9 @@ struct TrendPlot: View {
 
     private var readout: String {
         if let selected {
-            return "\(selected.date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))) · \(format(selected.value))"
+            return "\(selected.date.formatted(.dateTime.locale(.app).day().month(.wide).year())) · \(format(selected.value))"
         }
-        return average.last.map { "Tendance récente · \(format($0.value))" } ?? "\(values.count) séances, touche un point pour le lire"
+        return average.last.map { tr("Tendance récente · \(format($0.value))") } ?? tr("\(values.count) séances, touche un point pour le lire")
     }
 }
 
@@ -309,26 +307,26 @@ struct LoadPlot: View {
         VStack(alignment: .leading, spacing: 8) {
             if let selected {
                 HStack(alignment: .top, spacing: 14) {
-                    value("Fond · 42 j", selected.fitness, IWTheme.seriesFitness)
-                    value("Fatigue · 7 j", selected.fatigue, IWTheme.seriesFatigue)
-                    value("Forme", selected.form, nil)
+                    value(tr("Fond · 42 j"), selected.fitness, IWTheme.seriesFitness)
+                    value(tr("Fatigue · 7 j"), selected.fatigue, IWTheme.seriesFatigue)
+                    value(tr("Forme"), selected.form, nil)
                     Spacer(minLength: 0)
-                    Text(selected.date, format: .dateTime.day().month(.abbreviated)).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
+                    Text(selected.date, format: .dateTime.locale(.app).day().month(.abbreviated)).font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
                 }
             }
             Chart {
                 ForEach(days) { day in
-                    LineMark(x: .value("Date", day.date), y: .value("Charge", day.fitness), series: .value("Série", "Fond"))
+                    LineMark(x: .value(tr("Date"), day.date), y: .value(tr("Charge"), day.fitness), series: .value(tr("Série"), tr("Fond")))
                         .foregroundStyle(IWTheme.seriesFitness)
-                    LineMark(x: .value("Date", day.date), y: .value("Charge", day.fatigue), series: .value("Série", "Fatigue"))
+                    LineMark(x: .value(tr("Date"), day.date), y: .value(tr("Charge"), day.fatigue), series: .value(tr("Série"), tr("Fatigue")))
                         .foregroundStyle(IWTheme.seriesFatigue)
                 }
                 if let reliableFrom, let first = days.first?.date, reliableFrom > first {
-                    RectangleMark(xStart: .value("Début", first), xEnd: .value("Fin", reliableFrom))
+                    RectangleMark(xStart: .value(tr("Début"), first), xEnd: .value(tr("Fin"), reliableFrom))
                         .foregroundStyle(IWTheme.separator.opacity(0.35))
                 }
                 if selection != nil, let selected {
-                    RuleMark(x: .value("Date", selected.date)).foregroundStyle(IWTheme.textSecondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
+                    RuleMark(x: .value(tr("Date"), selected.date)).foregroundStyle(IWTheme.textSecondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
                 }
             }
             .lineStyleForLoad()
@@ -343,13 +341,13 @@ struct LoadPlot: View {
             if showsForm {
                 Chart {
                     ForEach(days) { day in
-                        AreaMark(x: .value("Date", day.date), yStart: .value("Zéro", 0), yEnd: .value("Forme", day.form))
+                        AreaMark(x: .value(tr("Date"), day.date), yStart: .value(tr("Zéro"), 0), yEnd: .value(tr("Forme"), day.form))
                             .foregroundStyle(IWTheme.textSecondary.opacity(0.25))
-                        LineMark(x: .value("Date", day.date), y: .value("Forme", day.form)).foregroundStyle(IWTheme.textSecondary)
+                        LineMark(x: .value(tr("Date"), day.date), y: .value(tr("Forme"), day.form)).foregroundStyle(IWTheme.textSecondary)
                     }
-                    RuleMark(y: .value("Équilibre", 0)).foregroundStyle(IWTheme.textSecondary.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1))
+                    RuleMark(y: .value(tr("Équilibre"), 0)).foregroundStyle(IWTheme.textSecondary.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1))
                     if selection != nil, let selected {
-                        RuleMark(x: .value("Date", selected.date)).foregroundStyle(IWTheme.textSecondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
+                        RuleMark(x: .value(tr("Date"), selected.date)).foregroundStyle(IWTheme.textSecondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
                     }
                 }
                 .chartXScale(domain: range)
@@ -359,22 +357,22 @@ struct LoadPlot: View {
                 .iw_draw()
                 .frame(height: 84)
                 .padding(.top, 8)
-                .accessibilityLabel("Forme : fond moins fatigue. \(selected.map { Formatters.number_string($0.form, decimals: 0) } ?? "")")
+                .accessibilityLabel(tr(grouped: "Forme : fond moins fatigue. \(selected.map { Formatters.number_string($0.form, decimals: 0) } ?? "")"))
             }
             if let span, days.count < span, let first = days.first?.date {
-                Text("L’historique lu dans Santé commence le \(first.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))).")
+                Text(tr(grouped: "L’historique lu dans Santé commence le \(first.formatted(.dateTime.locale(.app).day().month(.wide).year()))."))
                     .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
             }
             if let reliableFrom, let first = days.first?.date, reliableFrom > first {
-                Text("Zone grisée : moins de 42 jours d’historique, les moyennes ne sont pas encore stables.")
+                Text(tr("Zone grisée : moins de 42 jours d’historique, les moyennes ne sont pas encore stables."))
                     .font(IWTheme.label()).foregroundStyle(IWTheme.textSecondary)
             }
         }
     }
 
     private var summary: String {
-        guard let selected else { return "Aucune charge" }
-        return "Fond \(Int(selected.fitness)), fatigue \(Int(selected.fatigue)), forme \(Int(selected.form))"
+        guard let selected else { return tr("Aucune charge") }
+        return tr("Fond \(Int(selected.fitness)), fatigue \(Int(selected.fatigue)), forme \(Int(selected.form))")
     }
 
     private func value(_ title: String, _ value: Double, _ color: Color?) -> some View {
@@ -393,7 +391,7 @@ struct LoadPlot: View {
             AxisGridLine().foregroundStyle(IWTheme.separator.opacity(0.6))
             if labels {
                 AxisValueLabel {
-                    if let date = value.as(Date.self) { Text(date, format: .dateTime.day().month(.abbreviated)).font(.caption2).foregroundStyle(IWTheme.textSecondary) }
+                    if let date = value.as(Date.self) { Text(date, format: .dateTime.locale(.app).day().month(.abbreviated)).font(.caption2).foregroundStyle(IWTheme.textSecondary) }
                 }
             }
         }

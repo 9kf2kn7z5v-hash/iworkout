@@ -72,12 +72,12 @@ public enum AirQualityLevel: Int, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .good: "Bon"
-        case .fair: "Correct"
-        case .moderate: "Moyen"
-        case .poor: "Mauvais"
-        case .veryPoor: "Très mauvais"
-        case .extremelyPoor: "Extrêmement mauvais"
+        case .good: tr("Bon")
+        case .fair: tr("Correct")
+        case .moderate: tr("Moyen")
+        case .poor: tr("Mauvais")
+        case .veryPoor: tr("Très mauvais")
+        case .extremelyPoor: tr("Extrêmement mauvais")
         }
     }
 }
@@ -89,11 +89,11 @@ public enum PollenLevel: Int, Comparable, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .none: "Aucun"
-        case .low: "Faible"
-        case .moderate: "Modéré"
-        case .high: "Élevé"
-        case .veryHigh: "Très élevé"
+        case .none: tr("Aucun")
+        case .low: tr("Faible")
+        case .moderate: tr("Modéré")
+        case .high: tr("Élevé")
+        case .veryHigh: tr("Très élevé")
         }
     }
 }
@@ -104,12 +104,12 @@ public enum PollenSpecies: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var label: String {
         switch self {
-        case .grass: "Graminées"
-        case .birch: "Bouleau"
-        case .alder: "Aulne"
-        case .olive: "Olivier"
-        case .mugwort: "Armoise"
-        case .ragweed: "Ambroisie"
+        case .grass: tr("Graminées")
+        case .birch: tr("Bouleau")
+        case .alder: tr("Aulne")
+        case .olive: tr("Olivier")
+        case .mugwort: tr("Armoise")
+        case .ragweed: tr("Ambroisie")
         }
     }
 

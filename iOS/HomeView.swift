@@ -60,7 +60,7 @@ struct HomeView: View {
                         .id(card)
                     }
                     Button { editsLayout = true } label: {
-                        Label("Personnaliser l’accueil", systemImage: "rectangle.3.group").font(.subheadline.weight(.semibold))
+                        Label(tr("Personnaliser l’accueil"), systemImage: "rectangle.3.group").font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
                     }
                     .accessibilityIdentifier("home-layout")
@@ -72,10 +72,10 @@ struct HomeView: View {
             .task(id: router.target) { await reach(reader) }
             }
             .screen_background()
-            .navigationTitle("Accueil")
+            .navigationTitle(tr("Accueil"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { WorkoutTools(session: nil) } label: { Label("Mes outils", systemImage: "square.grid.2x2") }
+                    NavigationLink { WorkoutTools(session: nil) } label: { Label(tr("Mes outils"), systemImage: "square.grid.2x2") }
                         .accessibilityIdentifier("home-tools")
                 }
             }
@@ -122,35 +122,35 @@ struct HomeView: View {
     // MARK: - Niveau et charge
 
     private var level_card: some View {
-        AthleteCard(title: "Niveau et projection", systemImage: "flag.checkered", tint: IWTheme.metricPower, guide: .projection, identifier: "home-level") {
+        AthleteCard(title: tr("Niveau et projection"), systemImage: "flag.checkered", tint: IWTheme.metricPower, guide: .projection, identifier: "home-level") {
             LevelPage()
         } content: {
-            AthleteState(rows: 2, label: "Estimation du niveau") { athlete in
+            AthleteState(rows: 2, label: tr("Estimation du niveau")) { athlete in
                 if let half = athlete.projections.first(where: { $0.target == 21_097.5 }), let index = athlete.profile.index {
-                    MetricRow("VO₂max efficace", value: model.units.number(index, 1)).font(.subheadline)
-                    MetricRow("Semi-marathon, projection réaliste", value: Formatters.duration_string(seconds: half.realistic)).font(.subheadline)
+                    MetricRow(tr("VO₂max efficace"), value: model.units.number(index, 1)).font(.subheadline)
+                    MetricRow(tr("Semi-marathon, projection réaliste"), value: Formatters.duration_string(seconds: half.realistic)).font(.subheadline)
                 } else if model.digests.isReading {
-                    RowsSkeleton(rows: 2, label: "Estimation du niveau")
+                    RowsSkeleton(rows: 2, label: tr("Estimation du niveau"))
                 } else {
-                    UnavailableNote(message: "Pas encore assez de sorties pour une projection.", systemImage: "flag", unlock: "trois sorties avec fréquence cardiaque en six semaines.")
+                    UnavailableNote(message: tr("Pas encore assez de sorties pour une projection."), systemImage: "flag", unlock: tr("trois sorties avec fréquence cardiaque en six semaines."))
                 }
             }
         }
     }
 
     private var load_card: some View {
-        AthleteCard(title: "Charge de la semaine", systemImage: "scalemass", guide: .ratio, identifier: "home-load") {
+        AthleteCard(title: tr("Charge de la semaine"), systemImage: "scalemass", guide: .ratio, identifier: "home-load") {
             LoadPage()
         } content: {
-            AthleteState(rows: 5, label: "Calcul de la charge") { athlete in
+            AthleteState(rows: 5, label: tr("Calcul de la charge")) { athlete in
                 if let load = athlete.load.window(7)?.load {
                     let days = athlete.load.days, before = days.dropLast(7).suffix(7).reduce(0) { $0 + $1.load }
-                    MetricRow("7 derniers jours", value: model.units.number(load), guide: .load).font(.subheadline)
-                    if before > 0 { MetricRow("7 jours d’avant", value: "\(model.units.number(before)) (\((load / before - 1).formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always(includingZero: false)))))").font(.subheadline) }
+                    MetricRow(tr("7 derniers jours"), value: model.units.number(load), guide: .load).font(.subheadline)
+                    if before > 0 { MetricRow(tr("7 jours d’avant"), value: "\(model.units.number(before)) (\((load / before - 1).formatted(.percent.locale(.app).precision(.fractionLength(0)).sign(strategy: .always(includingZero: false)))))").font(.subheadline) }
                     PeriodBarChart(bars: days.suffix(7).map { PeriodBar(date: $0.date, value: $0.load) }, unit: .day, tint: IWTheme.accent,
                                    format: { model.units.number($0) }, height: 120, identifier: "home-load-chart", showsMean: false)
-                    if let day = athlete.load.today { MetricRow("Forme", value: model.units.number(day.form)).font(.subheadline) }
-                } else { UnavailableNote(message: "Aucune charge cette semaine.", systemImage: "heart.slash") }
+                    if let day = athlete.load.today { MetricRow(tr("Forme"), value: model.units.number(day.form)).font(.subheadline) }
+                } else { UnavailableNote(message: tr("Aucune charge cette semaine."), systemImage: "heart.slash") }
             }
         }
     }
@@ -164,13 +164,13 @@ struct HomeView: View {
     /// Dernières activités, toutes sources confondues.
     private var recent_sessions_card: some View {
         let recent = Array(model.history_entries.prefix(3))
-        return SectionCard(title: "Activités récentes", systemImage: "clock.arrow.circlepath", tint: IWTheme.accent) {
+        return SectionCard(title: tr("Activités récentes"), systemImage: "clock.arrow.circlepath", tint: IWTheme.accent) {
             if recent.isEmpty {
                 if model.sessions_loaded && !model.activities_is_loading {
-                    UnavailableNote(message: "Aucune activité pour le moment.", systemImage: "figure.run",
-                                    unlock: "enregistrer une séance avec la montre, ou autoriser iWorkout à lire tes entraînements dans l’app Santé.")
+                    UnavailableNote(message: tr("Aucune activité pour le moment."), systemImage: "figure.run",
+                                    unlock: tr("enregistrer une séance avec la montre, ou autoriser iWorkout à lire tes entraînements dans l’app Santé."))
                 } else {
-                    RowsSkeleton(rows: 3, label: "Lecture des activités récentes")
+                    RowsSkeleton(rows: 3, label: tr("Lecture des activités récentes"))
                 }
             }
             VStack(spacing: 0) {
@@ -183,7 +183,7 @@ struct HomeView: View {
             Button {
                 selectedTab = 1
             } label: {
-                Label("Voir tout l’historique", systemImage: "list.bullet")
+                Label(tr("Voir tout l’historique"), systemImage: "list.bullet")
                     .font(IWTheme.labelMedium())
                     .foregroundStyle(IWTheme.accent)
                     .frame(maxWidth: .infinity)
@@ -194,7 +194,7 @@ struct HomeView: View {
 
     private var favorites_card: some View {
         let entries = Array(model.favorite_entries.prefix(4))
-        return SectionCard(title: "Favoris", systemImage: "star.fill", tint: .yellow) {
+        return SectionCard(title: tr("Favoris"), systemImage: "star.fill", tint: .yellow) {
             VStack(spacing: 0) {
                 ForEach(entries) { entry in
                     NavigationLink(value: entry) { recent_row(entry) }
@@ -203,7 +203,7 @@ struct HomeView: View {
                 }
             }
             NavigationLink { FavoritesPage() } label: {
-                Label("Tous les favoris (\(model.favorites.items.count))", systemImage: "star")
+                Label(tr(grouped: "Tous les favoris (\(model.favorites.items.count))"), systemImage: "star")
                     .font(IWTheme.labelMedium()).foregroundStyle(IWTheme.accent)
                     .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
             }
@@ -262,14 +262,14 @@ struct FavoritesPage: View {
                     }
                 }
                 .swipeActions {
-                    Button("Retirer", systemImage: "star.slash") { model.toggle_favorite(entry) }.tint(.orange)
+                    SwipeButton(tr("Retirer"), "star.slash", .favorite) { model.toggle_favorite(entry) }
                 }
             }
         }
-        .navigationTitle("Favoris")
+        .navigationTitle(tr("Favoris"))
         .overlay {
             if model.favorites.items.isEmpty {
-                ContentUnavailableView("Aucun favori", systemImage: "star", description: Text("Touche l’étoile d’une séance pour la retrouver ici."))
+                ContentUnavailableView(tr("Aucun favori"), systemImage: "star", description: Text(tr("Touche l’étoile d’une séance pour la retrouver ici.")))
             }
         }
     }
@@ -298,7 +298,7 @@ private struct LiveBanner: View {
                     Text(title)
                         .font(IWTheme.labelMedium())
                         .foregroundStyle(IWTheme.textPrimary)
-                    Text("\(Formatters.duration_string(seconds: snapshot.elapsedActiveSeconds)) · \(distance_label(snapshot.distanceMeters)) · suivi depuis l'Apple Watch")
+                    Text(tr(grouped: "\(Formatters.duration_string(seconds: snapshot.elapsedActiveSeconds)) · \(distance_label(snapshot.distanceMeters)) · suivi depuis l'Apple Watch"))
                         .font(IWTheme.label())
                         .monospacedDigit()
                         .foregroundStyle(IWTheme.textSecondary)
@@ -320,9 +320,9 @@ private struct LiveBanner: View {
 
     private func banner_title(_ snapshot: LiveSessionSnapshot) -> String {
         if snapshot.isPaused {
-            return "Séance en pause"
+            return tr("Séance en pause")
         }
-        return "Séance en cours"
+        return tr("Séance en cours")
     }
 
     private func banner_icon(_ snapshot: LiveSessionSnapshot) -> String {
@@ -363,9 +363,9 @@ private struct ProgressionCard: View {
 
         var summaryTitle: String {
             switch self {
-            case .week: return "Cette semaine"
-            case .month: return "Ce mois-ci"
-            case .year: return "Cette année"
+            case .week: return tr("Cette semaine")
+            case .month: return tr("Ce mois-ci")
+            case .year: return tr("Cette année")
             }
         }
     }
@@ -401,13 +401,13 @@ private struct ProgressionCard: View {
     var body: some View {
         let (bars, runs) = progression_bars
         return VStack(alignment: .leading, spacing: 12) {
-            Label("Progression", systemImage: "chart.line.uptrend.xyaxis").font(IWTheme.sectionTitle()).foregroundStyle(IWTheme.textPrimary)
+            Label(tr("Progression"), systemImage: "chart.line.uptrend.xyaxis").font(IWTheme.sectionTitle()).foregroundStyle(IWTheme.textPrimary)
             // La période d'abord : elle commande les chiffres et le graphique placés dessous.
             if IWTheme.isLiquid {
-                LiquidPicker(options: ProgressionPeriod.allCases, selection: $progressionPeriod) { $0.rawValue }
+                LiquidPicker(options: ProgressionPeriod.allCases, selection: $progressionPeriod) { tr(stored: $0.rawValue) }
             } else {
-                Picker("Période", selection: $progressionPeriod) {
-                    ForEach(ProgressionPeriod.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Picker(tr("Période"), selection: $progressionPeriod) {
+                    ForEach(ProgressionPeriod.allCases, id: \.self) { Text(tr(stored: $0.rawValue)).tag($0) }
                 }.pickerStyle(.segmented)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -415,13 +415,13 @@ private struct ProgressionCard: View {
                 RisingNumber(value: runs.reduce(0) { $0 + $1.distanceMeters }) { distance_label($0) }
                     .font(.system(.title, design: IWTheme.numbers, weight: .semibold)).foregroundStyle(IWTheme.metricDistance).monospacedDigit()
                 HStack(spacing: IWTheme.cardSpacing) {
-                    MetricCard(title: "Courses", value: "\(runs.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
-                    MetricCard(title: "Temps de course", value: Formatters.duration_string(seconds: runs.reduce(0) { $0 + $1.activeDuration }), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
+                    MetricCard(title: tr("Courses"), value: "\(runs.count)", systemImage: "figure.run", tint: IWTheme.accent, size: .secondary)
+                    MetricCard(title: tr("Temps de course"), value: Formatters.duration_string(seconds: runs.reduce(0) { $0 + $1.activeDuration }), systemImage: "timer", tint: IWTheme.accent, size: .secondary)
                 }
             }
             ChartStateView(phase: !model.statistics_catalog_loaded && !model.statistics_catalog_failed && runs.isEmpty ? .loading : .ready,
                            isEmpty: runs.isEmpty, height: 170,
-                           emptyMessage: model.statistics_catalog_failed ? "Santé est indisponible et aucune course locale n’est enregistrée sur cette période." : "Aucune course \(progressionPeriod.summaryTitle.lowercased()).",
+                           emptyMessage: model.statistics_catalog_failed ? tr("Santé est indisponible et aucune course locale n’est enregistrée sur cette période.") : tr("Aucune course \(progressionPeriod.summaryTitle.lowercased())."),
                            systemImage: "figure.run") {
                 PeriodBarChart(bars: bars, unit: progressionPeriod == .year ? .month : .day, tint: IWTheme.metricDistance,
                                format: { "\(model.units.number($0, 2)) \(model.units.lengthUnit)" }, height: 145, identifier: "home-progress-chart", showsMean: false)

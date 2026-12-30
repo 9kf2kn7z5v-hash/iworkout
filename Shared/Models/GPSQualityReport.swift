@@ -10,13 +10,13 @@ public enum GPSQualityLevel: Int, Codable, CaseIterable, Sendable {
     public var label: String {
         switch self {
         case .excellent:
-            return "Excellente"
+            return tr("Excellente")
         case .good:
-            return "Bonne"
+            return tr("Bonne")
         case .fair:
-            return "Moyenne"
+            return tr("Moyenne")
         case .poor:
-            return "Faible"
+            return tr("Faible")
         }
     }
 }

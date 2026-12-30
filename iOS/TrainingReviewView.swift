@@ -9,20 +9,20 @@ struct TrainingSessionPicker: View {
     var body: some View {
         ThemedList {
             if model.sessions.isEmpty {
-                ContentUnavailableView("Aucune activité locale", systemImage: "figure.run",
-                                       description: Text("Tu peux aussi ouvrir ce comparateur depuis une activité importée."))
+                ContentUnavailableView(tr("Aucune activité locale"), systemImage: "figure.run",
+                                       description: Text(tr("Tu peux aussi ouvrir ce comparateur depuis une activité importée.")))
             }
             ForEach(model.sessions.sorted { abs($0.startDate.timeIntervalSince(event.date)) < abs($1.startDate.timeIntervalSince(event.date)) }) { session in
                 NavigationLink {
                     TrainingReviewView(event: event, session: session)
                 } label: {
                     VStack(alignment: .leading) {
-                        Text(session.startDate.formatted(date: .abbreviated, time: .shortened)).font(.headline)
-                        Text("\(session.activityTypeName) · \(Formatters.distance_string(meters: session.distanceMeters))")
+                        Text(session.startDate.text(date: .abbreviated, time: .shortened)).font(.headline)
+                        Text("\(tr(stored: session.activityTypeName)) · \(Formatters.distance_string(meters: session.distanceMeters))")
                     }
                 }
             }
-        }.navigationTitle("Activité réalisée")
+        }.navigationTitle(tr("Activité réalisée"))
     }
 }
 
@@ -47,68 +47,70 @@ struct TrainingReviewView: View {
         ThemedList {
             Section {
                 Text(event.program.name).font(.headline)
-                Text(session.startDate.formatted(date: .complete, time: .shortened))
+                Text(session.startDate.text(date: .complete, time: .shortened))
                 if associated {
-                    Label("Sortie associée", systemImage: "checkmark.circle.fill").foregroundStyle(IWTheme.metricElevation)
+                    Label(tr("Sortie associée"), systemImage: "checkmark.circle.fill").foregroundStyle(IWTheme.metricElevation)
                 } else {
-                    Button("Associer dans l’historique", systemImage: "link") { confirming = true }
+                    Button(tr("Associer dans l’historique"), systemImage: "link") { confirming = true }
                 }
             } footer: {
-                Text("Estimation depuis le départ, hors pauses. Les limites des étapes sont reconstruites à partir du programme. Une moyenne dans la cible ne garantit pas que toute l’étape est dans la zone.")
+                if event.program.exercises == nil { Text(tr("Estimation depuis le départ, hors pauses. Les limites des étapes sont reconstruites à partir du programme. Une moyenne dans la cible ne garantit pas que toute l’étape est dans la zone.")) }
             }
-            if let review {
+            if let exercises = event.program.exercises {
+                StrengthPlanReview(exercises: exercises, log: model.strength.log(session))
+            } else if let review {
                 summary(review)
-                Section("Par étape") {
+                Section(tr("Par étape")) {
                     ForEach(review.rows) { row in
                         VStack(alignment: .leading, spacing: 5) {
                             Text("\(row.id + 1). \(row.block.title) · \(row.block.goalText)").font(.headline)
                             if row.block.target != .none {
-                                Text("Cible · \(row.block.targetText)").font(.subheadline)
+                                Text(tr(grouped: "Cible · \(row.block.targetText)")).font(.subheadline)
                                 if let value = row.targetMean, let ok = row.inRange {
                                     Label(row.block.target.formatted(value), systemImage: ok ? "checkmark.circle.fill" : "arrow.up.arrow.down.circle")
                                         .foregroundStyle(ok ? IWTheme.metricElevation : IWTheme.metricPace)
-                                        .accessibilityLabel("\(row.block.target.formatted(value)), \(ok ? "dans la cible" : "hors cible")")
-                                } else { Text("Mesures insuffisantes pour cette cible").font(.caption) }
+                                        .accessibilityLabel("\(row.block.target.formatted(value)), \(ok ? tr("dans la cible") : tr("hors cible"))")
+                                } else { Text(tr("Mesures insuffisantes pour cette cible")).font(.caption) }
                             }
                             if let share = row.targetShare {
-                                Text("Dans la cible \(share.formatted(.percent.precision(.fractionLength(0)))) du temps").font(.caption)
+                                Text(tr(grouped: "Dans la cible \(share.formatted(.percent.locale(.app).precision(.fractionLength(0)))) du temps")).font(.caption)
                             }
-                            if row.isCut { Text("Étape écourtée").font(.caption) }
+                            if row.isCut { Text(tr("Étape écourtée")).font(.caption) }
                             let duration = Formatters.duration_string(seconds: row.seconds)
                             let distance = row.meters.map { " · \(Formatters.distance_string(meters: $0))" } ?? ""
                             let pace = row.pace.map { " · \(Formatters.pace_string(sec_per_km: $0))" } ?? ""
                             Text(duration + distance + pace).font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
                             if let change = row.heartChange {
-                                Text("Variation de FC en récupération · \(change.formatted(.number.sign(strategy: .always()).precision(.fractionLength(0)))) bpm")
+                                Text(tr(grouped: "Variation de FC en récupération · \(change.formatted(.number.locale(.app).sign(strategy: .always()).precision(.fractionLength(0)))) bpm"))
                                     .font(.footnote)
                             }
-                            if manual[row.id] != nil { Text("Durée indiquée manuellement").font(.caption) }
+                            if manual[row.id] != nil { Text(tr("Durée indiquée manuellement")).font(.caption) }
                         }.padding(.vertical, 4)
                     }
                 }
                 if let issue = review.interruptedReason {
-                    Section("Étape \(review.rows.count + 1)") {
+                    Section(tr(grouped: "Étape \(review.rows.count + 1)")) {
                         Text(issue)
                         if session.guided == nil {
-                        TimeControl(label: "Durée active", value: $seconds)
-                        TextField("Durée en secondes", value: $seconds, format: .number.grouping(.never)).keyboardType(.numberPad)
-                        Button("Utiliser cette durée") { manual[review.rows.count] = seconds }
+                        TimeControl(label: tr("Durée active"), value: $seconds)
+                        TextField(tr("Durée en secondes"), value: $seconds, format: .number.locale(.app).grouping(.never)).keyboardType(.numberPad)
+                        Button(tr("Utiliser cette durée")) { manual[review.rows.count] = seconds }
                             .disabled(!(1...86400).contains(seconds))
                         }
                     }
                 }
                 if !manual.isEmpty {
-                    Button("Réinitialiser les durées manuelles") { manual = [:] }
-                    Text("Ces durées servent uniquement à cette comparaison.").font(.footnote)
+                    Button(tr("Réinitialiser les durées manuelles")) { manual = [:] }
+                    Text(tr("Ces durées servent uniquement à cette comparaison.")).font(.footnote)
                 }
             } else if let error {
                 Text(error)
-            } else { ProgressView("Calcul des étapes") }
+            } else { ProgressView(tr("Calcul des étapes")) }
         }
-        .navigationTitle("Prévu et réalisé").navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Associer cette sortie au programme ? Le lien précédent sera remplacé, les mesures seront conservées.",
+        .navigationTitle(tr("Prévu et réalisé")).navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(tr("Associer cette sortie au programme ? Le lien précédent sera remplacé, les mesures seront conservées."),
                             isPresented: $confirming, titleVisibility: .visible) {
-            Button("Associer") {
+            Button(tr("Associer")) {
                 linked = library.update { archive in
                     if let i = archive.events.firstIndex(where: { $0.id == event.id }) {
                         archive.events[i].sessionID = session.id
@@ -119,6 +121,7 @@ struct TrainingReviewView: View {
             }
         }
         .task(id: manual) {
+            guard event.program.exercises == nil else { return }
             review = nil
             error = nil
             let previousID = library.events.filter {
@@ -128,7 +131,7 @@ struct TrainingReviewView: View {
             let summary = model.sessions.first { $0.id == previousID }
             let older = if let summary { await model.full_session(summary) } else { RunningSession?.none }
             guard let session = await model.full_session(session) else {
-                error = "Les mesures de cette séance ne sont plus lisibles."
+                error = tr("Les mesures de cette séance ne sont plus lisibles.")
                 return
             }
             let work = Task.detached(priority: .userInitiated) { [manual] in
@@ -148,30 +151,30 @@ struct TrainingReviewView: View {
     private func summary(_ result: TrainingReview) -> some View {
         Section {
             let percent = Double(result.rows.count) / Double(result.plannedCount)
-            MetricRow("Étapes couvertes", value: "\(result.rows.count)/\(result.plannedCount) · \(percent.formatted(.percent.precision(.fractionLength(0))))")
+            MetricRow(tr("Étapes couvertes"), value: "\(result.rows.count)/\(result.plannedCount) · \(percent.formatted(.percent.locale(.app).precision(.fractionLength(0))))")
             ProgressView(value: percent)
             if result.targetCount > 0 {
-                MetricRow("Moyennes dans la cible", value: "\(result.matched)/\(result.targetCount)")
+                MetricRow(tr("Moyennes dans la cible"), value: "\(result.matched)/\(result.targetCount)")
             }
-            if let drift = result.drift { MetricRow("Dérive cardiaque globale", value: "\(Formatters.number_string(drift)) %") }
+            if let drift = result.drift { MetricRow(tr("Dérive cardiaque globale"), value: "\(Formatters.number_string(drift)) %") }
             if let stats = result.repetitions {
-                MetricRow("Allure · \(stats.count) efforts", value: Formatters.pace_string(sec_per_km: stats.mean))
-                MetricRow("Variabilité de l’allure", value: "\(Formatters.number_string(stats.variation)) %")
-                MetricRow("Dernier − premier", value: "\(Formatters.number_string(stats.finalDelta)) s/km")
+                MetricRow(tr("Allure · \(stats.count) efforts"), value: Formatters.pace_string(sec_per_km: stats.mean))
+                MetricRow(tr("Variabilité de l’allure"), value: "\(Formatters.number_string(stats.variation)) %")
+                MetricRow(tr("Dernier − premier"), value: "\(Formatters.number_string(stats.finalDelta)) s/km")
                 if let old = previous?.repetitions, old.count == stats.count {
-                    MetricRow("Écart avec la dernière série comparable", value: "\(Formatters.number_string(stats.mean - old.mean)) s/km")
+                    MetricRow(tr("Écart avec la dernière série comparable"), value: "\(Formatters.number_string(stats.mean - old.mean)) s/km")
                 }
                 if stats.finalDelta > 0 {
-                    Text("La dernière répétition était plus lente. Compare les récupérations et le terrain avant d’ajuster ton départ.")
+                    Text(tr("La dernière répétition était plus lente. Compare les récupérations et le terrain avant d’ajuster ton départ."))
                 }
             }
             if result.targetCount > result.matched {
-                Text("Avant de répéter ce programme, vérifie les cibles des étapes signalées en orange.")
+                Text(tr("Avant de répéter ce programme, vérifie les cibles des étapes signalées en orange."))
             }
         } header: {
-            Text("Bilan estimé")
+            Text(tr("Bilan estimé"))
         } footer: {
-            Text("La variabilité compare l’écart-type à l’allure moyenne des efforts identiques. La récupération compare les 10 premières et les 10 dernières secondes. Une moyenne cardio, cadence ou puissance exige 80 % de couverture.")
+            Text(tr("La variabilité compare l’écart-type à l’allure moyenne des efforts identiques. La récupération compare les 10 premières et les 10 dernières secondes. Une moyenne cardio, cadence ou puissance exige 80 % de couverture."))
         }
     }
 }
@@ -203,45 +206,45 @@ struct TrainingGuide: View {
             if index < steps.count {
                 let step = steps[index]
                 Section {
-                    Text("Étape \(index + 1) sur \(steps.count)").foregroundStyle(IWTheme.textSecondary)
+                    Text(tr(grouped: "Étape \(index + 1) sur \(steps.count)")).foregroundStyle(IWTheme.textSecondary)
                     Text(step.title).font(.title.bold())
                     Text(step.goalText).font(.largeTitle.bold().monospacedDigit()).foregroundStyle(step.tint)
                     Text(step.targetText).font(.headline)
                     if anchor != nil && (step.goal == .time || step.goal == .meters) { ProgressView(value: progress) }
                     if anchor == nil { timerControls(step) }
-                    if outside { Label("Hors cible", systemImage: "exclamationmark.circle").foregroundStyle(IWTheme.metricPace) }
+                    if outside { Label(tr("Hors cible"), systemImage: "exclamationmark.circle").foregroundStyle(IWTheme.metricPace) }
                     if !usingTimer, let snapshot = model.liveSnapshot, snapshot.state == "running", !snapshot.isPaused, snapshot.sessionID != anchor?.sessionID {
-                        Button("Suivre cette séance iWorkout") { anchor = snapshot }
+                        Button(tr("Suivre cette séance iWorkout")) { anchor = snapshot }
                     }
                     if let anchor {
-                        Text("Début du suivi · \(anchor.timestamp.formatted(date: .omitted, time: .standard))")
+                        Text(tr(grouped: "Début du suivi · \(anchor.timestamp.text(date: .omitted, time: .standard))"))
                         if let last = model.liveSnapshot {
-                            Text("Dernier signal · \(last.timestamp.formatted(date: .omitted, time: .standard))")
+                            Text(tr(grouped: "Dernier signal · \(last.timestamp.text(date: .omitted, time: .standard))"))
                         }
                     }
-                    Button(index == steps.count - 1 ? "Terminer le guide" : "Étape suivante", systemImage: "forward.end.fill") {
+                    Button(index == steps.count - 1 ? tr("Terminer le guide") : tr("Étape suivante"), systemImage: "forward.end.fill") {
                         advance(model.liveSnapshot)
                     }.iw_prominent().controlSize(.large)
                 } footer: {
-                    Text("Le guide n’enregistre aucune donnée. Le chronomètre iPhone avance après chaque durée et se met en pause en quittant la page. Pour suivre aussi les distances, lance iWorkout sur la montre. Les autres étapes se valident manuellement. Garde cette page affichée.")
+                    Text(tr("Le guide n’enregistre aucune donnée. Le chronomètre iPhone avance après chaque durée et se met en pause en quittant la page. Pour suivre aussi les distances, lance iWorkout sur la montre. Les autres étapes se valident manuellement. Garde cette page affichée."))
                 }
                 if index + 1 < steps.count {
-                    Section("Ensuite") { TrainingBlockRow(block: steps[index + 1]) }
+                    Section(tr("Ensuite")) { TrainingBlockRow(block: steps[index + 1]) }
                 }
-                Section("Alertes sur cet iPhone") {
-                    Toggle("Vibrations", isOn: $haptics)
-                    Toggle("Son de notification", isOn: $nativeSound)
+                Section(tr("Alertes sur cet iPhone")) {
+                    Toggle(tr("Vibrations"), isOn: $haptics)
+                    Toggle(tr("Son de notification"), isOn: $nativeSound)
                         .onChange(of: nativeSound) { _, enabled in
                             if enabled { Task { await authorizeNativeSound() } }
                         }
                     if let soundIssue { Text(soundIssue).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
-                    Toggle("Annonces vocales", isOn: $voice)
-                    Toggle("Sortie de cible", isOn: $alerts)
+                    Toggle(tr("Annonces vocales"), isOn: $voice)
+                    Toggle(tr("Sortie de cible"), isOn: $alerts)
                 }
             } else {
-                Label("Guide terminé", systemImage: "checkmark.circle.fill")
+                Label(tr("Guide terminé"), systemImage: "checkmark.circle.fill")
             }
-        }.navigationTitle("Guide de séance")
+        }.navigationTitle(tr("Guide de séance"))
         .task(id: startedAt) {
             guard let start = startedAt else { return }
             while !Task.isCancelled, index < steps.count, startedAt == start {
@@ -286,16 +289,16 @@ struct TrainingGuide: View {
     @ViewBuilder private func timerControls(_ step: TrainingBlock) -> some View {
         if usingTimer {
             let time = step.goal == .time ? max(0, step.value - currentSeconds) : currentSeconds
-            LabeledContent(step.goal == .time ? "Temps restant" : "Temps écoulé", value: Formatters.duration_string(seconds: time))
+            LabeledContent(step.goal == .time ? tr("Temps restant") : tr("Temps écoulé"), value: Formatters.duration_string(seconds: time))
                 .font(.title3.monospacedDigit())
             if step.goal == .time { ProgressView(value: min(currentSeconds / step.value, 1)) }
             if startedAt != nil {
-                Button("Pause", systemImage: "pause.circle") { pauseTimer() }.buttonStyle(.borderless)
+                Button(tr("Pause"), systemImage: "pause.circle") { pauseTimer() }.buttonStyle(.borderless)
             } else {
-                Button("Reprendre", systemImage: "play.circle") { startedAt = .now }.buttonStyle(.borderless)
+                Button(tr("Reprendre"), systemImage: "play.circle") { startedAt = .now }.buttonStyle(.borderless)
             }
         } else {
-            Button("Démarrer le chronomètre iPhone", systemImage: "timer") {
+            Button(tr("Démarrer le chronomètre iPhone"), systemImage: "timer") {
                 usingTimer = true
                 startedAt = .now
                 notify(announcement(step), warning: false)
@@ -316,7 +319,7 @@ struct TrainingGuide: View {
             let settings = await center.notificationSettings()
             guard authorized, settings.soundSetting == .enabled else {
                 nativeSound = false
-                soundIssue = "Autorise les sons de notification dans les réglages de l’iPhone."
+                soundIssue = tr("Autorise les sons de notification dans les réglages de l’iPhone.")
                 return
             }
             soundIssue = nil
@@ -337,7 +340,7 @@ struct TrainingGuide: View {
         outside = false
         lastAlert = nil
         progress = 0
-        notify(index < steps.count ? announcement(steps[index]) : "Séance terminée. Bravo.", warning: false)
+        notify(index < steps.count ? announcement(steps[index]) : tr("Séance terminée. Bravo."), warning: false)
     }
 
     private func announcement(_ step: TrainingBlock) -> String {
@@ -348,7 +351,7 @@ struct TrainingGuide: View {
         if haptics { UINotificationFeedbackGenerator().notificationOccurred(warning ? .warning : .success) }
         if nativeSound {
             let content = UNMutableNotificationContent()
-            content.title = warning ? "Hors cible" : "Changement d’étape"
+            content.title = warning ? tr("Hors cible") : tr("Changement d’étape")
             content.sound = .default
             let request = UNNotificationRequest(identifier: "iworkout.guide", content: content, trigger: nil)
             Task {

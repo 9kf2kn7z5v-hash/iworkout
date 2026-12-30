@@ -21,7 +21,7 @@ public enum MetricSource: String, Codable, CaseIterable, Sendable {
     public var label: String {
         switch self {
         case .measured:
-            return "Mesurée"
+            return tr("Mesurée")
         case .healthKit:
             return "HealthKit"
         case .weatherKit:
@@ -29,11 +29,11 @@ public enum MetricSource: String, Codable, CaseIterable, Sendable {
         case .coreLocation:
             return "CoreLocation"
         case .calculated:
-            return "Calculée"
+            return tr("Calculée")
         case .estimated:
-            return "Estimée"
+            return tr("Estimée")
         case .unavailable:
-            return "Indisponible"
+            return tr("Indisponible")
         }
     }
 }
@@ -48,13 +48,13 @@ public enum MetricReliability: Int, Codable, CaseIterable, Sendable {
     public var label: String {
         switch self {
         case .high:
-            return "Fiable"
+            return tr("Fiable")
         case .medium:
-            return "Moyenne"
+            return tr("Moyenne")
         case .low:
-            return "Faible"
+            return tr("Faible")
         case .none:
-            return "Insuffisante"
+            return tr("Insuffisante")
         }
     }
 }

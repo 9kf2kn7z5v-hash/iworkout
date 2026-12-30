@@ -23,11 +23,11 @@ struct SessionMemories: View {
             if !isPrinted || !isEmpty {
                 OverviewPanel {
                     HStack {
-                        Label("Souvenirs de la séance", systemImage: "photo.on.rectangle.angled").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                        Label(tr("Souvenirs de la séance"), systemImage: "photo.on.rectangle.angled").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
                             .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 8)
                         if !photos.isEmpty {
-                            Text(photos.count == 1 ? "1 photo" : "\(photos.count) photos").font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+                            Text(photos.count == 1 ? tr("1 photo") : tr("\(photos.count) photos")).font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
                         }
                     }
                     if !comment.isEmpty { note } else if !isPrinted { emptyNote }
@@ -44,7 +44,7 @@ struct SessionMemories: View {
                 await load()
             }
         }
-        .alert("Action impossible", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .alert(tr("Action impossible"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(failure ?? "") }
     }
@@ -58,7 +58,7 @@ struct SessionMemories: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("session-comment")
             if !isPrinted {
-                Button("Modifier le commentaire", systemImage: "pencil") { writing = true }
+                Button(tr("Modifier le commentaire"), systemImage: "pencil") { writing = true }
                     .labelStyle(.iconOnly).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
                     .frame(width: IWTheme.touchTarget, height: IWTheme.touchTarget).contentShape(Rectangle())
                     .buttonStyle(.plain).padding(.vertical, -11).padding(.trailing, -10)
@@ -72,7 +72,7 @@ struct SessionMemories: View {
     private var emptyNote: some View {
         Button { writing = true } label: {
             HStack {
-                Text("Comment s’est passée ta séance ?").foregroundStyle(IWTheme.textSecondary)
+                Text(tr("Comment s’est passée ta séance ?")).foregroundStyle(IWTheme.textSecondary)
                 Spacer(minLength: 8)
                 Image(systemName: "pencil").foregroundStyle(IWTheme.accent)
             }
@@ -82,7 +82,7 @@ struct SessionMemories: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Ajouter un commentaire")
+        .accessibilityLabel(tr("Ajouter un commentaire"))
         .accessibilityIdentifier("session-comment-edit")
     }
 
@@ -108,7 +108,7 @@ struct SessionMemories: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(hidden > 0 ? "Photo de la séance, et \(hidden) de plus" : "Photo de la séance").accessibilityIdentifier("session-photo")
+                    .accessibilityLabel(hidden > 0 ? tr("Photo de la séance, et \(hidden) de plus") : tr("Photo de la séance")).accessibilityIdentifier("session-photo")
                 }
                 if !isPrinted { picker { addTile } }
             }
@@ -119,7 +119,7 @@ struct SessionMemories: View {
     private func picker<Content: View>(@ViewBuilder _ label: () -> Content) -> some View {
         PhotosPicker(selection: $picked, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images, label: label)
             .buttonStyle(.plain).disabled(adding)
-            .accessibilityLabel("Ajouter des photos")
+            .accessibilityLabel(tr("Ajouter des photos"))
             .accessibilityIdentifier("session-photo-add")
     }
 
@@ -134,7 +134,7 @@ struct SessionMemories: View {
     private var emptyPhotos: some View {
         HStack(spacing: 10) {
             addSymbol
-            Text(adding ? "Ajout en cours…" : "Ajouter des photos").font(.subheadline.weight(.medium)).foregroundStyle(IWTheme.accent)
+            Text(adding ? tr("Ajout en cours…") : tr("Ajouter des photos")).font(.subheadline.weight(.medium)).foregroundStyle(IWTheme.accent)
         }
         .frame(maxWidth: .infinity, minHeight: 76)
         .modifier(DashedTile())
@@ -159,7 +159,7 @@ struct SessionMemories: View {
             picked = []
             adding = false
             await load()
-            if missed > 0 { failure = missed == 1 ? "Une photo n’a pas pu être ajoutée." : "\(missed) photos n’ont pas pu être ajoutées." }
+            if missed > 0 { failure = missed == 1 ? tr("Une photo n’a pas pu être ajoutée.") : tr("\(missed) photos n’ont pas pu être ajoutées.") }
         }
     }
 
@@ -211,18 +211,18 @@ private struct CommentEditor: View {
 
     var body: some View {
         NavigationStack {
-            TextEditor(text: $text).focused($focused).scrollContentBackground(.hidden).padding(12)
+            TextEditor(text: $text).focused($focused).scrollDismissesKeyboard(.interactively).scrollContentBackground(.hidden).padding(12)
                 .overlay(alignment: .topLeading) {
-                    if text.isEmpty { Text("Sensations, parcours, météo…").foregroundStyle(.tertiary).padding(.horizontal, 17).padding(.vertical, 20).allowsHitTesting(false) }
+                    if text.isEmpty { Text(tr("Sensations, parcours, météo…")).foregroundStyle(.tertiary).padding(.horizontal, 17).padding(.vertical, 20).allowsHitTesting(false) }
                 }
                 .accessibilityIdentifier("session-comment-field")
                 .screen_background()
-                .navigationTitle("Commentaire").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(tr("Commentaire")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Enregistrer", action: confirm).disabled(saving).accessibilityIdentifier("session-comment-save") }
+                    ToolbarItem(placement: .cancellationAction) { Button(tr("Annuler")) { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) { Button(tr("Enregistrer"), action: confirm).disabled(saving).accessibilityIdentifier("session-comment-save") }
                 }
-                .alert("Commentaire non enregistré", isPresented: $failed) { Button("OK", role: .cancel) {} } message: { Text("Ton texte est toujours là. Réessaie dans un instant.") }
+                .alert(tr("Commentaire non enregistré"), isPresented: $failed) { Button("OK", role: .cancel) {} } message: { Text(tr("Ton texte est toujours là. Réessaie dans un instant.")) }
         }
         .onAppear { focused = true }
         .interactiveDismissDisabled(saving)
@@ -256,14 +256,14 @@ struct PhotoViewer: View {
             .tabViewStyle(.page(indexDisplayMode: photos.count > 1 ? .automatic : .never))
             .background(.black).ignoresSafeArea()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fermer", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Fermer"), systemImage: "xmark") { dismiss() } }
                 if let current { ToolbarItem(placement: .primaryAction) { ShareLink(item: current.url) } }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Retirer la photo", systemImage: "trash", role: .destructive) { confirms = true }.accessibilityIdentifier("session-photo-delete")
+                    Button(tr("Retirer la photo"), systemImage: "trash", role: .destructive) { confirms = true }.accessibilityIdentifier("session-photo-delete")
                 }
             }
-            .confirmationDialog("Retirer cette photo ?", isPresented: $confirms, titleVisibility: .visible) {
-                Button("Retirer", role: .destructive) {
+            .confirmationDialog(tr("Retirer cette photo ?"), isPresented: $confirms, titleVisibility: .visible) {
+                Button(tr("Retirer"), role: .destructive) {
                     guard let current else { return }
                     Task {
                         do {
@@ -272,9 +272,9 @@ struct PhotoViewer: View {
                         } catch { failed = true }
                     }
                 }
-                Button("Annuler", role: .cancel) {}
-            } message: { Text("L’original reste dans ta photothèque.") }
-            .alert("La photo n’a pas pu être retirée", isPresented: $failed) { Button("OK", role: .cancel) {} }
+                Button(tr("Annuler"), role: .cancel) {}
+            } message: { Text(tr("L’original reste dans ta photothèque.")) }
+            .alert(tr("La photo n’a pas pu être retirée"), isPresented: $failed) { Button("OK", role: .cancel) {} }
         }
         .preferredColorScheme(.dark)
     }
@@ -290,6 +290,6 @@ private struct FullPhoto: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task { image = await SessionPhotoStore.image(photo, side: SessionPhotoStore.largestSide) }
-        .accessibilityLabel("Photo")
+        .accessibilityLabel(tr("Photo"))
     }
 }

@@ -12,11 +12,19 @@ public struct MediaListen: Codable, Hashable, Sendable, Identifiable {
     public let meanHeart: Double?
     /// Allure du reste de la séance, nil s'il dure moins de cinq minutes.
     public let restPace: Double?
+    /// Origine de l'écoute (`MediaEvent.source`). Nil dans les anciennes empreintes.
+    public var source: String? = nil
+    /// App qui jouait, si elle est connue.
+    public var app: String? { MediaSource.app(source) }
     public var id: Date { start }
 
     public var pace: Double? { meters >= 50 ? RunningMath.pace_sec_per_km(active_seconds: seconds, distance_meters: meters) : nil }
     /// Écart en s/km avec le reste de la séance : négatif, on allait plus vite.
-    public var gap: Double? { pace.flatMap { pace in restPace.map { pace - $0 } } }
+    /// Nil quand l'un va plus de deux fois plus vite que l'autre : le reste était surtout de l'arrêt, pas une allure.
+    public var gap: Double? {
+        guard let pace, let restPace, max(pace, restPace) <= 2 * min(pace, restPace) else { return nil }
+        return pace - restPace
+    }
 }
 
 public enum MediaPace {
@@ -33,7 +41,7 @@ public enum MediaPace {
                                     valid: TrimpCalculator.minPhysiologicalBpm...TrimpCalculator.maxPhysiologicalBpm)
         let totalSeconds = active.reduce(0) { $0 + $1.1.timeIntervalSince($1.0) }
         let totalMeters = (distance.last?.value ?? 0) - (distance.first?.value ?? 0)
-        return session.mediaEvents.compactMap { event in
+        return MediaMatcher.joined(session.mediaEvents).compactMap { event in
             let start = max(event.observedAt, session.startDate), end = min(event.endedAt ?? session.endDate, session.endDate)
             guard end > start else { return nil }
             var seconds = 0.0, meters = 0.0
@@ -47,7 +55,8 @@ public enum MediaPace {
             return MediaListen(start: start, title: event.title, artist: event.artist, kind: event.mediaKind ?? "unknown",
                                seconds: seconds, meters: meters, meanHeart: heart.mean(start, end)?.value,
                                restPace: rest >= minimumRest && totalMeters - meters >= 300
-                                   ? RunningMath.pace_sec_per_km(active_seconds: rest, distance_meters: totalMeters - meters) : nil)
+                                   ? RunningMath.pace_sec_per_km(active_seconds: rest, distance_meters: totalMeters - meters) : nil,
+                               source: event.source)
         }
     }
 
@@ -75,6 +84,12 @@ public enum MediaPace {
         /// Écart moyen avec le reste des mêmes séances, pondéré par le temps d'écoute.
         public let gap: Double?
         public var id: String { title + "|" + (artist ?? "") }
+
+        /// L'écoute compte dans cette ligne ; sans artiste, la ligne en réunit un.
+        public func contains(_ listen: MediaListen, byArtist: Bool) -> Bool {
+            guard listen.seconds >= minimumSeconds, listen.pace != nil else { return false }
+            return byArtist ? listen.artist == title : listen.title == title && (listen.artist ?? "") == (artist ?? "")
+        }
     }
 
     /// Titres identifiés, du plus rapide au plus lent par rapport au reste de leurs séances.

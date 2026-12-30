@@ -21,7 +21,7 @@ actor SessionPhotoStore {
 
     enum Failure: LocalizedError {
         case unreadable
-        var errorDescription: String? { "Cette image n’a pas pu être lue." }
+        var errorDescription: String? { tr("Cette image n’a pas pu être lue.") }
     }
 
     private let root: URL

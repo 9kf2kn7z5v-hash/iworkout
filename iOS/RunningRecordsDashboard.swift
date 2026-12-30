@@ -42,38 +42,38 @@ struct RunningRecordsDashboard: View {
     private var preparing: Bool { center.phase.isLoading || center.isWorking || book == nil }
 
     var body: some View {
-        SectionCard(title: "Mes records", systemImage: "trophy.fill", tint: IWTheme.metricPace,
+        SectionCard(title: tr("Mes records"), systemImage: "trophy.fill", tint: IWTheme.metricPace,
                     headerAccessibilityID: "records.header") {
             Menu {
-                Picker("Filtre des records", selection: $scope) {
-                    ForEach(RecordScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Picker(tr("Filtre des records"), selection: $scope) {
+                    ForEach(RecordScope.allCases, id: \.self) { Text(tr(stored: $0.rawValue)).tag($0) }
                 }
             } label: {
-                Label(scope.rawValue, systemImage: "line.3.horizontal.decrease.circle")
+                Label(tr(stored: scope.rawValue), systemImage: "line.3.horizontal.decrease.circle")
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: IWTheme.touchTarget)
             }
-            Picker("Type de record", selection: $byDuration) {
-                Text("Distances").tag(false)
-                Text("Durées").tag(true)
+            Picker(tr("Type de record"), selection: $byDuration) {
+                Text(tr("Distances")).tag(false)
+                Text(tr("Durées")).tag(true)
             }.pickerStyle(.segmented)
             if let book {
                 recordRows(book)
             } else {
-                RowsSkeleton(rows: 6, label: "Lecture des records")
+                RowsSkeleton(rows: 6, label: tr("Lecture des records"))
             }
             if center.isWorking {
                 ProgressView(value: Double(center.done), total: Double(max(1, center.total))) {
-                    Text("Analyse des séances · \(center.done) sur \(center.total)").font(IWTheme.label())
+                    Text(tr(grouped: "Analyse des séances · \(center.done) sur \(center.total)")).font(IWTheme.label())
                 }
             }
             if center.unreadable > 0 {
-                LoadFailureNote(message: center.unreadable == 1 ? "Une séance n’a pas pu être relue. Santé est inaccessible quand l’iPhone est verrouillé." : "\(center.unreadable) séances n’ont pas pu être relues. Santé est inaccessible quand l’iPhone est verrouillé.") {
+                LoadFailureNote(message: center.unreadable == 1 ? tr("Une séance n’a pas pu être relue. Santé est inaccessible quand l’iPhone est verrouillé.") : tr("\(center.unreadable) séances n’ont pas pu être relues. Santé est inaccessible quand l’iPhone est verrouillé.")) {
                     center.resume()
                 }
             }
-            DisclosureGroup("Comment lire mes records ?") {
-                Text("Temps écoulé, pauses intérieures comprises. Chaque activité apporte au plus un résultat par défi. Les bornes sont interpolées sur les mesures de distance ou le GPS. Sans franchissement mesuré, une activité dépassant la cible de 0 à 0,2 % peut fournir une borne haute. Les sprints dépendent particulièrement de la fréquence des mesures. Les filtres retiennent les activités dont le type ou le lieu est renseigné. Résultats non homologués.")
+            DisclosureGroup(tr("Comment lire mes records ?")) {
+                Text(tr("Temps écoulé, pauses intérieures comprises. Chaque activité apporte au plus un résultat par défi. Les bornes sont interpolées sur les mesures de distance ou le GPS. Sans franchissement mesuré, une activité dépassant la cible de 0 à 0,2 % peut fournir une borne haute. Les sprints dépendent particulièrement de la fréquence des mesures. Les filtres retiennent les activités dont le type ou le lieu est renseigné. Résultats non homologués."))
                     .font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }.font(.subheadline)
         }
@@ -105,14 +105,14 @@ struct RunningRecordsDashboard: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("record.\(board.target.label)")
             } else if !preparing {
-                LabeledContent(board.target.label, value: "Sans résultat")
+                LabeledContent(board.target.label, value: tr("Sans résultat"))
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("record.\(board.target.label)")
                     .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             }
         }
         if !byDuration {
-            Button(showAll ? "Distances principales" : "Voir les 20 distances") { showAll.toggle() }
+            Button(showAll ? tr("Distances principales") : tr("Voir les 20 distances")) { showAll.toggle() }
                 .font(.subheadline.weight(.semibold))
         }
     }
@@ -125,8 +125,8 @@ extension RunningEffort {
             : "\(Formatters.number_string(meters / 1000, decimals: 3)) km"
     }
     var summary: String {
-        let date = sessionDate.formatted(.dateTime.day().month(.abbreviated).year())
-        return source == .summary ? "\(date) · séance entière" : date
+        let date = sessionDate.formatted(.dateTime.locale(.app).day().month(.abbreviated).year())
+        return source == .summary ? tr("\(date) · séance entière") : date
     }
 }
 
@@ -160,24 +160,24 @@ private struct RunningLeaderboardView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: IWTheme.sectionSpacing) {
                 if let winner = board.ranked.first {
-                    SectionCard(title: "Record personnel", systemImage: "trophy.fill", tint: IWTheme.metricPace) {
+                    SectionCard(title: tr("Record personnel"), systemImage: "trophy.fill", tint: IWTheme.metricPace) {
                         NavigationLink {
                             RunningEffortDetails(effort: winner)
                         } label: {
                             RunningResultRow(title: winner.summary, value: winner.result(model.settings.unitSystem),
-                                             caption: "Voir le segment et la séance")
+                                             caption: tr("Voir le segment et la séance"))
                         }.buttonStyle(.plain)
                         if let previous = board.history.dropFirst().first {
-                            MetricRow("Ancien record", value: previous.result(model.settings.unitSystem))
-                            MetricRow("Gain", value: improvement(winner.score - previous.score))
+                            MetricRow(tr("Ancien record"), value: previous.result(model.settings.unitSystem))
+                            MetricRow(tr("Gain"), value: improvement(winner.score - previous.score))
                                 .foregroundStyle(IWTheme.metricPace)
                         }
                     }
                 }
-                Picker("Classement", selection: $list) {
+                Picker(tr("Classement"), selection: $list) {
                     Text("Top 10").tag(0)
-                    Text("Historique").tag(1)
-                    Text("Par année").tag(2)
+                    Text(tr("Historique")).tag(1)
+                    Text(tr("Par année")).tag(2)
                 }.pickerStyle(.segmented)
                 let items = list == 0 ? Array(board.ranked.prefix(10)) : list == 1 ? board.history : board.annual
                 LazyVStack(spacing: 12) {
@@ -226,47 +226,47 @@ struct RunningEffortDetails: View {
                 SectionCard(title: effort.target.label, systemImage: "stopwatch") {
                     Text(effort.result(model.settings.unitSystem)).font(.largeTitle.bold().monospacedDigit())
                         .foregroundStyle(IWTheme.metricPace)
-                    Text(effort.start.formatted(date: .long, time: .standard))
-                    MetricRow("Allure moyenne", value: Formatters.pace_string(sec_per_km: effort.pace, unitSystem: model.settings.unitSystem))
-                    MetricRow("Début dans la séance", value: Formatters.duration_string(seconds: effort.start.timeIntervalSince(effort.sessionDate)))
-                    MetricRow("Fin dans la séance", value: Formatters.duration_string(seconds: effort.end.timeIntervalSince(effort.sessionDate)))
-                    if let intent = effort.intent { MetricRow("Type", value: intent.label) }
-                    MetricRow("Lieu", value: effort.setting.rawValue)
-                    MetricRow("Source", value: effort.source.rawValue)
+                    Text(effort.start.text(date: .long, time: .standard))
+                    MetricRow(tr("Allure moyenne"), value: Formatters.pace_string(sec_per_km: effort.pace, unitSystem: model.settings.unitSystem))
+                    MetricRow(tr("Début dans la séance"), value: Formatters.duration_string(seconds: effort.start.timeIntervalSince(effort.sessionDate)))
+                    MetricRow(tr("Fin dans la séance"), value: Formatters.duration_string(seconds: effort.end.timeIntervalSince(effort.sessionDate)))
+                    if let intent = effort.intent { MetricRow(tr("Type"), value: intent.label) }
+                    MetricRow(tr("Lieu"), value: tr(stored: effort.setting.rawValue))
+                    MetricRow(tr("Source"), value: tr(stored: effort.source.rawValue))
                     if effort.source == .summary {
-                        Text("Seule la séance entière est connue. Le temps affiché est une borne haute.")
+                        Text(tr("Seule la séance entière est connue. Le temps affiché est une borne haute."))
                             .font(.footnote).foregroundStyle(IWTheme.textSecondary)
                     }
                 }
                 if let geometry = data?.geometry {
                     RoutePreview(geometry: geometry, splits: [], colorMode: $colorMode, compact: true)
                 } else if loading {
-                    ChartSkeleton(height: RoutePreview.mapHeight, label: "Lecture du segment")
+                    ChartSkeleton(height: RoutePreview.mapHeight, label: tr("Lecture du segment"))
                 } else if data == nil {
-                    LoadFailureNote(message: "Le tracé de cette séance n’a pas pu être relu.")
+                    LoadFailureNote(message: tr("Le tracé de cette séance n’a pas pu être relu."))
                 }
-                SectionCard(title: "Données du segment", systemImage: "waveform.path.ecg") {
-                    if let mean = effort.context?.meanHeart { MetricRow("FC moyenne", value: "\(Formatters.number_string(mean, decimals: 0)) bpm") }
-                    if let maximum = effort.context?.maxHeart { MetricRow("FC maximale", value: "\(Formatters.number_string(maximum, decimals: 0)) bpm") }
-                    if let gain = effort.context?.ascent { MetricRow("Dénivelé positif", value: elevation(gain)) }
-                    if let loss = effort.context?.descent { MetricRow("Dénivelé négatif", value: elevation(loss)) }
+                SectionCard(title: tr("Données du segment"), systemImage: "waveform.path.ecg") {
+                    if let mean = effort.context?.meanHeart { MetricRow(tr("FC moyenne"), value: "\(Formatters.number_string(mean, decimals: 0)) bpm") }
+                    if let maximum = effort.context?.maxHeart { MetricRow(tr("FC maximale"), value: "\(Formatters.number_string(maximum, decimals: 0)) bpm") }
+                    if let gain = effort.context?.ascent { MetricRow(tr("Dénivelé positif"), value: elevation(gain)) }
+                    if let loss = effort.context?.descent { MetricRow(tr("Dénivelé négatif"), value: elevation(loss)) }
                     if effort.context?.meanHeart == nil {
-                        UnavailableNote(message: "Fréquence cardiaque absente ou trop partielle sur ce segment.", systemImage: "heart.slash")
+                        UnavailableNote(message: tr("Fréquence cardiaque absente ou trop partielle sur ce segment."), systemImage: "heart.slash")
                     }
                     if effort.context?.ascent == nil {
-                        UnavailableNote(message: "Pas d’altitude exploitable sur ce segment.", systemImage: "mountain.2")
+                        UnavailableNote(message: tr("Pas d’altitude exploitable sur ce segment."), systemImage: "mountain.2")
                     }
                     if let origin {
                         NavigationLink {
                             SessionDetailIOSView(session: origin)
                         } label: {
-                            Label("Ouvrir la séance d’origine", systemImage: "figure.run").frame(minHeight: IWTheme.touchTarget)
+                            Label(tr("Ouvrir la séance d’origine"), systemImage: "figure.run").frame(minHeight: IWTheme.touchTarget)
                         }
                     }
                 }
             }.padding()
         }
-        .navigationTitle("Performance")
+        .navigationTitle(tr("Performance"))
         .navigationBarTitleDisplayMode(.inline)
         .screen_background()
         .task(id: effort.id) {

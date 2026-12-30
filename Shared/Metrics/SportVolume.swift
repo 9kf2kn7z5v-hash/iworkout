@@ -52,14 +52,14 @@ public struct SportVolume: Identifiable, Sendable, Equatable {
         func cut(_ start: Date, _ component: Calendar.Component, _ count: Int) -> [DateInterval] {
             (0..<count).map { DateInterval(start: add(component, $0, start), end: add(component, $0 + 1, start)) }
         }
-        func month(_ date: Date) -> String { date.formatted(.dateTime.month(.narrow)) }
+        func month(_ date: Date) -> String { date.formatted(.dateTime.locale(.app).month(.narrow)) }
         let year = calendar.dateInterval(of: .year, for: now)?.start ?? now, thisMonth = calendar.dateInterval(of: .month, for: now)?.start ?? now
         switch period {
         case .week:
             let today = calendar.startOfDay(for: now), start = add(.day, -((calendar.component(.weekday, from: today) + 5) % 7), today)
             let days = cut(start, .day, 7)
-            return Span(previous: cut(add(.day, -7, start), .day, 7), current: days, labels: days.map { $0.start.formatted(.dateTime.weekday(.abbreviated)) },
-                        previousName: "Semaine précédente", currentName: "Cette semaine")
+            return Span(previous: cut(add(.day, -7, start), .day, 7), current: days, labels: days.map { $0.start.formatted(.dateTime.locale(.app).weekday(.abbreviated)) },
+                        previousName: tr("Semaine précédente"), currentName: tr("Cette semaine"))
         case .month:
             // Un mois plus court laisse ses derniers jours vides, sans déborder sur le suivant.
             let former = add(.month, -1, thisMonth), next = add(.month, 1, thisMonth)
@@ -67,7 +67,7 @@ public struct SportVolume: Identifiable, Sendable, Equatable {
                 cut(start, .day, 31).map { $0.start < end ? $0 : DateInterval(start: end, duration: 0) }
             }
             return Span(previous: days(former, thisMonth), current: days(thisMonth, next), labels: (1...31).map(String.init),
-                        previousName: "Mois précédent", currentName: "Ce mois")
+                        previousName: tr("Mois précédent"), currentName: tr("Ce mois"))
         case .year:
             let months = cut(year, .month, 12), number = calendar.component(.year, from: now)
             return Span(previous: cut(add(.year, -1, year), .month, 12), current: months, labels: months.map { month($0.start) },
@@ -75,7 +75,7 @@ public struct SportVolume: Identifiable, Sendable, Equatable {
         case .rolling:
             let start = add(.month, -11, thisMonth), months = cut(start, .month, 12)
             return Span(previous: cut(add(.month, -12, start), .month, 12), current: months, labels: months.map { month($0.start) },
-                        previousName: "12 mois précédents", currentName: "12 derniers mois")
+                        previousName: tr("12 mois précédents"), currentName: tr("12 derniers mois"))
         }
     }
 

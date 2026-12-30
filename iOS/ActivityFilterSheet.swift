@@ -31,55 +31,55 @@ struct ActivityFilterSheet: View {
         let cities = ranked(facts.flatMap(\.cities), keeping: filter.cities)
         NavigationStack {
             ThemedForm {
-                Section("Type d’exercice") {
-                    ChipGrid(options: ranked(facts.map(\.sport), keeping: filter.sports), selection: $filter.sports, title: { $0 },
+                Section(tr("Type d’exercice")) {
+                    ChipGrid(options: ranked(facts.map(\.sport), keeping: filter.sports), selection: $filter.sports, title: { tr(stored: $0) },
                              symbol: { ActivityTypePresentation.icon(for: $0) }, identifier: "filter-sport")
                 }
                 if !shoes.isEmpty {
-                    Section("Chaussures") {
+                    Section(tr("Chaussures")) {
                         ChipGrid(options: shoes.map(\.id), selection: $filter.shoes, title: { id in shoes.first { $0.id == id }?.name ?? "" },
                                  symbol: { _ in Gear.Kind.shoes.symbol }, identifier: "filter-shoes", minimum: 240)
                     }
                 }
-                Section("Mesures") {
-                    BoundsRow(title: "Distance", bounds: $filter.distance, options: distances, identifier: "filter-distance")
-                    BoundsRow(title: "Durée", bounds: $filter.duration, options: Self.durations, identifier: "filter-duration")
-                    BoundsRow(title: "Allure", bounds: $filter.pace, options: paces, identifier: "filter-pace")
+                Section(tr("Mesures")) {
+                    BoundsRow(title: tr("Distance"), bounds: $filter.distance, options: distances, identifier: "filter-distance")
+                    BoundsRow(title: tr("Durée"), bounds: $filter.duration, options: Self.durations, identifier: "filter-duration")
+                    BoundsRow(title: tr("Allure"), bounds: $filter.pace, options: paces, identifier: "filter-pace")
                 }
                 Section {
-                    BoundsRow(title: "Départ", bounds: $filter.hours, options: Self.hours, identifier: "filter-hours")
-                } footer: { Text("De 22 h à 5 h passe par minuit.") }
+                    BoundsRow(title: tr("Départ"), bounds: $filter.hours, options: Self.hours, identifier: "filter-hours")
+                } footer: { Text(tr("De 22 h à 5 h passe par minuit.")) }
                 Section {
                     ChipGrid(options: ActivityFilter.Sky.allCases, selection: $filter.skies, title: \.rawValue, symbol: \.symbol, identifier: "filter-sky")
-                    BoundsRow(title: "Température", bounds: $filter.temperature, options: Self.temperatures, identifier: "filter-temperature")
-                    Toggle(isOn: $filter.highPollen) { Label("Pollens élevés", systemImage: "allergens") }
-                } header: { Text("Météo") } footer: {
+                    BoundsRow(title: tr("Température"), bounds: $filter.temperature, options: Self.temperatures, identifier: "filter-temperature")
+                    Toggle(isOn: $filter.highPollen) { Label(tr("Pollens élevés"), systemImage: "allergens") }
+                } header: { Text(tr("Météo")) } footer: {
                     let unknown = facts.filter { $0.conditions?.weather == nil }.count
-                    if unknown > 0 { Text("Météo inconnue pour \(unknown) activité\(unknown > 1 ? "s" : "") sur \(facts.count).") }
+                    if unknown > 0 { Text(tr(grouped: "Météo inconnue pour \(unknown) activité\(unknown > 1 ? "s" : "") sur \(facts.count).")) }
                 }
                 if !cities.isEmpty {
-                    Section("Ville") {
+                    Section(tr("Ville")) {
                         NavigationLink { CityChoice(cities: cities, selection: $filter.cities) } label: {
-                            LabeledContent("Ville", value: filter.cities.isEmpty ? "Toutes" : filter.cities.sorted().joined(separator: ", "))
+                            LabeledContent(tr("Ville"), value: filter.cities.isEmpty ? tr("Toutes") : filter.cities.sorted().joined(separator: ", "))
                         }
                         .accessibilityIdentifier("filter-city")
                     }
                 }
-                Section("Mes ajouts") {
-                    Toggle(isOn: $filter.favorites) { Label("Favoris", systemImage: "star") }.accessibilityIdentifier("filter-favorites")
-                    Toggle(isOn: $filter.photos) { Label("Avec photo", systemImage: "photo") }.accessibilityIdentifier("filter-photos")
-                    Toggle(isOn: $filter.notes) { Label("Avec notes", systemImage: "text.alignleft") }.accessibilityIdentifier("filter-notes")
+                Section(tr("Mes ajouts")) {
+                    Toggle(isOn: $filter.favorites) { Label(tr("Favoris"), systemImage: "star") }.accessibilityIdentifier("filter-favorites")
+                    Toggle(isOn: $filter.photos) { Label(tr("Avec photo"), systemImage: "photo") }.accessibilityIdentifier("filter-photos")
+                    Toggle(isOn: $filter.notes) { Label(tr("Avec notes"), systemImage: "text.alignleft") }.accessibilityIdentifier("filter-notes")
                 }
             }
-            .navigationTitle("Filtrer").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(tr("Filtrer")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Effacer") { filter = ActivityFilter() }.disabled(!filter.isActive).accessibilityIdentifier("filter-clear")
+                    Button(tr("Effacer")) { filter = ActivityFilter() }.disabled(!filter.isActive).accessibilityIdentifier("filter-clear")
                 }
             }
             .safeAreaInset(edge: .bottom) {
                 Button { dismiss() } label: {
-                    Text(matches == 0 ? "Aucune activité" : "Voir \(matches) activité\(matches > 1 ? "s" : "")")
+                    Text(matches == 0 ? tr("Aucune activité") : tr("Voir \(matches) activité\(matches > 1 ? "s" : "")"))
                         .font(.headline).monospacedDigit().frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .iw_prominent().accessibilityIdentifier("filter-apply")
@@ -107,7 +107,7 @@ struct ActivityFilterSheet: View {
     private static let durations = [10.0, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300].map { minutes in
         Option(value: minutes * 60, label: minutes < 60 ? "\(Int(minutes)) min" : "\(Int(minutes) / 60) h" + (Int(minutes) % 60 == 0 ? "" : " \(Int(minutes) % 60)"))
     }
-    private static let hours = (0...23).map { Option(value: Double($0), label: "\($0) h") }
+    private static var hours: [Option] { (0...23).map { Option(value: Double($0), label: AppLanguage.hourText($0)) } }
     private static let temperatures = stride(from: -10.0, through: 40, by: 5).map { Option(value: $0, label: "\(Int($0)) °C") }
 }
 
@@ -139,15 +139,15 @@ struct BoundsRow: View {
     }
 
     @ViewBuilder private var pickers: some View {
-        picker("min.", "\(title) minimale", $bounds.low, "\(identifier)-min")
-        Text("à").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
-        picker("max.", "\(title) maximale", $bounds.high, "\(identifier)-max")
+        picker("min.", tr("\(title) minimale"), $bounds.low, "\(identifier)-min")
+        Text(tr("à")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+        picker("max.", tr("\(title) maximale"), $bounds.high, "\(identifier)-max")
     }
 
     private func picker(_ empty: String, _ name: String, _ value: Binding<Double?>, _ id: String) -> some View {
         Menu {
             Picker(name, selection: value) {
-                Text("Sans limite").tag(Double?.none)
+                Text(tr("Sans limite")).tag(Double?.none)
                 ForEach(options) { Text($0.label).tag(Optional($0.value)) }
             }
         } label: {
@@ -219,8 +219,8 @@ private struct CityChoice: View {
                 .accessibilityAddTraits(selection.contains(city) ? .isSelected : [])
             }
         }
-        .searchable(text: $query, prompt: "Ville")
-        .navigationTitle("Ville").navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: tr("Ville"))
+        .navigationTitle(tr("Ville")).navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -236,14 +236,14 @@ struct ConditionBadges: View {
                     WeatherGlyph(symbol: weather.displaySymbol)
                     Text("\(degrees) °C").monospacedDigit()
                 }
-                .accessibilityLabel("Météo : \(weather.condition?.label ?? "") \(degrees) degrés")
+                .accessibilityLabel(tr(grouped: "Météo : \(weather.condition?.label ?? "") \(degrees) degrés"))
             }
             if let pollen = conditions.air?.worstPollen, pollen.level != .none {
                 badge {
                     Image(systemName: "allergens").foregroundStyle(pollen.level.color)
-                    Text("Pollen \(pollen.level.label.lowercased())")
+                    Text(tr(grouped: "Pollen \(pollen.level.label.lowercased())"))
                 }
-                .accessibilityLabel("Pollen \(pollen.level.label.lowercased()), \(pollen.species.label.lowercased())")
+                .accessibilityLabel(tr(grouped: "Pollen \(pollen.level.label.lowercased()), \(pollen.species.label.lowercased())"))
             }
         }
         .environment(\.colorScheme, .dark)

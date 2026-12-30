@@ -10,9 +10,9 @@ public enum SessionWeatherOrigin: String, Codable, Sendable {
     public var label: String {
         switch self {
         case .recorded:
-            return "Observation enregistrée pendant la séance"
+            return tr("Observation enregistrée pendant la séance")
         case .archive:
-            return "Donnée historique Open-Meteo (archive)"
+            return tr("Donnée historique Open-Meteo (archive)")
         }
     }
 }

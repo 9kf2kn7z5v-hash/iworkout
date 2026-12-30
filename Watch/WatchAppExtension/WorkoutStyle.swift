@@ -11,16 +11,7 @@ enum WatchTheme {
     static let wind = Color(red: 0.25, green: 0.8, blue: 1)
     static let card = Color(white: 0.13)
 
-    static func zone(_ index: Int?) -> Color {
-        switch index {
-        case 1: Color(red: 0.24, green: 0.6, blue: 1)
-        case 2: Color(red: 0.2, green: 0.86, blue: 0.86)
-        case 3: Color(red: 0.5, green: 0.92, blue: 0.28)
-        case 4: Color(red: 1, green: 0.62, blue: 0.1)
-        case 5: Color(red: 1, green: 0.27, blue: 0.42)
-        default: .gray
-        }
-    }
+    static func zone(_ index: Int?) -> Color { HeartZonesStrip.color(index) }
 
     static func number(_ value: Double?, decimals: Int = 0) -> String {
         guard let value, value.isFinite else { return "--" }
@@ -98,14 +89,14 @@ struct WorkoutClock: View {
                 .font(.system(size: size, weight: .medium, design: .rounded)).monospacedDigit()
                 .foregroundStyle(WatchTheme.time.opacity(paused ? 0.5 : 1)).lineLimit(1).minimumScaleFactor(0.6)
         }
-        .accessibilityLabel("Temps " + Formatters.duration_string(seconds: engine.liveMetrics.elapsedActiveSeconds))
+        .accessibilityLabel(tr("Temps ") + Formatters.duration_string(seconds: engine.liveMetrics.elapsedActiveSeconds))
     }
 
     static func text(_ seconds: Double, precise: Bool) -> String {
         let total = max(0, Int(seconds)), minutes = total / 60 % 60, rest = total % 60
         if total >= 3_600 { return String(format: "%d:%02d:%02d", total / 3_600, minutes, rest) }
         guard precise else { return String(format: "%d:%02d", minutes, rest) }
-        return String(format: "%d:%02d,%02d", minutes, rest, Int((max(0, seconds) - Double(total)) * 100))
+        return String(format: AppLanguage.current == .english ? "%d:%02d.%02d" : "%d:%02d,%02d", minutes, rest, Int((max(0, seconds) - Double(total)) * 100))
     }
 }
 
@@ -126,9 +117,9 @@ struct WorkoutBadge: View {
                         .foregroundStyle(signal.color ?? .gray).accessibilityLabel(signal.label)
                 }
                 if engine.liveMetrics.isPaused {
-                    Text("PAUSE").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(.black)
+                    Text(tr("PAUSE")).font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(.black)
                         .padding(.horizontal, 6).padding(.vertical, 1).background(WatchTheme.time, in: Capsule())
-                        .fixedSize().accessibilityLabel("En pause")
+                        .fixedSize().accessibilityLabel(tr("En pause"))
                 }
             }
             .font(.system(size: 17, weight: .semibold))
@@ -136,12 +127,12 @@ struct WorkoutBadge: View {
     }
 
     static func signal(_ position: GPSSample?, now: Date, paused: Bool, maxAge: TimeInterval = 15) -> (label: String, color: Color?) {
-        if paused { return ("GPS en pause", nil) }
+        if paused { return (tr("GPS en pause"), nil) }
         guard let position, position.horizontalAccuracy > 0, now.timeIntervalSince(position.timestamp) <= maxAge else {
-            return ("Recherche du GPS", nil)
+            return (tr("Recherche du GPS"), nil)
         }
-        if position.horizontalAccuracy <= 10 { return ("GPS fort", .green) }
-        if position.horizontalAccuracy <= 25 { return ("GPS moyen", .orange) }
-        return ("GPS faible", .red)
+        if position.horizontalAccuracy <= 10 { return (tr("GPS fort"), .green) }
+        if position.horizontalAccuracy <= 25 { return (tr("GPS moyen"), .orange) }
+        return (tr("GPS faible"), .red)
     }
 }

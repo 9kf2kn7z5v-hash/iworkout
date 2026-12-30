@@ -13,7 +13,7 @@ struct GearListView: View {
             if let issue = model.gear.issue {
                 Section {
                     Text(issue)
-                    Button("Réessayer") { Task { await model.gear.reload() } }
+                    Button(tr("Réessayer")) { Task { await model.gear.reload() } }
                 }
             }
             ForEach(Gear.Kind.allCases, id: \.self) { kind in
@@ -25,12 +25,12 @@ struct GearListView: View {
                 }
             }
             let archived = items.filter(\.isArchived)
-            if !archived.isEmpty { Section("Archives") { ForEach(archived) { row($0) } } }
+            if !archived.isEmpty { Section(tr("Archives")) { ForEach(archived) { row($0) } } }
             if !items.isEmpty, !model.statistics_catalog_loaded {
-                Section {} footer: { Text("Kilométrage partiel : l’historique de Santé n’est pas encore lu.") }
+                Section {} footer: { Text(tr("Kilométrage partiel : l’historique de Santé n’est pas encore lu.")) }
             }
         }
-        .navigationTitle("Équipement")
+        .navigationTitle(tr("Équipement"))
         .navigationBarTitleDisplayMode(.inline)
         .task { if !model.gear.isLoaded { await model.gear.reload() } }
         .sheet(item: $adding) { GearForm(gear: Gear(kind: $0, startDate: Date())) }
@@ -63,7 +63,7 @@ private struct GearRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(gear.name).font(.body.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
                 if showsParent, let parent = gear.parent.flatMap(model.gear.locker.item) {
-                    Text("Sur \(parent.name)").font(.footnote).foregroundStyle(IWTheme.textSecondary)
+                    Text(tr(grouped: "Sur \(parent.name)")).font(.footnote).foregroundStyle(IWTheme.textSecondary)
                 }
                 GearWear(gear: gear, usage: model.gear.used(gear), units: model.settings.unitSystem)
             }
@@ -96,17 +96,17 @@ private struct GearWear: View {
         }
     }
 
-    private func total(_ used: Double, _ limit: Gear.Limit) -> some View { Text("\(GearText.amount(used, limit.unit, units)) sur \(GearText.amount(limit.value, limit.unit, units))") }
+    private func total(_ used: Double, _ limit: Gear.Limit) -> some View { Text(tr(grouped: "\(GearText.amount(used, limit.unit, units)) sur \(GearText.amount(limit.value, limit.unit, units))")) }
     @ViewBuilder private func left(_ used: Double, _ limit: Gear.Limit) -> some View {
         if gear.isArchived { EmptyView() }
         else if used < limit.value {
             Group {
-                if limit.unit == .months, let date = gear.due_date() { Text("jusqu’au \(date.formatted(date: .abbreviated, time: .omitted))") }
-                else { Text("reste \(GearText.amount((limit.value - used).rounded(.up), limit.unit, units))") }
+                if limit.unit == .months, let date = gear.due_date() { Text(tr(grouped: "jusqu’au \(date.text(date: .abbreviated, time: .omitted))")) }
+                else { Text(tr(grouped: "reste \(GearText.amount((limit.value - used).rounded(.up), limit.unit, units))")) }
             }
             .lineLimit(1).fixedSize()
         }
-        else { Label("Limite atteinte", systemImage: "exclamationmark.triangle.fill").labelStyle(.titleOnly).lineLimit(1).fixedSize().foregroundStyle(.red) }
+        else { Label(tr("Limite atteinte"), systemImage: "exclamationmark.triangle.fill").labelStyle(.titleOnly).lineLimit(1).fixedSize().foregroundStyle(.red) }
     }
 }
 
@@ -137,7 +137,7 @@ struct SessionGearWear: View {
                     HStack {
                         Text(wear?.ratio(units) ?? GearText.distance(usage.meters, units))
                         Spacer(minLength: 8)
-                        Text(wear.map { "\($0.percent) d’usure" } ?? "Aucune limite")
+                        Text(wear.map { tr("\($0.percent) d’usure") } ?? tr("Aucune limite"))
                     }
                     .font(.footnote).monospacedDigit().foregroundStyle(IWTheme.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
                 }
@@ -147,12 +147,12 @@ struct SessionGearWear: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Ouvre le détail de l’usure")
+        .accessibilityHint(tr("Ouvre le détail de l’usure"))
         .accessibilityIdentifier("session-gear-wear-" + gear.kind.rawValue)
         .sheet(isPresented: $isOpen) {
             NavigationStack {
                 GearDetailView(id: gear.id)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { isOpen = false } } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Fermer")) { isOpen = false } } }
             }
         }
     }
@@ -172,9 +172,9 @@ struct GearDetailView: View {
 
     var body: some View {
         Group {
-            if let gear = model.gear.locker.item(id) { page(gear) } else { ContentUnavailableView("Équipement supprimé", systemImage: "shoe.2") }
+            if let gear = model.gear.locker.item(id) { page(gear) } else { ContentUnavailableView(tr("Équipement supprimé"), systemImage: "shoe.2") }
         }
-        .alert("Action impossible", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .alert(tr("Action impossible"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(failure ?? "") }
     }
@@ -192,7 +192,7 @@ struct GearDetailView: View {
                         HStack(spacing: 8) {
                             ForEach(photos) { photo in
                                 Button { opened = photo } label: { PhotoThumbnail(photo: photo).frame(width: 130, height: 130) }.buttonStyle(.plain)
-                                    .accessibilityLabel("Photo")
+                                    .accessibilityLabel(tr("Photo"))
                             }
                         }
                     }
@@ -200,88 +200,88 @@ struct GearDetailView: View {
                 .padding(.vertical, 4)
                 if let wear {
                     if let average = wear.perSession {
-                        MetricRow("Moyenne par séance", value: wear.limit.unit == .distance ? Formatters.number_string(average / GearText.factor(units), decimals: 1) + " " + GearText.unit(units)
+                        MetricRow(tr("Moyenne par séance"), value: wear.limit.unit == .distance ? Formatters.number_string(average / GearText.factor(units), decimals: 1) + " " + GearText.unit(units)
                                        : Formatters.duration_string(seconds: average * 3_600))
                     }
                     if !gear.isArchived, wear.left > 0 {
-                        if let count = wear.sessionsLeft { MetricRow("Séances restantes", value: "environ \(count)") }
+                        if let count = wear.sessionsLeft { MetricRow(tr("Séances restantes"), value: tr("environ \(count)")) }
                         if let date = wear.expected {
-                            LabeledContent(wear.limit.unit == .months ? "Échéance" : "Limite atteinte vers", value: wear.limit.unit == .months ? date.formatted(date: .long, time: .omitted) : date.formatted(.dateTime.month(.wide).year()))
+                            LabeledContent(wear.limit.unit == .months ? tr("Échéance") : tr("Limite atteinte vers"), value: wear.limit.unit == .months ? date.text(date: .long, time: .omitted) : date.formatted(.dateTime.locale(.app).month(.wide).year()))
                         }
                     }
                 } else if !gear.isArchived {
-                    Button { editing = true } label: { Label("Fixer une limite", systemImage: "gauge.with.dots.needle.67percent") }.accessibilityIdentifier("gear-set-limit")
+                    Button { editing = true } label: { Label(tr("Fixer une limite"), systemImage: "gauge.with.dots.needle.67percent") }.accessibilityIdentifier("gear-set-limit")
                 }
             } footer: {
-                if !model.statistics_catalog_loaded { Text("Kilométrage partiel : l’historique de Santé n’est pas encore lu.") }
-                else if wear == nil, !gear.isArchived { Text("Avec une limite, l’app calcule l’usure et ce qu’il reste.") }
-                else if wear?.expected != nil, wear?.limit.unit != .months, !gear.isArchived { Text("Estimations au rythme tenu depuis le début d’utilisation.") }
+                if !model.statistics_catalog_loaded { Text(tr("Kilométrage partiel : l’historique de Santé n’est pas encore lu.")) }
+                else if wear == nil, !gear.isArchived { Text(tr("Avec une limite, l’app calcule l’usure et ce qu’il reste.")) }
+                else if wear?.expected != nil, wear?.limit.unit != .months, !gear.isArchived { Text(tr("Estimations au rythme tenu depuis le début d’utilisation.")) }
             }
             Section {
-                if let start = gear.startDate { MetricRow("Début d’utilisation", value: start.formatted(date: .long, time: .omitted)) }
-                if gear.initialMeters > 0 { MetricRow("Kilométrage initial", value: GearText.distance(gear.initialMeters, units)) }
-                if let parent = gear.parent.flatMap(model.gear.locker.item) { MetricRow("Rattaché à", value: parent.name) }
-                if gear.label != nil, !gear.product.isEmpty { MetricRow("Modèle", value: gear.product) }
-                if usage.meters > 0, headline != .distance { MetricRow("Distance", value: GearText.distance(usage.meters, units)) }
-                MetricRow("Séances", value: "\(usage.count)")
-                if usage.seconds > 0 { MetricRow("Durée", value: Formatters.duration_string(seconds: usage.seconds)) }
-                if let last = usage.lastDate { MetricRow("Dernière séance", value: last.formatted(date: .abbreviated, time: .omitted)) }
-                if !gear.defaultSports.isEmpty { MetricRow("Par défaut pour", value: gear.defaultSports.sorted().joined(separator: ", ")) }
-                if let date = gear.archivedAt, date > .distantPast { MetricRow("Archivé le", value: date.formatted(date: .long, time: .omitted)) }
+                if let start = gear.startDate { MetricRow(tr("Début d’utilisation"), value: start.text(date: .long, time: .omitted)) }
+                if gear.initialMeters > 0 { MetricRow(tr("Kilométrage initial"), value: GearText.distance(gear.initialMeters, units)) }
+                if let parent = gear.parent.flatMap(model.gear.locker.item) { MetricRow(tr("Rattaché à"), value: parent.name) }
+                if gear.label != nil, !gear.product.isEmpty { MetricRow(tr("Modèle"), value: gear.product) }
+                if usage.meters > 0, headline != .distance { MetricRow(tr("Distance"), value: GearText.distance(usage.meters, units)) }
+                MetricRow(tr("Séances"), value: "\(usage.count)")
+                if usage.seconds > 0 { MetricRow(tr("Durée"), value: Formatters.duration_string(seconds: usage.seconds)) }
+                if let last = usage.lastDate { MetricRow(tr("Dernière séance"), value: last.text(date: .abbreviated, time: .omitted)) }
+                if !gear.defaultSports.isEmpty { MetricRow(tr("Par défaut pour"), value: gear.defaultSports.sorted().joined(separator: ", ")) }
+                if let date = gear.archivedAt, date > .distantPast { MetricRow(tr("Archivé le"), value: date.text(date: .long, time: .omitted)) }
             }
             if gear.kind != .accessory {
-                Section(gear.kind == .bike ? "Pièces et entretien" : "Accessoires de cette paire") {
+                Section(gear.kind == .bike ? tr("Pièces et entretien") : tr("Accessoires de cette paire")) {
                     ForEach(parts) { part in
                         NavigationLink { GearDetailView(id: part.id) } label: { GearRow(gear: part, showsParent: false) }.accessibilityIdentifier("gear-part")
                     }
                     if !gear.isArchived {
-                        Button { addsPart = true } label: { Label(gear.kind == .bike ? "Ajouter une pièce" : "Ajouter un accessoire", systemImage: "plus.circle") }
+                        Button { addsPart = true } label: { Label(gear.kind == .bike ? tr("Ajouter une pièce") : tr("Ajouter un accessoire"), systemImage: "plus.circle") }
                             .accessibilityIdentifier("gear-add-part")
                     }
                 }
             }
             if !gear.replacements.isEmpty {
-                Section("Remises à zéro") {
+                Section(tr("Remises à zéro")) {
                     ForEach(gear.replacements.reversed(), id: \.self) { item in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.date.formatted(date: .long, time: .omitted)).foregroundStyle(IWTheme.textPrimary)
+                            Text(item.date.text(date: .long, time: .omitted)).foregroundStyle(IWTheme.textPrimary)
                             Text([item.meters > 0 ? GearText.distance(item.meters, units) : nil, GearText.amount(Double(item.count), .sessions, units),
-                                  item.from.map { "depuis le \($0.formatted(date: .abbreviated, time: .omitted))" }].compactMap { $0 }.joined(separator: " · "))
+                                  item.from.map { tr("depuis le \($0.text(date: .abbreviated, time: .omitted))") }].compactMap { $0 }.joined(separator: " · "))
                                 .font(.footnote).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
                         }
                     }
                 }
             }
-            if !gear.notes.isEmpty { Section("Notes") { Text(gear.notes).textSelection(.enabled) } }
+            if !gear.notes.isEmpty { Section(tr("Notes")) { Text(gear.notes).textSelection(.enabled) } }
             if gear.kind == .accessory, !gear.isArchived {
                 Section {
-                    Button("Remplacé ou entretenu", systemImage: "arrow.counterclockwise") { confirmsReset = true }.accessibilityIdentifier("gear-reset")
-                } footer: { Text("Remet le compteur à zéro à partir de maintenant et garde l’usage passé dans l’historique.") }
+                    Button(tr("Remplacé ou entretenu"), systemImage: "arrow.counterclockwise") { confirmsReset = true }.accessibilityIdentifier("gear-reset")
+                } footer: { Text(tr("Remet le compteur à zéro à partir de maintenant et garde l’usage passé dans l’historique.")) }
             }
             Section {
                 if gear.parent == nil {
-                    NavigationLink { GearSessionsView(gear: gear) } label: { Label("Affecter à des séances", systemImage: "checklist") }
+                    NavigationLink { GearSessionsView(gear: gear) } label: { Label(tr("Affecter à des séances"), systemImage: "checklist") }
                         .accessibilityIdentifier("gear-sessions")
                 }
-                Button(gear.isArchived ? "Réactiver" : "Archiver", systemImage: gear.isArchived ? "arrow.uturn.backward" : "archivebox") {
+                Button(gear.isArchived ? tr("Réactiver") : tr("Archiver"), systemImage: gear.isArchived ? "arrow.uturn.backward" : "archivebox") {
                     let restores = gear.isArchived
                     change { if restores { $0.restore(id) } else { $0.archive(id) } }
                 }
                 .accessibilityIdentifier("gear-archive")
-                Button("Supprimer", systemImage: "trash", role: .destructive) { confirmsRemoval = true }.foregroundStyle(.red)
+                Button(tr("Supprimer"), systemImage: "trash", role: .destructive) { confirmsRemoval = true }.foregroundStyle(.red)
             } footer: {
-                Text(gear.isArchived ? "Archivé : le kilométrage et les séances sont conservés." : "Archiver conserve le kilométrage et les séances, mais arrête l’affectation automatique.")
+                Text(gear.isArchived ? tr("Archivé : le kilométrage et les séances sont conservés.") : tr("Archiver conserve le kilométrage et les séances, mais arrête l’affectation automatique."))
             }
         }
         .navigationTitle(gear.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .primaryAction) { Button("Modifier") { editing = true }.accessibilityIdentifier("gear-edit") } }
+        .toolbar { ToolbarItem(placement: .primaryAction) { Button(tr("Modifier")) { editing = true }.accessibilityIdentifier("gear-edit") } }
         .task(id: editing) { photos = await SessionPhotoStore.gear.photos(id) }
         .sheet(isPresented: $editing) { GearForm(gear: gear) }
         .sheet(isPresented: $addsPart) { GearForm(gear: .part(of: id)) }
-        .confirmationDialog("Remettre « \(gear.name) » à zéro ?", isPresented: $confirmsReset, titleVisibility: .visible) {
-            Button("Remettre à zéro") { change { $0.replace(id, usage: usage) } }.accessibilityIdentifier("gear-reset-confirm")
-            Button("Annuler", role: .cancel) {}
+        .confirmationDialog(tr(grouped: "Remettre « \(gear.name) » à zéro ?"), isPresented: $confirmsReset, titleVisibility: .visible) {
+            Button(tr("Remettre à zéro")) { change { $0.replace(id, usage: usage) } }.accessibilityIdentifier("gear-reset-confirm")
+            Button(tr("Annuler"), role: .cancel) {}
         }
         .fullScreenCover(item: $opened) { photo in
             PhotoViewer(photos: photos, selection: photo.id) { removed in
@@ -289,26 +289,26 @@ struct GearDetailView: View {
                 photos = await SessionPhotoStore.gear.photos(id)
             }
         }
-        .confirmationDialog("Supprimer « \(gear.name) » ?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
-            Button("Supprimer", role: .destructive) {
+        .confirmationDialog(tr(grouped: "Supprimer « \(gear.name) » ?"), isPresented: $confirmsRemoval, titleVisibility: .visible) {
+            Button(tr("Supprimer"), role: .destructive) {
                 let gone = [id] + parts.map(\.id)
                 change(then: {
                     for item in gone { for photo in await SessionPhotoStore.gear.photos(item) { try? await SessionPhotoStore.gear.remove(photo) } }
                     dismiss()
                 }) { $0.remove(id) }
             }
-            Button("Annuler", role: .cancel) {}
-        } message: { Text((parts.isEmpty ? "" : "Ses accessoires seront supprimés aussi. ") + "Son kilométrage, ses notes et ses photos seront perdus. Tes séances restent. Pour garder l’historique, archive plutôt.") }
+            Button(tr("Annuler"), role: .cancel) {}
+        } message: { Text((parts.isEmpty ? "" : tr("Ses accessoires seront supprimés aussi. ")) + tr("Son kilométrage, ses notes et ses photos seront perdus. Tes séances restent. Pour garder l’historique, archive plutôt.")) }
     }
 
     private func wear_summary(_ gear: Gear, _ wear: Gear.Wear, _ units: UnitSystem) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ProgressView(value: min(wear.share, 1)).tint(gear.isArchived ? IWTheme.textSecondary : wear.tint)
             HStack {
-                Text("\(wear.percent) d’usure").foregroundStyle(IWTheme.textPrimary)
+                Text(tr(grouped: "\(wear.percent) d’usure")).foregroundStyle(IWTheme.textPrimary)
                 Spacer(minLength: 8)
-                if wear.left > 0 { Text("reste \(GearText.amount(wear.left.rounded(.up), wear.limit.unit, units))").foregroundStyle(IWTheme.textSecondary) }
-                else { Text("Limite atteinte").foregroundStyle(.red) }
+                if wear.left > 0 { Text(tr(grouped: "reste \(GearText.amount(wear.left.rounded(.up), wear.limit.unit, units))")).foregroundStyle(IWTheme.textSecondary) }
+                else { Text(tr("Limite atteinte")).foregroundStyle(.red) }
             }
             .font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         }
@@ -371,55 +371,55 @@ struct GearForm: View {
                 if gear.kind == .accessory { accessory_section }
                 Section {
                     HStack {
-                        TextField(gear.kind == .accessory ? "Marque (facultatif)" : "Marque", text: $gear.brand).textInputAutocapitalization(.words).autocorrectionDisabled().focused($focus, equals: .brand).accessibilityIdentifier("gear-brand")
+                        TextField(gear.kind == .accessory ? tr("Marque (facultatif)") : tr("Marque"), text: $gear.brand).textInputAutocapitalization(.words).autocorrectionDisabled().focused($focus, equals: .brand).accessibilityIdentifier("gear-brand")
                         if !gear.kind.brands.isEmpty { Menu {
                             ForEach(gear.kind.brands, id: \.self) { brand in Button(brand) { gear.brand = brand } }
                         } label: { Image(systemName: "chevron.up.chevron.down").frame(minWidth: 44, minHeight: 32, alignment: .trailing).contentShape(Rectangle()) }
-                            .accessibilityLabel("Choisir une marque")
+                            .accessibilityLabel(tr("Choisir une marque"))
                         }
                     }
-                    TextField(gear.kind == .accessory ? "Modèle (facultatif)" : "Modèle", text: $gear.model).autocorrectionDisabled().focused($focus, equals: .model).accessibilityIdentifier("gear-model")
-                    DatePicker("Début d’utilisation", selection: Binding(get: { gear.startDate ?? Date() }, set: { gear.startDate = $0 }),
+                    TextField(gear.kind == .accessory ? tr("Modèle (facultatif)") : tr("Modèle"), text: $gear.model).autocorrectionDisabled().focused($focus, equals: .model).accessibilityIdentifier("gear-model")
+                    DatePicker(tr("Début d’utilisation"), selection: Binding(get: { gear.startDate ?? Date() }, set: { gear.startDate = $0 }),
                                in: ...Date(), displayedComponents: .date)
                 }
                 Section {
-                    field("Kilométrage initial", $initial, "0", .initial).accessibilityIdentifier("gear-initial")
-                    field("Limite", $limit, "Aucune", .limit, unit: GearText.unit(limitUnit, units)).accessibilityIdentifier("gear-limit")
-                    Picker("Limite en", selection: $limitUnit) {
+                    field(tr("Kilométrage initial"), $initial, "0", .initial).accessibilityIdentifier("gear-initial")
+                    field(tr("Limite"), $limit, tr("Aucune"), .limit, unit: GearText.unit(limitUnit, units)).accessibilityIdentifier("gear-limit")
+                    Picker(tr("Limite en"), selection: $limitUnit) {
                         ForEach(Gear.Limit.Unit.allCases, id: \.self) { Text(GearText.unit($0, units)).tag($0) }
                     }
                     .accessibilityIdentifier("gear-limit-unit")
-                } header: { Text("Usage") } footer: {
-                    Text("Le kilométrage initial est facultatif. Une notification t’avertit quand la limite est atteinte.")
+                } header: { Text(tr("Usage")) } footer: {
+                    Text(tr("Le kilométrage initial est facultatif. Une notification t’avertit quand la limite est atteinte."))
                 }
                 if gear.parent == nil { sport_section }
-                Section("Notes") {
-                    TextField("Taille, pointure, réglages, entretien…", text: $gear.notes, axis: .vertical).lineLimit(3...10).focused($focus, equals: .notes).accessibilityIdentifier("gear-notes")
+                Section(tr("Notes")) {
+                    TextField(tr("Taille, pointure, réglages, entretien…"), text: $gear.notes, axis: .vertical).lineLimit(3...10).focused($focus, equals: .notes).accessibilityIdentifier("gear-notes")
                 }
                 photo_section
                 if let problem { Section { Text(problem).foregroundStyle(.red) } }
             }
-            .navigationTitle(isNew ? gear.kind.new : "Modifier")
+            .navigationTitle(isNew ? gear.kind.new : tr("Modifier"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Annuler")) { dismiss() } }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Terminé") { focus = nil }.accessibilityIdentifier("gear-keyboard-done")
+                    Button(tr("Terminé")) { focus = nil }.accessibilityIdentifier("gear-keyboard-done")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer", action: save).disabled(saving || !isReady || trimmed(gear.kind == .accessory ? gear.label ?? "" : gear.brand + gear.model).isEmpty).accessibilityIdentifier("gear-save")
+                    Button(tr("Enregistrer"), action: save).disabled(saving || !isReady || trimmed(gear.kind == .accessory ? gear.label ?? "" : gear.brand + gear.model).isEmpty).accessibilityIdentifier("gear-save")
                 }
             }
             .task { await prepare() }
             .onChange(of: picked) { _, items in if !items.isEmpty { add(items) } }
-            .alert("Notifications désactivées", isPresented: $lacksNotifications) {
-                Button("Ouvrir Réglages") {
+            .alert(tr("Notifications désactivées"), isPresented: $lacksNotifications) {
+                Button(tr("Ouvrir Réglages")) {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                     dismiss()
                 }
-                Button("Plus tard", role: .cancel) { dismiss() }
-            } message: { Text("L’équipement est enregistré. Autorise les notifications d’iWorkout pour être averti à la limite.") }
+                Button(tr("Plus tard"), role: .cancel) { dismiss() }
+            } message: { Text(tr("L’équipement est enregistré. Autorise les notifications d’iWorkout pour être averti à la limite.")) }
         }
         .interactiveDismissDisabled(saving)
     }
@@ -437,20 +437,20 @@ struct GearForm: View {
         let parents = model.gear.locker.items.filter { $0.kind != .accessory && (!$0.isArchived || $0.id == gear.parent) }
         return Section {
             HStack {
-                TextField("Nom", text: Binding(get: { gear.label ?? "" }, set: { gear.label = $0 })).focused($focus, equals: .label).accessibilityIdentifier("gear-label")
+                TextField(tr("Nom"), text: Binding(get: { gear.label ?? "" }, set: { gear.label = $0 })).focused($focus, equals: .label).accessibilityIdentifier("gear-label")
                 Menu {
                     ForEach(GearSuggestion.list(for: gear.parent.flatMap(model.gear.locker.item)?.kind), id: \.self) { item in
                         Button(item.name) { choose(item) }
                     }
                 } label: { Image(systemName: "chevron.up.chevron.down").frame(minWidth: 44, minHeight: 32, alignment: .trailing).contentShape(Rectangle()) }
-                    .accessibilityLabel("Choisir un accessoire").accessibilityIdentifier("gear-suggestions")
+                    .accessibilityLabel(tr("Choisir un accessoire")).accessibilityIdentifier("gear-suggestions")
             }
-            Picker("Rattaché à", selection: $gear.parent) {
-                Text("Rien").tag(UUID?.none)
+            Picker(tr("Rattaché à"), selection: $gear.parent) {
+                Text(tr("Rien")).tag(UUID?.none)
                 ForEach(parents) { Text($0.name).tag(Optional($0.id)) }
             }
             .accessibilityIdentifier("gear-parent")
-        } footer: { Text("Rattaché à un vélo ou à une paire, il est compté automatiquement avec ses séances depuis la date de début. Les limites proposées sont indicatives.") }
+        } footer: { Text(tr("Rattaché à un vélo ou à une paire, il est compté automatiquement avec ses séances depuis la date de début. Les limites proposées sont indicatives.")) }
     }
 
     private func choose(_ item: GearSuggestion) {
@@ -467,7 +467,7 @@ struct GearForm: View {
     @ViewBuilder private var sport_section: some View {
         Section {
             if gear.isArchived {
-                Text("Réactive cet équipement pour l’utiliser par défaut.").foregroundStyle(IWTheme.textSecondary)
+                Text(tr("Réactive cet équipement pour l’utiliser par défaut.")).foregroundStyle(IWTheme.textSecondary)
             } else {
                 let options = model.gear.sports(gear.kind)
                 ForEach(options + sports.subtracting(options).sorted(), id: \.self) { sport in
@@ -477,17 +477,17 @@ struct GearForm: View {
                         if isOn { sports.insert(sport) } else { sports.remove(sport) }
                     })) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(sport)
+                            Text(tr(stored: sport))
                             if let other = model.gear.locker.holder(gear.kind, sport: sport, besides: gear.id) {
-                                Text("Actuellement : \(other.name)").font(.caption).foregroundStyle(IWTheme.textSecondary)
+                                Text(tr(grouped: "Actuellement : \(other.name)")).font(.caption).foregroundStyle(IWTheme.textSecondary)
                             }
                         }
                     }
                     .accessibilityIdentifier("gear-sport-" + sport)
                 }
             }
-        } header: { Text("Utilisation par défaut") } footer: {
-            Text("Les séances de ces sports sont comptées automatiquement depuis la date de début. Décocher un sport garde les kilomètres déjà comptés. Tu peux toujours choisir un autre équipement sur une séance.")
+        } header: { Text(tr("Utilisation par défaut")) } footer: {
+            Text(tr("Les séances de ces sports sont comptées automatiquement depuis la date de début. Décocher un sport garde les kilomètres déjà comptés. Tu peux toujours choisir un autre équipement sur une séance."))
         }
     }
 
@@ -508,10 +508,10 @@ struct GearForm: View {
             }
             let room = Self.photoLimit - kept.count - added.count
             if room > 0 {
-                PhotosPicker(selection: $picked, maxSelectionCount: room, matching: .images) { Label("Ajouter une photo", systemImage: "photo.badge.plus") }
+                PhotosPicker(selection: $picked, maxSelectionCount: room, matching: .images) { Label(tr("Ajouter une photo"), systemImage: "photo.badge.plus") }
                     .accessibilityIdentifier("gear-photo-add")
             }
-        } header: { Text("Photos") } footer: { Text("Deux photos au maximum.") }
+        } header: { Text(tr("Photos")) } footer: { Text(tr("Deux photos au maximum.")) }
     }
 
     private func removable(_ remove: @escaping () -> Void, @ViewBuilder content: () -> some View) -> some View {
@@ -521,7 +521,7 @@ struct GearForm: View {
                     Image(systemName: "xmark.circle.fill").font(.title2).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6)).padding(4)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless).accessibilityLabel("Retirer la photo")
+                .buttonStyle(.borderless).accessibilityLabel(tr("Retirer la photo"))
             }
     }
 
@@ -548,7 +548,7 @@ struct GearForm: View {
                 } else { missed = true }
             }
             picked = []
-            problem = missed ? "Une photo n’a pas pu être lue." : nil
+            problem = missed ? tr("Une photo n’a pas pu être lue.") : nil
         }
     }
 
@@ -560,11 +560,11 @@ struct GearForm: View {
     }
 
     private func save() {
-        guard let start = meters(initial.isEmpty ? "0" : initial) else { problem = "Vérifie le kilométrage initial."; return }
+        guard let start = meters(initial.isEmpty ? "0" : initial) else { problem = tr("Vérifie le kilométrage initial."); return }
         // `meters` lit le nombre dans l'unité affichée ; hors distance, on revient au nombre saisi.
         let entered = limit.isEmpty ? nil : meters(limit).map { limitUnit == .distance ? $0 : $0 / GearText.factor(units) }
         let isWhole = limitUnit != .months && limitUnit != .sessions || entered.map { abs($0 - $0.rounded()) < 0.000_001 } ?? true
-        guard limit.isEmpty || ((entered ?? 0) > 0 && isWhole && (limitUnit != .months || (entered ?? 0) <= 240)) else { problem = "Vérifie la limite."; return }
+        guard limit.isEmpty || ((entered ?? 0) > 0 && isWhole && (limitUnit != .months || (entered ?? 0) <= 240)) else { problem = tr("Vérifie la limite."); return }
         gear.brand = trimmed(gear.brand)
         gear.model = trimmed(gear.model)
         gear.notes = trimmed(gear.notes)
@@ -593,7 +593,7 @@ struct GearForm: View {
                 if isAllowed { dismiss() } else { lacksNotifications = true }
             } catch {
                 kept = await SessionPhotoStore.gear.photos(value.id).filter { !removed.contains($0) }
-                problem = "Enregistrement impossible. \(error.localizedDescription)"
+                problem = tr("Enregistrement impossible. \(error.localizedDescription)")
             }
         }
     }

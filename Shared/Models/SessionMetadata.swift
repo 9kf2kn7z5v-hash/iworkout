@@ -12,17 +12,17 @@ public enum SessionIntent: String, Codable, CaseIterable, Sendable {
     public var label: String {
         switch self {
         case .endurance:
-            return "Endurance"
+            return tr("Endurance")
         case .recovery:
-            return "Récupération"
+            return tr("Récupération")
         case .threshold:
-            return "Seuil"
+            return tr("Seuil")
         case .intervals:
-            return "Fractionné"
+            return tr("Fractionné")
         case .race:
-            return "Compétition"
+            return tr("Compétition")
         case .free:
-            return "Libre"
+            return tr("Libre")
         }
     }
 }
@@ -115,7 +115,7 @@ public struct MediaEvent: Codable, Hashable, Sendable {
     public let mediaKind: String?
     /// « playing », « bookmarked » (repère saisi) ou « observed » (anciennes séances).
     public let playState: String
-    /// Origine : `NowPlaying.Source`, « manual », ou « mpnowplaying-center » (anciennes séances).
+    /// Origine : `NowPlaying.Source`, `MediaSource` (titre retrouvé après la séance), « manual », ou « mpnowplaying-center » (anciennes séances).
     public let source: String
     /// Note de fiabilité affichée telle quelle.
     public let reliabilityNote: String

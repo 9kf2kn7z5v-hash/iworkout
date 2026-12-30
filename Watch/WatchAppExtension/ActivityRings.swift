@@ -20,16 +20,16 @@ struct ActivityRingsPage: View {
                 if let summary {
                     HStack(alignment: .top, spacing: 2) {
                         let time = summary.activityMoveMode == .appleMoveTime
-                        goal("Bouger", time ? summary.appleMoveTime : summary.activeEnergyBurned,
+                        goal(tr("Bouger"), time ? summary.appleMoveTime : summary.activeEnergyBurned,
                              time ? summary.appleMoveTimeGoal : summary.activeEnergyBurnedGoal,
                              time ? .minute() : .kilocalorie(), time ? "min" : "kcal", Self.move)
-                        goal("Exercice", summary.appleExerciseTime, summary.exerciseTimeGoal ?? summary.appleExerciseTimeGoal,
+                        goal(tr("Exercice"), summary.appleExerciseTime, summary.exerciseTimeGoal ?? summary.appleExerciseTimeGoal,
                              .minute(), "min", Self.exercise)
-                        goal("Debout", summary.appleStandHours, summary.standHoursGoal ?? summary.appleStandHoursGoal,
+                        goal(tr("Debout"), summary.appleStandHours, summary.standHoursGoal ?? summary.appleStandHoursGoal,
                              .count(), "h", Self.stand)
                     }
                 } else if reader.searched {
-                    Text("Aucun résumé d’activité aujourd’hui. Vérifie l’accès « Activité » dans Santé.")
+                    Text(tr("Aucun résumé d’activité aujourd’hui. Vérifie l’accès « Activité » dans Santé."))
                         .font(.system(size: 11)).multilineTextAlignment(.center).foregroundStyle(.secondary)
                 }
             }
@@ -46,7 +46,7 @@ struct ActivityRingsPage: View {
         }
         .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name) : \(value) sur \(aim) \(text)")
+        .accessibilityLabel(tr(grouped: "\(name) : \(value) sur \(aim) \(text)"))
     }
 }
 
@@ -115,7 +115,7 @@ struct MoveRingLine: View {
         }
         .animation(.smooth, value: part)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(move.map { "Anneau Bouger, \(Int($0.done)) sur \(Int($0.goal)), \(percent) pour cent" } ?? "Anneau Bouger indisponible")
+        .accessibilityLabel(move.map { tr("Anneau Bouger, \(Int($0.done)) sur \(Int($0.goal)), \(percent) pour cent") } ?? tr("Anneau Bouger indisponible"))
     }
 }
 
@@ -130,10 +130,10 @@ struct ActivityRingsRow: View {
                 ActivityRing(summary: summary).frame(width: side, height: side).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: side * 0.02) {
                     let time = summary?.activityMoveMode == .appleMoveTime
-                    value("Bouger", time ? summary?.appleMoveTime : summary?.activeEnergyBurned,
+                    value(tr("Bouger"), time ? summary?.appleMoveTime : summary?.activeEnergyBurned,
                           time ? summary?.appleMoveTimeGoal : summary?.activeEnergyBurnedGoal, time ? .minute() : .kilocalorie(), ActivityRingsPage.move, size)
-                    value("Exercice", summary?.appleExerciseTime, summary?.exerciseTimeGoal ?? summary?.appleExerciseTimeGoal, .minute(), ActivityRingsPage.exercise, size)
-                    value("Debout", summary?.appleStandHours, summary?.standHoursGoal ?? summary?.appleStandHoursGoal, .count(), ActivityRingsPage.stand, size)
+                    value(tr("Exercice"), summary?.appleExerciseTime, summary?.exerciseTimeGoal ?? summary?.appleExerciseTimeGoal, .minute(), ActivityRingsPage.exercise, size)
+                    value(tr("Debout"), summary?.appleStandHours, summary?.standHoursGoal ?? summary?.appleStandHoursGoal, .count(), ActivityRingsPage.stand, size)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -144,7 +144,7 @@ struct ActivityRingsRow: View {
         let text = done.flatMap { done in goal.map { "\(Int(done.doubleValue(for: unit)))/\(Int($0.doubleValue(for: unit)))" } }
         return Text(text ?? "--/--").font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
             .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
-            .accessibilityLabel(text.map { "\(name) : \($0.replacingOccurrences(of: "/", with: " sur "))" } ?? "\(name) indisponible")
+            .accessibilityLabel(text.map { "\(name) : \($0.replacingOccurrences(of: "/", with: " sur "))" } ?? tr("\(name) indisponible"))
     }
 }
 

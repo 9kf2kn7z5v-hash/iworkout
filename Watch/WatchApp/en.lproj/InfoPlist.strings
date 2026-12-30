@@ -1,0 +1,3 @@
+"NSHealthShareUsageDescription" = "iWorkout reads your VO2 max and health data to personalize your workouts.";
+"NSHealthUpdateUsageDescription" = "iWorkout saves your workouts to the Health app.";
+"NSLocationWhenInUseUsageDescription" = "iWorkout uses your location to track your run.";

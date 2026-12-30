@@ -25,8 +25,8 @@ public enum SessionStoreError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .summaryOnly: "Cette séance n’est chargée qu’en résumé : l’enregistrer effacerait ses mesures."
-        case .deleted: "Cette séance a été supprimée."
+        case .summaryOnly: tr("Cette séance n’est chargée qu’en résumé : l’enregistrer effacerait ses mesures.")
+        case .deleted: tr("Cette séance a été supprimée.")
         }
     }
 }

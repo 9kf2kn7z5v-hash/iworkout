@@ -1,0 +1,3 @@
+"Ouvre ${tool} dans ${applicationName}" = "Open ${tool} in ${applicationName}";
+"Ouvre un outil dans ${applicationName}" = "Open a tool in ${applicationName}";
+"Calcule mon allure avec ${applicationName}" = "Calculate my pace with ${applicationName}";

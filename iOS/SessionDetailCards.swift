@@ -85,11 +85,11 @@ struct HeartRateZonesCard: View {
     let analysis: SessionAnalysis
 
     var body: some View {
-        SectionCard(title: "Zones cardiaques", systemImage: "gauge.with.dots.needle.67percent", tint: IWTheme.metricHeartRate) {
+        SectionCard(title: tr("Zones cardiaques"), systemImage: "gauge.with.dots.needle.67percent", tint: IWTheme.metricHeartRate) {
             if has_zone_data {
                 VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
                     Chart(zones.filter { (session.zoneSeconds[$0.index] ?? 0) > 0 }, id: \.index) { zone in
-                        SectorMark(angle: .value("Durée", session.zoneSeconds[zone.index] ?? 0),
+                        SectorMark(angle: .value(tr("Durée"), session.zoneSeconds[zone.index] ?? 0),
                                    innerRadius: .ratio(0.64), angularInset: 2)
                             .foregroundStyle(IWTheme.zoneColors[min(4, max(0, zone.index - 1))])
                     }
@@ -100,10 +100,10 @@ struct HeartRateZonesCard: View {
                     if let trimp = analysis.trimp {
                         trimp_rows(trimp)
                     }
-                    ProvenanceLine(text: "Bornes configurées dans l'app (\(zones.count) zones) · classification par horodatage de la FC")
+                    ProvenanceLine(text: tr("Bornes configurées dans l'app (\(zones.count) zones) · classification par horodatage de la FC"))
                 }
             } else {
-                UnavailableNote(message: "Fréquence cardiaque non enregistrée pendant cette séance : zones non calculables.", systemImage: "heart")
+                UnavailableNote(message: tr("Fréquence cardiaque non enregistrée pendant cette séance : zones non calculables."), systemImage: "heart")
             }
         }
     }
@@ -152,7 +152,7 @@ struct HeartRateZonesCard: View {
                 Text("Z\(zone.index)")
                     .font(.system(size: 13, weight: .bold, design: IWTheme.numbers))
                     .foregroundStyle(color)
-                Text(zone.name)
+                Text(zone.title)
                     .font(IWTheme.labelMedium())
                     .foregroundStyle(IWTheme.textPrimary)
             }
@@ -231,7 +231,7 @@ struct HeartRateZonesCard: View {
         let unclassified = max(0, session.activeDuration - classifiedSeconds)
         return Group {
             if unclassified > 5 {
-                Text("\(Formatters.duration_string(seconds: unclassified)) sans mesure de FC (non classifiable).")
+                Text(tr(grouped: "\(Formatters.duration_string(seconds: unclassified)) sans mesure de FC (non classifiable)."))
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
             }
@@ -241,17 +241,17 @@ struct HeartRateZonesCard: View {
     /// Charge TRIMP par zone (estimation Banister, non médicale).
     private func trimp_rows(_ trimp: TrimpCalculator.Report) -> some View {
         VStack(spacing: 4) {
-            DetailRow(title: "TRIMP total", value: Formatters.number_string(trimp.totalTrimp, decimals: 0))
+            DetailRow(title: tr("TRIMP total"), value: Formatters.number_string(trimp.totalTrimp, decimals: 0))
             if let perKm = trimp.trimpPerKm {
                 DetailRow(title: "TRIMP / km", value: Formatters.number_string(perKm, decimals: 1))
             }
             if let perMinute = trimp.trimpPerMinute {
-                DetailRow(title: "TRIMP / min active", value: Formatters.number_string(perMinute, decimals: 2))
+                DetailRow(title: tr("TRIMP / min active"), value: Formatters.number_string(perMinute, decimals: 2))
             }
             ForEach(trimp_zones, id: \.index) { entry in
-                DetailRow(title: "TRIMP zone \(entry.index)", value: Formatters.number_string(entry.value, decimals: 0))
+                DetailRow(title: tr("TRIMP zone \(entry.index)"), value: Formatters.number_string(entry.value, decimals: 0))
             }
-            Text("Estimation de charge cardiovasculaire (Banister) : pas une valeur médicale.")
+            Text(tr("Estimation de charge cardiovasculaire (Banister) : pas une valeur médicale."))
                 .font(IWTheme.label())
                 .foregroundStyle(IWTheme.textSecondary)
         }
@@ -289,10 +289,10 @@ struct Vo2maxCard: View {
                             .font(IWTheme.label())
                             .foregroundStyle(IWTheme.textSecondary)
                     }
-                    ProvenanceLine(text: "Valeur Santé du \(vo2max.sampleDate.formatted(date: .abbreviated, time: .shortened)) · source : \(vo2max.source)")
+                    ProvenanceLine(text: tr("Valeur Santé du \(vo2max.sampleDate.text(date: .abbreviated, time: .shortened)) · source : \(vo2max.source)"))
                 }
             } else {
-                UnavailableNote(message: "Aucun VO2max connu à la date de cette séance.", systemImage: "lungs")
+                UnavailableNote(message: tr("Aucun VO2max connu à la date de cette séance."), systemImage: "lungs")
             }
         }
     }
@@ -309,9 +309,9 @@ struct WeatherCard: View {
     let analysis: SessionAnalysis
 
     var body: some View {
-        SectionCard(title: "Météo", systemImage: "cloud.sun", tint: IWTheme.accent) {
+        SectionCard(title: tr("Météo"), systemImage: "cloud.sun", tint: IWTheme.accent) {
             if session.weather.isEmpty {
-                UnavailableNote(message: "Aucune observation météo ni archive récupérée pour cette séance (jamais la météo actuelle à la place).", systemImage: "cloud")
+                UnavailableNote(message: tr("Aucune observation météo ni archive récupérée pour cette séance (jamais la météo actuelle à la place)."), systemImage: "cloud")
             } else {
                 VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
                     ForEach(weather_entries) { entry in
@@ -339,30 +339,30 @@ struct WeatherCard: View {
     private func weather_block(_ weather: WeatherSnapshot, index: Int) -> some View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Label("Observation", systemImage: weather.displaySymbol)
+                Label(tr("Observation"), systemImage: weather.displaySymbol)
                     .font(IWTheme.labelMedium()).foregroundStyle(IWTheme.textPrimary)
                 Spacer()
-                Text(weather.observedAt.formatted(date: .omitted, time: .shortened))
+                Text(weather.observedAt.text(date: .omitted, time: .shortened))
                     .font(IWTheme.label()).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
             }
             HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
-                weather_column("Ressenti", value: "\(Formatters.number_string(weather.apparentTemperatureCelsius, decimals: 0))°C", icon: "thermometer")
-                weather_column("Rafales", value: gust_string(weather.windGustMs), icon: "wind.circle")
+                weather_column(tr("Ressenti"), value: "\(Formatters.number_string(weather.apparentTemperatureCelsius, decimals: 0))°C", icon: "thermometer")
+                weather_column(tr("Rafales"), value: gust_string(weather.windGustMs), icon: "wind.circle")
             }
             HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
-                weather_column("Humidité", value: humidity_string(weather.humidity), icon: "humidity")
-                weather_column("Température", value: "\(Formatters.number_string(weather.temperatureCelsius, decimals: 0))°C", icon: "thermometer")
-                weather_column("Vent", value: wind_string(weather.windSpeedMs), icon: "wind")
+                weather_column(tr("Humidité"), value: humidity_string(weather.humidity), icon: "humidity")
+                weather_column(tr("Température"), value: "\(Formatters.number_string(weather.temperatureCelsius, decimals: 0))°C", icon: "thermometer")
+                weather_column(tr("Vent"), value: wind_string(weather.windSpeedMs), icon: "wind")
             }
             HStack(alignment: .top, spacing: IWTheme.cardSpacing) {
-                weather_column("Direction", value: direction_string(weather.windFromDegrees), icon: "location.north")
-                weather_column("Pression", value: pressure_string(weather.pressureHpa), icon: "gauge.medium")
-                weather_column("Précipitations", value: precipitation_string(weather.precipitationIntensityMmH), icon: "cloud.rain")
+                weather_column(tr("Direction"), value: direction_string(weather.windFromDegrees), icon: "location.north")
+                weather_column(tr("Pression"), value: pressure_string(weather.pressureHpa), icon: "gauge.medium")
+                weather_column(tr("Précipitations"), value: precipitation_string(weather.precipitationIntensityMmH), icon: "cloud.rain")
             }
-            weather_column("Indice UV", value: uv_string(weather.uvIndex), icon: "sun.max")
+            weather_column(tr("Indice UV"), value: uv_string(weather.uvIndex), icon: "sun.max")
             ProvenanceLine(text: provenance_text(weather))
             if index > 0 {
-                Text("Observation \(index + 1) (position de la séance — pas une mesure locale).")
+                Text(tr(grouped: "Observation \(index + 1) (position de la séance — pas une mesure locale)."))
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
             }
@@ -372,9 +372,9 @@ struct WeatherCard: View {
     /// Source + date d'observation + mention de la complétion champ par champ
     /// (IW-UI-01-C04 §12) quand elle a eu lieu.
     private func provenance_text(_ weather: WeatherSnapshot) -> String {
-        var result = "\(weather.source.label) · observation du \(Self.observedDateFormatter.string(from: weather.observedAt))"
+        var result = tr("\(weather.source.label) · observation du \(weather.observedAt.momentText())")
         if let backfilledAt = weather.archiveBackfilledAt {
-            result = result + " · champs manquants complétés depuis l'archive Open-Meteo le \(Self.observedDateFormatter.string(from: backfilledAt))"
+            result = result + tr(" · champs manquants complétés depuis l'archive Open-Meteo le \(backfilledAt.momentText())")
         }
         return result
     }
@@ -455,7 +455,7 @@ struct WeatherCard: View {
                 wind_sample_row(sample)
             }
             if let trace = analysis.wind?.trace, trace.sampleCount > 0 {
-                Text("Vent relatif : composante dans l'axe du déplacement (> 0 = favorable). Cap lissé des points GPS fiables.")
+                Text(tr("Vent relatif : composante dans l'axe du déplacement (> 0 = favorable). Cap lissé des points GPS fiables."))
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
             }
@@ -478,10 +478,10 @@ struct WeatherCard: View {
             } else {
                 alongColor = IWTheme.metricHeartRate
             }
-            alongText = "\(sign)\(Formatters.number_string(along, decimals: 1)) m/s axial"
+            alongText = tr("\(sign)\(Formatters.number_string(along, decimals: 1)) m/s axial")
         }
         return HStack {
-            Text(Self.windDateFormatter.string(from: sample.timestamp))
+            Text(sample.timestamp.clockText)
                 .foregroundStyle(IWTheme.textSecondary)
             Spacer()
             Text(sample.label)
@@ -495,19 +495,6 @@ struct WeatherCard: View {
         .monospacedDigit()
     }
 
-    private static let observedDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "d MMM yyyy · HH:mm"
-        return formatter
-    }()
-
-    private static let windDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }()
 }
 
 // MARK: - Cartes 13 / 14 : Sommeil précédent / suivant
@@ -548,14 +535,14 @@ struct SleepNightCard: View {
                     Button {
                         onRefresh()
                     } label: {
-                        Label("Recalculer cette nuit (données Santé)", systemImage: "arrow.clockwise")
+                        Label(tr("Recalculer cette nuit (données Santé)"), systemImage: "arrow.clockwise")
                             .font(IWTheme.labelMedium())
                             .foregroundStyle(IWTheme.accent)
                             .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
                     }
                 }
             } else {
-                UnavailableNote(message: "La fenêtre de recherche de cette nuit n'est pas encore fermée ; elle sera calculée automatiquement plus tard.", systemImage: "moon.zzz")
+                UnavailableNote(message: tr("La fenêtre de recherche de cette nuit n'est pas encore fermée ; elle sera calculée automatiquement plus tard."), systemImage: "moon.zzz")
             }
         }
     }
@@ -567,7 +554,7 @@ struct SleepNightCard: View {
             HypnogramChart(segments: detail.segments, episodeStart: report.episodeStart, episodeEnd: report.episodeEnd)
             distribution_rows(detail)
             measures_block(detail)
-            ProvenanceLine(text: "Source : \(report.sourceName) · tendances, jamais un diagnostic")
+            ProvenanceLine(text: tr("Source : \(report.sourceName) · tendances, jamais un diagnostic"))
             recovery_block
         }
     }
@@ -578,21 +565,21 @@ struct SleepNightCard: View {
         if let report = recoveryReport {
             VStack(spacing: 4) {
                 if let deviation = report.hrDeviation7DaysPercent, let baseline = report.baselineHR7DaysBpm {
-                    DetailRow(title: "FC nocturne vs 7 nuits", value: "\(SignedPercentFormat.string(deviation)) (base \(Int(baseline.rounded())) bpm)")
+                    DetailRow(title: tr("FC nocturne vs 7 nuits"), value: tr("\(SignedPercentFormat.string(deviation)) (base \(Int(baseline.rounded())) bpm)"))
                 }
                 if let deviation = report.hrDeviation28DaysPercent, let baseline = report.baselineHR28DaysBpm {
-                    DetailRow(title: "FC nocturne vs 28 nuits", value: "\(SignedPercentFormat.string(deviation)) (base \(Int(baseline.rounded())) bpm)")
+                    DetailRow(title: tr("FC nocturne vs 28 nuits"), value: tr("\(SignedPercentFormat.string(deviation)) (base \(Int(baseline.rounded())) bpm)"))
                 }
                 if let deviation = report.hrvDeviation7DaysPercent, let baseline = report.baselineHRV7DaysMs {
-                    DetailRow(title: "HRV vs 7 nuits", value: "\(SignedPercentFormat.string(deviation)) (base \(Int(baseline.rounded())) ms)")
+                    DetailRow(title: tr("HRV vs 7 nuits"), value: tr("\(SignedPercentFormat.string(deviation)) (base \(Int(baseline.rounded())) ms)"))
                 }
                 ForEach(report.otherNights, id: \.start) { episode in
                     DetailRow(
-                        title: "Autre nuit (\(Self.nightDateFormatter.string(from: episode.start)))",
+                        title: tr("Autre nuit (\(episode.start.momentText(year: false)))"),
                         value: Formatters.duration_string(seconds: episode.duration)
                     )
                 }
-                Text("Tendances de récupération : le stress, l'alcool, la maladie, la chaleur et d'autres facteurs influencent ces mesures. Jamais un diagnostic.")
+                Text(tr("Tendances de récupération : le stress, l'alcool, la maladie, la chaleur et d'autres facteurs influencent ces mesures. Jamais un diagnostic."))
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
             }
@@ -602,7 +589,7 @@ struct SleepNightCard: View {
     /// Synthèse : date, endormissement, réveil, durée totale.
     private func summary_rows(_ report: SleepRecoveryMath.NightReport) -> some View {
         VStack(spacing: 4) {
-            DetailRow(title: "Nuit du", value: Self.dateFormatter.string(from: report.episodeStart))
+            DetailRow(title: tr("Nuit du"), value: report.episodeStart.formatted(.dateTime.locale(.app).day().month(.abbreviated).year()))
         }
     }
 
@@ -631,13 +618,13 @@ struct SleepNightCard: View {
                     DisclosureGroup {
                         ForEach(intervals.indices, id: \.self) { index in
                             let interval = intervals[index]
-                            DetailRow(title: "\(index + 1). \(Self.timeFormatter.string(from: interval.start)) – \(Self.timeFormatter.string(from: interval.end))",
+                            DetailRow(title: "\(index + 1). \(interval.start.clockText) – \(interval.end.clockText)",
                                       value: Formatters.duration_string(seconds: interval.duration))
                         }
                     } label: {
                         HStack {
                             Circle().fill(stage.1.color).frame(width: 9, height: 9)
-                            Text("Détail · " + stage.1.label).foregroundStyle(IWTheme.textPrimary)
+                            Text(tr("Détail · ") + stage.1.label).foregroundStyle(IWTheme.textPrimary)
                             Spacer()
                             Text("\(intervals.count) · \(Formatters.duration_string(seconds: duration))")
                                 .monospacedDigit()
@@ -645,7 +632,7 @@ struct SleepNightCard: View {
                     }
                 }
             }
-            DetailRow(title: "Score de sommeil Apple", value: "Indisponible via HealthKit")
+            DetailRow(title: tr("Score de sommeil Apple"), value: tr("Indisponible via HealthKit"))
         }
     }
 
@@ -662,20 +649,20 @@ struct SleepNightCard: View {
     private func measures_block(_ detail: NightDetail) -> some View {
         let (series, unit, format) = measure_series(detail)
         return VStack(alignment: .leading, spacing: 6) {
-            Picker("Mesure", selection: $selectedMeasure) {
+            Picker(tr("Mesure"), selection: $selectedMeasure) {
                 ForEach(NightMeasure.allCases) { measure in
-                    Text(measure.rawValue).tag(measure)
+                    Text(tr(stored: measure.rawValue)).tag(measure)
                 }
             }
             .pickerStyle(.segmented)
             if series.isEmpty {
-                UnavailableNote(message: "\(selectedMeasure.rawValue) : non mesurée pendant cette nuit.", systemImage: "waveform.path.ecg")
+                UnavailableNote(message: tr("\(tr(stored: selectedMeasure.rawValue)) : non mesurée pendant cette nuit."), systemImage: "waveform.path.ecg")
             } else {
                 StatChipsRow(
                     stats: [
-                        (label: "Min", value: chip(series.map(\.value).min(), format: format)),
-                        (label: "Moyenne", value: chip(series.map(\.value).mean_or_nil(), format: format)),
-                        (label: "Max", value: chip(series.map(\.value).max(), format: format))
+                        (label: tr("Min"), value: chip(series.map(\.value).min(), format: format)),
+                        (label: tr("Moyenne"), value: chip(series.map(\.value).mean_or_nil(), format: format)),
+                        (label: tr("Max"), value: chip(series.map(\.value).max(), format: format))
                     ]
                 )
                 measure_chart(series, unit: unit)
@@ -688,7 +675,7 @@ struct SleepNightCard: View {
     @ViewBuilder
     private func measure_chart(_ series: [MetricSample], unit: String) -> some View {
         let base = Chart(series, id: \.timestamp) { sample in
-            LineMark(x: .value("Heure", sample.timestamp), y: .value(unit, sample.value))
+            LineMark(x: .value(tr("Heure"), sample.timestamp), y: .value(unit, sample.value))
                 .foregroundStyle(IWTheme.accent)
                 .interpolationMethod(.monotone)
         }
@@ -696,7 +683,7 @@ struct SleepNightCard: View {
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine().foregroundStyle(IWTheme.separator)
-                AxisValueLabel(format: .dateTime.hour().minute())
+                AxisValueLabel(format: .dateTime.locale(.app).hour().minute())
                     .font(.system(size: 10))
             }
         }
@@ -763,26 +750,6 @@ struct SleepNightCard: View {
         return result
     }
 
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "d MMM yyyy"
-        return formatter
-    }()
-
-    private static let timeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }()
-
-    private static let nightDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "d MMM · HH:mm"
-        return formatter
-    }()
 }
 
 private extension Array where Element == Double {

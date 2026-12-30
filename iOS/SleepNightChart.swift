@@ -20,10 +20,10 @@ enum SleepStage: Int, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .awake: "Éveillé"
-        case .rem: "Paradoxal"
-        case .core: "Lent"
-        case .deep: "Profond"
+        case .awake: tr("Éveillé")
+        case .rem: tr("Paradoxal")
+        case .core: tr("Lent")
+        case .deep: tr("Profond")
         }
     }
 
@@ -63,7 +63,7 @@ struct SleepPhase: Identifiable, Equatable {
 }
 
 enum SleepFormat {
-    static func hour(_ date: Date) -> String { date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
+    static func hour(_ date: Date) -> String { date.clockText }
     static func span(_ seconds: TimeInterval) -> String {
         let minutes = Int((seconds / 60).rounded())
         return minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(String(format: "%02d", minutes % 60))"
@@ -108,8 +108,8 @@ struct HypnogramChart: View {
             }
             if hasStages { breakdown }
             if unstaged >= 60 {
-                Text(hasStages ? "\(SleepFormat.span(unstaged)) de sommeil sans phase dans Santé : comptées dans le total, absentes du graphique."
-                     : "Santé ne donne que la durée de cette nuit, pas ses phases.")
+                Text(hasStages ? tr("\(SleepFormat.span(unstaged)) de sommeil sans phase dans Santé : comptées dans le total, absentes du graphique.")
+                     : tr("Santé ne donne que la durée de cette nuit, pas ses phases."))
                     .font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }
         }
@@ -123,8 +123,8 @@ struct HypnogramChart: View {
                 HStack(spacing: 6) {
                     if let selected { Circle().fill(selected.stage.color).frame(width: 9, height: 9) }
                     HStack(spacing: 0) {
-                        Text(selected?.stage.label ?? "Temps de sommeil").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
-                        GuideDot(title: selected == nil ? "Temps de sommeil" : "Phases")
+                        Text(selected?.stage.label ?? tr("Temps de sommeil")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                        GuideDot(title: selected == nil ? tr("Temps de sommeil") : tr("Phases"))
                     }
                 }
                 Text(SleepFormat.span(selected?.seconds ?? asleep))
@@ -166,7 +166,7 @@ struct HypnogramChart: View {
             .font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Phases du sommeil")
+        .accessibilityLabel(tr("Phases du sommeil"))
         .accessibilityValue(totals.map { "\($0.stage.label) \(SleepFormat.span($0.seconds))" }.joined(separator: ", "))
     }
 

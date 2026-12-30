@@ -6,48 +6,55 @@ struct WorkoutTools: View {
     var body: some View {
         ThemedList {
             if let session {
-                Section("Séance du " + session.startDate.formatted(date: .abbreviated, time: .shortened)) {
+                Section(tr("Séance du ") + session.startDate.text(date: .abbreviated, time: .shortened)) {
                     NavigationLink { SessionEditorView(session: session) } label: {
-                        Label("Modifier, copier ou fusionner", systemImage: "scissors")
+                        Label(tr("Modifier, copier ou fusionner"), systemImage: "scissors")
                     }.accessibilityIdentifier("session-editor")
                     NavigationLink { EditedSessionsLibrary(sourceID: session.id) } label: {
-                        Label("Versions de cette activité", systemImage: "doc.on.doc")
+                        Label(tr("Versions de cette activité"), systemImage: "doc.on.doc")
                     }
                 }
             }
-            Section("Préparer") {
-                NavigationLink { TrainingPlannerView(session: session) } label: {
-                    Label(session == nil ? "Entraînements et calendrier" : "Réutiliser ou comparer la séance", systemImage: "calendar.badge.clock")
-                }.accessibilityIdentifier("training-planner")
+            Section(tr("Préparer")) {
+                if let session {
+                    NavigationLink { TrainingPlannerView(session: session) } label: {
+                        Label(tr("Réutiliser ou comparer la séance"), systemImage: "calendar.badge.clock")
+                    }.accessibilityIdentifier("training-planner")
+                } else {
+                    NavigationLink { TrainingPlannerView(kind: .running) } label: { Label(tr("Préparer une séance de course"), systemImage: "figure.run") }
+                        .accessibilityIdentifier("training-planner")
+                    NavigationLink { TrainingPlannerView(kind: .strength) } label: { Label(tr("Préparer une séance de musculation"), systemImage: "dumbbell") }
+                        .accessibilityIdentifier("strength-planner")
+                }
                 NavigationLink { RouteWorkshop(session: session) } label: {
-                    Label(session == nil ? "Parcours et chrono" : "Reprendre le parcours et courir contre moi", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    Label(session == nil ? tr("Parcours et chrono") : tr("Reprendre le parcours et courir contre moi"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                 }.accessibilityIdentifier("route-workshop")
             }
-            Section("Suivre") {
+            Section(tr("Suivre")) {
                 NavigationLink { JournalView(session: session) } label: {
-                    Label(session == nil ? "Journal et bilans" : "Annoter cette activité", systemImage: "book.closed")
+                    Label(session == nil ? tr("Journal et bilans") : tr("Annoter cette activité"), systemImage: "book.closed")
                 }.accessibilityIdentifier("journal")
                 if session == nil {
-                    NavigationLink { GearListView() } label: { Label("Chaussures, vélos et accessoires", systemImage: "shoe.2") }
+                    NavigationLink { GearListView() } label: { Label(tr("Chaussures, vélos et accessoires"), systemImage: "shoe.2") }
                         .accessibilityIdentifier("tools-gear")
                 } else { comparison }
             }
             if session == nil {
                 Section {
                     comparison
-                    NavigationLink { MediaPacePage() } label: { Label("Musique et allure", systemImage: "music.note") }
+                    NavigationLink { MediaPacePage() } label: { Label(tr("Musique et allure"), systemImage: "music.note") }
                     NavigationLink { EditedSessionsLibrary() } label: {
-                        Label("Mes séances modifiées", systemImage: "doc.on.doc")
+                        Label(tr("Mes séances modifiées"), systemImage: "doc.on.doc")
                     }.accessibilityIdentifier("edited-library")
-                } header: { Text("Analyser") } footer: {
-                    Text("Pour découper une séance ou retirer ses arrêts, ouvre-la, puis touche « … » et « Modifier et outils ».")
+                } header: { Text(tr("Analyser")) } footer: {
+                    Text(tr("Pour découper une séance ou retirer ses arrêts, ouvre-la, puis touche « … » et « Modifier et outils »."))
                 }
-                Section("Aide") {
-                    NavigationLink { GuideLibrary() } label: { Label("Comprendre mes métriques", systemImage: "text.book.closed") }
+                Section(tr("Aide")) {
+                    NavigationLink { GuideLibrary() } label: { Label(tr("Comprendre mes métriques"), systemImage: "text.book.closed") }
                 }
             }
         }
-        .navigationTitle(session == nil ? "Mes outils" : "Outils de séance")
+        .navigationTitle(session == nil ? tr("Mes outils") : tr("Outils de séance"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -55,7 +62,7 @@ struct WorkoutTools: View {
         NavigationLink {
             if let session { SessionComparisonView(initial: [session.id]) } else { SessionComparisonView() }
         } label: {
-            Label(session == nil ? "Comparer des séances" : "Comparer à d’autres séances", systemImage: "arrow.left.arrow.right")
+            Label(session == nil ? tr("Comparer des séances") : tr("Comparer à d’autres séances"), systemImage: "arrow.left.arrow.right")
         }.accessibilityIdentifier("session-comparison")
     }
 }
@@ -65,13 +72,14 @@ struct ToolsCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        AthleteCard(title: "Mes outils", systemImage: "square.grid.2x2", identifier: "workout-tools") {
+        AthleteCard(title: tr("Mes outils"), systemImage: "square.grid.2x2", identifier: "workout-tools") {
             WorkoutTools(session: nil)
         } content: {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: IWTheme.cardSpacing), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: IWTheme.cardSpacing) {
-                shortcut("Entraînements", "calendar.badge.clock", "shortcut-planner") { TrainingPlannerView() }
-                shortcut("Parcours", "point.topleft.down.to.point.bottomright.curvepath", "shortcut-routes") { RouteWorkshop(session: nil) }
-                shortcut("Journal", "book.closed", "shortcut-journal") { JournalView() }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: IWTheme.cardSpacing), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: IWTheme.cardSpacing) {
+                shortcut(tr("Préparer une course"), "figure.run", "shortcut-planner") { TrainingPlannerView(kind: .running) }
+                shortcut(tr("Préparer une muscu"), "dumbbell", "shortcut-strength") { TrainingPlannerView(kind: .strength) }
+                shortcut(tr("Parcours"), "point.topleft.down.to.point.bottomright.curvepath", "shortcut-routes") { RouteWorkshop(session: nil) }
+                shortcut(tr("Journal"), "book.closed", "shortcut-journal") { JournalView() }
             }
         }
     }
@@ -107,33 +115,33 @@ struct LiveCourseCard: View {
         let unit = model.settings.unitSystem
         SectionCard(title: plan.title, systemImage: "figure.run", tint: IWTheme.accent) {
             if (p.deviation ?? 0) > 50 {
-                Label("Hors tracé · \(Int(p.deviation ?? 0)) m",systemImage: "location.slash").foregroundStyle(.orange)
-                Text("Comparaison basée sur la distance parcourue.").font(.caption)
+                Label(tr(grouped: "Hors tracé · \(Int(p.deviation ?? 0)) m"),systemImage: "location.slash").foregroundStyle(.orange)
+                Text(tr("Comparaison basée sur la distance parcourue.")).font(.caption)
             } else if let cue = p.nextCue { Label(cue, systemImage: "arrow.triangle.turn.up.right.diamond") }
             let lead = p.leadSeconds >= 0
             let time = Formatters.duration_string(seconds: abs(p.leadSeconds))
-            Text((lead ? "Avance de " : "Retard de ") + time + " · \(Int(abs(p.leadMeters))) m")
+            Text((lead ? tr("Avance de ") : tr("Retard de ")) + time + tr(" · \(Int(abs(p.leadMeters))) m"))
                 .font(.headline).foregroundStyle(lead ? Color.green : Color.orange)
             ProgressView(value: p.along, total: plan.total)
-            LabeledContent("Distance restante", value: unit == .imperial ? Formatters.distance_string_imperial(meters: p.remaining) : Formatters.distance_string(meters: p.remaining))
+            LabeledContent(tr("Distance restante"), value: unit == .imperial ? Formatters.distance_string_imperial(meters: p.remaining) : Formatters.distance_string(meters: p.remaining))
             if let recent = log.lastKilometer {
-                LabeledContent("Dernier kilomètre", value: (recent >= 0 ? "+" : "−") + "\(Int(abs(recent).rounded())) s")
+                LabeledContent(tr("Dernier kilomètre"), value: (recent >= 0 ? "+" : "−") + "\(Int(abs(recent).rounded())) s")
             }
             if let effort = PartnerEffort(plan, progress: p, elapsed: snapshot.elapsedActiveSeconds, profile: profile) {
-                LabeledContent("Effort nécessaire", value: effort.level.rawValue)
+                LabeledContent(tr("Effort nécessaire"), value: tr(stored: effort.level.rawValue))
             }
             if let climb = profile?.nextClimb(after: p.along) {
-                Label(climb.started ? "Sommet dans \(model.units.distance(climb.toSummit)), encore +\(model.units.height(climb.remainingGain))"
-                      : "Montée dans \(model.units.distance(climb.distance)) : +\(model.units.height(climb.climb.gain)) à \(model.units.number(climb.climb.grade * 100, 1)) %", systemImage: "mountain.2")
+                Label(climb.started ? tr("Sommet dans \(model.units.distance(climb.toSummit)), encore +\(model.units.height(climb.remainingGain))")
+                      : tr("Montée dans \(model.units.distance(climb.distance)) : +\(model.units.height(climb.climb.gain)) à \(model.units.number(climb.climb.grade * 100, 1)) %"), systemImage: "mountain.2")
             }
-            LabeledContent("Allure cible", value: Formatters.pace_string(sec_per_km: p.targetPace,unitSystem: unit))
+            LabeledContent(tr("Allure cible"), value: Formatters.pace_string(sec_per_km: p.targetPace,unitSystem: unit))
             if let required = p.requiredPace {
-                LabeledContent("Pour finir à temps", value: Formatters.pace_string(sec_per_km: required,unitSystem: unit))
+                LabeledContent(tr("Pour finir à temps"), value: Formatters.pace_string(sec_per_km: required,unitSystem: unit))
             }
             if let projected = p.projection {
-                LabeledContent("Projection à allure moyenne", value: Formatters.duration_string(seconds: projected))
+                LabeledContent(tr("Projection à allure moyenne"), value: Formatters.duration_string(seconds: projected))
                 if !snapshot.isPaused {
-                    LabeledContent("Arrivée estimée", value: snapshot.timestamp.addingTimeInterval(max(0,projected - snapshot.elapsedActiveSeconds)).formatted(date: .omitted,time: .shortened))
+                    LabeledContent(tr("Arrivée estimée"), value: snapshot.timestamp.addingTimeInterval(max(0,projected - snapshot.elapsedActiveSeconds)).text(date: .omitted, time: .shortened))
                 }
             }
             if !plan.pins.isEmpty {
@@ -158,8 +166,8 @@ private struct CourseLiveMap: View {
     var body: some View {
         Map(interactionModes: []) {
             MapPolyline(coordinates: plan.pins.map(\.coordinate)).stroke(.blue,lineWidth: 3)
-            if let partner = plan.coordinate(at: plan.position(at: elapsed)) { Marker("Partenaire", coordinate: partner).tint(.orange) }
-            if let position, position.valid { Marker("Moi", coordinate: position.coordinate).tint(.green) }
+            if let partner = plan.coordinate(at: plan.position(at: elapsed)) { Marker(tr("Partenaire"), coordinate: partner).tint(.orange) }
+            if let position, position.valid { Marker(tr("Moi"), coordinate: position.coordinate).tint(.green) }
         }.frame(height: 230).clipShape(.rect(cornerRadius: 12))
     }
 }

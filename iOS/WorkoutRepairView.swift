@@ -12,21 +12,21 @@ struct WorkoutRepairView: View {
             Section {
                 if repair.items.isEmpty {
                     if repair.hasFailed && !repair.isWorking {
-                        Button { Task { await repair.search() } } label: { Label("Réessayer", systemImage: "arrow.clockwise") }
+                        Button { Task { await repair.search() } } label: { Label(tr("Réessayer"), systemImage: "arrow.clockwise") }
                     } else if repair.hasSearched && !repair.isWorking {
-                        Label("Aucune séance à corriger", systemImage: "checkmark.circle").accessibilityIdentifier("repair-none")
+                        Label(tr("Aucune séance à corriger"), systemImage: "checkmark.circle").accessibilityIdentifier("repair-none")
                     } else {
-                        HStack(spacing: 10) { ProgressView(); Text("Recherche dans Santé…") }
+                        HStack(spacing: 10) { ProgressView(); Text(tr("Recherche dans Santé…")) }
                     }
                 }
                 ForEach(repair.items) { row($0) }
             } header: {
-                if repair.hasSearched { Text("\(repair.checked) séance\(repair.checked > 1 ? "s" : "") iWorkout vérifiée\(repair.checked > 1 ? "s" : "")") }
+                if repair.hasSearched { Text(tr(grouped: "\(repair.checked) séance\(repair.checked > 1 ? "s" : "") iWorkout vérifiée\(repair.checked > 1 ? "s" : "")")) }
             } footer: {
-                Text("Une mesure de course commence avant le départ de ces séances, ce qui peut gêner d’autres apps comme HealthFit. iWorkout ajoute dans Santé une copie corrigée. Ouvre-la dans l’autre app, puis choisis laquelle garder : en attendant, la séance apparaît deux fois.")
+                Text(tr("Une mesure de course commence avant le départ de ces séances, ce qui peut gêner d’autres apps comme HealthFit. iWorkout ajoute dans Santé une copie corrigée. Ouvre-la dans l’autre app, puis choisis laquelle garder : en attendant, la séance apparaît deux fois."))
             }
         }
-        .navigationTitle("Corriger les séances")
+        .navigationTitle(tr("Corriger les séances"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             #if DEBUG && targetEnvironment(simulator)
@@ -34,31 +34,31 @@ struct WorkoutRepairView: View {
             #endif
             await repair.search()
         }
-        .alert("Correction impossible", isPresented: Binding(get: { repair.message != nil }, set: { if !$0 { repair.message = nil } })) {
+        .alert(tr("Correction impossible"), isPresented: Binding(get: { repair.message != nil }, set: { if !$0 { repair.message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(repair.message ?? "") }
-        .confirmationDialog("Effacer l’originale de Santé ?", isPresented: Binding(get: { erasing != nil }, set: { if !$0 { erasing = nil } }),
+        .confirmationDialog(tr("Effacer l’originale de Santé ?"), isPresented: Binding(get: { erasing != nil }, set: { if !$0 { erasing = nil } }),
                             titleVisibility: .visible, presenting: erasing) { item in
-            Button("Effacer l’originale", role: .destructive) { Task { await repair.keep_copy(item); await onChange() } }
-            Button("Annuler", role: .cancel) {}
-        } message: { _ in Text("La copie corrigée la remplace dans Santé et dans Forme. Ce choix est définitif.") }
+            Button(tr("Effacer l’originale"), role: .destructive) { Task { await repair.keep_copy(item); await onChange() } }
+            Button(tr("Annuler"), role: .cancel) {}
+        } message: { _ in Text(tr("La copie corrigée la remplace dans Santé et dans Forme. Ce choix est définitif.")) }
     }
 
     private func row(_ item: WorkoutRepair.Item) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.start.formatted(date: .long, time: .shortened)).font(.headline)
-                Text([item.activity, item.meters.map { "\(Formatters.number_string($0 / 1_000, decimals: 2)) km" }].compactMap { $0 }.joined(separator: " · "))
+                Text(item.start.text(date: .long, time: .shortened)).font(.headline)
+                Text([tr(stored: item.activity), item.meters.map { "\(Formatters.number_string($0 / 1_000, decimals: 2)) km" }].compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             }
             if item.copy == nil {
-                Button("Créer la copie corrigée") { Task { await repair.make_copy(item) } }
+                Button(tr("Créer la copie corrigée")) { Task { await repair.make_copy(item) } }
                     .buttonStyle(.borderedProminent)
             } else {
-                Label("Copie corrigée ajoutée", systemImage: "checkmark.circle.fill").font(.subheadline)
+                Label(tr("Copie corrigée ajoutée"), systemImage: "checkmark.circle.fill").font(.subheadline)
                 HStack {
-                    Button("Garder la copie") { erasing = item }.buttonStyle(.borderedProminent)
-                    Button("Effacer la copie", role: .destructive) { Task { await repair.remove_copy(item) } }.buttonStyle(.bordered)
+                    Button(tr("Garder la copie")) { erasing = item }.buttonStyle(.borderedProminent)
+                    Button(tr("Effacer la copie"), role: .destructive) { Task { await repair.remove_copy(item) } }.buttonStyle(.bordered)
                 }
             }
         }

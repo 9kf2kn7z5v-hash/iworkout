@@ -114,9 +114,7 @@ final class ScreensUITests: ScreenCase {
     /// Les unités changent partout, puis reviennent au métrique.
     func testImperialUnits() {
         launch("settings")
-        let imperial = app.segmentedControls.buttons["Impérial"]
-        reveal(imperial)
-        imperial.tap()
+        choose_units("Impérial")
         tab("Activités")
         let card = app.buttons.matching(identifier: "activity-card").firstMatch
         expect(card)
@@ -124,15 +122,49 @@ final class ScreensUITests: ScreenCase {
         XCTAssertTrue(card.label.contains("mi"), card.label)
         XCTAssertFalse(card.label.contains("/km"), card.label)
         tab("Réglages")
-        app.segmentedControls.buttons["Métrique"].tap()
+        choose_units("Métrique")
     }
 
-    /// Les zones et la FC maximale ont leur page ; chaque appui change la valeur d'un battement.
+    private func choose_units(_ name: String) {
+        reveal(any("units-choice"))
+        any("units-choice").tap()
+        expect(app.buttons[name].firstMatch, 5).tap()
+        let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", name, name), object: any("units-choice"))
+        XCTAssertEqual(XCTWaiter.wait(for: [chosen], timeout: 5), .completed, any("units-choice").label)
+    }
+
+    /// La correction des séances ne se voit qu'avec le droit admin ; la VO₂ max n'est plus dans les réglages.
+    func testAdminTools() {
+        for isAdmin in [false, true] {
+            launch("settings", extra: isAdmin ? ["--demo-admin", "1"] : [])
+            expect(any("heart-settings"))
+            shot(isAdmin ? "Haut, admin" : "Haut")
+            // Ordre voulu, du haut vers le bas.
+            let rows = [any("profile-settings"), any("health-access"), any("heart-settings"), app.buttons["Strava"].firstMatch,
+                        any("units-choice"), any("live-toggle"), any("appearance-settings"), any("media-authorize"), any("watch-settings")]
+            for (above, below) in zip(rows, rows.dropFirst()) { XCTAssertLessThan(above.frame.midY, below.frame.midY, "\(below)") }
+            // Une ligne reste une ligne : la carte Musique a déjà mesuré plus de 200 points.
+            for row in ["health-access", "media-authorize"] { XCTAssertLessThan(any(row).frame.height, 70, row) }
+            if isAdmin { reveal(any("repair-workouts")) }
+            XCTAssertFalse(app.switches["Masquer les séances supprimées de Santé"].exists)
+            shot(isAdmin ? "Santé, admin" : "Santé")
+            XCTAssertEqual(any("repair-workouts").exists, isAdmin)
+            XCTAssertFalse(app.staticTexts["Dernière VO₂max"].exists)
+        }
+    }
+
+    /// Les FC suivent les mesures ; réglées à la main, chaque appui les change d'un battement.
     func testHeartProfile() {
         launch("settings")
         reveal(any("heart-settings"))
         open("heart-settings")
         let row = expect(any("max-heart"))
+        let measured = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS 'Tenue 30 secondes'"), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [measured], timeout: 40), .completed, row.value as? String ?? "")
+        shot("FC mesurées")
+        let toggle = app.switches["heart-automatic"].firstMatch
+        toggle.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "0")
         let before = row.value as? String ?? ""
         row.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap()
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", before), object: row)
@@ -141,6 +173,8 @@ final class ScreensUITests: ScreenCase {
         row.coordinate(withNormalizedOffset: .init(dx: 0.78, dy: 0.5)).tap()
         let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", before), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed, before)
+        toggle.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "1")
     }
 
     /// La fusion se trouve dans le menu, et pas seulement par un appui long.
@@ -162,7 +196,7 @@ final class ScreensUITests: ScreenCase {
     func testToolShortcuts() {
         // Carte masquée à l'origine. Entre guillemets : sans eux, iOS lirait les accolades comme une liste de propriétés.
         launch("home", extra: ["-homeLayout", #""{\"order\":[\"conditions\",\"tools\"],\"hidden\":[],\"version\":3}""#])
-        for name in ["planner", "routes", "journal"] {
+        for name in ["planner", "strength", "routes", "journal"] {
             let shortcut = any("shortcut-" + name)
             reveal(shortcut)
             shortcut.tap()

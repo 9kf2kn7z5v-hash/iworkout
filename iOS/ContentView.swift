@@ -31,22 +31,22 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             HomeView(selectedTab: $selectedTab)
                 .tabItem {
-                    Label("Accueil", systemImage: "house.fill")
+                    Label(tr("Accueil"), systemImage: "house.fill")
                 }
                 .tag(0)
             ActivitiesView(autoOpenFirstSession: demoScreen == .detail)
                 .tabItem {
-                    Label("Activités", systemImage: "figure.run")
+                    Label(tr("Activités"), systemImage: "figure.run")
                 }
                 .tag(1)
             StatsDashboardView(theme: demoScreen == .trends ? .form : .summary)
                 .tabItem {
-                    Label("Statistiques", systemImage: "chart.bar.xaxis")
+                    Label(tr("Statistiques"), systemImage: "chart.bar.xaxis")
                 }
                 .tag(2)
             SettingsView()
                 .tabItem {
-                    Label("Réglages", systemImage: "gearshape")
+                    Label(tr("Réglages"), systemImage: "gearshape")
                 }
                 .tag(3)
         }
@@ -54,6 +54,49 @@ struct ContentView: View {
         .onChange(of: HomeRouter.shared.target, initial: true) { _, card in if card != nil { selectedTab = 0 } }
         .tint(IWTheme.accent)
         .modifier(FoldingTabBar())
+        .background(KeyboardDrag().allowsHitTesting(false).accessibilityHidden(true))
+    }
+}
+
+/// Glisser vers le bas range le clavier, sur toutes les pages. Le défilement des listes n'y suffit pas : une fiche déjà
+/// en haut se déplace tout entière, sans que sa liste défile. Le geste observe la fenêtre et ne retient aucun toucher.
+private struct KeyboardDrag: UIViewRepresentable {
+    func makeUIView(context: Context) -> Observer { Observer() }
+    func updateUIView(_ view: Observer, context: Context) {}
+
+    final class Observer: UIView, UIGestureRecognizerDelegate {
+        private lazy var pan: UIPanGestureRecognizer = {
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
+            pan.cancelsTouchesInView = false
+            pan.delaysTouchesEnded = false
+            pan.delegate = self
+            return pan
+        }()
+
+        override func willMove(toWindow window: UIWindow?) {
+            super.willMove(toWindow: window)
+            pan.view?.removeGestureRecognizer(pan)
+            window?.addGestureRecognizer(pan)
+        }
+
+        @objc private func moved() {
+            guard pan.state == .changed else { return }
+            let move = pan.translation(in: pan.view)
+            guard move.y > 24, move.y > 2 * abs(move.x) else { return }
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        /// Dans une longue note, glisser sert à lire ou à sélectionner le texte.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            var view = touch.view
+            while let current = view {
+                if let text = current as? UITextView, text.isFirstResponder { return false }
+                view = current.superview
+            }
+            return true
+        }
     }
 }
 

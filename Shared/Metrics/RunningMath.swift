@@ -270,7 +270,7 @@ public enum WindMath {
 
     /// Point de la rose des vents (16 points) pour un angle horaire en degrés.
     public static func cardinal_name(_ degrees: Double) -> String {
-        let names = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
+        let names = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", tr("SSO"), tr("SO"), tr("OSO"), tr("O"), tr("ONO"), tr("NO"), tr("NNO")]
         guard degrees.isFinite else { return "--" }
         let index = Int((normalized_degrees(degrees) / 22.5).rounded()) % 16
         return names[index]

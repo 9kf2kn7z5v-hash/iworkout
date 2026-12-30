@@ -16,25 +16,25 @@ struct PartnerPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(offCourse ? "Hors tracé" : plan.title)
+            Text(offCourse ? tr("Hors tracé") : plan.title)
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(offCourse ? Color.orange : Color.secondary)
                 .lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text((ahead ? "+" : "−") + Formatters.duration_string(seconds: abs(progress.leadSeconds)))
                     .font(.system(size: 38, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(tint)
                 VStack(alignment: .leading, spacing: -2) {
-                    Text(ahead ? "avance" : "retard")
+                    Text(ahead ? tr("avance") : tr("retard"))
                     Text("\(Int(abs(progress.leadMeters).rounded())) m")
                 }.font(.system(size: 13, weight: .semibold)).foregroundStyle(tint)
             }
             .lineLimit(1).minimumScaleFactor(0.6)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(ahead ? "Avance" : "Retard") de \(Formatters.duration_string(seconds: abs(progress.leadSeconds))), \(Int(abs(progress.leadMeters).rounded())) mètres")
+            .accessibilityLabel(tr(grouped: "\(ahead ? tr("Avance") : tr("Retard")) de \(Formatters.duration_string(seconds: abs(progress.leadSeconds))), \(Int(abs(progress.leadMeters).rounded())) mètres"))
             track
             row(remaining, "flag.checkered")
             if let lastKilometer {
                 let gain = lastKilometer >= 0
-                row("Dernier km \(gain ? "+" : "−")\(Int(abs(lastKilometer).rounded())) s", gain ? "arrow.up.right" : "arrow.down.right", gain ? WatchTheme.lime : .orange)
+                row(tr("Dernier km \(gain ? "+" : "−")\(Int(abs(lastKilometer).rounded())) s"), gain ? "arrow.up.right" : "arrow.down.right", gain ? WatchTheme.lime : .orange)
             }
             if let effort { row(advice(effort), "speedometer", effort.level == .hard || effort.level == .unlikely ? .orange : .white) }
             if let next { row(next.0, next.1, .yellow) }
@@ -56,24 +56,24 @@ struct PartnerPanel: View {
     }
 
     private var remaining: String {
-        let left = "Reste " + Formatters.distance_string(meters: progress.remaining)
+        let left = tr("Reste ") + Formatters.distance_string(meters: progress.remaining)
         guard let end = progress.projection else { return left }
-        return left + " · " + Date().addingTimeInterval(max(0, end - elapsed)).formatted(date: .omitted, time: .shortened)
+        return left + " · " + Date().addingTimeInterval(max(0, end - elapsed)).text(date: .omitted, time: .shortened)
     }
 
     private func advice(_ effort: PartnerEffort) -> String {
-        guard effort.level != .unlikely, let pace = progress.requiredPace else { return "Objectif hors de portée" }
-        return (effort.level == .easy ? "Il suffit de " : "À tenir ") + Formatters.pace_string(sec_per_km: pace)
+        guard effort.level != .unlikely, let pace = progress.requiredPace else { return tr("Objectif hors de portée") }
+        return (effort.level == .easy ? tr("Il suffit de ") : tr("À tenir ")) + Formatters.pace_string(sec_per_km: pace)
     }
 
     /// Changement de direction, sinon montée proche.
     private var next: (String, String)? {
-        if offCourse { return ("Rejoins le tracé, \(Int(progress.deviation ?? 0)) m", "location.slash") }
+        if offCourse { return (tr("Rejoins le tracé, \(Int(progress.deviation ?? 0)) m"), "location.slash") }
         if let cue = progress.nextCue, let meters = Int(cue.prefix(while: \.isNumber)), meters < 300 { return (cue, "arrow.triangle.turn.up.right.diamond.fill") }
         guard let climb = profile?.nextClimb(after: progress.along) else { return nil }
-        if climb.started { return ("Sommet \(Int(climb.toSummit)) m · +\(Int(climb.remainingGain)) m", "mountain.2.fill") }
+        if climb.started { return (tr("Sommet \(Int(climb.toSummit)) m · +\(Int(climb.remainingGain)) m"), "mountain.2.fill") }
         guard climb.distance <= 2_000 else { return nil }
-        return ("Côte dans \(Int(climb.distance)) m · \(Formatters.number_string(climb.climb.grade * 100, decimals: 0)) %", "mountain.2.fill")
+        return (tr("Côte dans \(Int(climb.distance)) m · \(Formatters.number_string(climb.climb.grade * 100, decimals: 0)) %"), "mountain.2.fill")
     }
 
     private func row(_ text: String, _ symbol: String, _ color: Color = .white) -> some View {
@@ -95,11 +95,11 @@ struct WayBackBadge: View {
             let heading = engine.direction.headingDegrees
             HStack(spacing: 5) {
                 Image(systemName: heading == nil ? "house.fill" : "arrow.up").font(.system(size: 13, weight: .heavy)).rotationEffect(.degrees(heading.map { way.bearing - $0 } ?? 0))
-                Text("Départ à " + Formatters.distance_string(meters: way.meters)).font(.system(size: 14, weight: .semibold)).monospacedDigit()
+                Text(tr("Départ à ") + Formatters.distance_string(meters: way.meters)).font(.system(size: 14, weight: .semibold)).monospacedDigit()
             }
             .padding(.horizontal, 10).frame(height: 26).background(.black.opacity(0.72), in: Capsule()).offset(y: 10)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Départ à \(Formatters.distance_string(meters: way.meters)) à vol d’oiseau")
+            .accessibilityLabel(tr(grouped: "Départ à \(Formatters.distance_string(meters: way.meters)) à vol d’oiseau"))
         }
     }
 }

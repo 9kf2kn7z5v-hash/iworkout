@@ -27,7 +27,7 @@ public final class CoachVoice: NSObject, AVSpeechSynthesizerDelegate {
         }
         if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "fr-FR")
+        utterance.voice = AVSpeechSynthesisVoice(language: AppLanguage.current.voice)
         synthesizer.speak(utterance)
     }
 

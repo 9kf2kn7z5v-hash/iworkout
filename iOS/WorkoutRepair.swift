@@ -52,7 +52,7 @@ final class WorkoutRepair {
             print("REPAIR \(error)")
             #endif
             hasFailed = true
-            message = (error as? Problem)?.text ?? "Santé n’a pas pu être lue. Déverrouille l’iPhone et réessaie."
+            message = (error as? Problem)?.text ?? tr("Santé n’a pas pu être lue. Déverrouille l’iPhone et réessaie.")
         }
     }
 
@@ -77,11 +77,11 @@ final class WorkoutRepair {
                     if try await !samples(identifier, of: workout, limit: 1, store).isEmpty { readable.append(identifier) }
                 }
                 if !readable.contains(.runningPower), readable.count < 2 {
-                    throw Problem(text: "Santé ne laisse pas iWorkout lire toutes les mesures de tes courses. \(howToAllow)")
+                    throw Problem(text: tr("Santé ne laisse pas iWorkout lire toutes les mesures de tes courses. \(howToAllow)"))
                 }
             }
             guard isAffected else { continue }
-            found.append(Item(id: workout.uuid, start: workout.startDate, activity: workout.workoutActivityType == .running ? "Course" : "Activité",
+            found.append(Item(id: workout.uuid, start: workout.startDate, activity: workout.workoutActivityType == .running ? tr("Course") : tr("Activité"),
                               meters: workout.statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity()?.doubleValue(for: .meter()),
                               lead: workout.startDate.timeIntervalSince(first), copy: copies[workout.uuid]))
         }
@@ -101,17 +101,17 @@ final class WorkoutRepair {
         } catch let problem as Problem {
             message = problem.text
         } catch {
-            message = "La copie n’a pas pu être créée : \(error.localizedDescription) Rien n’a changé dans Santé."
+            message = tr("La copie n’a pas pu être créée : \(error.localizedDescription) Rien n’a changé dans Santé.")
         }
     }
 
     private struct Problem: Error { let text: String }
 
-    nonisolated private static let howToAllow = "Ouvre Réglages > Confidentialité et sécurité > Santé > iWorkout et active tout, en lecture et en écriture."
+    nonisolated private static var howToAllow: String { tr("Ouvre Réglages > Confidentialité et sécurité > Santé > iWorkout et active tout, en lecture et en écriture.") }
 
     nonisolated private static func build(_ item: Item) async throws -> UUID {
         let store = HKHealthStore()
-        guard let original = try await workouts(HKQuery.predicateForObject(with: item.id), store).first else { throw Problem(text: "Cette séance n’est plus dans Santé.") }
+        guard let original = try await workouts(HKQuery.predicateForObject(with: item.id), store).first else { throw Problem(text: tr("Cette séance n’est plus dans Santé.")) }
         func read() async throws -> [HKQuantitySample] {
             var found: [HKQuantitySample] = []
             for identifier in quantities { found += try await samples(identifier, of: original, limit: nil, store) }
@@ -123,15 +123,15 @@ final class WorkoutRepair {
         if types.contains(where: { store.authorizationStatus(for: $0) != .sharingAuthorized }) {
             try await HealthKitAuthorization.request_access()
             let after = try await read()
-            guard after.count >= linked.count else { throw Problem(text: "Santé ne laisse plus iWorkout lire toutes les mesures. \(howToAllow) Rien n’a changé dans Santé.") }
+            guard after.count >= linked.count else { throw Problem(text: tr("Santé ne laisse plus iWorkout lire toutes les mesures. \(howToAllow) Rien n’a changé dans Santé.")) }
             linked = after
         }
         guard types.allSatisfy({ store.authorizationStatus(for: $0) == .sharingAuthorized }) else {
-            throw Problem(text: "iWorkout n’a pas le droit d’écrire toutes les mesures. \(howToAllow) Rien n’a changé dans Santé.")
+            throw Problem(text: tr("iWorkout n’a pas le droit d’écrire toutes les mesures. \(howToAllow) Rien n’a changé dans Santé."))
         }
         // Une course sans cardio ni distance lisible signale un droit de lecture absent, pas une course vide.
         guard original.workoutActivityType != .running || [HKQuantityTypeIdentifier.heartRate, .distanceWalkingRunning, .runningPower].allSatisfy({ id in linked.contains { $0.quantityType.identifier == id.rawValue } }) else {
-            throw Problem(text: "Santé ne laisse pas iWorkout lire toutes les mesures de cette course. \(howToAllow) Rien n’a changé dans Santé.")
+            throw Problem(text: tr("Santé ne laisse pas iWorkout lire toutes les mesures de cette course. \(howToAllow) Rien n’a changé dans Santé."))
         }
         let routes = try await HKSampleQueryDescriptor<HKWorkoutRoute>(predicates: [.workoutRoute(HKQuery.predicateForObjects(from: original))], sortDescriptors: []).result(for: store)
         var locations: [CLLocation] = []
@@ -179,7 +179,7 @@ final class WorkoutRepair {
             metadata[originKey] = original.uuid.uuidString
             try await builder.addMetadata(metadata)
             try await builder.endCollection(at: original.endDate)
-            guard let workout = try await builder.finishWorkout() else { throw Problem(text: "Santé n’a pas enregistré la copie. L’originale est intacte.") }
+            guard let workout = try await builder.finishWorkout() else { throw Problem(text: tr("Santé n’a pas enregistré la copie. L’originale est intacte.")) }
             saved = workout
         } catch {
             builder.discardWorkout()
@@ -227,7 +227,7 @@ final class WorkoutRepair {
             read += 1
             if let value = inside(item.quantity, item.dateInterval) { values.append(value) }
         }
-        guard read >= sample.count else { throw Problem(text: "Santé n’a pas rendu toutes les mesures. \(howToAllow) L’originale est intacte.") }
+        guard read >= sample.count else { throw Problem(text: tr("Santé n’a pas rendu toutes les mesures. \(howToAllow) L’originale est intacte.")) }
         guard let first = values.map(\.1.start).min(), let last = values.map(\.1.end).max() else { return ([], 0) }
         let series = HKQuantitySeriesSampleBuilder(healthStore: store, quantityType: type, startDate: first, device: device)
         do {
@@ -283,13 +283,13 @@ final class WorkoutRepair {
             try? data.write(to: HealthKitDiagnostics.report_url().deletingLastPathComponent().appendingPathComponent("diagnostics-repair.json"), options: .atomic)
         }
         guard before[0] > 0 || !linked.contains(where: { $0.quantityType.identifier == HKQuantityTypeIdentifier.distanceWalkingRunning.rawValue }) else {
-            throw Problem(text: "Les totaux de la journée n’ont pas pu être contrôlés, la copie a été retirée. L’originale est intacte.")
+            throw Problem(text: tr("Les totaux de la journée n’ont pas pu être contrôlés, la copie a été retirée. L’originale est intacte."))
         }
-        guard early == 0 else { throw Problem(text: "La copie gardait le défaut, elle a été retirée. L’originale est intacte.") }
+        guard early == 0 else { throw Problem(text: tr("La copie gardait le défaut, elle a été retirée. L’originale est intacte.")) }
         // Santé écarte les doublons entre deux sources. Un total de la journée qui gonfle montrerait le contraire.
-        guard zip(before, after).allSatisfy({ $1 <= $0 * 1.02 + 1 }) else { throw Problem(text: "La copie aurait compté deux fois tes kilomètres dans Santé, elle a été retirée. L’originale est intacte.") }
-        guard missing == 0 else { throw Problem(text: "Il manquait \(missing) valeur\(missing > 1 ? "s" : "") dans la copie, elle a été retirée. L’originale est intacte.") }
-        guard points < 2 || kept == points else { throw Problem(text: "Il manquait des points du parcours (\(kept) sur \(points)) dans la copie, elle a été retirée. L’originale est intacte.") }
+        guard zip(before, after).allSatisfy({ $1 <= $0 * 1.02 + 1 }) else { throw Problem(text: tr("La copie aurait compté deux fois tes kilomètres dans Santé, elle a été retirée. L’originale est intacte.")) }
+        guard missing == 0 else { throw Problem(text: tr("Il manquait \(missing) valeur\(missing > 1 ? "s" : "") dans la copie, elle a été retirée. L’originale est intacte.")) }
+        guard points < 2 || kept == points else { throw Problem(text: tr("Il manquait des points du parcours (\(kept) sur \(points)) dans la copie, elle a été retirée. L’originale est intacte.")) }
     }
 
     /// Séances et mesures d'iWorkout présentes dans Santé, en lecture seule : « --repair-list ».
@@ -375,7 +375,7 @@ final class WorkoutRepair {
         do {
             try await Self.remove(id: item.id)
             items.removeAll { $0.id == item.id }
-        } catch { message = "L’originale n’a pas pu être effacée. La copie reste en place, réessaie iPhone déverrouillé." }
+        } catch { message = tr("L’originale n’a pas pu être effacée. La copie reste en place, réessaie iPhone déverrouillé.") }
     }
 
     func remove_copy(_ item: Item) async {
@@ -385,7 +385,7 @@ final class WorkoutRepair {
         do {
             try await Self.remove(id: copy)
             if let index = items.firstIndex(where: { $0.id == item.id }) { items[index].copy = nil }
-        } catch { message = "La copie n’a pas pu être effacée. Réessaie iPhone déverrouillé." }
+        } catch { message = tr("La copie n’a pas pu être effacée. Réessaie iPhone déverrouillé.") }
     }
 
     // MARK: - Santé

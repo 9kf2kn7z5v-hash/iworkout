@@ -12,27 +12,27 @@ struct EditionStats: View {
         let distance = units == .imperial ? Formatters.distance_string_imperial(meters: session.distanceMeters) :
                                             Formatters.distance_string(meters: session.distanceMeters)
         VStack(alignment: .leading, spacing: 9) {
-            Text(session.activityTypeName + " · " + session.startDate.formatted(date: .abbreviated, time: .shortened))
+            Text(tr(stored: session.activityTypeName) + " · " + session.startDate.text(date: .abbreviated, time: .shortened))
                 .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             ViewThatFits(in: .horizontal) {
                 HStack { metrics }
                 VStack(alignment: .leading) { metrics }
             }.font(.title3.bold().monospacedDigit())
-            LabeledContent("Distance", value: distance)
-            LabeledContent("Temps écoulé", value: Formatters.duration_string(seconds: session.totalDuration))
-            LabeledContent("Pauses", value: Formatters.duration_string(seconds: max(0, session.totalDuration - session.activeDuration)))
+            LabeledContent(tr("Distance"), value: distance)
+            LabeledContent(tr("Temps écoulé"), value: Formatters.duration_string(seconds: session.totalDuration))
+            LabeledContent(tr("Pauses"), value: Formatters.duration_string(seconds: max(0, session.totalDuration - session.activeDuration)))
             if let hr = session.avgHeartRate {
-                LabeledContent("FC moyenne", value: Formatters.number_string(hr, decimals: 0) + " bpm")
+                LabeledContent(tr("FC moyenne"), value: Formatters.number_string(hr, decimals: 0) + " bpm")
             }
             if let kcal = session.activeEnergyKcal {
-                LabeledContent("Énergie active", value: Formatters.number_string(kcal, decimals: 0) + " kcal")
+                LabeledContent(tr("Énergie active"), value: Formatters.number_string(kcal, decimals: 0) + " kcal")
             }
         }
         .font(.subheadline.monospacedDigit())
     }
 
     @ViewBuilder private var metrics: some View {
-        Text(Formatters.duration_string(seconds: session.activeDuration) + " actif")
+        Text(Formatters.duration_string(seconds: session.activeDuration) + tr(" actif"))
             .foregroundStyle(.tint)
         if session.avgPaceSecPerKm != nil {
             Text(Formatters.pace_string(sec_per_km: session.avgPaceSecPerKm, unitSystem: model.settings.unitSystem))
@@ -53,19 +53,19 @@ struct EditionPreview: View {
                 EditionComparison(original: original, version: version)
                 EditionSections(version: version, saved: false)
                 Section {
-                    Text("L’enregistrement crée une version sur cet appareil, sans modifier Santé ni l’original.")
+                    Text(tr("L’enregistrement crée une version sur cet appareil, sans modifier Santé ni l’original."))
                         .font(.footnote).foregroundStyle(IWTheme.textSecondary)
                 }
                 if let failure { Text(failure).foregroundStyle(.red) }
             }
-            .navigationTitle("Avant et après")
+            .navigationTitle(tr("Avant et après"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Retour") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Retour")) { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() }
                     else {
-                        Button("Enregistrer") {
+                        Button(tr("Enregistrer")) {
                             saving = true
                             Task {
                                 defer { saving = false }
@@ -103,14 +103,14 @@ private struct EditionComparison: View {
                         ForEach(after.indices, id: \.self) { MapPolyline(coordinates: after[$0]).stroke(IWTheme.accent, lineWidth: 5) }
                     }
                     .frame(height: 210).listRowInsets(EdgeInsets())
-                    .accessibilityLabel("Tracé d’origine en gris, tracé conservé en couleur")
-                } footer: { Text("En gris, le tracé d’origine. En couleur, ce qui est conservé.") }
+                    .accessibilityLabel(tr("Tracé d’origine en gris, tracé conservé en couleur"))
+                } footer: { Text(tr("En gris, le tracé d’origine. En couleur, ce qui est conservé.")) }
             }
-            Section("Avant et après") {
+            Section(tr("Avant et après")) {
                 Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 12) {
                     GridRow {
                         Text("").gridColumnAlignment(.leading)
-                        Text("Avant"); Text("Après"); Text("Écart")
+                        Text(tr("Avant")); Text(tr("Après")); Text(tr("Écart"))
                     }.font(.caption.weight(.semibold)).foregroundStyle(IWTheme.textSecondary)
                     ForEach(rows(session)) { row in
                         GridRow {
@@ -123,7 +123,7 @@ private struct EditionComparison: View {
                     }
                 }.font(.subheadline.monospacedDigit())
                 if session.activityTypeName != original.activityTypeName {
-                    LabeledContent("Sport", value: "\(original.activityTypeName) → \(session.activityTypeName)")
+                    LabeledContent(tr("Sport"), value: "\(tr(stored: original.activityTypeName)) → \(tr(stored: session.activityTypeName))")
                 }
             }
             .task {
@@ -134,7 +134,7 @@ private struct EditionComparison: View {
                 }.value
                 (before, after) = paths
             }
-        } else { Section("Séance d’origine") { EditionStats(session: original) } }
+        } else { Section(tr("Séance d’origine")) { EditionStats(session: original) } }
     }
 
     private func rows(_ new: RunningSession) -> [Row] {
@@ -145,22 +145,22 @@ private struct EditionComparison: View {
                 change: signed(b - a, Formatters.duration_string(seconds: abs(b - a)), 0.5))
         }
         var rows = [
-            Row(id: "Distance", old: units.distance(original.distanceMeters), new: units.distance(new.distanceMeters),
+            Row(id: tr("Distance"), old: units.distance(original.distanceMeters), new: units.distance(new.distanceMeters),
                 change: signed(new.distanceMeters - original.distanceMeters, units.distance(abs(new.distanceMeters - original.distanceMeters)), 5)),
-            time("Temps actif", original.activeDuration, new.activeDuration),
-            time("Temps écoulé", original.totalDuration, new.totalDuration),
-            time("Pauses", max(0, original.totalDuration - original.activeDuration), max(0, new.totalDuration - new.activeDuration))
+            time(tr("Temps actif"), original.activeDuration, new.activeDuration),
+            time(tr("Temps écoulé"), original.totalDuration, new.totalDuration),
+            time(tr("Pauses"), max(0, original.totalDuration - original.activeDuration), max(0, new.totalDuration - new.activeDuration))
         ]
         if let a = original.avgPaceSecPerKm, let b = new.avgPaceSecPerKm {
-            rows.append(Row(id: "Allure", old: units.paceString(a), new: units.paceString(b), change: signed(b - a, units.paceGap(b - a), 0.5)))
+            rows.append(Row(id: tr("Allure"), old: units.paceString(a), new: units.paceString(b), change: signed(b - a, units.paceGap(b - a), 0.5)))
         }
         func number(_ title: String, _ key: KeyPath<RunningSession, Double?>, _ unit: String) {
             guard let a = original[keyPath: key] else { return }
             let b = new[keyPath: key]
             rows.append(Row(id: title, old: units.number(a) + unit, new: b.map { units.number($0) + unit } ?? "–", change: b.map { signed($0.rounded() - a.rounded(), units.number(abs($0.rounded() - a.rounded())), 0.5) } ?? ""))
         }
-        number("FC moyenne", \.avgHeartRate, " bpm")
-        number("Énergie", \.activeEnergyKcal, " kcal")
+        number(tr("FC moyenne"), \.avgHeartRate, " bpm")
+        number(tr("Énergie"), \.activeEnergyKcal, " kcal")
         return rows
     }
 }
@@ -179,24 +179,24 @@ struct EditedSessionsLibrary: View {
     private var filtered: [SessionEdition.IndexEntry] {
         entries.filter { item in
             (sourceID.map { item.sources.contains($0) } ?? true) &&
-            (query.isEmpty || [item.title, item.sport, item.tags, item.shoes].joined(separator: " ").localizedCaseInsensitiveContains(query))
+            (query.isEmpty || [item.title, item.sport, tr(stored: item.sport), item.tags, item.shoes].joined(separator: " ").localizedCaseInsensitiveContains(query))
         }
     }
 
     var body: some View {
         ThemedList {
-            Picker("Versions", selection: $archive) {
-                Text("Enregistrées").tag(false)
-                Text("Archivées").tag(true)
+            Picker(tr("Versions"), selection: $archive) {
+                Text(tr("Enregistrées")).tag(false)
+                Text(tr("Archivées")).tag(true)
             }.pickerStyle(.segmented)
             if let problem {
                 Text(problem).foregroundStyle(.red)
-                Button("Réessayer") { Task { await refresh() } }
+                Button(tr("Réessayer")) { Task { await refresh() } }
             } else if loading {
                 ProgressView()
             } else if filtered.isEmpty {
-                ContentUnavailableView("Aucune version", systemImage: "doc.on.doc",
-                                       description: Text("Ouvre une activité puis choisis « Modifier ou copier » pour créer une version."))
+                ContentUnavailableView(tr("Aucune version"), systemImage: "doc.on.doc",
+                                       description: Text(tr("Ouvre une activité puis choisis « Modifier ou copier » pour créer une version.")))
             } else {
                 Section {
                     ForEach(filtered) { item in
@@ -206,42 +206,42 @@ struct EditedSessionsLibrary: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.title).font(.headline)
                                 Text(item.operation + " · " + Formatters.distance_string(meters: item.meters))
-                                if item.count > 1 { Text("\(item.count) séances") }
-                                Text(item.created.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(IWTheme.textSecondary)
+                                if item.count > 1 { Text(tr(grouped: "\(item.count) séances")) }
+                                Text(item.created.text(date: .abbreviated, time: .shortened)).foregroundStyle(IWTheme.textSecondary)
                             }.font(.subheadline)
                         }
                         .accessibilityIdentifier("edit-library-item")
                         .swipeActions(allowsFullSwipe: false) {
                             if archive {
-                                Button("Supprimer", role: .destructive) { deleteCandidate = item }
+                                SwipeButton(tr("Supprimer"), "trash", .delete) { deleteCandidate = item }
                             }
-                            Button(archive ? "Restaurer" : "Archiver") { Task { await toggle(item.id) } }
+                            Button(archive ? tr("Restaurer") : tr("Archiver")) { Task { await toggle(item.id) } }
                                 .tint(archive ? .green : .orange)
                         }
                         .contextMenu {
-                            Button(archive ? "Restaurer" : "Archiver") { Task { await toggle(item.id) } }
-                            if archive { Button("Supprimer", role: .destructive) { deleteCandidate = item } }
+                            Button(archive ? tr("Restaurer") : tr("Archiver")) { Task { await toggle(item.id) } }
+                            if archive { Button(tr("Supprimer"), role: .destructive) { deleteCandidate = item } }
                         }
                     }
                 } footer: {
-                    Text("Versions locales, hors statistiques et Santé. Balaye vers la gauche pour archiver ou restaurer une version.")
+                    Text(tr("Versions locales, hors statistiques et Santé. Balaye vers la gauche pour archiver ou restaurer une version."))
                 }
             }
         }
-        .navigationTitle("Mes séances modifiées")
-        .searchable(text: $query, prompt: "Nom, sport, chaussures ou mot-clé")
+        .navigationTitle(tr("Mes séances modifiées"))
+        .searchable(text: $query, prompt: tr("Nom, sport, chaussures ou mot-clé"))
         .task(id: archive) { await refresh() }
         .refreshable { await refresh() }
-        .confirmationDialog("Supprimer définitivement cette version et ses photos ?",
+        .confirmationDialog(tr("Supprimer définitivement cette version et ses photos ?"),
                             isPresented: Binding(get: { deleteCandidate != nil }, set: { if !$0 { deleteCandidate = nil } }),
                             titleVisibility: .visible, presenting: deleteCandidate) { item in
-            Button("Supprimer la version", role: .destructive) {
+            Button(tr("Supprimer la version"), role: .destructive) {
                 Task {
                     do { try await EditedSessionsStore.shared.deleteArchived(item.id); await refresh() }
                     catch { problem = error.localizedDescription }
                 }
             }
-            Button("Annuler", role: .cancel) {}
+            Button(tr("Annuler"), role: .cancel) {}
         }
     }
 
@@ -272,9 +272,9 @@ private struct EditionDetail: View {
         ThemedList {
             if let version { EditionSections(version: version, saved: true) }
             else if let problem { Text(problem) }
-            else { ProgressView("Ouverture de la version…") }
+            else { ProgressView(tr("Ouverture de la version…")) }
         }
-        .navigationTitle("Version locale")
+        .navigationTitle(tr("Version locale"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             do { version = try await EditedSessionsStore.shared.load(id, archived: archived) }
@@ -289,36 +289,36 @@ private struct EditionSections: View {
     private var journal: SessionEdition.Journal { version.journal }
     var body: some View {
         ForEach(version.edits) { edit in
-            Section(edit.session.name ?? version.operation) {
+            Section(tr(stored: edit.session.name ?? version.operation)) {
                 EditionStats(session: edit.session)
-                if let intent = edit.session.intent { LabeledContent("Objectif", value: intent.label) }
+                if let intent = edit.session.intent { LabeledContent(tr("Objectif"), value: intent.label) }
                 if let comment = edit.session.comment, !comment.isEmpty { Text(comment) }
-                ForEach(edit.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
+                ForEach(edit.notes, id: \.self) { Text(tr(stored: $0)).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
                 EditionAnalysis(edit: edit)
-                DisclosureGroup("Portions conservées (\(edit.spans.count))") {
+                DisclosureGroup(tr("Portions conservées (\(edit.spans.count))")) {
                     ForEach(edit.spans.indices, id: \.self) { index in
                         let span = edit.spans[index]
-                        Text(span.originalStart.formatted(date: .abbreviated, time: .standard) + " – " +
-                             span.originalEnd.formatted(date: .abbreviated, time: .standard)).font(.caption.monospacedDigit())
+                        Text(span.originalStart.text(date: .abbreviated, time: .standard) + " – " +
+                             span.originalEnd.text(date: .abbreviated, time: .standard)).font(.caption.monospacedDigit())
                     }
                 }
                 if saved {
                     NavigationLink {
                         SessionEditorView(session: edit.session, journal: journal, parent: edit)
-                    } label: { Label("Modifier cette version", systemImage: "scissors") }
+                    } label: { Label(tr("Modifier cette version"), systemImage: "scissors") }
                     NavigationLink {
                         TrainingPlannerView(session: edit.session)
-                    } label: { Label("Réutiliser pour un entraînement", systemImage: "calendar.badge.plus") }
+                    } label: { Label(tr("Réutiliser pour un entraînement"), systemImage: "calendar.badge.plus") }
                     EditionExport(edit: edit)
                 }
             }
         }
         if !journal.shoes.isEmpty || !journal.feeling.isEmpty || !journal.tags.isEmpty || journal.exertion != nil || !journal.photos.isEmpty {
-            Section("Journal") {
-                if !journal.shoes.isEmpty { LabeledContent("Chaussures", value: journal.shoes) }
-                if !journal.tags.isEmpty { LabeledContent("Mots-clés", value: journal.tags) }
-                if !journal.feeling.isEmpty { LabeledContent("Ressenti", value: journal.feeling) }
-                if let rpe = journal.exertion { LabeledContent("Effort", value: "\(rpe)/10") }
+            Section(tr("Journal")) {
+                if !journal.shoes.isEmpty { LabeledContent(tr("Chaussures"), value: journal.shoes) }
+                if !journal.tags.isEmpty { LabeledContent(tr("Mots-clés"), value: journal.tags) }
+                if !journal.feeling.isEmpty { LabeledContent(tr("Ressenti"), value: journal.feeling) }
+                if let rpe = journal.exertion { LabeledContent(tr("Effort"), value: "\(rpe)/10") }
                 ForEach(journal.photos.indices, id: \.self) { i in
                     if let image = UIImage(data: journal.photos[i]) {
                         Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
@@ -346,10 +346,10 @@ private struct EditionAnalysis: View {
             }
             if let analysis {
                 if let elevation = analysis.elevation, elevation.positiveElevationAvailable == true {
-                    LabeledContent("Dénivelé positif", value: Formatters.number_string(elevation.positiveElevationM, decimals: 0) + " m")
+                    LabeledContent(tr("Dénivelé positif"), value: Formatters.number_string(elevation.positiveElevationM, decimals: 0) + " m")
                 }
                 if !analysis.kilometerSplits.isEmpty {
-                    DisclosureGroup("Temps intermédiaires") {
+                    DisclosureGroup(tr("Temps intermédiaires")) {
                         ForEach(analysis.kilometerSplits) { split in
                             LabeledContent(Formatters.distance_string(meters: split.distanceEndM),
                                            value: Formatters.pace_string(sec_per_km: split.paceSecPerKm, unitSystem: model.settings.unitSystem))
@@ -357,13 +357,13 @@ private struct EditionAnalysis: View {
                     }
                 }
                 if !edit.session.zoneSeconds.isEmpty {
-                    DisclosureGroup("Zones cardiaques") {
+                    DisclosureGroup(tr("Zones cardiaques")) {
                         ForEach(edit.session.zoneSeconds.keys.sorted(), id: \.self) { index in
-                            LabeledContent("Zone \(index)", value: Formatters.duration_string(seconds: edit.session.zoneSeconds[index] ?? 0))
+                            LabeledContent(tr(grouped: "Zone \(index)"), value: Formatters.duration_string(seconds: edit.session.zoneSeconds[index] ?? 0))
                         }
                     }
                 }
-            } else { ProgressView("Recalcul des mesures…") }
+            } else { ProgressView(tr("Recalcul des mesures…")) }
         }
         .task {
             let item = edit
@@ -393,13 +393,13 @@ private struct EditionExport: View {
 
     var body: some View {
         Group {
-            if preparing { ProgressView("Préparation du fichier…") }
+            if preparing { ProgressView(tr("Préparation du fichier…")) }
             else {
-                Menu("Exporter une copie", systemImage: "square.and.arrow.up") {
-                    Button("JSON · séance complète") { export("json") }
+                Menu(tr("Exporter une copie"), systemImage: "square.and.arrow.up") {
+                    Button(tr("JSON · séance complète")) { export("json") }
                     if !edit.session.gpsPoints.isEmpty {
-                        Button("GPX · parcours seul") { export("gpx") }
-                        Button("CSV · parcours et mesures") { export("csv") }
+                        Button(tr("GPX · parcours seul")) { export("gpx") }
+                        Button(tr("CSV · parcours et mesures")) { export("csv") }
                     }
                 }
             }
@@ -430,7 +430,7 @@ private struct EditionExport: View {
                 default: return SessionExporters.json_data(session: source.session)
                 }
             }.value
-            guard let bytes else { problem = "Aucun contenu exportable dans ce format."; return }
+            guard let bytes else { problem = tr("Aucun contenu exportable dans ce format."); return }
             filename = "iWorkout-" + String(edit.id.uuidString.prefix(8)) + "." + ext
             fileType = UTType(filenameExtension: ext) ?? .data
             document = EditionFile(bytes: bytes)

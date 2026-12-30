@@ -40,7 +40,7 @@ public struct MediaRecorder: Sendable {
         events.append(MediaEvent(
             observedAt: date, endedAt: nil, title: media.title, artist: media.artist, album: media.album, mediaKind: media.kind,
             playState: "playing", source: media.source.rawValue,
-            reliabilityNote: media.source == .music ? "Titre lu dans l’app Musique de l’iPhone." : "Son d’une autre app : son titre n’est pas communiqué."))
+            reliabilityNote: media.source == .music ? "Titre lu dans l’app Musique de l’iPhone." : "iOS ne dit ni l’app ni le titre."))
         return true
     }
 

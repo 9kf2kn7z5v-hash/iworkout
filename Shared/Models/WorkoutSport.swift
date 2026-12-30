@@ -13,12 +13,23 @@ public enum WorkoutSport: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// Sport d'une séance enregistrée ; nil si la montre ne sait pas l'enregistrer.
+    public init?(session: RunningSession) {
+        let name = session.activityTypeName.lowercased()
+        if SessionDigest.is_run(name) {
+            let place = session.locationTypeName.lowercased()
+            self = place.contains("intérieur") || place.contains("tapis") ? .treadmill : .run
+        } else if name.hasPrefix("marche") { self = .walk
+        } else if RunningSession.is_strength(name) { self = .strength
+        } else { return nil }
+    }
+
     public var title: String {
         switch self {
-        case .run: "Course en extérieur"
-        case .treadmill: "Course sur tapis"
-        case .walk: "Marche en extérieur"
-        case .strength: "Musculation"
+        case .run: tr("Course en extérieur")
+        case .treadmill: tr("Course sur tapis")
+        case .walk: tr("Marche en extérieur")
+        case .strength: tr("Musculation")
         }
     }
 

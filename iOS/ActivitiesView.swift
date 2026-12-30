@@ -82,7 +82,7 @@ struct ActivitiesView: View {
                     } else if model.activities_is_loading, !groups.isEmpty {
                         loading_footer
                     } else if model.activities_load_failed {
-                        Button("Réessayer le chargement") {
+                        Button(tr("Réessayer le chargement")) {
                             Task { await model.retry_activity_page() }
                         }
                         .frame(maxWidth: .infinity)
@@ -94,7 +94,7 @@ struct ActivitiesView: View {
             }
             .refreshable { _ = await model.force_sync() }
             .screen_background()
-            .navigationTitle(selection == nil ? "Activités" : "Sélection")
+            .navigationTitle(selection == nil ? tr("Activités") : tr("Sélection"))
             .safeAreaInset(edge: .bottom) { if let selection { selection_bar(selection) } }
             .sensoryFeedback(.selection, trigger: selection?.count)
             .sheet(item: $merging) { request in
@@ -105,12 +105,12 @@ struct ActivitiesView: View {
             .task(id: model.all_entries.count) { months = await Self.totals(model.all_entries) }
             .toolbar {
                 if selection != nil {
-                    ToolbarItem(placement: .topBarTrailing) { Button("Annuler") { selection = nil }.accessibilityIdentifier("selection-cancel") }
+                    ToolbarItem(placement: .topBarTrailing) { Button(tr("Annuler")) { selection = nil }.accessibilityIdentifier("selection-cancel") }
                 } else {
                     ToolbarItem(placement: .topBarTrailing) { options }
                 }
             }
-            .alert("Synchronisation", isPresented: Binding(get: { syncMessage != nil }, set: { if !$0 { syncMessage = nil } })) {
+            .alert(tr("Synchronisation"), isPresented: Binding(get: { syncMessage != nil }, set: { if !$0 { syncMessage = nil } })) {
                 Button("OK", role: .cancel) { syncMessage = nil }
             } message: {
                 Text(syncMessage ?? "")
@@ -136,18 +136,18 @@ struct ActivitiesView: View {
     /// Liste vide : la lecture est en cours, le filtre exclut tout, ou rien n'existe encore.
     @ViewBuilder private var empty_state: some View {
         if search.isActive {
-            UnavailableNote(message: "Aucune activité ne remplit ces critères.", systemImage: "line.3.horizontal.decrease.circle", unlock: "retirer un critère ou élargir la période.")
+            UnavailableNote(message: tr("Aucune activité ne remplit ces critères."), systemImage: "line.3.horizontal.decrease.circle", unlock: tr("retirer un critère ou élargir la période."))
         } else if !model.sessions_loaded || model.activities_is_loading {
             ForEach(0..<4, id: \.self) { _ in
-                RowsSkeleton(rows: 3, label: "Lecture de l’historique en cours")
+                RowsSkeleton(rows: 3, label: tr("Lecture de l’historique en cours"))
                     .padding(IWTheme.cardPadding)
                     .iw_card()
             }
         } else if filter != .all, !model.history_entries.isEmpty {
-            UnavailableNote(message: "Aucune activité sur cette période.", systemImage: "calendar", unlock: "choisir « Tout » pour revoir les plus anciennes.")
+            UnavailableNote(message: tr("Aucune activité sur cette période."), systemImage: "calendar", unlock: tr("choisir « Tout » pour revoir les plus anciennes."))
         } else if !model.activities_load_failed {
-            UnavailableNote(message: "Aucune activité pour le moment.", systemImage: "figure.run",
-                            unlock: "enregistrer une séance avec la montre, ou autoriser iWorkout à lire tes entraînements dans l’app Santé.")
+            UnavailableNote(message: tr("Aucune activité pour le moment."), systemImage: "figure.run",
+                            unlock: tr("enregistrer une séance avec la montre, ou autoriser iWorkout à lire tes entraînements dans l’app Santé."))
         }
     }
 
@@ -170,7 +170,7 @@ struct ActivitiesView: View {
     private var loading_footer: some View {
         HStack(spacing: 8) {
             ProgressView()
-            Text("Chargement des activités…")
+            Text(tr("Chargement des activités…"))
                 .font(IWTheme.label())
                 .foregroundStyle(IWTheme.textSecondary)
         }
@@ -191,14 +191,14 @@ struct ActivitiesView: View {
     /// Période et recherche, en tête de liste (défilent avec le contenu).
     private var filter_bar: some View {
         HStack(spacing: 10) {
-            Picker("Période", selection: $filter) {
+            Picker(tr("Période"), selection: $filter) {
                 ForEach(TimeFilter.allCases) { option in
-                    Text(option.rawValue).tag(option)
+                    Text(tr(stored: option.rawValue)).tag(option)
                 }
             }
             .pickerStyle(.segmented)
             Button { editsSearch = true } label: {
-                Label(search.isActive ? "\(search.count)" : "Filtrer", systemImage: "line.3.horizontal.decrease")
+                Label(search.isActive ? "\(search.count)" : tr("Filtrer"), systemImage: "line.3.horizontal.decrease")
                     .font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize()
                     .foregroundStyle(search.isActive ? IWTheme.onAccent : IWTheme.accent)
                     .padding(.horizontal, 12).frame(minHeight: 34)
@@ -206,18 +206,18 @@ struct ActivitiesView: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(search.isActive ? "Filtrer, \(search.count) critères actifs" : "Filtrer")
+            .accessibilityLabel(search.isActive ? tr("Filtrer, \(search.count) critères actifs") : tr("Filtrer"))
             .accessibilityIdentifier("activity-filter")
         }
     }
 
     private func search_summary(_ count: Int) -> some View {
         HStack {
-            Text("\(count) activité\(count > 1 ? "s" : "") · \(search.count) critère\(search.count > 1 ? "s" : "")")
+            Text(tr(grouped: "\(count) activité\(count > 1 ? "s" : "") · \(search.count) critère\(search.count > 1 ? "s" : "")"))
                 .font(.subheadline).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
                 .accessibilityIdentifier("activity-filter-count")
             Spacer()
-            Button("Effacer") { search = ActivityFilter() }.font(.subheadline.weight(.semibold)).tint(IWTheme.accent)
+            Button(tr("Effacer")) { search = ActivityFilter() }.font(.subheadline.weight(.semibold)).tint(IWTheme.accent)
         }
     }
 
@@ -242,17 +242,17 @@ struct ActivitiesView: View {
     /// Actions sur la liste, en toutes lettres.
     private var options: some View {
         Menu {
-            Button("Comparer des séances", systemImage: "arrow.left.arrow.right") { compares = true }
+            Button(tr("Comparer des séances"), systemImage: "arrow.left.arrow.right") { compares = true }
                 .disabled(model.digests.digests.count < 2)
-            Button("Fusionner des activités", systemImage: "arrow.triangle.merge") { selection = [:] }
+            Button(tr("Fusionner des activités"), systemImage: "arrow.triangle.merge") { selection = [:] }
                 .disabled(model.history_entries.count < 2)
             Divider()
-            Button("Synchroniser avec Santé et la montre", systemImage: "arrow.triangle.2.circlepath") {
+            Button(tr("Synchroniser avec Santé et la montre"), systemImage: "arrow.triangle.2.circlepath") {
                 Task { syncMessage = await model.force_sync() }
             }
             .disabled(model.force_sync_running)
         } label: {
-            if model.force_sync_running { ProgressView() } else { Label("Plus d’actions", systemImage: "ellipsis.circle") }
+            if model.force_sync_running { ProgressView() } else { Label(tr("Plus d’actions"), systemImage: "ellipsis.circle") }
         }
         .accessibilityIdentifier("activity-options")
     }
@@ -311,15 +311,8 @@ struct ActivitiesView: View {
         return entries.filter { $0.startDate >= start }
     }
 
-    private static let monthHeaderFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "MMMM yyyy"
-        return formatter
-    }()
-
     private func month_header(_ group: MonthGroup) -> some View {
-        let name = Self.monthHeaderFormatter.string(from: group.month)
+        let name = group.month.formatted(.dateTime.locale(.app).month(.wide).year())
         // Une semaine ou une recherche ne montre qu'une partie du mois : on compte ce qui est affiché.
         let partial = search.isActive || filter == .week
         let total = partial ? group.entries.reduce(into: MonthTotal()) { $0.add($1) } : months[group.month]
@@ -328,7 +321,7 @@ struct ActivitiesView: View {
                 .font(IWTheme.sectionTitle())
                 .foregroundStyle(IWTheme.textPrimary)
             if let total {
-                Text("\(total.count) activité\(total.count > 1 ? "s" : "") · \(Formatters.short_hours(total.seconds / 3_600))")
+                Text(tr(grouped: "\(total.count) activité\(total.count > 1 ? "s" : "") · \(Formatters.short_hours(total.seconds / 3_600))"))
                     .font(IWTheme.label()).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
             }
         }
@@ -360,18 +353,18 @@ struct ActivitiesView: View {
                     Text(Formatters.session_date(entry.startDate)).foregroundStyle(IWTheme.textSecondary)
                 } icon: {
                     Image(systemName: ActivityTypePresentation.icon(for: entry.activityTypeName)).foregroundStyle(IWTheme.accent)
-                        .accessibilityLabel(entry.activityTypeName)
+                        .accessibilityLabel(tr(stored: entry.activityTypeName))
                 }
                 .font(.footnote.weight(.medium))
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(distance_hero_string(entry)).font(IWTheme.cardValue()).foregroundStyle(IWTheme.textPrimary)
                         .lineLimit(1).minimumScaleFactor(0.8)
                     if entry.distanceMeters != nil, !SessionDigest.is_run(entry.activityTypeName) {
-                        Text(entry.activityTypeName).font(.subheadline).foregroundStyle(IWTheme.textSecondary).lineLimit(1)
+                        Text(tr(stored: entry.activityTypeName)).font(.subheadline).foregroundStyle(IWTheme.textSecondary).lineLimit(1)
                     }
                     if is_interrupted_session(entry) {
                         Image(systemName: "exclamationmark.triangle").font(.caption2).foregroundStyle(IWTheme.metricPace)
-                            .accessibilityLabel("Séance récupérée après une interruption")
+                            .accessibilityLabel(tr("Séance récupérée après une interruption"))
                     }
                 }
                 metrics_line(entry)
@@ -386,7 +379,7 @@ struct ActivitiesView: View {
         .buttonStyle(IWCardPressStyle())
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in hold(entry) })
         .accessibilityAddTraits(chosen ? .isSelected : [])
-        .accessibilityAction(named: "Sélectionner pour fusionner") { hold(entry) }
+        .accessibilityAction(named: tr("Sélectionner pour fusionner")) { hold(entry) }
         // Identifiant sur le lien lui-même : le bouton XCUITest porte alors
         // exactement cet identifiant (les enfants ne le concatènent pas).
         .accessibilityIdentifier("activity-card")
@@ -422,11 +415,11 @@ struct ActivitiesView: View {
 
     private func selection_bar(_ chosen: [String: HistoryEntry]) -> some View {
         let sports = Set(chosen.values.map { SportVolume.family($0.activityTypeName) })
-        let hint = chosen.isEmpty ? "Touche les activités à réunir." : chosen.count < 2 ? "Touche les autres activités à réunir." : sports.count > 1 ? "Choisis des activités du même sport." : nil
+        let hint = chosen.isEmpty ? tr("Touche les activités à réunir.") : chosen.count < 2 ? tr("Touche les autres activités à réunir.") : sports.count > 1 ? tr("Choisis des activités du même sport.") : nil
         return VStack(spacing: 8) {
-            Text(hint ?? "\(chosen.count) activités sélectionnées").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+            Text(hint ?? tr("\(chosen.count) activités sélectionnées")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             Button { merging = MergeRequest(entries: chosen.values.sorted { $0.startDate < $1.startDate }) } label: {
-                Label("Fusionner", systemImage: "arrow.triangle.merge").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+                Label(tr("Fusionner"), systemImage: "arrow.triangle.merge").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
             }
             .iw_prominent().disabled(hint != nil).accessibilityIdentifier("selection-merge")
         }
@@ -436,7 +429,7 @@ struct ActivitiesView: View {
 
     /// Distance en tête de carte ; le type d'activité quand il n'y en a pas.
     private func distance_hero_string(_ entry: HistoryEntry) -> String {
-        entry.distanceMeters.map { Formatters.distance_string(meters: $0, unitSystem: model.settings.unitSystem) } ?? entry.activityTypeName
+        entry.distanceMeters.map { Formatters.distance_string(meters: $0, unitSystem: model.settings.unitSystem) } ?? tr(stored: entry.activityTypeName)
     }
 
     /// Ligne de métriques lisibles : durée, allure moyenne et FC moyenne
@@ -493,7 +486,7 @@ struct FavoriteButton: View {
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: active)
-        .accessibilityLabel(active ? "Retirer des favoris" : "Ajouter aux favoris")
+        .accessibilityLabel(active ? tr("Retirer des favoris") : tr("Ajouter aux favoris"))
         .accessibilityIdentifier("favorite-toggle")
     }
 }
@@ -524,7 +517,7 @@ private struct ActivityRoutePreview: View {
                         if let conditions { ConditionBadges(conditions: conditions).padding(8) }
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Carte du parcours")
+                    .accessibilityLabel(tr("Carte du parcours"))
             case .loading where may_have_route:
                 RoundedRectangle(cornerRadius: 12).fill(IWTheme.separator.opacity(0.4)).frame(height: 150).accessibilityHidden(true)
             default:

@@ -37,19 +37,19 @@ struct HistoryView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Actualiser")
+                        .accessibilityLabel(tr("Actualiser"))
                         .disabled(history.isRefreshing)
                     }
                 }
             }
             .listStyle(.plain)
-            .navigationTitle("Historique")
+            .navigationTitle(tr("Historique"))
             .navigationDestination(for: HistoryEntry.self) { entry in
                 destination(for: entry)
             }
             .overlay {
                 if entries.isEmpty {
-                    ContentUnavailableView("Aucune séance", systemImage: "figure.run")
+                    ContentUnavailableView(tr("Aucune séance"), systemImage: "figure.run")
                 }
             }
         }
@@ -57,9 +57,9 @@ struct HistoryView: View {
 
     /// Date de la dernière actualisation réussie (« Copie » si la lecture récente a échoué).
     private var last_updated_text: String {
-        var result = "Jamais actualisé"
+        var result = tr("Jamais actualisé")
         if let updated = history.lastUpdated {
-            result = (history.isFromCache ? "Copie · " : "") + Formatters.session_date(updated)
+            result = (history.isFromCache ? tr("Copie · ") : "") + Formatters.session_date(updated)
         }
         return result
     }
@@ -103,7 +103,7 @@ struct HistoryView: View {
     private func detail_text(_ entry: HistoryEntry) -> String? {
         if case .session(let session) = entry, session.isStrength {
             guard let sets = session.strength?.sets.count, sets > 0 else { return nil }
-            return "\(sets) série\(sets > 1 ? "s" : "")"
+            return tr("\(sets) série\(sets > 1 ? "s" : "")")
         }
         return entry.paceSecPerKm.flatMap { $0 > 0 ? Formatters.pace_string(sec_per_km: $0) : nil }
     }

@@ -104,32 +104,32 @@ struct SessionPictureView: View {
                 if let image {
                     ScrollView {
                         Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .padding().accessibilityLabel("Image de toute la séance").accessibilityIdentifier("session-picture")
+                            .padding().accessibilityLabel(tr("Image de toute la séance")).accessibilityIdentifier("session-picture")
                     }
                     .safeAreaInset(edge: .bottom) { actions }
                 } else if failed {
-                    LoadFailureNote(message: "L’image n’a pas pu être créée.") { Task { await prepare() } }.padding()
+                    LoadFailureNote(message: tr("L’image n’a pas pu être créée.")) { Task { await prepare() } }.padding()
                 } else {
-                    ProgressView("Création de l’image…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView(tr("Création de l’image…")).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .screen_background()
-            .navigationTitle("Photo de la séance").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .navigationTitle(tr("Photo de la séance")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Fermer")) { dismiss() } } }
         }
         .task { if image == nil { await prepare() } }
         .sheet(isPresented: $shares) { if let file { ShareSheet(url: file) } }
-        .alert("Photothèque", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+        .alert(tr("Photothèque"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(message ?? "") }
     }
 
     private var actions: some View {
         HStack(spacing: 10) {
-            Button { shares = true } label: { Label("Partager", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 34) }
+            Button { shares = true } label: { Label(tr("Partager"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 34) }
                 .iw_prominent().accessibilityIdentifier("picture-share")
             Button { save() } label: {
-                Label(saved ? "Enregistrée" : "Enregistrer", systemImage: saved ? "checkmark" : "photo.badge.arrow.down").frame(maxWidth: .infinity, minHeight: 34)
+                Label(saved ? tr("Enregistrée") : tr("Enregistrer"), systemImage: saved ? "checkmark" : "photo.badge.arrow.down").frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(.bordered).disabled(saved).accessibilityIdentifier("picture-save")
         }
@@ -156,13 +156,13 @@ struct SessionPictureView: View {
         guard let file else { return }
         Task {
             guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else {
-                message = "iWorkout n’a pas le droit d’ajouter des images. Tu peux l’autoriser dans Réglages › Apps › iWorkout › Photos."
+                message = tr("iWorkout n’a pas le droit d’ajouter des images. Tu peux l’autoriser dans Réglages › Apps › iWorkout › Photos.")
                 return
             }
             do {
                 try await PHPhotoLibrary.shared().performChanges { @Sendable in PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: file) }
                 saved = true
-            } catch { message = "L’image n’a pas pu être enregistrée. Vérifie l’espace disponible." }
+            } catch { message = tr("L’image n’a pas pu être enregistrée. Vérifie l’espace disponible.") }
         }
     }
 }

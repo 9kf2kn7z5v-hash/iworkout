@@ -6,17 +6,17 @@ public enum WorkoutSection: String, CaseIterable, Codable, Sendable {
 
     public var label: String {
         switch self {
-        case .route: "le parcours"
-        case .heart: "la fréquence cardiaque"
-        case .distance: "la distance"
-        case .energy: "l’énergie"
-        case .speed: "la vitesse"
-        case .power: "la puissance"
-        case .stride: "la longueur de foulée"
-        case .contact: "le temps de contact"
-        case .oscillation: "l’oscillation verticale"
-        case .steps: "les pas"
-        case .vo2max: "le VO₂max"
+        case .route: tr("le parcours")
+        case .heart: tr("la fréquence cardiaque")
+        case .distance: tr("la distance")
+        case .energy: tr("l’énergie")
+        case .speed: tr("la vitesse")
+        case .power: tr("la puissance")
+        case .stride: tr("la longueur de foulée")
+        case .contact: tr("le temps de contact")
+        case .oscillation: tr("l’oscillation verticale")
+        case .steps: tr("les pas")
+        case .vo2max: tr("le VO₂max")
         }
     }
 }

@@ -27,96 +27,96 @@ struct RouteWorkshop: View {
     var body: some View {
         ThemedForm {
             if let active {
-                Section("Partenaire actif") {
+                Section(tr("Partenaire actif")) {
                     Text(active.title).font(.headline)
                     LabeledContent(distance(active.total), value: duration(active.duration))
-                    Button("Désactiver sur iPhone et montre") { activate(nil) }
+                    Button(tr("Désactiver sur iPhone et montre")) { activate(nil) }
                 }
             }
             if !library.isEmpty {
                 Section {
                     NavigationLink { CourseLibraryPage(library: $library, activeID: active?.id, open: load) } label: {
-                        LabeledContent { Text("\(library.count)") } label: { Label("Mes parcours et objectifs", systemImage: "bookmark") }
+                        LabeledContent { Text("\(library.count)") } label: { Label(tr("Mes parcours et objectifs"), systemImage: "bookmark") }
                     }.accessibilityIdentifier("course-library")
                 }
             }
             Section {
-                TextField("Nom du parcours ou de l’objectif", text: $draft.title)
+                TextField(tr("Nom du parcours ou de l’objectif"), text: $draft.title)
                 courseMap
                     .frame(height: 265).listRowInsets(EdgeInsets())
                 if let moveIndex {
-                    Text("Touche la nouvelle position du point \(moveIndex + 1).").foregroundStyle(IWTheme.textSecondary)
+                    Text(tr(grouped: "Touche la nouvelle position du point \(moveIndex + 1).")).foregroundStyle(IWTheme.textSecondary)
                 } else {
-                    Text("Touche la carte pour ajouter une étape. Les traits directs ne tiennent pas compte des obstacles.").font(.caption).foregroundStyle(IWTheme.textSecondary)
+                    Text(tr("Touche la carte pour ajouter une étape. Les traits directs ne tiennent pas compte des obstacles.")).font(.caption).foregroundStyle(IWTheme.textSecondary)
                 }
                 HStack {
-                    TextField("Ville, adresse ou lieu", text: $locationSearch)
+                    TextField(tr("Ville, adresse ou lieu"), text: $locationSearch)
                         .submitLabel(.search).onSubmit { search() }
-                    Button("Localiser") { search() }.disabled(locationSearch.isEmpty)
+                    Button(tr("Localiser")) { search() }.disabled(locationSearch.isEmpty)
                 }
                 if !draft.waypoints.isEmpty {
                     waypointTools
                 }
-                Button { importing = true } label: { Label("Importer GPX, FIT ou TCX", systemImage: "square.and.arrow.down") }
+                Button { importing = true } label: { Label(tr("Importer GPX, FIT ou TCX"), systemImage: "square.and.arrow.down") }
                     .accessibilityIdentifier("import-course")
                 if !draft.path.isEmpty {
-                    Button("Effacer le tracé", role: .destructive) { showReset = true }
-                        .confirmationDialog("Effacer le tracé en cours ?", isPresented: $showReset) {
-                            Button("Effacer le brouillon", role: .destructive) { replace([]) }
+                    Button(tr("Effacer le tracé"), role: .destructive) { showReset = true }
+                        .confirmationDialog(tr("Effacer le tracé en cours ?"), isPresented: $showReset) {
+                            Button(tr("Effacer le brouillon"), role: .destructive) { replace([]) }
                         }
                 }
-            } header: { Text("Parcours facultatif") }
+            } header: { Text(tr("Parcours facultatif")) }
             CourseGoalEditor(draft: $draft)
             if let plan = draft.plan {
                 CourseInsights(plan: plan, weather: weather) { Task { await addTerrain() } }
                 if let first = plan.pins.first {
-                    Section("Conditions au départ") {
-                        DatePicker("Départ", selection: $selectedDate, in: Date.now.addingTimeInterval(-3600)...Date.now.addingTimeInterval(6 * 86400))
-                        Button("Consulter Open-Meteo") {
+                    Section(tr("Conditions au départ")) {
+                        DatePicker(tr("Départ"), selection: $selectedDate, in: Date.now.addingTimeInterval(-3600)...Date.now.addingTimeInterval(6 * 86400))
+                        Button(tr("Consulter Open-Meteo")) {
                             Task {
                                 let date = selectedDate
                                 let observation = await ArchiveWeatherService.fetch_closest(latitude: first.latitude, longitude: first.longitude, referenceDate: date)
                                 guard first == draft.path.first, date == selectedDate else { return }
                                 if let observation, abs(observation.observedAt.timeIntervalSince(date)) <= 3600 {
                                     weather = observation
-                                } else { weather = nil; message = "Prévision horaire indisponible pour ce départ." }
+                                } else { weather = nil; message = tr("Prévision horaire indisponible pour ce départ.") }
                             }
                         }
                         if let weather {
-                            Label("\(weather.temperatureCelsius, specifier: "%.1f") °C · \(weather.observedAt.formatted(date: .abbreviated, time: .shortened))", systemImage: weather.displaySymbol)
-                            if let wind = weather.windSpeedMs { Text("Vent de \(wind * 3.6, specifier: "%.0f") km/h") }
+                            Label("\(Formatters.number_string(weather.temperatureCelsius)) °C · \(weather.observedAt.text(date: .abbreviated, time: .shortened))", systemImage: weather.displaySymbol)
+                            if let wind = weather.windSpeedMs { Text(tr(grouped: "Vent de \(Formatters.number_string(wind * 3.6, decimals: 0)) km/h")) }
                         }
-                        Text("Envoie le point de départ à Open-Meteo pour cette prévision.").font(.caption).foregroundStyle(IWTheme.textSecondary)
+                        Text(tr("Envoie le point de départ à Open-Meteo pour cette prévision.")).font(.caption).foregroundStyle(IWTheme.textSecondary)
                     }.onChange(of: selectedDate) { weather = nil }
                 }
-                Section("Utiliser ce plan") {
-                    Button { save(plan) } label: { Label("Enregistrer dans mes parcours", systemImage: "bookmark") }.accessibilityIdentifier("save-course")
-                    Button { activate(plan) } label: { Label("Activer le partenaire virtuel", systemImage: "figure.run") }
+                Section(tr("Utiliser ce plan")) {
+                    Button { save(plan) } label: { Label(tr("Enregistrer dans mes parcours"), systemImage: "bookmark") }.accessibilityIdentifier("save-course")
+                    Button { activate(plan) } label: { Label(tr("Activer le partenaire virtuel"), systemImage: "figure.run") }
                         .accessibilityIdentifier("activate-course")
-                    Text("Le plan actif est utilisé pour les courses iWorkout jusqu’à sa désactivation. Vérifie sa réception sur la montre avant de partir.").font(.caption).foregroundStyle(IWTheme.textSecondary)
+                    Text(tr("Le plan actif est utilisé pour les courses iWorkout jusqu’à sa désactivation. Vérifie sa réception sur la montre avant de partir.")).font(.caption).foregroundStyle(IWTheme.textSecondary)
                     if !plan.pins.isEmpty {
-                        Button("Rechercher mes passages sur ce parcours") { findMatches(plan) }
+                        Button(tr("Rechercher mes passages sur ce parcours")) { findMatches(plan) }
                         ForEach(matched, id: \.id) { other in
                             NavigationLink { SessionDetailIOSView(session: other) } label: {
-                                LabeledContent(other.startDate.formatted(date: .abbreviated, time: .omitted), value: duration(other.activeDuration))
+                                LabeledContent(other.startDate.text(date: .abbreviated, time: .omitted), value: duration(other.activeDuration))
                             }
                         }
-                        Menu("Préparer un export") {
+                        Menu(tr("Préparer un export")) {
                             Button("GPX") { export(plan, type: "gpx") }
                             Button("TCX") { export(plan, type: "tcx") }
                             Button("FIT") { export(plan, type: "fit") }
                         }
-                        if let download { ShareLink(item: download) { Label("Partager le fichier \(download.pathExtension.uppercased())", systemImage: "square.and.arrow.up") } }
+                        if let download { ShareLink(item: download) { Label(tr(grouped: "Partager le fichier \(download.pathExtension.uppercased())"), systemImage: "square.and.arrow.up") } }
                     }
                 }
             } else {
-                Text("Vérifie la distance et la durée. Pour utiliser un tracé, place au moins deux points distincts puis choisis une stratégie disponible.").foregroundStyle(IWTheme.textSecondary)
+                Text(tr("Vérifie la distance et la durée. Pour utiliser un tracé, place au moins deux points distincts puis choisis une stratégie disponible.")).foregroundStyle(IWTheme.textSecondary)
             }
         }
         .scrollDismissesKeyboard(.immediately)
-        .navigationTitle("Parcours et chrono").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(tr("Parcours et chrono")).navigationBarTitleDisplayMode(.inline)
         .disabled(working)
-        .overlay { if working { ProgressView("Préparation…").padding().background(.regularMaterial, in: .rect(cornerRadius: 16)) } }
+        .overlay { if working { ProgressView(tr("Préparation…")).padding().background(.regularMaterial, in: .rect(cornerRadius: 16)) } }
         .task {
             guard !initialized else { return }
             initialized = true
@@ -131,7 +131,7 @@ struct RouteWorkshop: View {
                 camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude), latitudinalMeters: 3000, longitudinalMeters: 3000))
             }
             if let session {
-                draft.title = session.name ?? session.startDate.formatted(date: .abbreviated, time: .omitted)
+                draft.title = session.name ?? session.startDate.text(date: .abbreviated, time: .omitted)
                 draft.km = max(0.1, session.distanceMeters / 1000)
                 draft.seconds = max(1, session.activeDuration.rounded())
                 if values.2.count > 1 {
@@ -163,13 +163,13 @@ struct RouteWorkshop: View {
                     if url.pathExtension.lowercased() == "fit" { return try? CourseFIT.read(data: data) }
                     return try? CourseFile.read(data: data)
                 }.value
-                guard let points else { message = "Choisis un GPX, FIT ou TCX de moins de 16 Mo avec un seul tracé continu."; return }
+                guard let points else { message = tr("Choisis un GPX, FIT ou TCX de moins de 16 Mo avec un seul tracé continu."); return }
                 replace(points)
                 if points.allSatisfy({ $0.elapsed != nil }) { draft.strategy = .past; if draft.plan == nil { draft.strategy = .even } }
                 draft.title = url.deletingPathExtension().lastPathComponent
             }
         }
-        .alert("Parcours et chrono", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+        .alert(tr("Parcours et chrono"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }
         } message: { Text(message ?? "") }
     }
@@ -180,8 +180,8 @@ struct RouteWorkshop: View {
                 if draft.path.count > 1 {
                     MapPolyline(coordinates: draft.path.map(\.coordinate)).stroke(IWTheme.accent, lineWidth: 4)
                 }
-                if let start = draft.path.first { Marker("Départ", coordinate: start.coordinate).tint(.green) }
-                if draft.path.count > 1, let end = draft.path.last { Marker("Arrivée", coordinate: end.coordinate).tint(.orange) }
+                if let start = draft.path.first { Marker(tr("Départ"), coordinate: start.coordinate).tint(.green) }
+                if draft.path.count > 1, let end = draft.path.last { Marker(tr("Arrivée"), coordinate: end.coordinate).tint(.orange) }
                 ForEach(Array(draft.waypoints.indices.dropFirst().dropLast()), id: \.self) { i in
                     Marker("\(i + 1)", coordinate: draft.waypoints[i].coordinate)
                 }
@@ -194,13 +194,13 @@ struct RouteWorkshop: View {
     }
 
     @ViewBuilder private var waypointTools: some View {
-        DisclosureGroup(draft.waypoints.count == 1 ? "1 étape" : "\(draft.waypoints.count) étapes") {
+        DisclosureGroup(draft.waypoints.count == 1 ? tr("1 étape") : tr("\(draft.waypoints.count) étapes")) {
             ForEach(draft.waypoints.indices, id: \.self) { index in
                 HStack {
-                    Text("Point \(index + 1)")
+                    Text(tr(grouped: "Point \(index + 1)"))
                     Spacer()
-                    Button("Déplacer") { moveIndex = index }
-                    Button("Supprimer", systemImage: "trash", role: .destructive) {
+                    Button(tr("Déplacer")) { moveIndex = index }
+                    Button(tr("Supprimer"), systemImage: "trash", role: .destructive) {
                         var steps = draft.waypoints
                         steps.remove(at: index)
                         replace(steps, editable: true)
@@ -209,21 +209,21 @@ struct RouteWorkshop: View {
             }
         }
         if draft.path.count > 1 {
-            Button("Inverser le parcours") { rework(draft.path.reversed().map { CoursePin($0.latitude,$0.longitude,elevation: $0.elevation) }) }
+            Button(tr("Inverser le parcours")) { rework(draft.path.reversed().map { CoursePin($0.latitude,$0.longitude,elevation: $0.elevation) }) }
             if draft.path.first != draft.path.last {
-                Button("Aller-retour") {
+                Button(tr("Aller-retour")) {
                     let points = draft.path.map { CoursePin($0.latitude,$0.longitude,elevation: $0.elevation) }
                     rework(points + points.dropLast().reversed())
                 }
-                Button("Fermer la boucle") { rework(draft.path + draft.path.prefix(1)) }
+                Button(tr("Fermer la boucle")) { rework(draft.path + draft.path.prefix(1)) }
             }
         } else {
-            Button { buildingLoop = true } label: { Label("Proposer une boucle depuis ce départ", systemImage: "arrow.triangle.capsulepath") }
+            Button { buildingLoop = true } label: { Label(tr("Proposer une boucle depuis ce départ"), systemImage: "arrow.triangle.capsulepath") }
                 .accessibilityIdentifier("build-loop")
         }
         if (2...20).contains(draft.waypoints.count) {
-            Button("Calculer l’itinéraire à pied avec Plans") { Task { await route() } }
-            Text("Plans reçoit les étapes. La distance réelle peut différer de l’objectif.").font(.caption).foregroundStyle(IWTheme.textSecondary)
+            Button(tr("Calculer l’itinéraire à pied avec Plans")) { Task { await route() } }
+            Text(tr("Plans reçoit les étapes. La distance réelle peut différer de l’objectif.")).font(.caption).foregroundStyle(IWTheme.textSecondary)
         }
     }
 
@@ -261,7 +261,7 @@ struct RouteWorkshop: View {
         Task {
             working = true
             defer { working = false }
-            guard let item = try? await MKLocalSearch(request: request).start().mapItems.first else { message = "Lieu introuvable."; return }
+            guard let item = try? await MKLocalSearch(request: request).start().mapItems.first else { message = tr("Lieu introuvable."); return }
             camera = .region(MKCoordinateRegion(center: item.placemark.coordinate, latitudinalMeters: 2500, longitudinalMeters: 2500))
         }
     }
@@ -270,7 +270,7 @@ struct RouteWorkshop: View {
         defer { working = false }
         let steps = draft.waypoints
         guard let path = await WalkingRoute.path(steps) else {
-            message = "Plans n’a pas trouvé de chemin à pied. Le tracé précédent est conservé."; return
+            message = tr("Plans n’a pas trouvé de chemin à pied. Le tracé précédent est conservé."); return
         }
         replace(path)
         draft.waypoints = steps
@@ -280,21 +280,21 @@ struct RouteWorkshop: View {
         defer { working = false }
         let path = draft.path
         guard let filled = await TerrainService.elevated(path) else {
-            message = "Relief indisponible pour le moment. Vérifie la connexion puis réessaie."; return
+            message = tr("Relief indisponible pour le moment. Vérifie la connexion puis réessaie."); return
         }
         guard draft.path == path else { return }
         draft.path = filled
         draft.modeled = true
     }
     private func save(_ plan: CoursePlan) {
-        do { try CourseStorage.save(plan); library.append(plan); message = "Enregistré dans Mes parcours et objectifs." }
+        do { try CourseStorage.save(plan); library.append(plan); message = tr("Enregistré dans Mes parcours et objectifs.") }
         catch { message = error.localizedDescription }
     }
     private func activate(_ plan: CoursePlan?) {
         do {
             let queued = try model.selectCourse(plan)
             active = plan
-            message = queued ? "Choix enregistré. Transfert en attente sur l’Apple Watch." : "Choix enregistré sur iPhone. Montre indisponible, active à nouveau le plan lorsqu’elle est connectée."
+            message = queued ? tr("Choix enregistré. Transfert en attente sur l’Apple Watch.") : tr("Choix enregistré sur iPhone. Montre indisponible, active à nouveau le plan lorsqu’elle est connectée.")
         } catch { message = error.localizedDescription }
     }
     private func load(_ plan: CoursePlan) {
@@ -325,7 +325,7 @@ struct RouteWorkshop: View {
             }.value
             let ids = Set(found)
             matched = model.statistics_sessions.filter { ids.contains($0.id) }.sorted { $0.activeDuration < $1.activeDuration }
-            if matched.isEmpty { message = "Aucun autre passage similaire parmi les parcours enregistrés localement." }
+            if matched.isEmpty { message = tr("Aucun autre passage similaire parmi les parcours enregistrés localement.") }
         }
     }
     private func export(_ plan: CoursePlan, type: String) {
@@ -344,7 +344,7 @@ private func duration(_ t: Double) -> String { Formatters.duration_string(second
 private func distance(_ meters: Double) -> String { Formatters.distance_string(meters: meters) }
 
 private struct CourseDraft: Equatable {
-    var title = "Ma prochaine course"
+    var title = tr("Ma prochaine course")
     var path: [CoursePin] = []
     var waypoints: [CoursePin] = []
     var strategy: CoursePlan.Strategy = .even
@@ -354,7 +354,7 @@ private struct CourseDraft: Equatable {
     /// Altitudes lues sur un modèle de terrain.
     var modeled = false
     var plan: CoursePlan? {
-        var plan = CoursePlan(title: title.isEmpty ? "Ma course" : title, pins: path, distance: km*1000,
+        var plan = CoursePlan(title: title.isEmpty ? tr("Ma course") : title, pins: path, distance: km*1000,
                    seconds: seconds, strategy: strategy, splits: splits)
         if modeled { plan?.modeledTerrain = true }
         return plan
@@ -375,32 +375,32 @@ private struct CourseGoalEditor: View {
         })
     }
     var body: some View {
-        Section("Objectif chronométrique") {
+        Section(tr("Objectif chronométrique")) {
             if draft.path.count <= 1 {
                 HStack {
-                    Text("Distance (km)")
+                    Text(tr("Distance (km)"))
                     Spacer()
-                    TextField("km", value: $draft.km, format: .number.precision(.fractionLength(0...4)))
+                    TextField("km", value: $draft.km, format: .number.locale(.app).precision(.fractionLength(0...4)))
                         .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 }
-                Menu("Objectifs rapides") {
+                Menu(tr("Objectifs rapides")) {
                     ForEach([5.0,10,15,21.0975,42.195], id: \.self) { km in
                         Button(distance(1000 * km)) { draft.km = km }
                     }
                 }
             }
-            Picker("Stratégie", selection: $draft.strategy) {
+            Picker(tr("Stratégie"), selection: $draft.strategy) {
                 ForEach(CoursePlan.Strategy.allCases.filter { strategy in
                     switch strategy {
                     case .grade: draft.path.count > 1 && draft.path.allSatisfy { $0.elevation != nil }
                     case .past: draft.path.count > 1 && draft.path.allSatisfy { $0.elapsed != nil }
                     default: true
                     }
-                }, id: \.self) { Text($0.rawValue).tag($0) }
+                }, id: \.self) { Text(tr(stored: $0.rawValue)).tag($0) }
             }
             if draft.strategy == .custom {
                 if length > 0 && length <= 1_000_000 {
-                    Button("Initialiser les allures par kilomètre") {
+                    Button(tr("Initialiser les allures par kilomètre")) {
                         draft.splits = Array(repeating: min(1200,max(90,draft.seconds * 1000 / length)), count: Int(ceil(length / 1000)))
                     }
                     ForEach(draft.splits.indices, id: \.self) { i in
@@ -415,21 +415,21 @@ private struct CourseGoalEditor: View {
                     unitPicker("s",1,60)
                 }
                 if length > 0 && length <= 1_000_000, let pace = RunningMath.median(model.statistics_sessions.prefix(12).compactMap(\.avgPaceSecPerKm)) {
-                    Button("Appliquer mon allure médiane · " + Formatters.pace_string(sec_per_km: pace)) {
+                    Button(tr("Appliquer mon allure médiane · ") + Formatters.pace_string(sec_per_km: pace)) {
                         draft.seconds = min(604799, (length * pace / 1000).rounded())
                     }
                 }
                 if let race = CourseNeeds(meters: length, equivalentMeters: nil, runs: [], projections: model.digests.athlete?.projections ?? []).raceSeconds {
-                    Button("Viser ma projection · " + duration(race)) { draft.seconds = race.rounded() }
+                    Button(tr("Viser ma projection · ") + duration(race)) { draft.seconds = race.rounded() }
                 }
                 if draft.strategy == .grade {
-                    Text("Répartition indicative du chrono selon la pente locale, de −15 % à +60 % du poids de chaque mètre.").font(.caption)
+                    Text(tr("Répartition indicative du chrono selon la pente locale, de −15 % à +60 % du poids de chaque mètre.")).font(.caption)
                 }
                 if draft.strategy == .faster || draft.strategy == .slower {
-                    Text("L’allure évolue de 5 % de part et d’autre de la moyenne.").font(.caption)
+                    Text(tr("L’allure évolue de 5 % de part et d’autre de la moyenne.")).font(.caption)
                 }
             } else {
-                Text("Le partenaire reprend les temps de passage GPS de cette séance, hors pauses enregistrées.").font(.caption)
+                Text(tr("Le partenaire reprend les temps de passage GPS de cette séance, hors pauses enregistrées.")).font(.caption)
             }
         }
     }

@@ -47,6 +47,23 @@ final class WatchSettingsUITests: ScreenCase {
         XCTAssertEqual(any("watch-show-rings").value as? String, "Affiché")
     }
 
+    /// Les aperçus montrent la zone en cours avec le temps de chacune, puis les courbes, comme la montre.
+    func test03_drawn_previews() {
+        launch("home", page: "watch")
+        open("watch-sport-run")
+        open("watch-screen-zones")
+        let value = expect(any("watch-preview")).value as? String ?? ""
+        XCTAssertTrue(value.hasPrefix("Zone ") && value.contains("Temps par zone"), value)
+        shot("montre-zones")
+        for screen in ["elevation", "power"] {
+            back()
+            reveal(any("watch-screen-" + screen))
+            open("watch-screen-" + screen)
+            XCTAssertTrue((expect(any("watch-preview")).value as? String ?? "").hasPrefix("Graphique"), screen)
+            shot("montre-" + screen)
+        }
+    }
+
     private func restore() {
         let button = any("watch-reset")
         reveal(button)

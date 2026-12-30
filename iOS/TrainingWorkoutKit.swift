@@ -13,6 +13,16 @@ enum TrainingWorkoutKit {
     /// de récupération après la dernière répétition.
     static func plan(_ program: TrainingProgram, zones: HeartRateZones, id: UUID) throws -> WorkoutPlan {
         var steps = try program.expanded(zones: zones)
+        let activity: HKWorkoutActivityType = switch program.activity {
+        case .run, .treadmill: .running
+        case .walk: .walking
+        case .strength: .traditionalStrengthTraining
+        }
+        let location: HKWorkoutSessionLocationType = program.activity.isOutdoor ? .outdoor : .indoor
+        let sport = program.activity.title.lowercased()
+        guard CustomWorkout.supportsActivity(activity) else {
+            throw Problem(tr("Exercice n’accepte pas de programme de ce type · \(sport). Envoie-le à iWorkout sur la montre."))
+        }
         func step(_ block: TrainingBlock) throws -> WorkoutStep {
             let goal: WorkoutGoal
             switch block.goal {
@@ -20,10 +30,10 @@ enum TrainingWorkoutKit {
             case .meters: goal = .distance(block.value, .meters)
             case .calories: goal = .energy(block.value, .kilocalories)
             case .open: goal = .open
-            case .ascent: throw Problem("Exercice ne gère pas le D+. Remplace-le par une validation manuelle pour envoyer le plan.")
+            case .ascent: throw Problem(tr("Exercice ne gère pas le D+. Remplace-le par une validation manuelle pour envoyer le plan."))
             }
-            guard CustomWorkout.supportsGoal(goal, activity: .running, location: .outdoor) else {
-                throw Problem("Objectif incompatible avec Exercice en course extérieure · \(block.goalText).")
+            guard CustomWorkout.supportsGoal(goal, activity: activity, location: location) else {
+                throw Problem(tr("Objectif incompatible avec Exercice (\(sport)) · \(block.goalText)."))
             }
             var alert: (any WorkoutAlert)?
             if let range = block.envelope(zones) {
@@ -38,8 +48,8 @@ enum TrainingWorkoutKit {
                 case .watts, .powerZone: alert = PowerRangeAlert.power(range, unit: .watts)
                 }
             }
-            if let alert, !CustomWorkout.supportsAlert(alert, activity: .running, location: .outdoor) {
-                throw Problem("Alerte incompatible avec Exercice en course extérieure · \(block.targetText).")
+            if let alert, !CustomWorkout.supportsAlert(alert, activity: activity, location: location) {
+                throw Problem(tr("Alerte incompatible avec Exercice (\(sport)) · \(block.targetText)."))
             }
             if #available(iOS 18, *) {
                 return WorkoutStep(goal: goal, alert: alert, displayName: block.title)
@@ -53,18 +63,18 @@ enum TrainingWorkoutKit {
         let intervals = try steps.map {
             IntervalStep($0.role.recovery || $0.role == .stretch ? .recovery : .work, step: try step($0))
         }
-        let workout = CustomWorkout(activity: .running, location: .outdoor, displayName: program.name,
+        let workout = CustomWorkout(activity: activity, location: location, displayName: program.name,
             warmup: warmup, blocks: [IntervalBlock(steps: intervals)], cooldown: cooldown)
         return WorkoutPlan(.custom(workout), id: id)
     }
 
     private static func scheduler() async throws -> WorkoutScheduler {
         guard WorkoutScheduler.isSupported else {
-            throw Problem("La synchronisation nécessite une Apple Watch compatible jumelée à cet iPhone.")
+            throw Problem(tr("La synchronisation nécessite une Apple Watch compatible jumelée à cet iPhone."))
         }
         let scheduler = WorkoutScheduler.shared
         guard await scheduler.requestAuthorization() == .authorized else {
-            throw Problem("Accès à Exercice refusé. Vérifie les autorisations dans les réglages de la montre.")
+            throw Problem(tr("Accès à Exercice refusé. Vérifie les autorisations dans les réglages de la montre."))
         }
         return scheduler
     }
@@ -75,12 +85,12 @@ enum TrainingWorkoutKit {
         let current = await scheduler.scheduledWorkouts
         if current.contains(where: { $0.plan.id == event.id }) { return }
         guard current.count < WorkoutScheduler.maxAllowedScheduledWorkoutCount else {
-            throw Problem("Le calendrier de la montre est plein. Le programme reste sur l’iPhone.")
+            throw Problem(tr("Le calendrier de la montre est plein. Le programme reste sur l’iPhone."))
         }
         let date = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: event.date)
         await scheduler.schedule(workout, at: date)
         guard await scheduler.scheduledWorkouts.contains(where: { $0.plan.id == event.id }) else {
-            throw Problem("Exercice n’a pas confirmé la programmation. Réessaie depuis le calendrier local.")
+            throw Problem(tr("Exercice n’a pas confirmé la programmation. Réessaie depuis le calendrier local."))
         }
     }
 
@@ -89,7 +99,7 @@ enum TrainingWorkoutKit {
         if let match = await scheduler.scheduledWorkouts.first(where: { $0.plan.id == event.id }) {
             await scheduler.remove(match.plan, at: match.date)
             if await scheduler.scheduledWorkouts.contains(where: { $0.plan.id == event.id }) {
-                throw Problem("Le retrait dans Exercice n’a pas été confirmé.")
+                throw Problem(tr("Le retrait dans Exercice n’a pas été confirmé."))
             }
         }
     }
@@ -104,13 +114,13 @@ struct TrainingWatchPreview: View {
         if WorkoutScheduler.isSupported {
             switch Result(catching: { try TrainingWorkoutKit.plan(program, zones: zones, id: program.id) }) {
             case .success(let workout):
-                Button("Aperçu dans Exercice", systemImage: "applewatch") { presenting = true }
+                Button(tr("Aperçu dans Exercice"), systemImage: "applewatch") { presenting = true }
                     .workoutPreview(workout, isPresented: $presenting)
             case .failure(let issue):
                 Text(issue.localizedDescription).font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }
         } else {
-            Label("Associe une Apple Watch compatible pour utiliser Exercice.", systemImage: "applewatch.slash")
+            Label(tr("Associe une Apple Watch compatible pour utiliser Exercice."), systemImage: "applewatch.slash")
                 .font(.footnote).foregroundStyle(IWTheme.textSecondary)
         }
     }

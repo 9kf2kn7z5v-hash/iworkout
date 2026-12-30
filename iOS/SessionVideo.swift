@@ -34,9 +34,9 @@ enum SessionVideoRenderer {
         case noTrack, noMap, writing
         var errorDescription: String? {
             switch self {
-            case .noTrack: "Cette séance n’a pas de tracé GPS horodaté."
-            case .noMap: "Le fond de carte n’a pas pu être chargé. Vérifie la connexion internet, puis réessaie."
-            case .writing: "La vidéo n’a pas pu être enregistrée. Vérifie l’espace disponible."
+            case .noTrack: tr("Cette séance n’a pas de tracé GPS horodaté.")
+            case .noMap: tr("Le fond de carte n’a pas pu être chargé. Vérifie la connexion internet, puis réessaie.")
+            case .writing: tr("La vidéo n’a pas pu être enregistrée. Vérifie l’espace disponible.")
             }
         }
     }
@@ -231,12 +231,12 @@ enum SessionVideoRenderer {
         text(labels.subtitle, font(34, .medium), CGRect(x: margin, y: 182, width: width, height: 46), alpha: 0.85)
 
         var cells: [(String, String)] = []
-        if let meters = frame.meters { cells.append(("Distance", Formatters.distance_string(meters: meters, unitSystem: labels.units))) }
-        cells.append(("Temps", Formatters.duration_string(seconds: frame.activeSeconds)))
+        if let meters = frame.meters { cells.append((tr("Distance"), Formatters.distance_string(meters: meters, unitSystem: labels.units))) }
+        cells.append((tr("Temps"), Formatters.duration_string(seconds: frame.activeSeconds)))
         // Avant 200 m l'allure n'a pas de sens : la case reste vide plutôt que fausse.
         if let meters = frame.meters {
-            cells.append(("Allure moyenne", meters >= 200 ? Formatters.pace_string(sec_per_km: frame.activeSeconds / meters * 1000, unitSystem: labels.units) : "—"))
-        } else if let heart = frame.heart { cells.append(("FC", "\(Int(heart.rounded())) bpm")) }
+            cells.append((tr("Allure moyenne"), meters >= 200 ? Formatters.pace_string(sec_per_km: frame.activeSeconds / meters * 1000, unitSystem: labels.units) : "—"))
+        } else if let heart = frame.heart { cells.append((tr("FC"), "\(Int(heart.rounded())) bpm")) }
         let column = width / CGFloat(cells.count), y = size.height - 300
         for (index, cell) in cells.enumerated() {
             let rect = CGRect(x: margin + CGFloat(index) * column, y: y, width: column - 16, height: 40)
@@ -252,7 +252,7 @@ enum SessionVideoRenderer {
         context.setFillColor(UIColor.white.cgColor)
         context.addPath(CGPath(roundedRect: CGRect(x: track.minX, y: track.minY, width: max(10, track.width * share), height: 10), cornerWidth: 5, cornerHeight: 5, transform: nil))
         context.fillPath()
-        text("iWorkout · Fond Apple Plans", font(26, .regular), CGRect(x: margin, y: size.height - 124, width: width, height: 36), alpha: 0.7)
+        text(tr("iWorkout · Fond Apple Plans"), font(26, .regular), CGRect(x: margin, y: size.height - 124, width: width, height: 36), alpha: 0.7)
     }
 }
 
@@ -277,23 +277,23 @@ struct SessionVideoView: View {
         NavigationStack {
             VStack(spacing: 16) {
                 preview.frame(maxWidth: .infinity, maxHeight: .infinity)
-                Picker("Fond de carte", selection: $style) {
-                    ForEach(VideoMapStyle.allCases) { Text($0.rawValue).tag($0) }
+                Picker(tr("Fond de carte"), selection: $style) {
+                    ForEach(VideoMapStyle.allCases) { Text(tr(stored: $0.rawValue)).tag($0) }
                 }
                 .pickerStyle(.segmented).accessibilityIdentifier("video-style")
-                Picker("Durée", selection: $seconds) {
+                Picker(tr("Durée"), selection: $seconds) {
                     ForEach([10, 15, 30], id: \.self) { Text("\($0) s").tag($0) }
                 }
                 .pickerStyle(.segmented).accessibilityIdentifier("video-duration")
                 Button { shares = true } label: {
-                    Label("Partager ou enregistrer", systemImage: "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+                    Label(tr("Partager ou enregistrer"), systemImage: "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .iw_prominent().disabled(url == nil).accessibilityIdentifier("video-share")
             }
             .padding(16)
             .screen_background()
-            .navigationTitle("Vidéo du parcours").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .navigationTitle(tr("Vidéo du parcours")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Fermer")) { dismiss() } } }
             .sheet(isPresented: $shares) { if let url { ShareSheet(url: url) } }
         }
         .task(id: Request(style: style, seconds: seconds, attempt: attempt)) { await prepare() }
@@ -303,17 +303,17 @@ struct SessionVideoView: View {
     @ViewBuilder private var preview: some View {
         if let player {
             VideoPlayer(player: player).aspectRatio(9 / 16, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 18))
-                .accessibilityLabel("Aperçu de la vidéo").accessibilityIdentifier("video-preview")
+                .accessibilityLabel(tr("Aperçu de la vidéo")).accessibilityIdentifier("video-preview")
         } else {
             RoundedRectangle(cornerRadius: 18).fill(IWTheme.surface).aspectRatio(9 / 16, contentMode: .fit).overlay {
                 VStack(spacing: 14) {
                     if let problem {
                         Image(systemName: "exclamationmark.triangle").font(.title2).foregroundStyle(IWTheme.textSecondary)
                         Text(problem).font(.subheadline).multilineTextAlignment(.center).foregroundStyle(IWTheme.textPrimary)
-                        Button("Réessayer") { attempt += 1 }.buttonStyle(.bordered)
+                        Button(tr("Réessayer")) { attempt += 1 }.buttonStyle(.bordered)
                     } else {
                         ProgressView(value: progress).frame(width: 150)
-                        Text(progress > 0 ? "Création de la vidéo · \(Int(progress * 100)) %" : "Chargement de la carte…")
+                        Text(progress > 0 ? tr("Création de la vidéo · \(Int(progress * 100)) %") : tr("Chargement de la carte…"))
                             .font(.subheadline).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
                     }
                 }
@@ -325,8 +325,8 @@ struct SessionVideoView: View {
     private func prepare() async {
         player?.pause()
         (player, url, problem, progress) = (nil, nil, nil, 0)
-        let title = session.name.flatMap { $0.isEmpty || $0.hasPrefix("Importée depuis") ? nil : $0 } ?? place ?? session.activityTypeName
-        let labels = SessionVideoRenderer.Labels(title: title, subtitle: session.startDate.formatted(.dateTime.weekday(.wide).day().month(.wide).year()),
+        let title = session.name.flatMap { $0.isEmpty || $0.hasPrefix("Importée depuis") ? nil : $0 } ?? place ?? tr(stored: session.activityTypeName)
+        let labels = SessionVideoRenderer.Labels(title: title, subtitle: session.startDate.formatted(.dateTime.locale(.app).weekday(.wide).day().month(.wide).year()),
                                                  units: model.settings.unitSystem)
         do {
             let result = try await SessionVideoRenderer.render(session, style: style, seconds: seconds, labels: labels) { value in

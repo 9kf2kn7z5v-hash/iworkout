@@ -1,12 +1,13 @@
 import SwiftUI
 import UIKit
+import iWorkoutShared
 
 /// Dessin de l'app. « Simple » est le design d'origine ; « Liquide » reprend les icônes :
 /// verre, transparence, rubans et lueurs.
 enum AppDesign: String, CaseIterable, Identifiable {
     case simple, liquid
     var id: String { rawValue }
-    var title: String { self == .simple ? "Simple" : "Liquide" }
+    var title: String { self == .simple ? tr("Simple") : tr("Liquide") }
 }
 
 enum AppAppearance: String, CaseIterable, Identifiable {
@@ -14,9 +15,9 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .system: "Système"
-        case .light: "Clair"
-        case .dark: "Sombre"
+        case .system: tr("Système")
+        case .light: tr("Clair")
+        case .dark: tr("Sombre")
         }
     }
     var style: UIUserInterfaceStyle {
@@ -44,15 +45,15 @@ enum AppPalette: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .classique: "Classique"
-        case .orchidee: "Orchidée"
-        case .lagon: "Lagon"
-        case .menthe: "Menthe"
-        case .foret: "Forêt"
-        case .citron: "Citron vert"
-        case .corail: "Corail"
-        case .indigo: "Indigo"
-        case .encre: "Encre"
+        case .classique: tr("Classique")
+        case .orchidee: tr("Orchidée")
+        case .lagon: tr("Lagon")
+        case .menthe: tr("Menthe")
+        case .foret: tr("Forêt")
+        case .citron: tr("Citron vert")
+        case .corail: tr("Corail")
+        case .indigo: tr("Indigo")
+        case .encre: tr("Encre")
         }
     }
 
@@ -200,42 +201,64 @@ struct ThemeLettering: ViewModifier {
     }
 }
 
-/// Dessin, thème et mode clair ou sombre, dans les réglages.
+/// Ligne des réglages : les choix actuels en résumé, le reste sur sa page.
+struct AppearanceRow: View {
+    private let look = AppLook.shared
+
+    var body: some View {
+        NavigationLink { AppearanceSettings() } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tr("Apparence"))
+                Text("\(look.design.title) · \(look.palette.title) · \(look.appearance == .system ? tr("clair ou sombre selon l’iPhone") : look.appearance.title.lowercased())")
+                    .font(.caption).foregroundStyle(IWTheme.textSecondary)
+            }
+        }
+        .accessibilityIdentifier("appearance-settings")
+    }
+}
+
+/// Tout ce qui change l'aspect de l'app : dessin, couleurs, luminosité et icône.
 struct AppearanceSettings: View {
     @Bindable private var look = AppLook.shared
 
     var body: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Design")
-                Picker("Design", selection: $look.design.animation(.smooth)) {
+        ThemedForm {
+            Section {
+                Picker(tr("Design"), selection: $look.design.animation(.smooth)) {
                     ForEach(AppDesign.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("design-choice")
+            } header: {
+                Text(tr("Design"))
+            } footer: {
+                Text((look.design == .simple ? tr("Cartes unies et nettes.") : tr("Verre et transparence.")) + tr(" Les graphiques s’animent en arrivant à l’écran, sauf avec « Réduire les animations »."))
             }
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Thème de couleur")
-                    Spacer()
-                    Text(look.palette.title).foregroundStyle(IWTheme.textSecondary)
+            Section(tr("Couleurs")) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(tr("Thème de couleur"))
+                        Spacer()
+                        Text(look.palette.title).foregroundStyle(IWTheme.textSecondary)
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 6) {
+                        ForEach(AppPalette.allCases) { swatch($0) }
+                    }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 6) {
-                    ForEach(AppPalette.allCases) { swatch($0) }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(tr("Luminosité"))
+                    Picker(tr("Luminosité"), selection: $look.appearance) {
+                        ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("appearance-choice")
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Luminosité")
-                Picker("Luminosité", selection: $look.appearance) {
-                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("appearance-choice")
+            Section {
+                AppIconRow()
+            } header: {
+                Text(tr("Icône"))
             }
-            AppIconRow()
-        } header: {
-            Text("Apparence")
-        } footer: {
-            Text((look.design == .simple ? "Cartes unies et nettes." : "Verre et transparence.") + " Les graphiques s’animent en arrivant à l’écran, sauf avec « Réduire les animations ».")
         }
+        .navigationTitle(tr("Apparence")).navigationBarTitleDisplayMode(.inline)
         .onChange(of: look.appearance) { look.apply_appearance() }
     }
 
@@ -254,7 +277,7 @@ struct AppearanceSettings: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Thème " + palette.title)
+        .accessibilityLabel(tr("Thème ") + palette.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("palette-" + palette.rawValue)
     }
@@ -265,7 +288,40 @@ struct ThemedList<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         List { Group { content }.listRowBackground(IWTheme.row) }
-            .scrollContentBackground(.hidden).screen_background().readable_sections()
+            .scrollContentBackground(.hidden).screen_background().readable_sections().releases_keyboard()
+    }
+}
+
+/// Bouton de balayage : une couleur par rôle, la même dans toute l'app. Sans couleur explicite, la teinte générale
+/// de l'app recouvre même le rouge d'une suppression.
+struct SwipeButton: View {
+    enum Role {
+        case delete, edit, favorite, duplicate
+
+        var color: Color {
+            switch self {
+            case .delete: .red
+            case .edit: IWTheme.accent
+            case .favorite: .orange
+            case .duplicate: .green
+            }
+        }
+    }
+
+    let title: String
+    let symbol: String
+    let role: Role
+    let action: () -> Void
+
+    init(_ title: String, _ symbol: String, _ role: Role, action: @escaping () -> Void) {
+        self.title = title; self.symbol = symbol; self.role = role; self.action = action
+    }
+
+    var body: some View {
+        Button(role: role == .delete ? .destructive : nil, action: action) {
+            Label { Text(title) } icon: { Image(systemName: symbol).foregroundStyle(role == .edit ? IWTheme.onAccent : .white) }
+        }
+        .tint(role.color)
     }
 }
 

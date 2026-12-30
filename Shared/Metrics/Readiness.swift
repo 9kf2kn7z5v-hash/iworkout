@@ -144,10 +144,10 @@ public struct Readiness: Sendable {
         public var id: Kind { kind }
         public var title: String {
             switch kind {
-            case .variability: "Variabilité cardiaque"
-            case .restingHeart: "FC au repos"
-            case .sleep: "Sommeil"
-            case .load: "Charge récente"
+            case .variability: tr("Variabilité cardiaque")
+            case .restingHeart: tr("FC au repos")
+            case .sleep: tr("Sommeil")
+            case .load: tr("Charge récente")
             }
         }
         public var weight: Double {
@@ -169,17 +169,17 @@ public struct Readiness: Sendable {
     public let unusual: [String]
 
     public var label: String {
-        guard let score else { return "Indisponible" }
-        return score >= 80 ? "Élevée" : score >= 60 ? "Normale" : score >= 40 ? "Réduite" : "Faible"
+        guard let score else { return tr("Indisponible") }
+        return score >= 80 ? tr("Élevée") : score >= 60 ? tr("Normale") : score >= 40 ? tr("Réduite") : tr("Faible")
     }
     /// Ce que l'indicateur suggère, formulé comme une piste.
     public var advice: String? {
         guard let score else { return nil }
         switch score {
-        case 80...: return "Tes repères sont favorables à une séance exigeante."
-        case 60..<80: return "Rien ne sort de ton habitude."
-        case 40..<60: return "Une séance facile est l’option prudente aujourd’hui."
-        default: return "Plusieurs repères sont défavorables : repos ou récupération active."
+        case 80...: return tr("Tes repères sont favorables à une séance exigeante.")
+        case 60..<80: return tr("Rien ne sort de ton habitude.")
+        case 40..<60: return tr("Une séance facile est l’option prudente aujourd’hui.")
+        default: return tr("Plusieurs repères sont défavorables : repos ou récupération active.")
         }
     }
 
@@ -196,34 +196,34 @@ public struct Readiness: Sendable {
 
         var parts: [Component] = []
         if let variability {
-            let state = variability.z < -0.75 ? "sous ta plage habituelle" : variability.z > 0.75 ? "au-dessus de ta plage habituelle" : "dans ta plage habituelle"
+            let state = variability.z < -0.75 ? tr("sous ta plage habituelle") : variability.z > 0.75 ? tr("au-dessus de ta plage habituelle") : tr("dans ta plage habituelle")
             parts.append(Component(kind: .variability, score: Self.points(variability.z), value: "\(Int(variability.recent.rounded())) ms",
-                                   detail: "Moyenne sur 7 jours, \(state) (\(Int(variability.band.lowerBound.rounded()))–\(Int(variability.band.upperBound.rounded())) ms)."))
+                                   detail: tr("Moyenne sur 7 jours, \(state) (\(Int(variability.band.lowerBound.rounded()))–\(Int(variability.band.upperBound.rounded())) ms).")))
         } else {
-            parts.append(Component(kind: .variability, score: nil, value: "—", detail: "Il faut 14 jours de référence et 3 mesures cette semaine."))
+            parts.append(Component(kind: .variability, score: nil, value: "—", detail: tr("Il faut 14 jours de référence et 3 mesures cette semaine.")))
         }
         if let resting {
             let gap = resting.recent - resting.mean
             parts.append(Component(kind: .restingHeart, score: Self.points(-resting.z), value: "\(Int(resting.recent.rounded())) bpm",
-                                   detail: abs(gap) < 0.5 ? "Égale à ton habitude." : "\(Formatters.number_string(abs(gap), decimals: 1)) bpm \(gap > 0 ? "au-dessus" : "en dessous") de ton habitude."))
+                                   detail: abs(gap) < 0.5 ? tr("Égale à ton habitude.") : tr("\(Formatters.number_string(abs(gap), decimals: 1)) bpm \(gap > 0 ? tr("au-dessus") : tr("en dessous")) de ton habitude.")))
         } else {
-            parts.append(Component(kind: .restingHeart, score: nil, value: "—", detail: "Il faut 14 jours de référence et 3 mesures cette semaine."))
+            parts.append(Component(kind: .restingHeart, score: nil, value: "—", detail: tr("Il faut 14 jours de référence et 3 mesures cette semaine.")))
         }
         if let sleep {
             // Cinq heures de dette sur 14 nuits valent un écart défavorable complet.
             let missing = sleep.debt / 3_600, night = sleep.lastNight.map { ($0 - sleep.need) / 3_600 } ?? 0
             let points = Self.points(max(-2.5, min(1, 0.5 - missing / 5 + max(-1.5, min(0.5, night / 2)))))
             parts.append(Component(kind: .sleep, score: points, value: sleep.lastNight.map(Self.hours) ?? Self.hours(sleep.median),
-                                   detail: "\(sleep.lastNight == nil ? "Nuit habituelle ; dernière nuit non mesurée. " : "")Dette sur 14 nuits : \(Self.hours(sleep.debt)), pour un besoin de \(Self.hours(sleep.need))."))
+                                   detail: tr("\(sleep.lastNight == nil ? tr("Nuit habituelle ; dernière nuit non mesurée. ") : "")Dette sur 14 nuits : \(Self.hours(sleep.debt)), pour un besoin de \(Self.hours(sleep.need)).")))
         } else {
-            parts.append(Component(kind: .sleep, score: nil, value: "—", detail: "Il faut au moins 7 nuits mesurées, dont 5 récentes."))
+            parts.append(Component(kind: .sleep, score: nil, value: "—", detail: tr("Il faut au moins 7 nuits mesurées, dont 5 récentes.")))
         }
         if let ratio, let form {
             parts.append(Component(kind: .load, score: Self.points(max(-2.5, min(1, (1.05 - ratio) * 2.5))),
                                    value: Formatters.number_string(ratio, decimals: 2),
-                                   detail: "Fatigue sur 7 jours rapportée au fond. Forme : \(form > 0 ? "+" : "")\(Int(form.rounded()))."))
+                                   detail: tr("Fatigue sur 7 jours rapportée au fond. Forme : \(form > 0 ? "+" : "")\(Int(form.rounded())).")))
         } else {
-            parts.append(Component(kind: .load, score: nil, value: "—", detail: "Il faut 42 jours d’entraînement avec fréquence cardiaque."))
+            parts.append(Component(kind: .load, score: nil, value: "—", detail: tr("Il faut 42 jours d’entraînement avec fréquence cardiaque.")))
         }
         components = parts
         let known = parts.compactMap { part in part.score.map { (part.weight, $0) } }
@@ -232,13 +232,13 @@ public struct Readiness: Sendable {
         score = body && weight >= 0.45 ? Int((known.reduce(0) { $0 + $1.0 * $1.1 } / weight).rounded()) : nil
 
         var alerts: [String] = []
-        if let resting, resting.z >= 2 { alerts.append("FC au repos nettement plus haute que d’habitude depuis une semaine.") }
-        if let variability, variability.z <= -2 { alerts.append("Variabilité cardiaque nettement plus basse que d’habitude depuis une semaine.") }
+        if let resting, resting.z >= 2 { alerts.append(tr("FC au repos nettement plus haute que d’habitude depuis une semaine.")) }
+        if let variability, variability.z <= -2 { alerts.append(tr("Variabilité cardiaque nettement plus basse que d’habitude depuis une semaine.")) }
         if let breathing = PersonalBaseline(days.compactMap { day in day.respiratoryRate.map { (day.day, $0) } }, now: now, floor: 0.3), breathing.z >= 2 {
-            alerts.append("Fréquence respiratoire nocturne plus haute que d’habitude.")
+            alerts.append(tr("Fréquence respiratoire nocturne plus haute que d’habitude."))
         }
         if let wrist = PersonalBaseline(days.compactMap { day in day.wristTemperature.map { (day.day, $0) } }, now: now, floor: 0.15), wrist.z >= 2 {
-            alerts.append("Température nocturne au poignet plus haute que d’habitude.")
+            alerts.append(tr("Température nocturne au poignet plus haute que d’habitude."))
         }
         unusual = alerts
     }

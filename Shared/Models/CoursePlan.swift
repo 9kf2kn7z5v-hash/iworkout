@@ -261,7 +261,7 @@ public enum CourseStorage {
     }
     /// Copie portant un nouvel identifiant : l'original reste en place.
     public static func duplicate(_ course: CoursePlan) throws -> CoursePlan {
-        let copy = course.copy(title: course.title + " (copie)")
+        let copy = course.copy(title: course.title + tr(" (copie)"))
         try save(copy)
         return copy
     }

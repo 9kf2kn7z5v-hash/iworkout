@@ -90,4 +90,24 @@ import Testing
         let old = try JSONDecoder().decode(LiveSessionSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(old.sport == nil)
     }
+
+    /// Une marche interrompue de longs arrêts : le « reste » n'est pas une allure, aucun écart n'est annoncé.
+    @Test func mostlyStoppedRestGivesNoGap() {
+        func listen(_ rest: Double) -> MediaListen {
+            MediaListen(start: Date(timeIntervalSince1970: 0), title: "A", artist: nil, kind: "music", seconds: 1_200, meters: 1_900, meanHeart: nil, restPace: rest)
+        }
+        #expect(listen(4_468).gap == nil && listen(4_468).pace != nil)
+        #expect(listen(800).gap.map { $0 < 0 } == true)
+    }
+
+    /// Chaque ligne retrouve ses écoutes, par titre ou par artiste.
+    @Test func summaryKnowsItsListens() throws {
+        func listen(_ title: String, _ artist: String?) -> MediaListen {
+            MediaListen(start: Date(timeIntervalSince1970: 0), title: title, artist: artist, kind: "music", seconds: 200, meters: 600, meanHeart: nil, restPace: 340)
+        }
+        let all = [listen("A", "X"), listen("A", "Y"), listen("B", "X"), listen("C", nil)]
+        #expect(MediaPace.titles(all).allSatisfy { row in all.count { row.contains($0, byArtist: false) } == 1 })
+        let artist = try #require(MediaPace.titles(all, byArtist: true).first { $0.title == "X" })
+        #expect(all.count { artist.contains($0, byArtist: true) } == 2)
+    }
 }

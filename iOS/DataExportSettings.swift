@@ -16,7 +16,7 @@ struct DataExportSettings: View {
         Section {
             Button(action: export) {
                 HStack {
-                    Label(working ? "Préparation de l’archive…" : "Exporter toutes mes données", systemImage: "square.and.arrow.up")
+                    Text(working ? tr("Préparation de l’archive…") : tr("Exporter toutes mes données"))
                         .foregroundStyle(IWTheme.accent)
                     if working { Spacer(); ProgressView() }
                 }
@@ -24,13 +24,13 @@ struct DataExportSettings: View {
             .disabled(working)
             .accessibilityIdentifier("export-data")
             .sheet(item: $archive) { ShareSheet(url: $0.url) }
-            .alert("Export impossible", isPresented: .init(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            .alert(tr("Export impossible"), isPresented: .init(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
                 Button("OK") { failure = nil }
             } message: { Text(failure ?? "") }
         } header: {
-            Text("Mes données")
+            Text(tr("Mes données"))
         } footer: {
-            Text("Séances, journal, photos, parcours, équipement et réglages, dans un fichier ZIP. Les activités de Santé restent dans Santé.")
+            Text(tr("Séances, journal, photos, parcours, équipement et réglages, dans un fichier ZIP. Les activités de Santé restent dans Santé."))
         }
     }
 
@@ -46,7 +46,7 @@ struct DataExportSettings: View {
             working = false
             switch result {
             case .success(let url): archive = Archive(url: url)
-            case .failure(let error): failure = "Aucune archive n’a été créée. " + error.localizedDescription
+            case .failure(let error): failure = tr("Aucune archive n’a été créée. ") + error.localizedDescription
             }
         }
     }

@@ -29,6 +29,10 @@ final class DigestCenter {
     /// Charge, repères physiologiques et projections tirés des empreintes publiées.
     /// Nil jusqu'au premier calcul.
     private(set) var athlete: AthleteSnapshot?
+    /// FC de repos et maximale tirées des mesures. Nil tant que l'historique n'est pas entièrement lu.
+    private(set) var heartProfile: HeartProfile?
+    @ObservationIgnored var onHeartProfile: ((HeartProfile) -> Void)?
+    @ObservationIgnored private var ageYears: Int?
 
     var isWorking: Bool { total > 0 && done < total }
     /// L'historique est encore en cours de lecture : une valeur absente n'est pas une donnée qui manque.
@@ -85,16 +89,28 @@ final class DigestCenter {
         synthesize()
     }
 
+    func use(ageYears: Int) {
+        guard ageYears != self.ageYears else { return }
+        self.ageYears = ageYears
+        synthesize()
+    }
+
     /// Un seul calcul à la fois ; les demandes reçues entre-temps en déclenchent un dernier.
     private func synthesize() {
         guard phase == .ready else { return }
         guard synthesis == nil else { synthesisRequested = true; return }
-        let source = digests, settings = self.settings, wellness = self.wellness, complete = !isPreparing
+        let source = digests, settings = self.settings, wellness = self.wellness, complete = !isPreparing, ageYears = self.ageYears
         synthesis = Task { [weak self] in
-            let value = await Task.detached(priority: .userInitiated) {
-                AthleteSnapshot(source, settings: settings, wellness: wellness, complete: complete)
+            let (value, heart) = await Task.detached(priority: .userInitiated) {
+                (AthleteSnapshot(source, settings: settings, wellness: wellness, complete: complete),
+                 complete ? HeartProfile(source, wellness: wellness, ageYears: ageYears) : nil)
             }.value
             guard let self else { return }
+            // Si une valeur change, les réglages changent aussi et ce calcul est refait une fois.
+            if let heart {
+                if heart != self.heartProfile { self.heartProfile = heart }
+                self.onHeartProfile?(heart)
+            }
             self.athlete = value
             if ProcessInfo.processInfo.arguments.contains("--load-check") {
                 let days = value.load.days, text = "\(Date()) séances \(source.count) complet \(complete) jours \(days.count) du \(days.first?.date.description ?? "-") au \(days.last?.date.description ?? "-") avec charge 120/182/365 : "

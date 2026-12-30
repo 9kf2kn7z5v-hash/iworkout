@@ -46,14 +46,14 @@ private struct GuidedMetric<Content: View>: View {
         if let guide = MetricGuide.named(title) {
             Button { shown = true } label: { content.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-                .accessibilityHint("Explique cette mesure")
+                .accessibilityHint(tr("Explique cette mesure"))
                 .sheet(isPresented: $shown) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(guide.title).font(.headline)
                             Text(value).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
                             Text(guide.plain).font(.footnote)
-                            Text("Calcul").font(.footnote.weight(.semibold)).padding(.top, 4)
+                            Text(tr("Calcul")).font(.footnote.weight(.semibold)).padding(.top, 4)
                             Text(guide.method).font(.caption2).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

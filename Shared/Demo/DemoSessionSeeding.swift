@@ -343,7 +343,7 @@ public enum DemoSessionSeeder {
         session.watchBatteryEnd = BatteryReading(percent: 51, isCharging: false, timestamp: end)
         session.phoneBatteryStart = BatteryReading(percent: 92, isCharging: false, timestamp: start)
         session.phoneBatteryEnd = BatteryReading(percent: 78, isCharging: false, timestamp: end)
-        session.mediaEvents = [(300.0, 540.0, "Titre A", "Artiste A", "music"), (540, 760, "Titre B", "Artiste B", "music"), (900, 2_100, nil, nil, "unknown")].map {
+        session.mediaEvents = [(300.0, 540.0, "Titre A", "Artiste A", "music"), (540, 760, "Titre B", "Artiste B", "music"), (900, 1_000, nil, nil, "unknown"), (1_005, 2_100, nil, nil, "unknown")].map {
             MediaEvent(observedAt: start + $0.0, endedAt: start + $0.1, title: $0.2, artist: $0.3, album: nil, mediaKind: $0.4, playState: "playing",
                        source: ($0.2 == nil ? NowPlaying.Source.otherOnPhone : .music).rawValue, reliabilityNote: "Écoute simulée.")
         }

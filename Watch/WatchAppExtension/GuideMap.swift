@@ -54,7 +54,7 @@ struct GuideMap: View {
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).padding(.leading, 6).padding(.top, 4).ignoresSafeArea()
-            .accessibilityLabel("Fermer la carte").accessibilityIdentifier("guide-map-close")
+            .accessibilityLabel(tr("Fermer la carte")).accessibilityIdentifier("guide-map-close")
         }
         .background(.black)
         .focusable()
@@ -100,7 +100,7 @@ private struct HeadingArrow: View {
         }
         .frame(width: 96, height: 96)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(heading.map { "Ta position, orientation \(Int($0)) degrés" } ?? "Ta position")
+        .accessibilityLabel(heading.map { tr("Ta position, orientation \(Int($0)) degrés") } ?? tr("Ta position"))
     }
 
     private struct Beam: Shape {

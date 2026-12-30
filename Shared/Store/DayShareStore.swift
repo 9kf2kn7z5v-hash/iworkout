@@ -28,6 +28,12 @@ public enum DayShareStore {
         #endif
     }
 
+    /// Langue choisie dans l'app. Nil : celle de l'iPhone.
+    public static var language: String? {
+        get { UserDefaults(suiteName: group)?.string(forKey: "language") }
+        set { UserDefaults(suiteName: group)?.set(newValue, forKey: "language") }
+    }
+
     public static func share() -> DayShare? { load("analyse.json") }
     /// Vrai si le contenu a changé et a été écrit.
     public static func save(_ share: DayShare) -> Bool {

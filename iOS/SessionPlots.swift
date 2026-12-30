@@ -13,22 +13,22 @@ struct TrainingFocusPanel: View {
 
     private var rows: [(String, Double, Color)] {
         let zones = report.trimpByZone
-        return [("Zone 5 · très intense", zones[5] ?? 0, IWTheme.zoneColors[4]),
-                ("Zones 3 et 4 · soutenu", (zones[3] ?? 0) + (zones[4] ?? 0), IWTheme.zoneColors[3]),
-                ("Zones 1 et 2 · facile", (zones[1] ?? 0) + (zones[2] ?? 0), IWTheme.zoneColors[1])]
+        return [(tr("Zone 5 · très intense"), zones[5] ?? 0, IWTheme.zoneColors[4]),
+                (tr("Zones 3 et 4 · soutenu"), (zones[3] ?? 0) + (zones[4] ?? 0), IWTheme.zoneColors[3]),
+                (tr("Zones 1 et 2 · facile"), (zones[1] ?? 0) + (zones[2] ?? 0), IWTheme.zoneColors[1])]
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 0) {
-                Text("Origine de la charge").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
-                GuideDot(title: "Origine de la charge")
+                Text(tr("Origine de la charge")).font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
+                GuideDot(title: tr("Origine de la charge"))
             }
             ForEach(rows, id: \.0) { row in
                 let fraction = report.totalTrimp > 0 ? min(1, max(0, row.1 / report.totalTrimp)) : 0
                 ShareBar(title: row.0, fraction: fraction, detail: nil, color: row.2)
             }
-            Text("Répartition du TRIMP, la charge cardiaque de la séance, selon tes zones configurées.")
+            Text(tr("Répartition du TRIMP, la charge cardiaque de la séance, selon tes zones configurées."))
                 .font(.caption).foregroundStyle(IWTheme.textSecondary)
         }
     }
@@ -47,7 +47,7 @@ struct ShareBar: View {
                 Text(title).foregroundStyle(IWTheme.textPrimary)
                 Spacer(minLength: 8)
                 if let detail { Text(detail).foregroundStyle(IWTheme.textSecondary) }
-                Text(Formatters.number_string(fraction * 100, decimals: 0) + " %").fontWeight(.semibold)
+                Text(Formatters.number_string(fraction * 100, decimals: 0) + tr(" %")).fontWeight(.semibold)
                     .foregroundStyle(IWTheme.textPrimary)
                     .frame(minWidth: 44, alignment: .trailing)
             }
@@ -86,12 +86,12 @@ struct EffortRadarPlot: View {
     /// Seuls les axes mesurés cette fois ET habituellement sont comparables.
     static func axes(values: [Double?], typical: [Double?], unitSystem: UnitSystem) -> [Axis] {
         let kinds: [(String, Color, (Double) -> String)] = [
-            ("Vitesse", IWTheme.metricPace, { Formatters.speed_string(kmh: $0, unitSystem: unitSystem) }),
-            ("Puissance", IWTheme.metricPower, { Formatters.number_string($0, decimals: 0) + " W" }),
-            ("FC", IWTheme.metricHeartRate, { Formatters.number_string($0, decimals: 0) + " bpm" }),
-            ("Dénivelé +", IWTheme.metricElevation, { Formatters.number_string($0, decimals: 0) + " m" }),
-            ("Distance", IWTheme.metricDistance, { Formatters.distance_string(meters: $0 * 1000, unitSystem: unitSystem) }),
-            ("Durée", IWTheme.metricCadence, { Formatters.duration_string(seconds: $0 * 60) })
+            (tr("Vitesse"), IWTheme.metricPace, { Formatters.speed_string(kmh: $0, unitSystem: unitSystem) }),
+            (tr("Puissance"), IWTheme.metricPower, { Formatters.number_string($0, decimals: 0) + " W" }),
+            (tr("FC"), IWTheme.metricHeartRate, { Formatters.number_string($0, decimals: 0) + " bpm" }),
+            (tr("Dénivelé +"), IWTheme.metricElevation, { Formatters.number_string($0, decimals: 0) + " m" }),
+            (tr("Distance"), IWTheme.metricDistance, { Formatters.distance_string(meters: $0 * 1000, unitSystem: unitSystem) }),
+            (tr("Durée"), IWTheme.metricCadence, { Formatters.duration_string(seconds: $0 * 60) })
         ]
         return kinds.indices.compactMap { index in
             guard index < values.count, index < typical.count, let value = values[index], let usual = typical[index],
@@ -154,8 +154,8 @@ struct EffortRadarPlot: View {
         }
         .frame(height: 240)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Profil de l’effort comparé aux séances habituelles")
-        .accessibilityValue(axes.map { "\($0.title) \($0.value), d’habitude \($0.usual)" }.joined(separator: ". "))
+        .accessibilityLabel(tr("Profil de l’effort comparé aux séances habituelles"))
+        .accessibilityValue(axes.map { tr("\($0.title) \($0.value), d’habitude \($0.usual)") }.joined(separator: ". "))
     }
 }
 
@@ -193,15 +193,15 @@ struct HeartRateDensityPlot: View {
         VStack(alignment: .leading, spacing: 4) {
             Chart {
                 ForEach(density) { point in
-                    AreaMark(x: .value("FC", point.x), y: .value("Fréquence", point.weight)).opacity(0.3)
-                    LineMark(x: .value("FC", point.x), y: .value("Fréquence", point.weight)).lineStyle(StrokeStyle(lineWidth: 2))
+                    AreaMark(x: .value(tr("FC"), point.x), y: .value(tr("Fréquence"), point.weight)).opacity(0.3)
+                    LineMark(x: .value(tr("FC"), point.x), y: .value(tr("Fréquence"), point.weight)).lineStyle(StrokeStyle(lineWidth: 2))
                 }
                 .foregroundStyle(gradient)
                 ForEach(limits, id: \.index) { zone in
-                    RuleMark(x: .value("Borne", zone.upperBoundBpm))
+                    RuleMark(x: .value(tr("Borne"), zone.upperBoundBpm))
                         .foregroundStyle(IWTheme.textSecondary.opacity(0.35)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
-                if let selection { RuleMark(x: .value("Sélection", selection)).foregroundStyle(IWTheme.textSecondary) }
+                if let selection { RuleMark(x: .value(tr("Sélection"), selection)).foregroundStyle(IWTheme.textSecondary) }
             }
             .chartXScale(domain: lower...upper)
             .chartXAxis {
@@ -215,11 +215,11 @@ struct HeartRateDensityPlot: View {
             .iw_draw()
             .frame(height: 170)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Répartition de la fréquence cardiaque")
-            .accessibilityValue(density.max { $0.weight < $1.weight }.map { "Le plus souvent autour de \(Int($0.x)) bpm" } ?? "")
+            .accessibilityLabel(tr("Répartition de la fréquence cardiaque"))
+            .accessibilityValue(density.max { $0.weight < $1.weight }.map { tr("Le plus souvent autour de \(Int($0.x)) bpm") } ?? "")
             ChartSelectionReadout(value: selection.flatMap { bpm in
                 density.first { $0.x == bpm }.map { point in
-                    "\(Int(bpm)) bpm · Z\(zones.zone_index(for_bpm: bpm)) · \(Formatters.number_string(total > 0 ? point.weight / total * 100 : 0, decimals: 1)) % des mesures"
+                    tr("\(Int(bpm)) bpm · Z\(zones.zone_index(for_bpm: bpm)) · \(Formatters.number_string(total > 0 ? point.weight / total * 100 : 0, decimals: 1)) % des mesures")
                 }
             }, tint: selection.map { color(zones.zone_index(for_bpm: $0)) } ?? .secondary)
         }
@@ -241,7 +241,7 @@ struct ZoneRing: View {
         let total = shown.reduce(0.0) { $0 + (zoneSeconds[$1.index] ?? 0) }
         VStack(spacing: 12) {
             Chart(shown.filter { (zoneSeconds[$0.index] ?? 0) > 0 }, id: \.index) { zone in
-                SectorMark(angle: .value("Durée", zoneSeconds[zone.index] ?? 0), innerRadius: .ratio(0.76), angularInset: 1.2)
+                SectorMark(angle: .value(tr("Durée"), zoneSeconds[zone.index] ?? 0), innerRadius: .ratio(0.76), angularInset: 1.2)
                     .cornerRadius(3)
                     .foregroundStyle(IWTheme.zoneColors[min(4, max(0, zone.index - 1))])
             }
@@ -251,7 +251,7 @@ struct ZoneRing: View {
             .accessibilityHidden(true)
             ForEach(shown, id: \.index) { zone in
                 let seconds = zoneSeconds[zone.index] ?? 0
-                ShareBar(title: "Z\(zone.index) · \(zone.name)", fraction: total > 0 ? min(1, seconds / total) : 0,
+                ShareBar(title: "Z\(zone.index) · \(zone.title)", fraction: total > 0 ? min(1, seconds / total) : 0,
                          detail: Formatters.duration_string(seconds: seconds), color: IWTheme.zoneColors[min(4, max(0, zone.index - 1))])
             }
         }
@@ -272,29 +272,29 @@ struct AfterEffortPlot: View {
         let drops = last.map { SessionResponse.recovery(from: $0, end: end, after: samples).sorted { $0.key < $1.key } } ?? []
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 4) {
-                Label("Récupération cardiaque", systemImage: "heart.text.square")
+                Label(tr("Récupération cardiaque"), systemImage: "heart.text.square")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.metricHeartRate)
-                GuideDot(title: "Récupération cardiaque")
+                GuideDot(title: tr("Récupération cardiaque"))
             }
-            if let last { OverviewRow(title: "À l’arrêt", value: Formatters.number_string(last, decimals: 0) + " bpm") }
+            if let last { OverviewRow(title: tr("À l’arrêt"), value: Formatters.number_string(last, decimals: 0) + " bpm") }
             ForEach(drops, id: \.key) { item in
-                OverviewRow(title: "Après \(item.key) min", value: (item.value >= 0 ? "−" : "+") + Formatters.number_string(abs(item.value), decimals: 0) + " bpm")
+                OverviewRow(title: tr("Après \(item.key) min"), value: (item.value >= 0 ? "−" : "+") + Formatters.number_string(abs(item.value), decimals: 0) + " bpm")
             }
             Chart {
                 ForEach(samples, id: \.timestamp) { sample in
-                    LineMark(x: .value("Temps", seconds(sample)), y: .value("FC", sample.value))
+                    LineMark(x: .value(tr("Temps"), seconds(sample)), y: .value(tr("FC"), sample.value))
                         .foregroundStyle(IWTheme.metricHeartRate.opacity(0.5))
-                    PointMark(x: .value("Temps", seconds(sample)), y: .value("FC", sample.value))
+                    PointMark(x: .value(tr("Temps"), seconds(sample)), y: .value(tr("FC"), sample.value))
                         .foregroundStyle(IWTheme.metricHeartRate).symbolSize(16)
                 }
-                if let selection { RuleMark(x: .value("Sélection", selection)).foregroundStyle(IWTheme.textSecondary) }
+                if let selection { RuleMark(x: .value(tr("Sélection"), selection)).foregroundStyle(IWTheme.textSecondary) }
             }
             .chartXScale(domain: 0...190)
             .chartYScale(domain: .automatic(includesZero: false))
             .chartXAxis {
                 AxisMarks(values: [0.0, 60, 120, 180]) { value in
                     AxisGridLine()
-                    AxisValueLabel { if let seconds = value.as(Double.self) { Text(seconds == 0 ? "Arrêt" : "+\(Int(seconds / 60)) min") } }
+                    AxisValueLabel { if let seconds = value.as(Double.self) { Text(seconds == 0 ? tr("Arrêt") : "+\(Int(seconds / 60)) min") } }
                 }
             }
             .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
@@ -303,12 +303,12 @@ struct AfterEffortPlot: View {
             }
             .iw_draw()
             .frame(height: 140)
-            .accessibilityLabel("Fréquence cardiaque après l’arrêt")
+            .accessibilityLabel(tr("Fréquence cardiaque après l’arrêt"))
             ChartSelectionReadout(value: selection.flatMap { x in
-                samples.first { seconds($0) == x }.map { "\(Int($0.value.rounded())) bpm · \(Int(x)) s après l’arrêt" }
+                samples.first { seconds($0) == x }.map { tr("\(Int($0.value.rounded())) bpm · \(Int(x)) s après l’arrêt") }
             }, tint: IWTheme.metricHeartRate)
             if last == nil {
-                Text("La baisse n’est pas calculée : aucune mesure dans les 15 dernières secondes de la séance.")
+                Text(tr("La baisse n’est pas calculée : aucune mesure dans les 15 dernières secondes de la séance."))
                     .font(.caption).foregroundStyle(IWTheme.textSecondary)
             }
         }
@@ -340,7 +340,7 @@ struct SplitsPlot: View {
             return value.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         }
         func text(_ value: Double) -> String {
-            Formatters.number_string(value, decimals: 0) + (self == .heart ? " bpm" : self == .power ? " W" : " pas/min")
+            Formatters.number_string(value, decimals: 0) + (self == .heart ? " bpm" : self == .power ? " W" : tr(" pas/min"))
         }
     }
 
@@ -366,15 +366,15 @@ struct SplitsPlot: View {
             let chosen = selection.flatMap { x in full.min { abs(Double($0.index) - x) < abs(Double($1.index) - x) } }
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Médiane  \(pace(median))")
+                    Text(tr(grouped: "Médiane  \(pace(median))"))
                     Spacer()
-                    Text("Meilleur  \(pace(best))")
+                    Text(tr(grouped: "Meilleur  \(pace(best))"))
                 }
                 .font(.caption.monospacedDigit()).foregroundStyle(IWTheme.textSecondary)
                 Chart {
                     ForEach(full) { split in
                         if let value = split.paceSecPerKm {
-                            BarMark(x: .value("Km", Double(split.index)), y: .value("Écart à la médiane", median - value),
+                            BarMark(x: .value("Km", Double(split.index)), y: .value(tr("Écart à la médiane"), median - value),
                                     width: .fixed(max(4, min(26, 260 / CGFloat(full.count)))))
                                 .cornerRadius(3)
                                 .foregroundStyle(value <= median ? IWTheme.metricDistance : IWTheme.metricPace.opacity(0.75))
@@ -385,13 +385,13 @@ struct SplitsPlot: View {
                     if let range, compared.count >= 2 {
                         ForEach(compared, id: \.0) { item in
                             let y = -extent + (item.1 - range.lowerBound) / (range.upperBound - range.lowerBound) * 2 * extent
-                            LineMark(x: .value("Km", Double(item.0)), y: .value("Mesure superposée", y))
+                            LineMark(x: .value("Km", Double(item.0)), y: .value(tr("Mesure superposée"), y))
                                 .foregroundStyle(overlay.color)
-                            PointMark(x: .value("Km", Double(item.0)), y: .value("Mesure superposée", y))
+                            PointMark(x: .value("Km", Double(item.0)), y: .value(tr("Mesure superposée"), y))
                                 .foregroundStyle(overlay.color).symbolSize(18)
                         }
                     }
-                    RuleMark(y: .value("Médiane", 0)).foregroundStyle(IWTheme.textSecondary.opacity(0.5))
+                    RuleMark(y: .value(tr("Médiane"), 0)).foregroundStyle(IWTheme.textSecondary.opacity(0.5))
                 }
                 .chartXScale(domain: 0.5...(Double(full.last?.index ?? 1) + 0.5))
                 .chartYScale(domain: -extent...extent)
@@ -421,17 +421,17 @@ struct SplitsPlot: View {
                 .iw_draw()
                 .frame(height: height)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Allure de chaque kilomètre")
-                .accessibilityValue("Médiane \(pace(median)), meilleur kilomètre \(pace(best))")
+                .accessibilityLabel(tr("Allure de chaque kilomètre"))
+                .accessibilityValue(tr(grouped: "Médiane \(pace(median)), meilleur kilomètre \(pace(best))"))
                 ChartSelectionReadout(value: chosen.map(readout), tint: IWTheme.metricDistance)
                 if overlay != .none, compared.count >= 2 {
-                    Label(overlay.rawValue, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    Label(tr(stored: overlay.rawValue), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                         .font(.caption).foregroundStyle(overlay.color)
                 }
             }
         } else {
-            UnavailableNote(message: "Aucun kilomètre complet dont le temps soit connu.", systemImage: "chart.bar.xaxis",
-                            unlock: "enregistrer la distance pendant la séance, sur au moins 1 km.")
+            UnavailableNote(message: tr("Aucun kilomètre complet dont le temps soit connu."), systemImage: "chart.bar.xaxis",
+                            unlock: tr("enregistrer la distance pendant la séance, sur au moins 1 km."))
         }
     }
 
@@ -465,8 +465,8 @@ struct HalfComparisonPlot: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            row("1ʳᵉ moitié", first, fractions.0, firstBetter)
-            row("2ᵉ moitié", second, fractions.1, !firstBetter)
+            row(tr("1ʳᵉ moitié"), first, fractions.0, firstBetter)
+            row(tr("2ᵉ moitié"), second, fractions.1, !firstBetter)
         }
     }
 
@@ -507,27 +507,27 @@ struct EnergyHistoryPlot: View {
             Chart {
                 ForEach(points) { point in
                     if cumulative {
-                        AreaMark(x: .value("Heure", point.date), y: .value("kcal", point.value), series: .value("Bloc", point.block))
+                        AreaMark(x: .value(tr("Heure"), point.date), y: .value("kcal", point.value), series: .value(tr("Bloc"), point.block))
                             .foregroundStyle(IWTheme.metricPace.opacity(0.18))
                     }
-                    LineMark(x: .value("Heure", point.date), y: .value("kcal", point.value), series: .value("Bloc", point.block))
+                    LineMark(x: .value(tr("Heure"), point.date), y: .value("kcal", point.value), series: .value(tr("Bloc"), point.block))
                         .foregroundStyle(IWTheme.metricPace)
                     if points.count < 40, !cumulative {
-                        PointMark(x: .value("Heure", point.date), y: .value("kcal", point.value)).foregroundStyle(IWTheme.metricPace).symbolSize(12)
+                        PointMark(x: .value(tr("Heure"), point.date), y: .value("kcal", point.value)).foregroundStyle(IWTheme.metricPace).symbolSize(12)
                     }
                 }
-                if let chosen { RuleMark(x: .value("Sélection", chosen.date)).foregroundStyle(IWTheme.textSecondary) }
+                if let chosen { RuleMark(x: .value(tr("Sélection"), chosen.date)).foregroundStyle(IWTheme.textSecondary) }
             }
             .chartXScale(domain: start...max(start.addingTimeInterval(1), end))
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.hour().minute()) } }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.locale(.app).hour().minute()) } }
             .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
             .inspectChart($selection)
             .iw_draw()
             .frame(height: 180)
-            .accessibilityLabel(cumulative ? "Énergie active cumulée" : "Dépense active par minute")
+            .accessibilityLabel(cumulative ? tr("Énergie active cumulée") : tr("Dépense active par minute"))
             ChartSelectionReadout(value: chosen.map {
                 Formatters.number_string($0.value, decimals: cumulative ? 0 : 1) + (cumulative ? " kcal · " : " kcal/min · ")
-                    + $0.date.formatted(date: .omitted, time: .shortened)
+                    + $0.date.text(date: .omitted, time: .shortened)
             }, tint: IWTheme.metricPace)
         }
     }
@@ -546,19 +546,19 @@ struct EnergyHeartPlot: View {
         VStack(alignment: .leading, spacing: 4) {
             Chart {
                 ForEach(points) { point in
-                    PointMark(x: .value("FC (bpm)", point.heart), y: .value("kcal/min", point.rate))
+                    PointMark(x: .value(tr("FC (bpm)"), point.heart), y: .value("kcal/min", point.rate))
                         .foregroundStyle(IWTheme.metricPace.opacity(0.55)).symbolSize(12)
                 }
-                if let selection { RuleMark(x: .value("Sélection", selection)).foregroundStyle(IWTheme.textSecondary) }
+                if let selection { RuleMark(x: .value(tr("Sélection"), selection)).foregroundStyle(IWTheme.textSecondary) }
             }
             .chartXScale(domain: .automatic(includesZero: false))
             .chartXAxisLabel("bpm").chartYAxisLabel("kcal/min")
             .inspectChart($selection) { x in points.min { abs($0.heart - x) < abs($1.heart - x) }?.heart.rounded() }
             .iw_draw()
             .frame(height: 180)
-            .accessibilityLabel("Dépense selon la fréquence cardiaque")
+            .accessibilityLabel(tr("Dépense selon la fréquence cardiaque"))
             ChartSelectionReadout(value: selection.flatMap { bpm in
-                mean(bpm).map { "\(Int(bpm)) bpm · \(Formatters.number_string($0, decimals: 1)) kcal/min en moyenne" }
+                mean(bpm).map { tr("\(Int(bpm)) bpm · \(Formatters.number_string($0, decimals: 1)) kcal/min en moyenne") }
             }, tint: IWTheme.metricPace)
         }
     }
@@ -574,7 +574,7 @@ struct PowerDistributionPlot: View {
         VStack(alignment: .leading, spacing: 4) {
             Chart {
                 ForEach(bins) { bin in
-                    BarMark(x: .value("Puissance", bin.watts + 12.5), y: .value("Durée", bin.seconds / 60), width: .fixed(max(4, min(14, 280 / CGFloat(max(1, bins.count))))))
+                    BarMark(x: .value(tr("Puissance"), bin.watts + 12.5), y: .value(tr("Durée"), bin.seconds / 60), width: .fixed(max(4, min(14, 280 / CGFloat(max(1, bins.count))))))
                         .cornerRadius(3)
                         .foregroundStyle(IWTheme.metricPower)
                         .opacity(selection == nil || bin.watts == selection ? 1 : 0.45)
@@ -584,7 +584,7 @@ struct PowerDistributionPlot: View {
             .inspectChart($selection) { x in bins.min { abs($0.watts + 12.5 - x) < abs($1.watts + 12.5 - x) }?.watts }
             .iw_draw()
             .frame(height: 180)
-            .accessibilityLabel("Temps passé à chaque puissance")
+            .accessibilityLabel(tr("Temps passé à chaque puissance"))
             ChartSelectionReadout(value: bins.first { $0.watts == selection }.map {
                 "\(Int($0.watts))–\(Int($0.watts) + 25) W · " + Formatters.duration_string(seconds: $0.seconds)
             }, tint: IWTheme.metricPower)
@@ -617,8 +617,8 @@ struct PowerCurvePlot: View {
         VStack(alignment: .leading, spacing: 4) {
             Chart {
                 ForEach(efforts) { effort in
-                    LineMark(x: .value("Durée", log10(effort.seconds)), y: .value("Puissance", effort.watts))
-                    PointMark(x: .value("Durée", log10(effort.seconds)), y: .value("Puissance", effort.watts))
+                    LineMark(x: .value(tr("Durée"), log10(effort.seconds)), y: .value(tr("Puissance"), effort.watts))
+                    PointMark(x: .value(tr("Durée"), log10(effort.seconds)), y: .value(tr("Puissance"), effort.watts))
                         .symbolSize(chosen?.seconds == effort.seconds ? 70 : 24)
                 }
                 .foregroundStyle(IWTheme.metricPower)
@@ -636,9 +636,9 @@ struct PowerCurvePlot: View {
             }
             .iw_draw()
             .frame(height: 190)
-            .accessibilityLabel("Meilleure puissance moyenne selon la durée")
+            .accessibilityLabel(tr("Meilleure puissance moyenne selon la durée"))
             ChartSelectionReadout(value: chosen.map {
-                "\(Self.label($0.seconds)) · \(Formatters.number_string($0.watts, decimals: 0)) W en moyenne"
+                tr("\(Self.label($0.seconds)) · \(Formatters.number_string($0.watts, decimals: 0)) W en moyenne")
             }, tint: IWTheme.metricPower)
         }
     }
@@ -653,28 +653,28 @@ struct AccuracyPlot: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let median = figures.accuracyMedian {
-                OverviewRow(title: "Précision médiane", value: "± " + Formatters.number_string(median, decimals: 1) + " m")
+                OverviewRow(title: tr("Précision médiane"), value: "± " + Formatters.number_string(median, decimals: 1) + " m")
             }
             Chart {
                 ForEach(figures.accuracyDensity) { point in
-                    AreaMark(x: .value("Précision (m)", point.x), y: .value("Densité", point.weight))
+                    AreaMark(x: .value(tr("Précision (m)"), point.x), y: .value(tr("Densité"), point.weight))
                         .foregroundStyle(IWTheme.metricDistance.opacity(0.2))
-                    LineMark(x: .value("Précision (m)", point.x), y: .value("Densité", point.weight))
+                    LineMark(x: .value(tr("Précision (m)"), point.x), y: .value(tr("Densité"), point.weight))
                         .foregroundStyle(IWTheme.metricDistance)
                 }
                 if let median = figures.accuracyMedian {
-                    RuleMark(x: .value("Médiane", median)).foregroundStyle(IWTheme.textSecondary.opacity(0.6))
+                    RuleMark(x: .value(tr("Médiane"), median)).foregroundStyle(IWTheme.textSecondary.opacity(0.6))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
-                if let selection { RuleMark(x: .value("Sélection", selection)).foregroundStyle(IWTheme.accent) }
+                if let selection { RuleMark(x: .value(tr("Sélection"), selection)).foregroundStyle(IWTheme.accent) }
             }
             .chartYAxis(.hidden)
             .inspectChart($selection)
             .iw_draw()
             .frame(height: 140)
-            .accessibilityLabel("Répartition de la précision des positions")
+            .accessibilityLabel(tr("Répartition de la précision des positions"))
             ChartSelectionReadout(value: selection.map { "± " + Formatters.number_string($0, decimals: 1) + " m" }, tint: IWTheme.metricDistance)
-            Text("Marge d’erreur annoncée par le GPS sur \(figures.accuracyCount) positions. Plus elle est faible, plus le tracé est fiable.")
+            Text(tr(grouped: "Marge d’erreur annoncée par le GPS sur \(figures.accuracyCount) positions. Plus elle est faible, plus le tracé est fiable."))
                 .font(.caption).foregroundStyle(IWTheme.textSecondary)
         }
     }
@@ -688,16 +688,16 @@ struct WeatherSummary: View {
 
     private var tiles: [(String, String, String)] {
         func number(_ value: Double, _ unit: String, _ decimals: Int = 0) -> String { Formatters.number_string(value, decimals: decimals) + unit }
-        var result = [("Température", "thermometer.medium", number(weather.temperatureCelsius, " °C"))]
+        var result = [(tr("Température"), "thermometer.medium", number(weather.temperatureCelsius, " °C"))]
         // Sans ressenti fourni, la source recopie la température : rien de plus à montrer.
         if weather.apparentTemperatureCelsius != weather.temperatureCelsius {
-            result.append(("Ressenti", "thermometer.variable", number(weather.apparentTemperatureCelsius, " °C")))
+            result.append((tr("Ressenti"), "thermometer.variable", number(weather.apparentTemperatureCelsius, " °C")))
         }
-        if let humidity = weather.humidity { result.append(("Humidité", "humidity", number(humidity * 100, " %"))) }
-        if let wind = weather.windSpeedMs { result.append(("Vent", "wind", number(wind * 3.6, " km/h"))) }
-        if let gust = weather.windGustMs { result.append(("Rafales", "wind.circle", number(gust * 3.6, " km/h"))) }
-        if let rain = weather.precipitationIntensityMmH, rain > 0 { result.append(("Pluie", "cloud.rain", number(rain, " mm/h", 1))) }
-        if let pressure = weather.pressureHpa { result.append(("Pression", "gauge.medium", number(pressure, " hPa"))) }
+        if let humidity = weather.humidity { result.append((tr("Humidité"), "humidity", number(humidity * 100, tr(" %")))) }
+        if let wind = weather.windSpeedMs { result.append((tr("Vent"), "wind", number(wind * 3.6, " km/h"))) }
+        if let gust = weather.windGustMs { result.append((tr("Rafales"), "wind.circle", number(gust * 3.6, " km/h"))) }
+        if let rain = weather.precipitationIntensityMmH, rain > 0 { result.append((tr("Pluie"), "cloud.rain", number(rain, " mm/h", 1))) }
+        if let pressure = weather.pressureHpa { result.append((tr("Pression"), "gauge.medium", number(pressure, " hPa"))) }
         if let uv = weather.uvIndex { result.append(("UV", "sun.max", number(uv, ""))) }
         return result
     }
@@ -706,8 +706,8 @@ struct WeatherSummary: View {
         HStack(spacing: 12) {
             WeatherGlyph(symbol: weather.displaySymbol).font(.system(size: 34)).frame(width: 46, height: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(weather.condition?.label ?? "Ciel non renseigné").font(.headline).foregroundStyle(IWTheme.textPrimary)
-                Text("Relevée à \(weather.observedAt.formatted(date: .omitted, time: .shortened))")
+                Text(weather.condition?.label ?? tr("Ciel non renseigné")).font(.headline).foregroundStyle(IWTheme.textPrimary)
+                Text(tr(grouped: "Relevée à \(weather.observedAt.text(date: .omitted, time: .shortened))"))
                     .font(.footnote).foregroundStyle(IWTheme.textSecondary)
             }
         }
@@ -741,8 +741,8 @@ struct NightSummary: View {
         func mean(_ name: String, _ samples: [MetricSample], _ unit: String, _ guide: MetricGuide, _ decimals: Int = 0) -> Vital? {
             average(samples).map { Vital(id: name, value: Formatters.number_string($0, decimals: decimals), unit: unit, guide: guide) }
         }
-        return [mean("FC", detail.heartRateSamples, "bpm", .sleepHeart), mean("VFC", detail.hrvSdnnSamples, "ms", .variability),
-                mean("Respiration", detail.respiratoryRateSamples, "/min", .breathing, 1), mean("SpO₂", detail.oxygenSamples, "%", .oxygen)].compactMap { $0 }
+        return [mean(tr("FC"), detail.heartRateSamples, "bpm", .sleepHeart), mean(tr("VFC"), detail.hrvSdnnSamples, "ms", .variability),
+                mean(tr("Respiration"), detail.respiratoryRateSamples, "/min", .breathing, 1), mean("SpO₂", detail.oxygenSamples, "%", .oxygen)].compactMap { $0 }
     }
 
     private func average(_ samples: [MetricSample]) -> Double? { RunningMath.mean(samples.map(\.value).filter(\.isFinite)) }
@@ -754,7 +754,7 @@ struct NightSummary: View {
             }
             // Durée, phases et réveils sont portés par le graphique ; en toutes lettres sans stades.
             if detail.segments.isEmpty {
-                OverviewRow(title: "Durée du sommeil", value: Formatters.duration_string(seconds: detail.report.totalSleepSeconds))
+                OverviewRow(title: tr("Durée du sommeil"), value: Formatters.duration_string(seconds: detail.report.totalSleepSeconds))
             }
             HStack(alignment: .top, spacing: 6) {
                 ForEach(vitals) { vital in

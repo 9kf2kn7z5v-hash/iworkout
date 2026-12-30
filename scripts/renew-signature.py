@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renouvelle la signature d'iWorkout, CookNote et Grape avant ses 7 jours.
+"""Renouvelle la signature d'iWorkout, CookNote et Grab avant ses 7 jours.
 
 Un compte Apple gratuit signe pour 7 jours. Ce script reprend la dernière version
 installée, sans la recompiler, lui donne de nouveaux profils et la réinstalle
@@ -9,7 +9,7 @@ par-dessus l'ancienne : les données restent en place.
   renew-signature.py renew [app…]      renouvelle s'il reste moins de 3 jours
       --force        renouvelle même s'il reste plus de 3 jours
       --no-install   s'arrête avant l'installation
-  renew-signature.py install CookNote|Grape   compile, installe et garde la version
+  renew-signature.py install CookNote|Grab   compile, installe et garde la version
   renew-signature.py save [iphone|montre]     garde l'iWorkout installé (appelé par deploy-devices.sh)
   renew-signature.py enable | disable  contrôle automatique toutes les heures
 """
@@ -46,11 +46,11 @@ DEVICES = {
     "iphone": ("iPhone", APP, "iWorkout.app"),
     "montre": ("appleWatch", APP + ".watchapp", "iWorkout.app"),
     "cooknote": ("iPhone", "fr.belmokhtar.cooknote", "CookNote.app"),
-    "grape": ("iPhone", "fr.belmokhtar.grape", "Grape.app"),
+    "grab": ("iPhone", "fr.belmokhtar.grape", "Grab.app"),  # identifiant d'avant le changement de nom, à garder
 }
 # Ce qui se renouvelle ensemble. La première copie contient tous les profils du groupe.
 # iWorkout passe d'abord : le quota d'identifiants est commun aux trois apps.
-GROUPS = {"iWorkout": ("iphone", "montre"), "CookNote": ("cooknote",), "Grape": ("grape",)}
+GROUPS = {"iWorkout": ("iphone", "montre"), "CookNote": ("cooknote",), "Grab": ("grab",)}
 WORKOUT_PRODUCTS = {"iphone": "Release-iphoneos/iWorkout.app", "montre": "Release-watchos/iWorkout.app"}
 DAY = 86400
 RENEW_BELOW = 3 * DAY
@@ -274,7 +274,7 @@ def check_no_session(watch):
 
 
 def check_closed(device, name):
-    """Évite de fermer CookNote ou Grape sous les doigts de l'utilisateur."""
+    """Évite de fermer CookNote ou Grab sous les doigts de l'utilisateur."""
     running = json.dumps(devicectl("device", "info", "processes", "--device", device))
     if f"/{DEVICES[name][2]}/" in running.replace("\\/", "/"):
         raise Postponed("app ouverte sur l'iPhone")
@@ -309,10 +309,10 @@ def command_save():
 
 
 def command_install():
-    """Compile CookNote ou Grape, l'installe par-dessus l'app en place et garde la version."""
+    """Compile CookNote ou Grab, l'installe par-dessus l'app en place et garde la version."""
     group = sys.argv[2] if len(sys.argv) > 2 else ""
-    if group not in ("CookNote", "Grape"):
-        raise Postponed("préciser CookNote ou Grape (iWorkout : scripts/deploy-devices.sh all)")
+    if group not in ("CookNote", "Grab"):
+        raise Postponed("préciser CookNote ou Grab (iWorkout : scripts/deploy-devices.sh all)")
     name = GROUPS[group][0]
     project = ROOT.parent / group
     with lock(), tempfile.TemporaryDirectory() as folder:

@@ -4,6 +4,15 @@ import iWorkoutShared
 
 /// Transmet l'analyse du jour au widget « Ma journée ».
 enum DayWidgetFeed {
+    /// Les widgets suivent la langue de l'app.
+    static func use(language: String?) {
+        guard !StorageLocation.isIsolated else { return }
+        let transmitted = AppLanguage.transmitted(language)
+        guard DayShareStore.language != transmitted else { return }
+        DayShareStore.language = transmitted
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     static func publish(_ athlete: AthleteSnapshot, imperial: Bool) {
         guard !StorageLocation.isIsolated else { return }
         Task.detached(priority: .utility) {

@@ -43,6 +43,10 @@ public enum HealthKitAuthorization {
             types.insert(HKCategoryType(.sleepApneaEvent))
         }
         #endif
+        #if os(iOS)
+        // Sexe du profil. Sur l'iPhone seulement, pour la même raison : la montre le reçoit avec les réglages.
+        types.insert(HKCharacteristicType(.biologicalSex))
+        #endif
         // Sommeil (stades) pour l'analyse de la nuit suivant une séance.
         types.insert(HKCategoryType(.sleepAnalysis))
         // Activités importées (app native de la montre, etc.).

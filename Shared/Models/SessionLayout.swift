@@ -19,37 +19,37 @@ public enum SessionCard: String, CaseIterable, Identifiable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .muscles: "Muscles travaillés"
-        case .strengthFlow: "Déroulé des séries"
-        case .strengthEffort: "Effort et repos"
-        case .strengthSets: "Séries"
-        case .strengthProgress: "Progression par muscle"
-        case .strengthWeek: "Muscles de la semaine"
-        case .map: "Carte et courbes"
-        case .context: "Dans ton historique"
-        case .splits: "Splits de 1 km"
-        case .time: "Temps"
-        case .pace: "Allure"
-        case .speed: "Vitesse"
-        case .power: "Puissance"
-        case .dynamics: "Dynamique de course"
-        case .elevation: "Dénivelé"
-        case .profile: "Profil de l’effort"
-        case .media: "Musique et podcasts"
-        case .heart: "Fréquence cardiaque"
-        case .heartProfile: "Profil de fréquence cardiaque"
-        case .recovery: "Récupération cardiaque"
-        case .zones: "Zones cardiaques"
-        case .energy: "Énergie"
-        case .load: "Charge d’entraînement"
-        case .focus: "Origine de la charge"
-        case .weather: "Météo"
-        case .air: "Air et pollens"
-        case .sleep: "Sommeil"
-        case .gear: "Équipement"
-        case .signal: "Signal GPS"
-        case .source: "Source et mesures manquantes"
-        case .memories: "Souvenirs"
+        case .muscles: tr("Muscles travaillés")
+        case .strengthFlow: tr("Déroulé des séries")
+        case .strengthEffort: tr("Effort et repos")
+        case .strengthSets: tr("Séries")
+        case .strengthProgress: tr("Progression par muscle")
+        case .strengthWeek: tr("Muscles de la semaine")
+        case .map: tr("Carte et courbes")
+        case .context: tr("Dans ton historique")
+        case .splits: tr("Splits de 1 km")
+        case .time: tr("Temps")
+        case .pace: tr("Allure")
+        case .speed: tr("Vitesse")
+        case .power: tr("Puissance")
+        case .dynamics: tr("Dynamique de course")
+        case .elevation: tr("Dénivelé")
+        case .profile: tr("Profil de l’effort")
+        case .media: tr("Musique et podcasts")
+        case .heart: tr("Fréquence cardiaque")
+        case .heartProfile: tr("Profil de fréquence cardiaque")
+        case .recovery: tr("Récupération cardiaque")
+        case .zones: tr("Zones cardiaques")
+        case .energy: tr("Énergie")
+        case .load: tr("Charge d’entraînement")
+        case .focus: tr("Origine de la charge")
+        case .weather: tr("Météo")
+        case .air: tr("Air et pollens")
+        case .sleep: tr("Sommeil")
+        case .gear: tr("Équipement")
+        case .signal: tr("Signal GPS")
+        case .source: tr("Source et mesures manquantes")
+        case .memories: tr("Souvenirs")
         }
     }
 

@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "iWorkout lit ta VO2max et tes mesures de santé pour personnaliser tes séances.";
+"NSHealthUpdateUsageDescription" = "iWorkout enregistre tes séances de course dans l'app Santé.";
+"NSLocationWhenInUseUsageDescription" = "iWorkout utilise ta position pour tracer ta course et afficher la météo et les pollens autour de toi.";
+"NSAppleMusicUsageDescription" = "iWorkout note les titres écoutés pendant tes séances pour les comparer à ton allure.";
+"NSPhotoLibraryAddUsageDescription" = "iWorkout enregistre dans Photos les images et les vidéos que tu choisis de garder.";

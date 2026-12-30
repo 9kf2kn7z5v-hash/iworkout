@@ -34,10 +34,10 @@ struct JournalView: View {
                     dashboard(journal)
                 }
             } else if errorText != nil {
-                ContentUnavailableView("Journal indisponible", systemImage: "book.closed")
-            } else { ProgressView("Ouverture du journal…") }
+                ContentUnavailableView(tr("Journal indisponible"), systemImage: "book.closed")
+            } else { ProgressView(tr("Ouverture du journal…")) }
         }
-        .navigationTitle(session == nil ? "Journal de course" : "Mes notes")
+        .navigationTitle(session == nil ? tr("Journal de course") : tr("Mes notes"))
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.immediately)
         .disabled(busy)
@@ -53,17 +53,17 @@ struct JournalView: View {
             } catch { errorText = error.localizedDescription }
             if session == nil { await model.refresh_statistics_catalog() }
         }
-        .alert("Journal", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-            Button("Fermer", role: .cancel) { if journal == nil { dismiss() } }
+        .alert(tr("Journal"), isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
+            Button(tr("Fermer"), role: .cancel) { if journal == nil { dismiss() } }
         } message: { Text(errorText ?? "") }
-        .confirmationDialog("Retirer les notes et les associations locales de cette activité ?",
+        .confirmationDialog(tr("Retirer les notes et les associations locales de cette activité ?"),
                             isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Retirer mes annotations", role: .destructive) {
+            Button(tr("Retirer mes annotations"), role: .destructive) {
                 guard let session else { return }
                 let key = SessionJournal.key(session)
                 update(close: true) { $0.entries.removeValue(forKey: key) }
             }
-            Button("Annuler", role: .cancel) {}
+            Button(tr("Annuler"), role: .cancel) {}
         }
     }
 
@@ -71,37 +71,37 @@ struct JournalView: View {
         ThemedForm {
             Section {
                 EditionStats(session: session)
-                TextField("Nom de la séance", text: fields.title)
-                TextField("Notes", text: fields.notes, axis: .vertical).lineLimit(3...10)
+                TextField(tr("Nom de la séance"), text: fields.title)
+                TextField(tr("Notes"), text: fields.notes, axis: .vertical).lineLimit(3...10)
             } footer: {
-                Text("Tes notes restent sur cet appareil. La séance d’origine est inchangée.")
+                Text(tr("Tes notes restent sur cet appareil. La séance d’origine est inchangée."))
             }
-            Section("Entraînement") {
-                Picker("Objectif", selection: fields.intent) {
-                    Text("Non indiqué").tag(SessionIntent?.none)
+            Section(tr("Entraînement")) {
+                Picker(tr("Objectif"), selection: fields.intent) {
+                    Text(tr("Non indiqué")).tag(SessionIntent?.none)
                     ForEach(SessionIntent.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
                 }
-                TextField("Mots-clés, séparés par des virgules", text: fields.tags).accessibilityIdentifier("journal-tags")
-                TextField("Ressenti", text: fields.feeling, axis: .vertical).lineLimit(1...4)
-                Picker("Effort perçu", selection: fields.effort) {
-                    Text("Non indiqué").tag(Int?.none)
+                TextField(tr("Mots-clés, séparés par des virgules"), text: fields.tags).accessibilityIdentifier("journal-tags")
+                TextField(tr("Ressenti"), text: fields.feeling, axis: .vertical).lineLimit(1...4)
+                Picker(tr("Effort perçu"), selection: fields.effort) {
+                    Text(tr("Non indiqué")).tag(Int?.none)
                     ForEach(1...10, id: \.self) { Text("\($0)/10").tag(Optional($0)) }
                 }
                 if let effort = fields.wrappedValue.effort {
                     let load = Double(effort) * session.activeDuration / 60
-                    MetricRow("Effort × minutes actives", value: Formatters.number_string(load, decimals: 0) + " u.a.")
+                    MetricRow(tr("Effort × minutes actives"), value: Formatters.number_string(load, decimals: 0) + tr(" u.a."))
                 }
             }
             if SessionGearRows.isUseful(session, model.gear.locker) {
-                Section("Équipement") { SessionGearRows(session: session) }
+                Section(tr("Équipement")) { SessionGearRows(session: session) }
             }
             Section {
-                Button("Enregistrer mes notes") {
+                Button(tr("Enregistrer mes notes")) {
                     let key = SessionJournal.key(session), value = fields.wrappedValue
                     update(close: true) { $0.entries[key] = value }
                 }.accessibilityIdentifier("journal-save")
                 if journal.entries[SessionJournal.key(session)] != nil {
-                    Button("Retirer mes annotations", role: .destructive) { confirmReset = true }
+                    Button(tr("Retirer mes annotations"), role: .destructive) { confirmReset = true }
                 }
             }
         }
@@ -122,29 +122,29 @@ struct JournalView: View {
         }
         return ThemedList {
             Section {
-                Picker("Période", selection: $period) {
+                Picker(tr("Période"), selection: $period) {
                     ForEach(SessionJournal.Period.allCases, id: \.self) { Text($0.label).tag($0) }
                 }.pickerStyle(.segmented)
                 HStack {
                     Button { page(-1) } label: { Image(systemName: "chevron.left") }
-                        .accessibilityLabel("Période précédente")
+                        .accessibilityLabel(tr("Période précédente"))
                     Spacer()
                     if let range {
-                        Text(range.start.formatted(date: .abbreviated, time: .omitted) + " – " +
-                             range.end.addingTimeInterval(-1).formatted(date: .abbreviated, time: .omitted))
+                        Text(range.start.text(date: .abbreviated, time: .omitted) + " – " +
+                             range.end.addingTimeInterval(-1).text(date: .abbreviated, time: .omitted))
                             .font(.subheadline.bold()).multilineTextAlignment(.center)
                     }
                     Spacer()
                     Button { page(1) } label: { Image(systemName: "chevron.right") }
                         .disabled((range?.end ?? Date()) > Date())
-                        .accessibilityLabel("Période suivante")
+                        .accessibilityLabel(tr("Période suivante"))
                 }.buttonStyle(.borderless)
-                DatePicker("Date du bilan", selection: $date, in: ...Date(), displayedComponents: .date)
+                DatePicker(tr("Date du bilan"), selection: $date, in: ...Date(), displayedComponents: .date)
             }
             summary(current, previous: previous)
             goals(current, journal: journal)
-            Section("Courses de la période") {
-                if runs.isEmpty { Text("Aucune course correspondante.").foregroundStyle(IWTheme.textSecondary) }
+            Section(tr("Courses de la période")) {
+                if runs.isEmpty { Text(tr("Aucune course correspondante.")).foregroundStyle(IWTheme.textSecondary) }
                 ForEach(runs) { run in
                     NavigationLink { JournalView(session: run) } label: {
                         JournalRow(session: run, entry: journal.entries[SessionJournal.key(run)], distance: distance(run.distanceMeters))
@@ -152,50 +152,50 @@ struct JournalView: View {
                 }
             }
         }
-        .searchable(text: $query, prompt: "Course, notes, mots-clés ou ressenti")
+        .searchable(text: $query, prompt: tr("Course, notes, mots-clés ou ressenti"))
         .onChange(of: period) { loadGoal() }
     }
 
     private func summary(_ current: SessionJournal.Totals, previous: SessionJournal.Totals) -> some View {
         Section {
             Text(distance(current.meters)).font(.largeTitle.bold().monospacedDigit()).foregroundStyle(.tint)
-            MetricRow("Temps actif", value: Formatters.duration_string(seconds: current.duration))
-            MetricRow("Courses", value: current.races > 0 ? "\(current.count) dont \(current.races) en compétition" : "\(current.count)")
-            MetricRow("Jours de course", value: "\(current.days.count)")
+            MetricRow(tr("Temps actif"), value: Formatters.duration_string(seconds: current.duration))
+            MetricRow(tr("Courses"), value: current.races > 0 ? tr("\(current.count) dont \(current.races) en compétition") : "\(current.count)")
+            MetricRow(tr("Jours de course"), value: "\(current.days.count)")
             if current.count > 0 {
-                MetricRow("Sortie la plus longue", value: distance(current.longest))
-                MetricRow("Allure moyenne", value: Formatters.pace_string(sec_per_km: current.avgPace, unitSystem: model.settings.unitSystem))
+                MetricRow(tr("Sortie la plus longue"), value: distance(current.longest))
+                MetricRow(tr("Allure moyenne"), value: Formatters.pace_string(sec_per_km: current.avgPace, unitSystem: model.settings.unitSystem))
             }
             if previous.count > 0 {
                 let change = current.meters - previous.meters
-                MetricRow("Période précédente complète", value: distance(previous.meters))
-                MetricRow("Écart", value: (change > 0 ? "+" : "") + distance(change))
+                MetricRow(tr("Période précédente complète"), value: distance(previous.meters))
+                MetricRow(tr("Écart"), value: (change > 0 ? "+" : "") + distance(change))
             }
             if current.effortCount > 0 {
-                MetricRow("Charge perçue · \(current.effortCount) courses", value: Formatters.number_string(current.effortLoad, decimals: 0) + " u.a.", guide: .effortLoad)
+                MetricRow(tr("Charge perçue · \(current.effortCount) courses"), value: Formatters.number_string(current.effortLoad, decimals: 0) + tr(" u.a."), guide: .effortLoad)
             }
-        } header: { Text("Bilan") }
-          footer: { Text("Bilan de toutes les courses disponibles pour la période. Charge perçue calculée sur les séances renseignées uniquement, en multipliant l’effort par les minutes actives.") }
+        } header: { Text(tr("Bilan")) }
+          footer: { Text(tr("Bilan de toutes les courses disponibles pour la période. Charge perçue calculée sur les séances renseignées uniquement, en multipliant l’effort par les minutes actives.")) }
     }
 
     private func goals(_ current: SessionJournal.Totals, journal: SessionJournal) -> some View {
         let key = period.rawValue
-        return Section("Objectif de volume · " + period.label.lowercased()) {
+        return Section(tr("Objectif de volume · ") + period.label.lowercased()) {
             if let target = journal.distanceGoals[key], target > 0 {
                 ProgressView(value: min(current.meters, target), total: target)
                 if current.meters >= target {
-                    Label("Objectif atteint · " + distance(target), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                } else { MetricRow("Distance restante", value: distance(target - current.meters)) }
+                    Label(tr("Objectif atteint · ") + distance(target), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                } else { MetricRow(tr("Distance restante"), value: distance(target - current.meters)) }
             }
-            TextField("Objectif en " + unit, text: $goalText).keyboardType(.decimalPad)
-            Button("Enregistrer l’objectif") {
+            TextField(tr("Objectif en ") + unit, text: $goalText).keyboardType(.decimalPad)
+            Button(tr("Enregistrer l’objectif")) {
                 guard let value = Double(goalText.replacingOccurrences(of: ",", with: ".")), value.isFinite,
-                      value > 0, value * factor < 100_000_000 else { errorText = "Saisis une distance positive en " + unit + "."; return }
+                      value > 0, value * factor < 100_000_000 else { errorText = tr("Saisis une distance positive en ") + unit + "."; return }
                 let meters = value * factor
                 update { $0.distanceGoals[key] = meters }
             }
             if journal.distanceGoals[key] != nil {
-                Button("Désactiver l’objectif") { update { $0.distanceGoals[key] = nil } }
+                Button(tr("Désactiver l’objectif")) { update { $0.distanceGoals[key] = nil } }
             }
         }
     }
@@ -231,10 +231,10 @@ private struct JournalRow: View {
     let distance: String
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(entry?.title.isEmpty == false ? entry?.title ?? "" : session.name ?? session.activityTypeName).font(.headline)
-            Text(session.startDate.formatted(date: .abbreviated, time: .shortened) + " · " + distance).font(.subheadline)
+            Text(entry?.title.isEmpty == false ? entry?.title ?? "" : tr(stored: session.name ?? session.activityTypeName)).font(.headline)
+            Text(session.startDate.text(date: .abbreviated, time: .shortened) + " · " + distance).font(.subheadline)
             if let entry {
-                let parts = [entry.intent?.label, entry.feeling, entry.effort.map { "Effort \($0)/10" }, entry.tags].compactMap { $0 }.filter { !$0.isEmpty }
+                let parts = [entry.intent?.label, entry.feeling, entry.effort.map { tr("Effort \($0)/10") }, entry.tags].compactMap { $0 }.filter { !$0.isEmpty }
                 if !parts.isEmpty { Text(parts.joined(separator: " · ")).font(.caption).foregroundStyle(IWTheme.textSecondary) }
             }
         }

@@ -88,8 +88,8 @@ public enum DataExport {
     }
 
     private static func notice(_ now: Date) -> String {
-        """
-        Export iWorkout du \(now.formatted(.dateTime.day().month(.wide).year().hour().minute().locale(Locale(identifier: "fr_FR"))))
+        tr("""
+        Export iWorkout du \(now.formatted(.dateTime.locale(.app).day().month(.wide).year().hour().minute()))
 
         Donnees/SessionJournal-v1.plist   titres, commentaires, ressentis et objectifs
         Donnees/SessionEditions           séances corrigées, découpées ou fusionnées
@@ -107,6 +107,6 @@ public enum DataExport {
         iWorkout ne sait pas encore relire cette archive.
 
         Ce dossier contient des positions GPS et des données de santé. Garde-le dans un endroit sûr.
-        """
+        """)
     }
 }

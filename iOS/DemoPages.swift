@@ -67,6 +67,7 @@ struct DemoPages: View {
         case "comparison": SessionComparisonView()
         case "projection": first(model.digests.athlete?.projections.first { $0.target == 21_097.5 }) { RaceProjectionView(projection: $0) }
         case "composer": TrainingProgramEditor(program: TrainingProgram.templates[rank % TrainingProgram.templates.count]) { _ in true }
+        case "strength-composer": StrengthProgramEditor(program: TrainingProgram.strengthTemplates[rank % TrainingProgram.strengthTemplates.count]) { _ in true }
         case "planner": TrainingPlannerView()
         case "goals": TrainingGoalsView()
         case "strength": StrengthPage()

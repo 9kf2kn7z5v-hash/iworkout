@@ -37,7 +37,7 @@ public struct SystemVersions: Codable, Hashable, Sendable {
         let numbers = model.dropFirst("Watch".count).split(separator: ",").compactMap { Int($0) }
         guard model.hasPrefix("Watch"), numbers.count == 2 else { return "Apple Watch" }
         // Les tailles se suivent : d'abord sans réseau mobile, puis avec.
-        func name(_ series: String, _ first: Int) -> String { "Apple Watch \(series)" + (numbers[1] >= first + 2 ? " cellulaire" : "") }
+        func name(_ series: String, _ first: Int) -> String { "Apple Watch \(series)" + (numbers[1] >= first + 2 ? tr(" cellulaire") : "") }
         switch (numbers[0], numbers[1]) {
         case (4, 1...4): return name("Series 4", 1)
         case (5, 1...4): return name("Series 5", 1)

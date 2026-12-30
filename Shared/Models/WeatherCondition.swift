@@ -37,14 +37,14 @@ public enum WeatherCondition: String, CaseIterable, Codable, Sendable, Identifia
 
     public var label: String {
         switch self {
-        case .clear: "Ciel dégagé"
-        case .partlyCloudy: "Éclaircies"
-        case .cloudy: "Nuageux"
-        case .fog: "Brouillard"
-        case .drizzle: "Bruine"
-        case .rain: "Pluie"
-        case .snow: "Neige"
-        case .storm: "Orage"
+        case .clear: tr("Ciel dégagé")
+        case .partlyCloudy: tr("Éclaircies")
+        case .cloudy: tr("Nuageux")
+        case .fog: tr("Brouillard")
+        case .drizzle: tr("Bruine")
+        case .rain: tr("Pluie")
+        case .snow: tr("Neige")
+        case .storm: tr("Orage")
         }
     }
 

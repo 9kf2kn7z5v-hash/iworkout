@@ -43,7 +43,7 @@ struct SessionOverview: View {
             }
             if !isPrinted, built >= cards.count {
                 Button { editsLayout = true } label: {
-                    Label("Personnaliser cette page", systemImage: "rectangle.3.group").font(.subheadline.weight(.semibold))
+                    Label(tr("Personnaliser cette page"), systemImage: "rectangle.3.group").font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: IWTheme.touchTarget)
                 }
                 .accessibilityIdentifier("session-layout")
@@ -70,13 +70,13 @@ struct SessionOverview: View {
             guard let section = card.section, !seen.contains(section), has_content(card) else { continue }
             seen.insert(section)
             result[card] = switch section {
-            case .strength: "Musculation"
-            case .progress: "Progression"
-            case .effort: session.distanceMeters > 0 ? "Allure et parcours" : "Effort"
-            case .heart: "Cœur"
-            case .load: "Charge et énergie"
-            case .conditions: cards.contains(.weather) || cards.contains(.air) ? "Conditions et récupération" : "Récupération"
-            case .about: "À propos de la séance"
+            case .strength: tr("Musculation")
+            case .progress: tr("Progression")
+            case .effort: session.distanceMeters > 0 ? tr("Allure et parcours") : tr("Effort")
+            case .heart: tr("Cœur")
+            case .load: tr("Charge et énergie")
+            case .conditions: cards.contains(.weather) || cards.contains(.air) ? tr("Conditions et récupération") : tr("Récupération")
+            case .about: tr("À propos de la séance")
             }
         }
         return result
@@ -145,8 +145,8 @@ struct SessionOverview: View {
         if let density = figures?.heartDensity, !density.isEmpty {
             OverviewPanel {
                 HStack(spacing: 0) {
-                    Text("Profil de fréquence cardiaque").font(.subheadline.weight(.semibold))
-                    GuideDot(title: "Profil de fréquence cardiaque")
+                    Text(tr("Profil de fréquence cardiaque")).font(.subheadline.weight(.semibold))
+                    GuideDot(title: tr("Profil de fréquence cardiaque"))
                 }
                 HeartRateDensityPlot(density: density, zones: session.heartRateZones)
             }
@@ -181,7 +181,7 @@ struct SessionOverview: View {
         let zone = session.avgHeartRate.flatMap { bpm in session.heartRateZones.zones.first { bpm <= $0.upperBoundBpm } }
         let name = session.name.flatMap { $0.hasPrefix("Importée depuis") ? nil : $0 }
         return VStack(alignment: .leading, spacing: 10) {
-            Text(session.startDate.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute()))
+            Text(session.startDate.formatted(.dateTime.locale(.app).weekday(.wide).day().month(.wide).year().hour().minute()))
                 .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
             // Sans nom ni lieu, la barre de navigation porte déjà le sport.
             if let title = name ?? detail.place {
@@ -212,7 +212,7 @@ struct SessionOverview: View {
                     HStack(spacing: 5) {
                         WeatherGlyph(symbol: weather.displaySymbol).font(.footnote)
                         Text(([weather.condition?.label, "\(Formatters.number_string(weather.temperatureCelsius, decimals: 0)) °C",
-                               weather.humidity.map { "\(Formatters.number_string($0 * 100, decimals: 0)) % d’humidité" }]).compactMap { $0 }.joined(separator: " · "))
+                               weather.humidity.map { tr("\(Formatters.number_string($0 * 100, decimals: 0)) % d’humidité") }]).compactMap { $0 }.joined(separator: " · "))
                             .font(.footnote).foregroundStyle(IWTheme.textPrimary)
                     }
                     .frame(minHeight: 32)
@@ -236,20 +236,20 @@ struct SessionOverview: View {
         let units = unitSystem
         var result: [(title: String, value: Double, format: (Double) -> String)] = []
         if session.distanceMeters > 0 {
-            result.append(("Distance", session.distanceMeters, { Formatters.distance_string(meters: $0, unitSystem: units) }))
+            result.append((tr("Distance"), session.distanceMeters, { Formatters.distance_string(meters: $0, unitSystem: units) }))
         }
-        result.append(("Temps actif", session.activeDuration, { Formatters.duration_string(seconds: $0) }))
+        result.append((tr("Temps actif"), session.activeDuration, { Formatters.duration_string(seconds: $0) }))
         if session.distanceMeters > 0, let pace = session.avgPaceSecPerKm {
-            result.append(("Allure moyenne", pace, { Formatters.pace_string(sec_per_km: $0, unitSystem: units) }))
+            result.append((tr("Allure moyenne"), pace, { Formatters.pace_string(sec_per_km: $0, unitSystem: units) }))
         }
         if session.isStrength, let log = model.strength.log(session) {
             let report = StrengthReport(log)
-            if report.sets > 0 { result.append(("Séries", Double(report.sets), { Formatters.number_string($0, decimals: 0) })) }
-            if report.reps > 0 { result.append(("Répétitions", Double(report.reps), { Formatters.number_string($0, decimals: 0) })) }
-            if let volume = report.volume { result.append(("Poids soulevé", volume, { StrengthText.volume($0) })) }
+            if report.sets > 0 { result.append((tr("Séries"), Double(report.sets), { Formatters.number_string($0, decimals: 0) })) }
+            if report.reps > 0 { result.append((tr("Répétitions"), Double(report.reps), { Formatters.number_string($0, decimals: 0) })) }
+            if let volume = report.volume { result.append((tr("Poids soulevé"), volume, { StrengthText.volume($0) })) }
         }
         if let energy = session.activeEnergyKcal, energy > 0 {
-            result.append(("Énergie active", energy, { Formatters.number_string($0, decimals: 0) + " kcal" }))
+            result.append((tr("Énergie active"), energy, { Formatters.number_string($0, decimals: 0) + " kcal" }))
         }
         return result
     }
@@ -258,15 +258,15 @@ struct SessionOverview: View {
 
     private func badges(zone: HeartRateZone?) -> [Badge] {
         var result: [Badge] = []
-        if let zone { result.append(("Z\(zone.index) · \(zone.name)", "heart.fill", IWTheme.metricHeartRate, .zones)) }
+        if let zone { result.append(("Z\(zone.index) · \(zone.title)", "heart.fill", IWTheme.metricHeartRate, .zones)) }
         if let vo2 = session.vo2maxAtDate?.valueMlPerKgMin {
             result.append(("VO₂ \(Formatters.number_string(vo2, decimals: 1))", "lungs.fill", .teal, .appleVO2))
         }
         if let variability = detail.variability {
-            result.append(("VFC \(Formatters.number_string(variability, decimals: 0)) ms", "waveform.path.ecg", IWTheme.metricPower, .variability))
+            result.append((tr("VFC \(Formatters.number_string(variability, decimals: 0)) ms"), "waveform.path.ecg", IWTheme.metricPower, .variability))
         }
         if let intent = session.intent { result.append((intent.label, "target", IWTheme.accent, nil)) }
-        if session.isInterrupted { result.append(("Séance récupérée", "exclamationmark.triangle", IWTheme.metricPace, nil)) }
+        if session.isInterrupted { result.append((tr("Séance récupérée"), "exclamationmark.triangle", IWTheme.metricPace, nil)) }
         return result
     }
 
@@ -292,7 +292,7 @@ struct SessionOverview: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 12)
             } else if detail.phase(.route).isLoading, session.distanceMeters > 0, !is_indoor {
-                ChartSkeleton(height: RoutePreview.mapHeight, label: "Lecture du parcours en cours")
+                ChartSkeleton(height: RoutePreview.mapHeight, label: tr("Lecture du parcours en cours"))
                     .padding(.horizontal, 12)
                     .padding(.top, 12)
             } else if let failure = detail.phase(.route).failure, detail.phase(.measures).failure == nil {
@@ -316,11 +316,11 @@ struct SessionOverview: View {
         if axes.count >= 3 {
             OverviewPanel {
                 HStack(spacing: 0) {
-                    Text("Profil de l’effort").font(.subheadline.weight(.semibold))
-                    GuideDot(title: "Profil de l’effort")
+                    Text(tr("Profil de l’effort")).font(.subheadline.weight(.semibold))
+                    GuideDot(title: tr("Profil de l’effort"))
                 }
                 EffortRadarPlot(axes: axes)
-                Text("En pointillés : la moyenne de tes \(detail.typicalCount) séances du même sport sur les six mois précédents.")
+                Text(tr(grouped: "En pointillés : la moyenne de tes \(detail.typicalCount) séances du même sport sur les six mois précédents."))
                     .font(.caption).foregroundStyle(IWTheme.textSecondary)
             }
         }
@@ -329,27 +329,27 @@ struct SessionOverview: View {
     // MARK: - Mesures
 
     @ViewBuilder private var time_measures: some View {
-        group("Temps", icon: "clock", color: IWTheme.accent, route: .time, rows: [
-            ("Départ", session.startDate.formatted(date: .omitted, time: .shortened)),
-            ("Arrivée", session.endDate.formatted(date: .omitted, time: .shortened)),
-            ("Temps actif", Formatters.duration_string(seconds: session.activeDuration)),
-            ("Temps total", has_pauses ? Formatters.duration_string(seconds: session.totalDuration) : nil),
-            ("Pauses", has_pauses ? Formatters.duration_string(seconds: session.totalDuration - session.activeDuration) : nil)
+        group(tr("Temps"), icon: "clock", color: IWTheme.accent, route: .time, rows: [
+            (tr("Départ"), session.startDate.text(date: .omitted, time: .shortened)),
+            (tr("Arrivée"), session.endDate.text(date: .omitted, time: .shortened)),
+            (tr("Temps actif"), Formatters.duration_string(seconds: session.activeDuration)),
+            (tr("Temps total"), has_pauses ? Formatters.duration_string(seconds: session.totalDuration) : nil),
+            (tr("Pauses"), has_pauses ? Formatters.duration_string(seconds: session.totalDuration - session.activeDuration) : nil)
         ])
     }
 
     @ViewBuilder private var pace_measures: some View {
-        group("Allure", icon: "gauge.with.dots.needle.50percent", color: IWTheme.metricPace, route: .pace, rows: [
-            ("Allure moyenne", session.avgPaceSecPerKm.map { Formatters.pace_string(sec_per_km: $0, unitSystem: unitSystem) }),
-            ("Meilleure allure mesurée", figures?.data.paceStats.map { Formatters.pace_string(sec_per_km: $0.min, unitSystem: unitSystem) })
+        group(tr("Allure"), icon: "gauge.with.dots.needle.50percent", color: IWTheme.metricPace, route: .pace, rows: [
+            (tr("Allure moyenne"), session.avgPaceSecPerKm.map { Formatters.pace_string(sec_per_km: $0, unitSystem: unitSystem) }),
+            (tr("Meilleure allure mesurée"), figures?.data.paceStats.map { Formatters.pace_string(sec_per_km: $0.min, unitSystem: unitSystem) })
         ])
     }
 
     @ViewBuilder private var speed_measures: some View {
         let speed = figures?[.speed].stats
-        group("Vitesse", icon: "speedometer", color: IWTheme.metricPace, route: .speed, rows: [
-            ("Vitesse moyenne", speed_text(session.avgSpeedKmh ?? speed?.mean)),
-            ("Vitesse maximale", speed_text(speed?.max ?? session.maxSpeedKmh))
+        group(tr("Vitesse"), icon: "speedometer", color: IWTheme.metricPace, route: .speed, rows: [
+            (tr("Vitesse moyenne"), speed_text(session.avgSpeedKmh ?? speed?.mean)),
+            (tr("Vitesse maximale"), speed_text(speed?.max ?? session.maxSpeedKmh))
         ])
     }
 
@@ -357,46 +357,46 @@ struct SessionOverview: View {
     private var has_pauses: Bool { session.totalDuration - session.activeDuration > 1 }
 
     @ViewBuilder private var power_measures: some View {
-        group("Puissance", icon: "bolt.fill", color: IWTheme.metricPower, route: .power, phase: detail.phase(.power), rows: [
-            ("Puissance moyenne", number(session.avgPower ?? figures?[.power].stats?.mean, "W")),
-            ("Puissance maximale", number(session.maxPower ?? figures?[.power].stats?.max, "W")),
-            ("Meilleure moyenne sur 20 min", number(figures?.powerEfforts.first { $0.seconds == 1_200 }?.watts, "W"))
+        group(tr("Puissance"), icon: "bolt.fill", color: IWTheme.metricPower, route: .power, phase: detail.phase(.power), rows: [
+            (tr("Puissance moyenne"), number(session.avgPower ?? figures?[.power].stats?.mean, "W")),
+            (tr("Puissance maximale"), number(session.maxPower ?? figures?[.power].stats?.max, "W")),
+            (tr("Meilleure moyenne sur 20 min"), number(figures?.powerEfforts.first { $0.seconds == 1_200 }?.watts, "W"))
         ])
     }
 
     @ViewBuilder private var dynamics_measures: some View {
         let stride = figures?[.stride].stats, contact = figures?[.contact].stats, oscillation = figures?[.oscillation].stats
-        group("Dynamique de course", icon: "figure.run", color: IWTheme.metricCadence, route: .dynamics,
+        group(tr("Dynamique de course"), icon: "figure.run", color: IWTheme.metricCadence, route: .dynamics,
               phase: detail.phase(.steps, .stride, .contact, .oscillation), rows: [
-            ("Cadence moyenne", number(session.avgCadence, "pas/min")),
-            ("Cadence maximale", number(session.maxCadence ?? figures?[.cadence].stats?.max, "pas/min")),
-            ("Pas", number(session.totalSteps, "")),
-            ("Longueur de pas", number(stride?.mean, "cm")),
-            ("Oscillation verticale", number(oscillation?.mean, "cm", 1)),
-            ("Contact au sol", number(contact?.mean, "ms")),
-            ("Temps de vol estimé", number(flight_time, "ms")),
-            ("Rapport vertical estimé", number(vertical_ratio, "%", 1))
+            (tr("Cadence moyenne"), number(session.avgCadence, tr("pas/min"))),
+            (tr("Cadence maximale"), number(session.maxCadence ?? figures?[.cadence].stats?.max, tr("pas/min"))),
+            (tr("Pas"), number(session.totalSteps, "")),
+            (tr("Longueur de pas"), number(stride?.mean, "cm")),
+            (tr("Oscillation verticale"), number(oscillation?.mean, "cm", 1)),
+            (tr("Contact au sol"), number(contact?.mean, "ms")),
+            (tr("Temps de vol estimé"), number(flight_time, "ms")),
+            (tr("Rapport vertical estimé"), number(vertical_ratio, "%", 1))
         ])
     }
 
     @ViewBuilder private var elevation_measures: some View {
-        group("Dénivelé", icon: "mountain.2", color: IWTheme.metricElevation, route: .elevation,
+        group(tr("Dénivelé"), icon: "mountain.2", color: IWTheme.metricElevation, route: .elevation,
               phase: detail.phase(.route), rows: [
-            ("Dénivelé positif", number(ascent(positive: true), "m")),
-            ("Dénivelé négatif", number(ascent(positive: false), "m")),
-            ("Altitude minimale", number(analysis?.elevation?.minElevationM, "m")),
-            ("Altitude maximale", number(analysis?.elevation?.maxElevationM, "m")),
-            ("Équivalent plat (km-effort)", ascent(positive: true) == nil ? nil : figures?.effortMeters.map { Formatters.distance_string(meters: $0, unitSystem: unitSystem) })
+            (tr("Dénivelé positif"), number(ascent(positive: true), "m")),
+            (tr("Dénivelé négatif"), number(ascent(positive: false), "m")),
+            (tr("Altitude minimale"), number(analysis?.elevation?.minElevationM, "m")),
+            (tr("Altitude maximale"), number(analysis?.elevation?.maxElevationM, "m")),
+            (tr("Équivalent plat (km-effort)"), ascent(positive: true) == nil ? nil : figures?.effortMeters.map { Formatters.distance_string(meters: $0, unitSystem: unitSystem) })
         ])
     }
 
     private var splits: some View {
         OverviewPanel {
-            linked_heading("Splits de 1 km", icon: "chart.bar.xaxis", color: IWTheme.metricPace, route: .splits, identifier: "overview-card-splits")
+            linked_heading(tr("Splits de 1 km"), icon: "chart.bar.xaxis", color: IWTheme.metricPace, route: .splits, identifier: "overview-card-splits")
             if let analysis {
                 SplitsPlot(splits: analysis.kilometerSplits, unitSystem: unitSystem)
             } else if detail.phase(.measures).failure == nil {
-                ChartSkeleton(height: 165, label: "Calcul des splits en cours")
+                ChartSkeleton(height: 165, label: tr("Calcul des splits en cours"))
             }
         }
     }
@@ -404,27 +404,27 @@ struct SessionOverview: View {
     // MARK: - Physiologie
 
     @ViewBuilder private var heart: some View {
-        group("Fréquence cardiaque", icon: "heart.fill", color: IWTheme.metricHeartRate, route: .heart, phase: detail.phase(.heart), rows: [
-            ("FC minimale", number(session.minHeartRate ?? figures?.data.heartRateStats?.min, "bpm")),
-            ("FC moyenne", number(session.avgHeartRate, "bpm")),
-            ("FC maximale", number(session.maxHeartRate, "bpm")),
-            ("Dérive cardiaque", analysis?.drift.map { SignedPercentFormat.string($0.heartRateDriftPercent) }),
-            ("VO₂max (Santé)", number(session.vo2maxAtDate?.valueMlPerKgMin, "mL/(kg·min)", 1))
+        group(tr("Fréquence cardiaque"), icon: "heart.fill", color: IWTheme.metricHeartRate, route: .heart, phase: detail.phase(.heart), rows: [
+            (tr("FC minimale"), number(session.minHeartRate ?? figures?.data.heartRateStats?.min, "bpm")),
+            (tr("FC moyenne"), number(session.avgHeartRate, "bpm")),
+            (tr("FC maximale"), number(session.maxHeartRate, "bpm")),
+            (tr("Dérive cardiaque"), analysis?.drift.map { SignedPercentFormat.string($0.heartRateDriftPercent) }),
+            (tr("VO₂max (Santé)"), number(session.vo2maxAtDate?.valueMlPerKgMin, "mL/(kg·min)", 1))
         ])
     }
 
     @ViewBuilder private var energy: some View {
-        group("Énergie", icon: "flame.fill", color: IWTheme.metricPace, route: .energy, phase: detail.phase(.energy), rows: [
-            ("Énergie active", number(session.activeEnergyKcal, "kcal")),
-            ("Énergie totale", number(session.totalEnergyKcal, "kcal")),
-            ("Par kilomètre", session.distanceMeters > 0 ? number(session.activeEnergyKcal.map { $0 * 1000 / session.distanceMeters }, "kcal/km", 1) : nil),
-            ("Par minute", session.activeDuration > 0 ? number(session.activeEnergyKcal.map { $0 * 60 / session.activeDuration }, "kcal/min", 1) : nil)
+        group(tr("Énergie"), icon: "flame.fill", color: IWTheme.metricPace, route: .energy, phase: detail.phase(.energy), rows: [
+            (tr("Énergie active"), number(session.activeEnergyKcal, "kcal")),
+            (tr("Énergie totale"), number(session.totalEnergyKcal, "kcal")),
+            (tr("Par kilomètre"), session.distanceMeters > 0 ? number(session.activeEnergyKcal.map { $0 * 1000 / session.distanceMeters }, "kcal/km", 1) : nil),
+            (tr("Par minute"), session.activeDuration > 0 ? number(session.activeEnergyKcal.map { $0 * 60 / session.activeDuration }, "kcal/min", 1) : nil)
         ])
     }
 
     @ViewBuilder private var load: some View {
         if let trimp = analysis?.trimp {
-            group("Charge d’entraînement", icon: "chart.bar.xaxis", color: IWTheme.metricHeartRate, route: .load, rows: [
+            group(tr("Charge d’entraînement"), icon: "chart.bar.xaxis", color: IWTheme.metricHeartRate, route: .load, rows: [
                 ("TRIMP", number(trimp.totalTrimp, "")),
                 ("TRIMP / km", number(trimp.trimpPerKm, "", 1)),
                 ("TRIMP / min", number(trimp.trimpPerMinute, "", 2))
@@ -435,7 +435,7 @@ struct SessionOverview: View {
     @ViewBuilder private var zones: some View {
         if session.zoneSeconds.values.contains(where: { $0 > 0 }) {
             OverviewPanel {
-                linked_heading("Zones de fréquence cardiaque", icon: "heart.circle", color: IWTheme.metricHeartRate, route: .zones, identifier: "overview-card-zones")
+                linked_heading(tr("Zones de fréquence cardiaque"), icon: "heart.circle", color: IWTheme.metricHeartRate, route: .zones, identifier: "overview-card-zones")
                 ZoneRing(zoneSeconds: session.zoneSeconds, zones: session.heartRateZones.zones)
             }
         }
@@ -448,7 +448,7 @@ struct SessionOverview: View {
             OverviewPanel {
                 Button { open(.weather) } label: {
                     HStack {
-                        Label("Météo", systemImage: "cloud.sun").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                        Label(tr("Météo"), systemImage: "cloud.sun").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
                         Spacer()
                         DisclosureChevron()
                     }
@@ -458,8 +458,8 @@ struct SessionOverview: View {
             }
         } else if detail.phase(.weather).isLoading, detail.geometry != nil {
             OverviewPanel {
-                Label("Météo", systemImage: "cloud.sun").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
-                RowsSkeleton(rows: 3, label: "Recherche de la météo de la séance")
+                Label(tr("Météo"), systemImage: "cloud.sun").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                RowsSkeleton(rows: 3, label: tr("Recherche de la météo de la séance"))
             }
         }
     }
@@ -469,8 +469,8 @@ struct SessionOverview: View {
             AirPanel(air: air)
         } else if detail.phase(.air).isLoading, detail.geometry != nil {
             OverviewPanel {
-                Label("Air et pollens", systemImage: "allergens").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
-                RowsSkeleton(rows: 3, label: "Recherche de la qualité de l’air et des pollens")
+                Label(tr("Air et pollens"), systemImage: "allergens").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                RowsSkeleton(rows: 3, label: tr("Recherche de la qualité de l’air et des pollens"))
             }
         }
     }
@@ -478,7 +478,7 @@ struct SessionOverview: View {
     @ViewBuilder private var signal: some View {
         if let figures, !figures.accuracyDensity.isEmpty {
             OverviewPanel {
-                linked_heading("Signal GPS", icon: "location", color: IWTheme.metricDistance, route: .quality, identifier: "overview-card-qualite")
+                linked_heading(tr("Signal GPS"), icon: "location", color: IWTheme.metricDistance, route: .quality, identifier: "overview-card-qualite")
                 AccuracyPlot(figures: figures)
             }
         }
@@ -486,10 +486,10 @@ struct SessionOverview: View {
 
     @ViewBuilder private var origin: some View {
         OverviewPanel {
-            OverviewRow(title: "Source", value: source)
-            if let provenance { OverviewRow(title: "Provenance", value: provenance) }
-            if let version = versions?.watch ?? session.deviceInfo?.watchOSVersion { OverviewRow(title: "Système de la montre", value: "watchOS \(version)") }
-            if let version = versions?.phone { OverviewRow(title: "Système de l’iPhone", value: "iOS \(version)") }
+            OverviewRow(title: tr("Source"), value: source)
+            if let provenance { OverviewRow(title: tr("Provenance"), value: provenance) }
+            if let version = versions?.watch ?? session.deviceInfo?.watchOSVersion { OverviewRow(title: tr("Système de la montre"), value: "watchOS \(version)") }
+            if let version = versions?.phone { OverviewRow(title: tr("Système de l’iPhone"), value: "iOS \(version)") }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("overview-source")
@@ -501,12 +501,12 @@ struct SessionOverview: View {
 
     /// Appareil qui a enregistré la séance.
     private var source: String {
-        if let merge = model.merges.item(session.id) { return "Fusion de \(merge.count) activités" }
+        if let merge = model.merges.item(session.id) { return tr("Fusion de \(merge.count) activités") }
         if let model = versions?.watchModel { return SystemVersions.watchName(model) }
         switch session.sourceDevice {
         case "watch": return "Apple Watch"
         case "phone": return "iPhone"
-        case HealthWorkoutImporter.sourceDevice: return importedName.map { $0.localizedCaseInsensitiveContains("apple watch") ? "Apple Watch" : $0 } ?? "Santé"
+        case HealthWorkoutImporter.sourceDevice: return importedName.map { $0.localizedCaseInsensitiveContains("apple watch") ? "Apple Watch" : $0 } ?? tr("Santé")
         default: return session.sourceDevice
         }
     }
@@ -518,8 +518,8 @@ struct SessionOverview: View {
         case "watch", "phone": return "iWorkout"
         case HealthWorkoutImporter.sourceDevice:
             // Une autre app garde son nom ; celui de la montre n'apprend rien de plus.
-            guard let name = importedName, versions?.watchModel != nil, !name.localizedCaseInsensitiveContains("apple watch") else { return "Application Santé" }
-            return "Application Santé · \(name)"
+            guard let name = importedName, versions?.watchModel != nil, !name.localizedCaseInsensitiveContains("apple watch") else { return tr("Application Santé") }
+            return tr("Application Santé · \(name)")
         default: return nil
         }
     }
@@ -536,24 +536,24 @@ struct SessionOverview: View {
             OverviewPanel {
                 Button { open(previous == nil ? .nextNight : .previousNight) } label: {
                     HStack {
-                        Label("Sommeil", systemImage: "bed.double").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
+                        Label(tr("Sommeil"), systemImage: "bed.double").font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
                         Spacer()
                         DisclosureChevron()
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Détail du sommeil")
+                .accessibilityLabel(tr("Détail du sommeil"))
                 .accessibilityIdentifier("overview-card-sommeil")
                 if let previous { NightSummary(detail: previous) } else {
-                    Text("Aucun sommeil enregistré la nuit précédente.").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
+                    Text(tr("Aucun sommeil enregistré la nuit précédente.")).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                 }
             }
         } else if detail.phase(.nights).isLoading, detail.phase(.measures).failure == nil {
             OverviewPanel {
-                Label("Sommeil", systemImage: "bed.double")
+                Label(tr("Sommeil"), systemImage: "bed.double")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.accent)
-                RowsSkeleton(rows: 4, label: "Lecture des nuits en cours")
+                RowsSkeleton(rows: 4, label: tr("Lecture des nuits en cours"))
             }
         }
     }
@@ -579,7 +579,7 @@ struct SessionOverview: View {
         } else if phase.isLoading {
             OverviewPanel {
                 Label(title, systemImage: icon).font(.subheadline.weight(.semibold)).foregroundStyle(color)
-                RowsSkeleton(rows: min(3, rows.count), label: "\(title) : lecture en cours")
+                RowsSkeleton(rows: min(3, rows.count), label: tr("\(title) : lecture en cours"))
             }
         } else if let failure = phase.failure, detail.phase(.measures).failure == nil {
             OverviewPanel {
@@ -682,23 +682,23 @@ private struct MissingMeasures: View {
             // Une lecture échouée n'est pas une absence : son bloc propose déjà de réessayer.
             if missing, sections.allSatisfy({ detail.phase($0) == .ready }) { result.append((title, reason)) }
         }
-        add("Parcours", "autoriser la position pour l’app qui enregistre la séance.", when: detail.geometry == nil && !indoor && session.distanceMeters > 0, .route)
-        add("Fréquence cardiaque", "porter la montre bien ajustée, ou une ceinture cardiaque.", when: figures[.heart].isEmpty, .heart)
+        add(tr("Parcours"), tr("autoriser la position pour l’app qui enregistre la séance."), when: detail.geometry == nil && !indoor && session.distanceMeters > 0, .route)
+        add(tr("Fréquence cardiaque"), tr("porter la montre bien ajustée, ou une ceinture cardiaque."), when: figures[.heart].isEmpty, .heart)
         if isRun {
-            add("Puissance", "courir en extérieur avec une Apple Watch Series 6, SE 2 ou plus récente.", when: figures[.power].isEmpty, .power)
-            let missing = [(SessionFigures.Curve.stride, "longueur de pas"), (.contact, "contact au sol"), (.oscillation, "oscillation verticale")]
+            add(tr("Puissance"), tr("courir en extérieur avec une Apple Watch Series 6, SE 2 ou plus récente."), when: figures[.power].isEmpty, .power)
+            let missing = [(SessionFigures.Curve.stride, tr("longueur de pas")), (.contact, tr("contact au sol")), (.oscillation, tr("oscillation verticale"))]
                 .filter { figures[$0.0].isEmpty }.map(\.1)
             if !missing.isEmpty {
-                add("Foulée : " + missing.joined(separator: ", "), "courir en extérieur avec une Apple Watch Series 6, SE 2 ou plus récente.", when: true, .stride, .contact, .oscillation)
+                add(tr("Foulée : ") + missing.joined(separator: ", "), tr("courir en extérieur avec une Apple Watch Series 6, SE 2 ou plus récente."), when: true, .stride, .contact, .oscillation)
             }
-            add("Cadence", "enregistrer les pas pendant la séance.", when: figures[.cadence].isEmpty, .steps)
+            add(tr("Cadence"), tr("enregistrer les pas pendant la séance."), when: figures[.cadence].isEmpty, .steps)
         }
-        add("Dénivelé", "enregistrer un parcours GPS avec l’altitude.", when: figures[.elevation].isEmpty && detail.geometry != nil, .route)
+        add(tr("Dénivelé"), tr("enregistrer un parcours GPS avec l’altitude."), when: figures[.elevation].isEmpty && detail.geometry != nil, .route)
         if detail.phase(.nights) == .ready, detail.recovery?.previousNightDetail == nil, detail.recovery?.nightDetail == nil {
-            result.append(("Sommeil", "porter la montre la nuit, avec le suivi du sommeil activé."))
+            result.append((tr("Sommeil"), tr("porter la montre la nuit, avec le suivi du sommeil activé.")))
         }
         if detail.phase(.weather) == .ready, session.weather.isEmpty, detail.geometry != nil {
-            result.append(("Météo", "ouvrir la fiche avec une connexion internet."))
+            result.append((tr("Météo"), tr("ouvrir la fiche avec une connexion internet.")))
         }
         return result
     }
@@ -712,7 +712,7 @@ private struct MissingMeasures: View {
                         ForEach(items, id: \.0) { item in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.0).font(.footnote.weight(.semibold)).foregroundStyle(IWTheme.textPrimary)
-                                Text("Pour l’obtenir : " + item.1).font(.caption).foregroundStyle(IWTheme.textSecondary)
+                                Text(tr("Pour l’obtenir : ") + item.1).font(.caption).foregroundStyle(IWTheme.textSecondary)
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -720,7 +720,7 @@ private struct MissingMeasures: View {
                     .padding(.top, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } label: {
-                    Label("Non mesuré pendant cette séance (\(items.count))", systemImage: "circle.dashed")
+                    Label(tr(grouped: "Non mesuré pendant cette séance (\(items.count))"), systemImage: "circle.dashed")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(IWTheme.textSecondary)
                 }
                 .accessibilityIdentifier("missing-measures")
@@ -755,8 +755,8 @@ private struct CurveCarousel: View {
                 if detail.phase(.heart, .power, .speed, .distance, .route).isLoading {
                     ChartSkeleton(height: chartHeight + textHeight - 12).padding(.horizontal, 4).padding(.top, 8)
                 } else if detail.phase(.measures).failure == nil {
-                    UnavailableNote(message: "Aucune courbe : cette séance ne contient ni fréquence cardiaque, ni allure, ni puissance, ni altitude horodatées.",
-                                    systemImage: "chart.xyaxis.line", unlock: "enregistrer la séance avec une montre.")
+                    UnavailableNote(message: tr("Aucune courbe : cette séance ne contient ni fréquence cardiaque, ni allure, ni puissance, ni altitude horodatées."),
+                                    systemImage: "chart.xyaxis.line", unlock: tr("enregistrer la séance avec une montre."))
                         .padding(4)
                 }
             } else if let figures = detail.figures {
@@ -795,7 +795,7 @@ private struct CurveCarousel: View {
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
         .accessibilityIdentifier("preview-page-\(item.rawValue)")
-        .accessibilityValue(page == item ? "Sélectionné" : "Non sélectionné")
+        .accessibilityValue(page == item ? tr("Sélectionné") : tr("Non sélectionné"))
         .accessibilityAddTraits(page == item ? .isSelected : [])
     }
 }
@@ -822,10 +822,10 @@ private enum PreviewCurve: String, CaseIterable, Identifiable {
     }
     var title: String {
         switch self {
-        case .heart: "Fréquence cardiaque"
-        case .power: "Puissance"
-        case .pace: "Allure"
-        case .elevation: "Dénivelé"
+        case .heart: tr("Fréquence cardiaque")
+        case .power: tr("Puissance")
+        case .pace: tr("Allure")
+        case .elevation: tr("Dénivelé")
         }
     }
     var tint: Color {
@@ -906,12 +906,12 @@ private struct CurvePage: View {
         switch item {
         case .heart, .power:
             let maximum = item == .heart ? detail.session.maxHeartRate : detail.session.maxPower
-            return [("Moyenne", (average ?? plot.stats?.mean).map(format) ?? "—"), ("Maximum", (maximum ?? plot.stats?.max).map(format) ?? "—")]
+            return [(tr("Moyenne"), (average ?? plot.stats?.mean).map(format) ?? "—"), (tr("Maximum"), (maximum ?? plot.stats?.max).map(format) ?? "—")]
         case .pace:
-            return [("Moyenne", average.map(format) ?? "—"), ("Meilleure", (plot.stats?.min).map(format) ?? "—")]
+            return [(tr("Moyenne"), average.map(format) ?? "—"), (tr("Meilleure"), (plot.stats?.min).map(format) ?? "—")]
         case .elevation:
             let ascent = detail.analysis?.elevation.flatMap { $0.positiveElevationAvailable == true ? $0.positiveElevationM : nil }
-            return [("Dénivelé positif", ascent.map(format) ?? "—"), ("Maximum", (plot.stats?.max).map(format) ?? "—")]
+            return [(tr("Dénivelé positif"), ascent.map(format) ?? "—"), (tr("Maximum"), (plot.stats?.max).map(format) ?? "—")]
         }
     }
 
@@ -936,8 +936,8 @@ struct PlotAxisMenu: View {
 
     private var menu: some View {
         Menu {
-            Button { select(.time) } label: { Label("Sur le temps", systemImage: axis == .time ? "checkmark" : "clock") }
-            Button { select(.distance) } label: { Label("Sur la distance", systemImage: axis == .distance ? "checkmark" : "ruler") }
+            Button { select(.time) } label: { Label(tr("Sur le temps"), systemImage: axis == .time ? "checkmark" : "clock") }
+            Button { select(.distance) } label: { Label(tr("Sur la distance"), systemImage: axis == .distance ? "checkmark" : "ruler") }
                 .disabled(!hasDistance)
         } label: {
             Image(systemName: axis == .distance ? "ruler" : "clock")
@@ -945,6 +945,6 @@ struct PlotAxisMenu: View {
                 .frame(width: 44, height: 32, alignment: .trailing)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Axe du graphique : \(axis == .distance ? "distance" : "temps")")
+        .accessibilityLabel(tr(grouped: "Axe du graphique : \(axis == .distance ? tr("distance") : tr("temps"))"))
     }
 }

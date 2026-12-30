@@ -19,10 +19,10 @@ struct MergeActivitiesView: View {
     var body: some View {
         NavigationStack {
             ThemedList {
-                Section("Activités réunies") {
+                Section(tr("Activités réunies")) {
                     ForEach(entries) { entry in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.startDate.formatted(date: .abbreviated, time: .shortened)).font(.subheadline.weight(.semibold))
+                            Text(entry.startDate.text(date: .abbreviated, time: .shortened)).font(.subheadline.weight(.semibold))
                             Text([entry.distanceMeters.map { Formatters.distance_string(meters: $0, unitSystem: model.settings.unitSystem) },
                                   Formatters.duration_string(seconds: entry.activeSeconds)].compactMap { $0 }.joined(separator: " · "))
                                 .font(.subheadline).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
@@ -31,31 +31,31 @@ struct MergeActivitiesView: View {
                     }
                 }
                 Section {
-                    Toggle("Compter l’intervalle comme une pause", isOn: $keepsGaps).disabled(saving)
+                    Toggle(tr("Compter l’intervalle comme une pause"), isOn: $keepsGaps).disabled(saving)
                 } footer: {
-                    Text(keepsGaps ? "Les horaires réels sont conservés." : "Les activités s’enchaînent sans pause : les horaires après la première sont décalés.")
+                    Text(keepsGaps ? tr("Les horaires réels sont conservés.") : tr("Les activités s’enchaînent sans pause : les horaires après la première sont décalés."))
                 }
-                Section("Résultat") {
+                Section(tr("Résultat")) {
                     if let edit {
                         EditionStats(session: edit.session)
                         if !edit.tracks.isEmpty { map(edit.tracks) }
-                        ForEach(edit.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
+                        ForEach(edit.notes, id: \.self) { Text(tr(stored: $0)).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
                     } else if let problem {
                         Text(problem)
-                        Button("Réessayer") { attempt += 1 }
+                        Button(tr("Réessayer")) { attempt += 1 }
                     } else {
-                        HStack(spacing: 10) { ProgressView(); Text("Lecture des mesures…").foregroundStyle(IWTheme.textSecondary) }
+                        HStack(spacing: 10) { ProgressView(); Text(tr("Lecture des mesures…")).foregroundStyle(IWTheme.textSecondary) }
                     }
                 }
                 Section {} footer: {
-                    Text("Les activités d’origine sont masquées, pas supprimées, et Santé n’est pas modifiée. Pour revenir en arrière : ouvre l’activité réunie, puis Options › Séparer.")
+                    Text(tr("Les activités d’origine sont masquées, pas supprimées, et Santé n’est pas modifiée. Pour revenir en arrière : ouvre l’activité réunie, puis Options › Séparer."))
                 }
             }
-            .navigationTitle("Fusionner").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(tr("Fusionner")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Annuler")) { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
-                    if saving { ProgressView() } else { Button("Fusionner") { save() }.disabled(edit == nil).accessibilityIdentifier("merge-save") }
+                    if saving { ProgressView() } else { Button(tr("Fusionner")) { save() }.disabled(edit == nil).accessibilityIdentifier("merge-save") }
                 }
             }
             .interactiveDismissDisabled(saving)
@@ -76,7 +76,7 @@ struct MergeActivitiesView: View {
             }
         }
         .frame(height: 180).clipShape(RoundedRectangle(cornerRadius: 12)).listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-        .accessibilityLabel("Parcours réuni")
+        .accessibilityLabel(tr("Parcours réuni"))
     }
 
     private func save() {
@@ -88,7 +88,7 @@ struct MergeActivitiesView: View {
                 try await model.save_merge(edit, entries: entries)
                 onSave()
                 dismiss()
-            } catch { problem = "La fusion n’a pas pu être enregistrée. Les activités d’origine sont intactes."; self.edit = nil }
+            } catch { problem = tr("La fusion n’a pas pu être enregistrée. Les activités d’origine sont intactes."); self.edit = nil }
         }
     }
 }

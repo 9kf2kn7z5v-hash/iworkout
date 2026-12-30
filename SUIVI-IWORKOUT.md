@@ -287,8 +287,8 @@ Rapport iOS : 1 Go écrit en 5 h 45 (`diskwrites_resource`, build 3).
 - **Toujours installer avec `deploy-devices.sh` ou `install-watch.sh`** : ils gardent la version pour le renouvellement. Après une installation faite autrement, le script refuse d'écraser et le signale.
 - Il n'installe pas pendant une séance (`.in-progress.json` sur la montre), ni si la montre ne répond pas, ni si l'app a été retirée.
 - Xcode réutilise un profil tant qu'il est valable : le script l'écarte pour en obtenir un neuf, et le remet en cas de refus.
-- **Quota** : 10 identifiants par période de 7 jours pour tout le compte. iWorkout en prend 4, CookNote 2, Grape 2 ; les tests d'écran sur l'iPhone physique en prennent 2 de plus. Atteint le 26/12.
-- CookNote et Grape sont renouvelées par le même script ; les installer avec `renew-signature.py install CookNote` (ou `Grape`).
+- **Quota** : 10 identifiants par période de 7 jours pour tout le compte. iWorkout en prend 4, CookNote 2, Grab 2 ; les tests d'écran sur l'iPhone physique en prennent 2 de plus. Atteint le 26/12.
+- CookNote et Grab sont renouvelées par le même script ; les installer avec `renew-signature.py install CookNote` (ou `Grab`).
 - Commandes : `status`, `renew`, `install`, `enable` et `disable` (contrôle toutes les heures). Dans le Terminal, `renew` lance tout de suite les trois apps. Journal : `~/Library/Logs/iWorkout-signature.log`.
 
 ## 26 décembre 2026 — carte Sommeil
@@ -360,3 +360,46 @@ Consignes et tableau des changements : `missions/revue-interface/PROMPT.md`.
 - **Records** : records, projections, sorties remarquables.
 - Fusionnées : « Distance », « Durée » et « Volume de course » donnent une carte avec un choix Distance ou Durée ; « Niveau et seuils » rejoint « Condition physique », qui ouvrait déjà la même page.
 - « Aller plus loin » montre les liens du thème, puis les explications et les outils.
+
+## 29 décembre 2026 (après-midi) : FC tirées des mesures et page « Apparence »
+
+- **FC de repos et maximale** (`Shared/Metrics/HeartProfile.swift`) : 60 et 190 étaient des valeurs par défaut. Le repos est la médiane des 28 derniers jours lus dans Santé (5 jours au moins). Le maximum est le battement le plus haut tenu 30 secondes au total dans une séance des deux dernières années ; un pic isolé de plus de 5 bpm est écarté.
+- Si aucune séance n'approche 95 % de l'estimation par l'âge, la formule de Tanaka la remplace, et l'écran le dit. Sans mesure ni âge, la valeur en place est gardée.
+- Un battement d'écart au repos est ignoré, pour ne pas recalculer la charge chaque matin. `AppSettings.manualHeartProfile` garde un réglage manuel.
+- **Réglages > Apparence** : design, couleurs, luminosité, icône et mannequin sur une seule page.
+- **Écrans de la montre** : `iOS/HeartZonesStrip.swift` et `iOS/RecentChart.swift` sont compilés dans les deux apps, donc l'aperçu des réglages montre le même dessin que la montre. Zones : la zone en cours ressort, chaque zone porte son temps, une barre compare les parts. Dénivelé et puissance : valeurs en haut, courbe dessous.
+
+## 29 décembre 2026 (soir) : séries réglables sur la montre et page « Profil »
+
+- **Séries** : répétitions et poids se règlent avant, pendant et après chaque série. `StrengthLog.planned` garde le réglage de la série en cours ou suivante ; sinon `WorkoutEngine.setTarget` propose la dernière série du muscle, puis la séance précédente. Pendant le repos, deux cartes : « En cours » (la série qui vient de finir, à corriger) et « Suivante ».
+- **Réglages > Profil** (`iOS/ProfileSettings.swift`) : sexe, âge et mannequin ensemble. Le sexe et la date de naissance viennent de Santé ; sans eux, ils se choisissent dans l'app (`AppSettings.birthYear`). Le sexe lu remplace `trimpGender`, qui sert à la charge. L'autorisation du sexe n'est demandée que sur l'iPhone.
+- **Carte Musique** : un `Label` dans un `LabeledContent` de formulaire étirait la ligne à 226 points.
+- La montre de référence est la Series 7 (45 mm). Son simulateur n'existe pas sous watchOS 27.3 : écrans vérifiés en 40, 44 et 46 mm.
+- **Réglages** : la VO₂ max n'y figure plus (elle reste sur la page de l'athlète) et les unités ont leur section.
+- **Droit admin** (`iOS/AdminAccess.swift`) : « Corriger les séances pour les autres apps » n'apparaît que dans la version construite par `scripts/deploy-devices.sh`, qui passe `IW_ADMIN=YES`. Ne pas installer cette version sur le téléphone de quelqu'un d'autre.
+- **Autorisations** (`iOS/AccessSettings.swift`) : la ligne Santé ouvre la page d'iWorkout dans les réglages d'iOS (`openSettingsURLString`), où l'on touche « Santé ». Le simulateur n'ouvre pas cette page : à regarder sur l'iPhone. Dans l'app Santé, l'adresse directe `AuthorizationManagement/<app>` existe, mais elle est réservée à cinq apps écrites en dur (vérifié sous iOS 27.3). L'état affiché porte sur l'écriture, iOS ne dit jamais si une lecture est permise.
+- L'option « Masquer les séances supprimées de Santé » n'existe plus : elles sont toujours masquées, et leurs fichiers gardés.
+- **Ordre des réglages** demandé : profil, Santé, zones et profil cardiaque, Strava ; puis la carte « Préférences » (unités, suivi sur l'écran verrouillé, apparence, app Musique).
+- **Réglages sans icônes** : choisi sur maquette. Seul l'avertissement « Actualisation en arrière-plan désactivée » garde la sienne.
+- **Type d'activité des séances programmées** : course en extérieur, tapis, marche ou musculation, à choisir dans « Composer ». Les fins d'étape et les cibles proposées suivent le type ; « Adapter les étapes » convertit celles qui ne conviennent plus. Une séance sans type enregistré reste une course. Sur la montre, « Séances guidées » existe pour chaque exercice et ne montre que les séances de ce type (une course va aussi sur tapis).
+- **Préparer une séance de musculation** : « Mes outils » a deux entrées, course et musculation. En musculation, tout tient sur une page (choisi sur maquette) : le nom, les muscles à toucher (mannequin ou boutons), puis la liste des muscles, dont chacun s'ouvre sur place pour se régler ligne par ligne : répétitions × kilos × séries, avec le repos entre ces séries (`StrengthDraft.Line`). L'exercice enregistré garde une série par élément, avec son repos (`StrengthExercise.rest(after:)`), et la montre suit celui de chaque série. Le « + » entre deux lignes en ajoute une à cet endroit ; la poignée d'une ligne se glisse pour la déplacer avec son repos, ou se touche pour la monter, la descendre ou la supprimer. La fiche d'une séance préparée montre les exercices puis leurs chiffres, et « Programmer la séance » fait choisir la date et l'heure ; chaque date prévue s'annule sur place (agenda et montre), ou toutes en une fois. Le résumé d'un exercice réunit les séries identiques qui se suivent : « (50 × 20 kg) × 3 » (`StrengthTarget.lines`). Sans nom saisi, la séance prend celui de ses muscles. Seuls les exercices voisins d'un même muscle sont réunis (`StrengthGroup`), pour ne jamais changer l'ordre d'une séance enregistrée. Le favori se règle dans la liste des séances. Un modèle fourni se supprime (balayage ou fiche) et se rétablit depuis la liste (`Archive.hiddenTemplates`) ; « Exemple complet » (`TrainingProgram.strengthExample`) montre tous les réglages. Une case vide reprend la dernière valeur notée sur la montre. Sur la montre, la séance s'ouvre sur le premier exercice, propose chaque série avec ses valeurs, puis passe au suivant ; tout reste modifiable. « Prévu et réalisé » compare exercice par exercice. Les étapes (`blocks`) sont déduites des exercices, pour l'app Exercice et les anciennes lectures.
+- **Boutons de balayage** (`SwipeButton`) : rouge pour supprimer ou retirer, bleu (accent) pour modifier, orange pour les favoris, vert pour dupliquer. Un modèle de séance se supprime sans confirmation ; les séances déjà programmées gardent leur copie.
+- **Clavier** : glisser vers le bas le range sur toutes les pages (`KeyboardDrag`, dans `ContentView.swift`), même quand la fiche est déjà en haut ; faire défiler une liste le range aussi.
+- **Langue** : demandée dans cette carte, pas encore faite. L'app n'a aucune traduction : environ 3 400 textes sont écrits en français dans le code.
+
+## 29 décembre 2026 (nuit) : titres écoutés pendant la séance
+
+- **Apple Music, iPhone ou montre** (`iOS/MediaHistory.swift`, `Shared/Metrics/MediaMatcher.swift`) : la bibliothèque Musique note la fin de chaque lecture, y compris celles de la montre. `PhoneAppModel.name_listens` remplace les sons sans titre par ces titres, à l'ouverture de l'app et à l'arrivée d'une séance. Les séances de moins de trois jours sont relues, les autres une fois. Vérifié sur les séances du 28 décembre : 13 titres retrouvés, iPhone hors de portée. Limites : seulement les titres présents dans la bibliothèque, et seulement leur dernière lecture.
+- **Carte « Écouté pendant la séance »** : titres rangés sous leur app, artiste, heure, durée et FC ; six lignes, puis « Afficher les autres écoutes ». Un son sans titre coupé moins de 15 secondes ne fait qu'une ligne.
+- **Spotify** (`iOS/SpotifyAccount.swift`) : connexion PKCE et 50 derniers titres, sans podcasts. Inactif tant que `SPOTIFY_CLIENT_ID` est vide dans `project.yml` ; jamais essayé sur un vrai compte. À confirmer alors : `played_at` est traité comme la fin du titre.
+- **« Musique et allure » vers la séance** : chaque titre affiche la date de sa séance et l'ouvre (`MediaSessions`). Aucun écart quand le reste de la séance est plus de deux fois plus lent ou plus rapide : c'était surtout de l'arrêt.
+- **Impossible aujourd'hui** : Podcasts (iOS liste les épisodes téléchargés, sans date ni position d'écoute), YouTube Music (aucune API d'historique), Deezer (création d'accès développeur fermée). Lire le lecteur d'une autre app exige un droit réservé par Apple ; les suggestions de Journal exigent un compte payant.
+- `scripts/run-host-tests.sh` ne compile plus (module sans `-enable-testing`) : utiliser `swift test`.
+
+## Langue (30 décembre 2026)
+
+- Réglages > Préférences > Langue : Système (par défaut), Français, English, Español. `AppSettings.language` vaut nil pour Système ; une langue inconnue donne l'anglais.
+- Le français écrit dans le code sert de clé : `tr("…")`, `tr(grouped:)` pour les milliers, `tr(stored:)` pour une valeur enregistrée en français. Traductions : `Shared/Localization/en.json` et `es.json`. Pluriel : `{1:séance/séances}`.
+- Les valeurs enregistrées ou comparées (types d'activité, phases de sommeil) restent en français dans les données.
+- `LocalizationTests` signale tout texte passé à `tr` sans traduction. Écrans de vérification : `--demo-language en`, `es` ou `system` (français par défaut).
+- Les complications de la montre suivent la langue de la montre, pas ce réglage.

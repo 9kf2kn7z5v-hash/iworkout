@@ -43,6 +43,33 @@ import Testing
         #expect(StrengthLog(muscles: [.back]).closed(at: start).muscles == [.back])
     }
 
+    @Test func aPlannedSetIsRecordedOnce() throws {
+        var log = StrengthLog(muscles: [.chest, .back])
+        log.plan(.init(reps: 12, kilos: 42.5))
+        log.begin(at: at(0))
+        #expect(try JSONDecoder().decode(StrengthLog.self, from: JSONEncoder().encode(log)) == log)
+        // Le réglage de l'utilisateur passe avant la proposition, puis ne sert plus.
+        let first = log.finish(at: at(30), reps: 8, kilos: 30)
+        #expect(first?.reps == 12 && first?.kilos == 42.5 && log.planned == nil)
+        log.begin(at: at(90))
+        #expect(log.finish(at: at(120), reps: 8, kilos: 30)?.reps == 8)
+    }
+
+    @Test func aPlanFollowsTheMuscleOfAnOpenSetOnly() {
+        var log = StrengthLog(muscles: [.chest, .back])
+        log.plan(.init(reps: 12, kilos: 40))
+        log.choose(.chest)
+        #expect(log.planned != nil)
+        log.choose(.back)
+        #expect(log.planned == nil)
+        log.plan(.init(reps: 6, kilos: 0))
+        #expect(log.planned == StrengthTarget(reps: 6))
+        log.begin(at: at(0)); log.choose(.chest)
+        // Terminer la séance pendant la série garde aussi le réglage.
+        let closed = log.closed(at: at(30))
+        #expect(closed.sets.first?.muscle == .chest && closed.sets.first?.reps == 6 && closed.planned == nil)
+    }
+
     @Test func reportLeavesUnknownWeightsOut() {
         let report = StrengthReport(log)
         #expect(report.sets == 3 && report.reps == 18 && report.weighed == 2)

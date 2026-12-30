@@ -17,9 +17,10 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .elan: "Élan"
-        case .foulee: "Foulée"
-        default: rawValue.replacingOccurrences(of: "3D", with: " 3D")
+        case .elan: tr("Élan")
+        case .foulee: tr("Foulée")
+        default:
+            rawValue.hasSuffix("3D") ? tr(stored: String(rawValue.dropLast(2))) + " 3D" : tr(stored: rawValue)
         }
     }
     /// `nil` désigne l'icône principale pour le système.
@@ -60,7 +61,7 @@ struct AppIconRow: View {
         NavigationLink { AppIconPicker() } label: {
             HStack(spacing: 12) {
                 AppIconThumbnail(icon: current, size: 34)
-                Text("Icône de l’app")
+                Text(tr("Icône de l’app"))
                 Spacer()
                 Text(current.title).foregroundStyle(IWTheme.textSecondary)
             }
@@ -106,14 +107,14 @@ struct AppIconPicker: View {
                 }
             }
             .padding()
-            Text("La montre prendra cette icône à sa prochaine installation depuis le Mac. watchOS ne permet pas de la changer à distance.")
+            Text(tr("La montre prendra cette icône à sa prochaine installation depuis le Mac. watchOS ne permet pas de la changer à distance."))
                 .font(.footnote).foregroundStyle(IWTheme.textSecondary).multilineTextAlignment(.center)
                 .padding(.horizontal, 24).padding(.bottom)
         }
         .screen_background()
-        .navigationTitle("Icône de l’app").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(tr("Icône de l’app")).navigationBarTitleDisplayMode(.inline)
         .onAppear { current = .current }
-        .alert("Icône inchangée", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .alert(tr("Icône inchangée"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(failure ?? "") }
     }
@@ -121,7 +122,7 @@ struct AppIconPicker: View {
     private func choose(_ icon: AppIconChoice) {
         guard icon != current, !changing else { return }
         guard UIApplication.shared.supportsAlternateIcons else {
-            failure = "Cet appareil ne permet pas de changer l’icône."
+            failure = tr("Cet appareil ne permet pas de changer l’icône.")
             return
         }
         // Sélection immédiate ; l’état réel du système la confirme ensuite.

@@ -48,10 +48,10 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
             item[kSecValueData as String] = data
             item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else {
-                throw StravaFailure.message("Impossible d’enregistrer la connexion dans le trousseau.")
+                throw StravaFailure.message(tr("Impossible d’enregistrer la connexion dans le trousseau."))
             }
         } else if update != errSecSuccess {
-            throw StravaFailure.message("Impossible de mettre à jour le trousseau.")
+            throw StravaFailure.message(tr("Impossible de mettre à jour le trousseau."))
         }
     }
 
@@ -75,7 +75,7 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
     private func authorization_credentials() throws -> StravaCredentials {
         if let stored = load(), !stored.clientID.isEmpty { return stored }
         guard let id = configured_value("StravaOAuthClientID"), Int(id) != nil, brokerURL != nil else {
-            throw StravaFailure.message("La connexion Strava n’est pas encore configurée pour cette version d’iWorkout.")
+            throw StravaFailure.message(tr("La connexion Strava n’est pas encore configurée pour cette version d’iWorkout."))
         }
         return StravaCredentials(clientID: id, secret: "")
     }
@@ -97,23 +97,23 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
                 Task { @MainActor in
                     self?.authSession = nil
                     if let callback { continuation.resume(returning: callback) }
-                    else { continuation.resume(throwing: error ?? StravaFailure.message("Autorisation annulée.")) }
+                    else { continuation.resume(throwing: error ?? StravaFailure.message(tr("Autorisation annulée."))) }
                 }
             }
             session.presentationContextProvider = self
             authSession = session
             if !session.start() {
                 authSession = nil
-                continuation.resume(throwing: StravaFailure.message("Impossible d’ouvrir l’autorisation Strava."))
+                continuation.resume(throwing: StravaFailure.message(tr("Impossible d’ouvrir l’autorisation Strava.")))
             }
         }
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard value("state") == state, let code = value("code") else {
-            throw StravaFailure.message("Autorisation Strava refusée ou invalide.")
+            throw StravaFailure.message(tr("Autorisation Strava refusée ou invalide."))
         }
         if let scope = value("scope"), !scope.split(separator: ",").contains("activity:write") {
-            throw StravaFailure.message("L’autorisation de publier des activités est nécessaire.")
+            throw StravaFailure.message(tr("L’autorisation de publier des activités est nécessaire."))
         }
         try await exchange(credentials, parameters: ["code": code, "grant_type": "authorization_code"])
     }
@@ -140,7 +140,7 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
         let (data, response) = try await URLSession.shared.data(for: request)
         let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
-            throw StravaFailure.message(object["message"] as? String ?? "La requête Strava a échoué.")
+            throw StravaFailure.message(object["message"] as? String ?? tr("La requête Strava a échoué."))
         }
         return object
     }
@@ -148,7 +148,7 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
     private func exchange(_ credentials: StravaCredentials, parameters: [String: String]) async throws {
         let result: [String: Any]
         if credentials.secret.isEmpty {
-            guard let brokerURL else { throw StravaFailure.message("Service de connexion Strava indisponible.") }
+            guard let brokerURL else { throw StravaFailure.message(tr("Service de connexion Strava indisponible.")) }
             let body = try JSONSerialization.data(withJSONObject: parameters)
             result = try await request(brokerURL, method: "POST", body: body, contentType: "application/json")
         } else {
@@ -159,7 +159,7 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
                                        body: form(fields), contentType: "application/x-www-form-urlencoded")
         }
         guard let access = result["access_token"] as? String, let refresh = result["refresh_token"] as? String,
-              let expires = result["expires_at"] as? Double else { throw StravaFailure.message("Réponse OAuth incomplète.") }
+              let expires = result["expires_at"] as? Double else { throw StravaFailure.message(tr("Réponse OAuth incomplète.")) }
         var updated = credentials
         updated.accessToken = access
         updated.refreshToken = refresh
@@ -169,13 +169,13 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
 
     private func token() async throws -> String {
         guard var credentials = load(), let refresh = credentials.refreshToken else {
-            throw StravaFailure.message("Connecte ton compte Strava.")
+            throw StravaFailure.message(tr("Connecte ton compte Strava."))
         }
         if (credentials.expiresAt ?? 0) <= Date().timeIntervalSince1970 + 60 {
             try await exchange(credentials, parameters: ["refresh_token": refresh, "grant_type": "refresh_token"])
             if let updated = load() { credentials = updated }
         }
-        guard let token = credentials.accessToken else { throw StravaFailure.message("Connexion Strava expirée.") }
+        guard let token = credentials.accessToken else { throw StravaFailure.message(tr("Connexion Strava expirée.")) }
         return token
     }
 
@@ -186,9 +186,9 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
             if previous.hasPrefix("upload-"), let id = Int(previous.dropFirst(7)) {
                 return try await awaitUpload(id: id, key: key, token: access)
             }
-            return "Cette séance a déjà été envoyée à Strava."
+            return tr("Cette séance a déjà été envoyée à Strava.")
         }
-        let name = session.name ?? "Séance iWorkout"
+        let name = session.name ?? tr("Séance iWorkout")
         let sport = StravaSport.name(for: session.activityTypeName)
         if session.gpsPoints.count < 2 {
             let localDate = DateFormatter()
@@ -202,7 +202,7 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
             let result = try await request(URL(string: "https://www.strava.com/api/v3/activities")!, method: "POST",
                                            body: form(fields), contentType: "application/x-www-form-urlencoded", token: access)
             UserDefaults.standard.set(String(describing: result["id"] ?? "sent"), forKey: key)
-            return "Séance créée dans Strava."
+            return tr("Séance créée dans Strava.")
         }
         let boundary = "iWorkout-\(UUID().uuidString)"
         var body = Data()
@@ -215,7 +215,7 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
         append("\r\n--\(boundary)--\r\n")
         let result = try await request(URL(string: "https://www.strava.com/api/v3/uploads")!, method: "POST",
                                        body: body, contentType: "multipart/form-data; boundary=\(boundary)", token: access)
-        guard let uploadID = result["id"] as? NSNumber else { throw StravaFailure.message("Identifiant d’envoi manquant.") }
+        guard let uploadID = result["id"] as? NSNumber else { throw StravaFailure.message(tr("Identifiant d’envoi manquant.")) }
         UserDefaults.standard.set("upload-\(uploadID)", forKey: key)
         return try await awaitUpload(id: uploadID.intValue, key: key, token: access)
     }
@@ -230,29 +230,10 @@ final class StravaExportService: NSObject, ASWebAuthenticationPresentationContex
             }
             if let activity = status["activity_id"] as? NSNumber {
                 UserDefaults.standard.set(activity.stringValue, forKey: key)
-                return "Séance publiée dans Strava."
+                return tr("Séance publiée dans Strava.")
             }
         }
-        return "Fichier envoyé. Strava traite la séance."
-    }
-}
-
-/// Marque Strava en deux chevrons.
-struct StravaMark: View {
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            Path { p in
-                func polygon(_ points: [(Double, Double)]) {
-                    p.addLines(points.map { CGPoint(x: w * $0.0 / 24, y: h * $0.1 / 24) })
-                    p.closeSubpath()
-                }
-                polygon([(10.46, 0), (3.46, 13.83), (7.63, 13.83), (10.46, 8.23), (13.3, 13.83), (17.47, 13.83)])
-                polygon([(13.3, 13.83), (10.23, 13.83), (15.39, 24), (20.54, 13.83), (17.47, 13.83), (15.39, 17.94)])
-            }.fill(Color(red: 0.99, green: 0.30, blue: 0.02))
-        }
-        .accessibilityHidden(true)
+        return tr("Fichier envoyé. Strava traite la séance.")
     }
 }
 
@@ -275,7 +256,7 @@ struct StravaConnectionView: View {
 
     private var connection: some View {
         Section {
-            Label(connected ? "Compte connecté" : "Compte déconnecté", systemImage: connected ? "checkmark.circle.fill" : "person.crop.circle")
+            Label(connected ? tr("Compte connecté") : tr("Compte déconnecté"), systemImage: connected ? "checkmark.circle.fill" : "person.crop.circle")
                 .foregroundStyle(connected ? .green : .secondary)
             Button {
                 busy = true
@@ -283,18 +264,18 @@ struct StravaConnectionView: View {
                     do {
                         try await StravaExportService.shared.authorize()
                         connected = StravaExportService.shared.isConnected
-                        message = "Compte connecté."
+                        message = tr("Compte connecté.")
                     } catch { message = error.localizedDescription }
                     busy = false
                 }
             } label: {
                 if busy { ProgressView() }
-                else { Label(connected ? "Reconnecter à Strava" : "Se connecter avec Strava", systemImage: "person.crop.circle.badge.checkmark") }
+                else { Label(connected ? tr("Reconnecter à Strava") : tr("Se connecter avec Strava"), systemImage: "person.crop.circle.badge.checkmark") }
             }
             .disabled(busy)
             if let message { Text(message).font(.footnote) }
         } footer: {
-            Text("La connexion et l’autorisation se font sur la page sécurisée de Strava.")
+            Text(tr("La connexion et l’autorisation se font sur la page sécurisée de Strava."))
         }
     }
 }
@@ -303,16 +284,16 @@ struct StravaConnectionView: View {
 private struct StravaFileSteps: View {
     var body: some View {
         Section {
-            Label("Crée le fichier GPX de ta séance et choisis « Enregistrer dans Fichiers ».", systemImage: "1.circle.fill")
-            Label("Ouvre la page d’import de Strava et connecte-toi.", systemImage: "2.circle.fill")
-            Label("Choisis le fichier enregistré.", systemImage: "3.circle.fill")
+            Label(tr("Crée le fichier GPX de ta séance et choisis « Enregistrer dans Fichiers »."), systemImage: "1.circle.fill")
+            Label(tr("Ouvre la page d’import de Strava et connecte-toi."), systemImage: "2.circle.fill")
+            Label(tr("Choisis le fichier enregistré."), systemImage: "3.circle.fill")
             if let url = URL(string: "https://www.strava.com/upload/select") {
-                Link(destination: url) { Label("Ouvrir l’import Strava", systemImage: "safari").foregroundStyle(IWTheme.accent) }
+                Link(destination: url) { Label(tr("Ouvrir l’import Strava"), systemImage: "safari").foregroundStyle(IWTheme.accent) }
             }
         } header: {
-            Text("Envoyer une séance")
+            Text(tr("Envoyer une séance"))
         } footer: {
-            Text("L’envoi direct n’est pas disponible dans cette version. Le fichier contient le parcours, la fréquence cardiaque, la cadence et la puissance.")
+            Text(tr("L’envoi direct n’est pas disponible dans cette version. Le fichier contient le parcours, la fréquence cardiaque, la cadence et la puissance."))
         }
     }
 }
@@ -343,16 +324,16 @@ struct StravaExportSheet: View {
                                 busy = false
                             }
                         } label: {
-                            if busy { ProgressView() } else { Label("Envoyer cette séance", systemImage: "square.and.arrow.up") }
+                            if busy { ProgressView() } else { Label(tr("Envoyer cette séance"), systemImage: "square.and.arrow.up") }
                         }.disabled(busy)
                     }
                 } else if !StravaExportService.shared.canConnect {
                     if session.gpsPoints.count < 2 {
-                        Text("Cette séance n’a pas de parcours : Strava ne peut pas l’importer depuis un fichier. Ajoute-la à la main dans Strava.")
+                        Text(tr("Cette séance n’a pas de parcours : Strava ne peut pas l’importer depuis un fichier. Ajoute-la à la main dans Strava."))
                     } else {
                         Section {
                             Button { make_file() } label: {
-                                if busy { ProgressView() } else { Label("Créer le fichier GPX", systemImage: "doc.badge.arrow.up").fontWeight(.semibold).foregroundStyle(IWTheme.accent) }
+                                if busy { ProgressView() } else { Label(tr("Créer le fichier GPX"), systemImage: "doc.badge.arrow.up").fontWeight(.semibold).foregroundStyle(IWTheme.accent) }
                             }
                             .disabled(busy)
                             .accessibilityIdentifier("strava-gpx")
@@ -361,13 +342,13 @@ struct StravaExportSheet: View {
                     }
                 }
                 if connected || StravaExportService.shared.canConnect {
-                    NavigationLink("Connexion Strava") { StravaConnectionView() }
+                    NavigationLink(tr("Connexion Strava")) { StravaConnectionView() }
                 }
                 if let message { Text(message).font(.footnote) }
             }
-            .navigationTitle("Exporter vers Strava")
+            .navigationTitle(tr("Exporter vers Strava"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Fermer")) { dismiss() } } }
             .onAppear { connected = StravaExportService.shared.isConnected }
             .sheet(item: $file) { ShareSheet(url: $0.url) }
         }
@@ -378,12 +359,12 @@ struct StravaExportSheet: View {
         let session = session
         Task {
             let url = await Task.detached(priority: .userInitiated) { () -> URL? in
-                let data = Data(SessionExporters.gpx_string(session: session, name: session.name ?? "Séance iWorkout").utf8)
+                let data = Data(SessionExporters.gpx_string(session: session, name: session.name ?? tr("Séance iWorkout")).utf8)
                 let file = FileManager.default.temporaryDirectory.appendingPathComponent("iworkout-\(session.id.uuidString.prefix(8)).gpx")
                 return (try? data.write(to: file, options: .atomic)) == nil ? nil : file
             }.value
             busy = false
-            if let url { file = StravaFile(url: url) } else { message = "Le fichier n’a pas pu être créé. Vérifie l’espace disponible." }
+            if let url { file = StravaFile(url: url) } else { message = tr("Le fichier n’a pas pu être créé. Vérifie l’espace disponible.") }
         }
     }
 }

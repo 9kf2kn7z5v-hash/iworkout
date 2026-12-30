@@ -24,7 +24,7 @@ public struct StressEstimate: Codable, Equatable, Sendable {
     public let level: Double
 
     public var latest: Date { readings[readings.count - 1].date }
-    public var word: String { level < 30 ? "Bas" : level < 55 ? "Habituel" : level < 75 ? "Élevé" : "Très élevé" }
+    public var word: String { level < 30 ? tr("Bas") : level < 55 ? tr("Habituel") : level < 75 ? tr("Élevé") : tr("Très élevé") }
 
     public init?(hrv: [MetricSample], efforts: [DateInterval] = [], now: Date, calendar: Calendar = .current) {
         let usable = hrv.filter { sample in

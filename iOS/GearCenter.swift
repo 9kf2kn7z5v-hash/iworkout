@@ -32,7 +32,7 @@ final class GearCenter {
             isLoaded = true
             issue = nil
             await measure()
-        } catch { issue = "L’équipement n’a pas pu être lu. Déverrouille l’iPhone puis réessaie." }
+        } catch { issue = tr("L’équipement n’a pas pu être lu. Déverrouille l’iPhone puis réessaie.") }
     }
 
     func update(_ change: @escaping @Sendable (inout GearLocker) -> Void) async throws {
@@ -109,7 +109,7 @@ final class GearAlerts: NSObject, UNUserNotificationCenterDelegate, Sendable {
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .authorized else { return false }
         let content = UNMutableNotificationContent()
-        content.title = "Limite atteinte : \(gear.name)"
+        content.title = tr("Limite atteinte : \(gear.name)")
         content.body = text
         content.sound = .default
         let trigger = date.map { UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }
@@ -146,7 +146,7 @@ enum GearText {
     static func unit(_ units: UnitSystem) -> String { units == .imperial ? "mi" : "km" }
     /// Un kilométrage d'usure se lit sans décimale.
     static func distance(_ meters: Double, _ units: UnitSystem) -> String {
-        (meters / factor(units)).formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "fr_FR"))) + " " + unit(units)
+        (meters / factor(units)).formatted(.number.locale(.app).precision(.fractionLength(0))) + " " + unit(units)
     }
 }
 
@@ -156,24 +156,24 @@ extension GearText {
         switch unit {
         case .distance: return distance(value, units)
         case .hours: return "\(whole) h"
-        case .sessions: return "\(whole) séance\(whole > 1 ? "s" : "")"
-        case .months: return "\(whole) mois"
+        case .sessions: return tr("\(whole) séance\(whole > 1 ? "s" : "")")
+        case .months: return tr("\(whole) mois")
         }
     }
 
     static func unit(_ unit: Gear.Limit.Unit, _ units: UnitSystem) -> String {
         switch unit {
         case .distance: self.unit(units)
-        case .hours: "heures"
-        case .sessions: "séances"
-        case .months: "mois"
+        case .hours: tr("heures")
+        case .sessions: tr("séances")
+        case .months: tr("mois")
         }
     }
 
     static func reached(_ gear: Gear, _ usage: GearLocker.Usage, _ units: UnitSystem) -> String {
         guard let limit = gear.limit else { return "" }
         let fixed = amount(limit.value, limit.unit, units)
-        return limit.unit == .months ? "Utilisation depuis \(fixed)." : "\(amount(gear.used(usage, unit: limit.unit), limit.unit, units)) d’utilisation, limite fixée à \(fixed)."
+        return limit.unit == .months ? tr("Utilisation depuis \(fixed).") : tr("\(amount(gear.used(usage, unit: limit.unit), limit.unit, units)) d’utilisation, limite fixée à \(fixed).")
     }
 }
 
@@ -186,12 +186,12 @@ struct GearSuggestion: Hashable {
         func km(_ name: String, _ value: Double) -> GearSuggestion { .init(name: name, limit: .init(unit: .distance, value: value * 1_000)) }
         switch parent {
         case .bike:
-            return [km("Chaîne", 4_000), km("Pneu avant", 5_000), km("Pneu arrière", 4_000), .init(name: "Plaquettes de frein"), .init(name: "Cassette"),
-                    km("Révision", 2_000), .init(name: "Pédales"), .init(name: "Capteur de puissance")]
-        case .shoes: return [.init(name: "Semelles"), .init(name: "Lacets"), .init(name: "Capteur de foulée")]
+            return [km(tr("Chaîne"), 4_000), km(tr("Pneu avant"), 5_000), km(tr("Pneu arrière"), 4_000), .init(name: tr("Plaquettes de frein")), .init(name: tr("Cassette")),
+                    km(tr("Révision"), 2_000), .init(name: tr("Pédales")), .init(name: tr("Capteur de puissance"))]
+        case .shoes: return [.init(name: tr("Semelles")), .init(name: tr("Lacets")), .init(name: tr("Capteur de foulée"))]
         default:
-            return ["Ceinture cardio", "Pile de la ceinture cardio", "Semelles", "Sac d’hydratation", "Bâtons", "Lampe frontale", "Casque", "Home trainer", "Tapis de course",
-                    "Lunettes de natation", "Combinaison"].map { .init(name: $0) }
+            return [tr("Ceinture cardio"), tr("Pile de la ceinture cardio"), tr("Semelles"), tr("Sac d’hydratation"), tr("Bâtons"), tr("Lampe frontale"), tr("Casque"), tr("Home trainer"), tr("Tapis de course"),
+                    tr("Lunettes de natation"), tr("Combinaison")].map { .init(name: $0) }
         }
     }
 }
@@ -199,11 +199,11 @@ struct GearSuggestion: Hashable {
 extension Gear.Kind {
     private func pick(_ shoes: String, _ bike: String, _ accessory: String) -> String { self == .shoes ? shoes : self == .bike ? bike : accessory }
     var symbol: String { pick("shoe.2", "bicycle", "wrench.and.screwdriver") }
-    var title: String { pick("Chaussures", "Vélo", "Accessoires") }
-    var plural: String { pick("Chaussures", "Vélos", "Accessoires") }
-    var none: String { pick("Aucune paire", "Aucun vélo", "Aucun") }
-    var add: String { pick("Ajouter une paire", "Ajouter un vélo", "Ajouter un accessoire") }
-    var new: String { pick("Nouvelle paire", "Nouveau vélo", "Accessoire") }
+    var title: String { pick(tr("Chaussures"), tr("Vélo"), tr("Accessoires")) }
+    var plural: String { pick(tr("Chaussures"), tr("Vélos"), tr("Accessoires")) }
+    var none: String { pick(tr("Aucune paire"), tr("Aucun vélo"), tr("Aucun")) }
+    var add: String { pick(tr("Ajouter une paire"), tr("Ajouter un vélo"), tr("Ajouter un accessoire")) }
+    var new: String { pick(tr("Nouvelle paire"), tr("Nouveau vélo"), tr("Accessoire")) }
     var brands: [String] {
         self == .accessory ? [] : self == .bike ? ["BMC", "Btwin", "Cannondale", "Canyon", "Cube", "Giant", "Lapierre", "Look", "Orbea", "Origine", "Scott", "Specialized", "Trek", "Van Rysel"]
             : ["Adidas", "Altra", "Asics", "Brooks", "Hoka", "Kiprun", "La Sportiva", "Merrell", "Mizuno", "New Balance", "Nike", "On", "Puma", "Salomon", "Saucony"]

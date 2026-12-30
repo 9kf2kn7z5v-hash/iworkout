@@ -18,12 +18,12 @@ enum TrackColorMode: String, CaseIterable, Identifiable {
 
     var label: String {
         if self == .none {
-            return "Parcours"
+            return tr("Parcours")
         }
         if self == .pace {
-            return "Allure"
+            return tr("Allure")
         }
-        return "FC"
+        return tr("FC")
     }
 
     /// Icône SF Symbols de la barre flottante plein écran (au-dessus du libellé).
@@ -184,9 +184,9 @@ enum RouteTrackStyle {
     /// en mode uni, seul le tracé complet est expliqué.
     static func legend_entries(splits: [SessionSplit], mode: TrackColorMode) -> [(color: UIColor, label: String)] {
         var entries: [(color: UIColor, label: String)] = []
-        var neutralLabel = "Sans mesure"
+        var neutralLabel = tr("Sans mesure")
         if mode == .none {
-            neutralLabel = "Tracé complet"
+            neutralLabel = tr("Tracé complet")
         }
         entries.append((base_color(mode: mode), neutralLabel))
         if let bounds = scale_bounds(splits: splits, mode: mode) {
@@ -197,7 +197,7 @@ enum RouteTrackStyle {
     }
 
     static func best_label(_ bounds: (min: Double, max: Double), mode: TrackColorMode) -> String {
-        var result = "meilleur"
+        var result = tr("meilleur")
         if mode == .pace {
             result = Formatters.pace_string(sec_per_km: bounds.min)
         } else {
@@ -207,7 +207,7 @@ enum RouteTrackStyle {
     }
 
     static func worst_label(_ bounds: (min: Double, max: Double), mode: TrackColorMode) -> String {
-        var result = "pire"
+        var result = tr("pire")
         if mode == .pace {
             result = Formatters.pace_string(sec_per_km: bounds.max)
         } else {
@@ -361,7 +361,7 @@ private struct MapWindIndicator: View {
     var body: some View {
         Group { if prominent { large } else { small } }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Vent venant de \(WindMath.cardinal_name(fromDegrees)), soufflant vers \(WindMath.cardinal_name(WindMath.travel_direction(from_degrees: fromDegrees)))")
+            .accessibilityLabel(tr(grouped: "Vent venant de \(WindMath.cardinal_name(fromDegrees)), soufflant vers \(WindMath.cardinal_name(WindMath.travel_direction(from_degrees: fromDegrees)))"))
     }
 
     private var large: some View {
@@ -373,7 +373,7 @@ private struct MapWindIndicator: View {
                 .frame(width: 42, height: 42)
                 .background(IWTheme.onAccent, in: Circle())
             VStack(alignment: .leading, spacing: 0) {
-                Text("Vent de").font(.caption.weight(.medium))
+                Text(tr("Vent de")).font(.caption.weight(.medium))
                 Text(WindMath.cardinal_name(fromDegrees)).font(.title3.weight(.bold))
             }
             .foregroundStyle(IWTheme.onAccent)
@@ -389,7 +389,7 @@ private struct MapWindIndicator: View {
             Image(systemName: "arrow.up")
                 .font(.system(size: 16, weight: .semibold))
                 .rotationEffect(angle)
-            Text("Vent de \(WindMath.cardinal_name(fromDegrees))")
+            Text(tr(grouped: "Vent de \(WindMath.cardinal_name(fromDegrees))"))
                 .font(.caption.weight(.semibold))
         }
         .foregroundStyle(.primary)
@@ -415,7 +415,7 @@ struct RoutePreview: View {
         VStack(alignment: .leading, spacing: 8) {
             track_area
             if !compact {
-                Picker("Coloration du parcours", selection: $colorMode) {
+                Picker(tr("Coloration du parcours"), selection: $colorMode) {
                     ForEach(TrackColorMode.allCases) { mode in
                         Label(mode.label, systemImage: mode.symbol).tag(mode)
                     }
@@ -445,8 +445,8 @@ struct RoutePreview: View {
                         MapPolyline(coordinates: segment.coordinates)
                             .stroke(Color(uiColor: segment.color), lineWidth: 4)
                     }
-                    if let start = geometry.start { endpoint("Départ", start, .green) }
-                    if let finish = geometry.finish { endpoint("Arrivée", finish, .red) }
+                    if let start = geometry.start { endpoint(tr("Départ"), start, .green) }
+                    if let finish = geometry.finish { endpoint(tr("Arrivée"), finish, .red) }
                 }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
             }
@@ -470,7 +470,7 @@ struct RoutePreview: View {
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("route-mini")
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Parcours : ouvrir la carte en plein écran")
+        .accessibilityLabel(tr("Parcours : ouvrir la carte en plein écran"))
         .accessibilityAction { showFullMap = true }
     }
 
@@ -614,11 +614,11 @@ struct FullscreenRouteMap: View {
                     .stroke(Color(uiColor: segment.color), lineWidth: 4)
             }
             if let start = geometry.start {
-                Marker("Départ", systemImage: "circle.fill", coordinate: start.location)
+                Marker(tr("Départ"), systemImage: "circle.fill", coordinate: start.location)
                     .tint(.green)
             }
             if let finish = geometry.finish {
-                Marker("Arrivée", systemImage: "flag.checkered", coordinate: finish.location)
+                Marker(tr("Arrivée"), systemImage: "flag.checkered", coordinate: finish.location)
                     .tint(.red)
             }
         }
@@ -639,14 +639,14 @@ struct FullscreenRouteMap: View {
                     floating_icon(systemName: "location.fill")
                 }
                 .accessibilityIdentifier("route-recenter")
-                .accessibilityLabel("Recentrer sur le parcours")
+                .accessibilityLabel(tr("Recentrer sur le parcours"))
                 Button {
                     dismiss()
                 } label: {
                     floating_icon(systemName: "xmark")
                 }
                 .accessibilityIdentifier("route-close")
-                .accessibilityLabel("Fermer la carte")
+                .accessibilityLabel(tr("Fermer la carte"))
             }
             .padding(.horizontal, IWTheme.marginH)
             .padding(.vertical, 10)

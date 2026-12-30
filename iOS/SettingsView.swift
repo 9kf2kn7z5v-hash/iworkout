@@ -12,8 +12,8 @@ private struct BackgroundRefreshNotice: View {
             Button { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } } label: {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Actualisation en arrière-plan désactivée").foregroundStyle(IWTheme.textPrimary)
-                        Text("Active-la dans les réglages de l’iPhone pour que ta nuit soit à jour dans le widget dès le réveil.")
+                        Text(tr("Actualisation en arrière-plan désactivée")).foregroundStyle(IWTheme.textPrimary)
+                        Text(tr("Active-la dans les réglages de l’iPhone pour que ta nuit soit à jour dans le widget dès le réveil."))
                             .font(.caption).foregroundStyle(IWTheme.textSecondary)
                     }
                 } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
@@ -23,7 +23,8 @@ private struct BackgroundRefreshNotice: View {
     }
 }
 
-/// Réglages : le matériel, l'entraînement, l'apparence, puis la santé, les services et les données.
+/// Réglages, dans l'ordre voulu par l'utilisateur : profil, Santé, zones cardiaques, Strava ; puis les préférences, le matériel et les données.
+/// Les lignes n'ont pas d'icône : seul l'avertissement en a une.
 /// Chaque modification est enregistrée puis envoyée aussitôt à la montre.
 struct SettingsView: View {
     @State private var confirmsLeftovers = false
@@ -34,28 +35,29 @@ struct SettingsView: View {
         NavigationStack {
             ThemedForm {
                 if needsBackgroundRefresh { BackgroundRefreshNotice() }
-                equipment_section
-                training_section
-                WorkoutLiveSettings()
-                MediaSettings()
-                AppearanceSettings()
-                health_section
-                Section("Services connectés") {
-                    NavigationLink {
-                        StravaConnectionView()
-                    } label: {
-                        Label { Text("Strava") } icon: { StravaMark().frame(width: 20, height: 20) }
+                Section {
+                    ProfileRow()
+                    if HealthKitAuthorization.is_available() { HealthAccessRow() }
+                    heart_row
+                    NavigationLink { StravaConnectionView() } label: {
+                        Text("Strava")
                     }
+                } footer: {
+                    Text(tr("Santé ouvre iWorkout dans les réglages de l’iPhone. Touche ensuite Santé pour changer les accès."))
                 }
+                preferences_section
+                equipment_section
+                health_section
                 DataExportSettings()
-                Section("Aide") {
-                    NavigationLink { GuideLibrary() } label: { Label("Comprendre mes métriques", systemImage: "text.book.closed") }
+                Section(tr("Aide")) {
+                    NavigationLink { GuideLibrary() } label: { Text(tr("Comprendre mes métriques")) }
                         .accessibilityIdentifier("guide-library")
                 }
                 about_section
             }
-            .navigationTitle("Réglages")
+            .navigationTitle(tr("Réglages"))
             .onAppear { needsBackgroundRefresh = BackgroundRefreshNotice.isNeeded }
+            .task { await model.find_health_leftovers() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.backgroundRefreshStatusDidChangeNotification)) { _ in
                 needsBackgroundRefresh = BackgroundRefreshNotice.isNeeded
             }
@@ -66,107 +68,77 @@ struct SettingsView: View {
 
     private var equipment_section: some View {
         Section {
-            NavigationLink { WatchSettingsView() } label: { Label("Apple Watch", systemImage: "applewatch") }
+            NavigationLink { WatchSettingsView() } label: { Text("Apple Watch") }
                 .accessibilityIdentifier("watch-settings")
-            NavigationLink { GearListView() } label: { Label("Chaussures, vélos et accessoires", systemImage: "shoe.2") }
+            NavigationLink { GearListView() } label: { Text(tr("Chaussures, vélos et accessoires")) }
                 .accessibilityIdentifier("gear-settings")
         } header: {
-            Text("Montre et équipement")
+            Text(tr("Montre et équipement"))
         } footer: {
-            Text("Les écrans affichés pendant tes exercices, et l’usure de ton équipement.")
+            Text(tr("Les écrans affichés pendant tes exercices, et l’usure de ton équipement."))
         }
     }
 
-    // MARK: - Entraînement
+    // MARK: - Zones cardiaques
 
-    private var training_section: some View {
+    private var heart_row: some View {
+        NavigationLink { HeartProfileSettings() } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tr("Zones et profil cardiaque"))
+                Text(tr(grouped: "Repos \(model.settings.restingHeartRateBpm) · maximum \(model.settings.maxHeartRateBpm) bpm"))
+                    .font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+            }
+        }
+        .accessibilityIdentifier("heart-settings")
+    }
+
+    // MARK: - Préférences
+
+    private var preferences_section: some View {
         Section {
-            NavigationLink { HeartProfileSettings() } label: {
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Zones et profil cardiaque")
-                        Text("Repos \(model.settings.restingHeartRateBpm) · maximum \(model.settings.maxHeartRateBpm) bpm")
-                            .font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
+            Picker(selection: language_binding) {
+                Text(tr("Système")).tag(String?.none)
+                ForEach(AppLanguage.allCases, id: \.self) { Text($0.name).tag(Optional($0.rawValue)) }
+            } label: { Text(tr("Langue")) }
+                .pickerStyle(.menu).accessibilityIdentifier("language-choice")
+            Picker(selection: unit_system_binding) {
+                ForEach(UnitSystem.allCases, id: \.self) { Text($0.label).tag($0) }
+            } label: { Text(tr("Unités")) }
+                .pickerStyle(.menu).accessibilityIdentifier("units-choice")
+            WorkoutLiveRow()
+            AppearanceRow()
+            MusicAccessRow()
+            SpotifyRow()
+        } header: {
+            Text(tr("Préférences"))
+        } footer: {
+            Text(tr("Écran verrouillé : ouvre iWorkout au début de la course. App Musique : les titres joués par l’iPhone ou la montre s’ajoutent à tes séances."))
+        }
+    }
+
+    // MARK: - Santé
+
+    /// Outils rares : la section n'existe que s'il y a quelque chose à faire.
+    @ViewBuilder private var health_section: some View {
+        let count = model.health_leftovers.count, repairs = AdminAccess.isGranted && HealthKitAuthorization.is_available()
+        if count > 0 || repairs {
+            Section(tr("Outils Santé")) {
+                if count > 0 {
+                    Button(role: .destructive) { confirmsLeftovers = true } label: {
+                        Text(tr(grouped: "Effacer de Santé \(count) séance\(count > 1 ? "s" : "") déjà supprimée\(count > 1 ? "s" : "")"))
                     }
-                } icon: { Image(systemName: "heart.circle") }
-            }
-            .accessibilityIdentifier("heart-settings")
-            Picker("Unités", selection: unit_system_binding) {
-                ForEach(UnitSystem.allCases, id: \.self) { system in
-                    Text(system.label).tag(system)
+                    .accessibilityIdentifier("erase-leftovers")
+                    .confirmationDialog(tr("Effacer de Santé et de Forme ?"), isPresented: $confirmsLeftovers, titleVisibility: .visible) {
+                        Button(tr("Effacer définitivement"), role: .destructive) { Task { await model.erase_health_leftovers() } }
+                        Button(tr("Annuler"), role: .cancel) {}
+                    } message: { Text(tr("Ce sont les séances que tu as supprimées d’iWorkout et dont la copie est restée dans Santé.")) }
                 }
-            }
-            .pickerStyle(.segmented)
-            MannequinPicker()
-        } header: {
-            Text("Entraînement")
-        } footer: {
-            Text("Kilomètres et min/km, ou miles et min/mi. Le mannequin montre les muscles travaillés en musculation.")
-        }
-    }
-
-    // MARK: - Santé et autorisations
-
-    private var health_section: some View {
-        Section {
-            if !HealthKitAuthorization.is_available() { Text("Santé n’est pas disponible sur cet appareil.") }
-            MetricRow("Dernière VO₂max", value: vo2max_status).monospacedDigit()
-                .task { await model.find_health_leftovers() }
-            if let age = model.healthAgeYears {
-                MetricRow("Âge déclaré", value: "\(age) ans")
-            }
-            Toggle(isOn: Binding(get: { model.hides_removed }, set: { model.hides_removed = $0 })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Masquer les séances supprimées de Santé")
-                    Text(model.removed.isEmpty ? "Aucune pour le moment." : "\(model.removed.count) concernée\(model.removed.count > 1 ? "s" : "") · les fichiers sont conservés.")
-                        .font(.caption).foregroundStyle(IWTheme.textSecondary)
+                if repairs {
+                    NavigationLink { WorkoutRepairView { await model.reload_sessions() } } label: {
+                        Text(tr("Corriger les séances pour les autres apps"))
+                    }
+                    .accessibilityIdentifier("repair-workouts")
                 }
-            }
-            .accessibilityIdentifier("hide-removed")
-            if !model.health_leftovers.isEmpty {
-                let count = model.health_leftovers.count
-                Button(role: .destructive) { confirmsLeftovers = true } label: {
-                    Label("Effacer de Santé \(count) séance\(count > 1 ? "s" : "") déjà supprimée\(count > 1 ? "s" : "")", systemImage: "trash")
-                }
-                .accessibilityIdentifier("erase-leftovers")
-                .confirmationDialog("Effacer de Santé et de Forme ?", isPresented: $confirmsLeftovers, titleVisibility: .visible) {
-                    Button("Effacer définitivement", role: .destructive) { Task { await model.erase_health_leftovers() } }
-                    Button("Annuler", role: .cancel) {}
-                } message: { Text("Ce sont les séances que tu as supprimées d’iWorkout et dont la copie est restée dans Santé.") }
-            }
-            if HealthKitAuthorization.is_available() {
-                NavigationLink { WorkoutRepairView { await model.reload_sessions() } } label: {
-                    Label("Corriger les séances pour les autres apps", systemImage: "wrench.and.screwdriver")
-                }
-                .accessibilityIdentifier("repair-workouts")
-            }
-            Button {
-                request_health_access_task()
-            } label: {
-                Label("Demander les autorisations Santé", systemImage: "heart.text.square")
-                    .foregroundStyle(IWTheme.accent)
-            }
-        } header: {
-            Text("Santé")
-        } footer: {
-            Text("iWorkout lit tes mesures de sport et de sommeil, et ta date de naissance. L’app écrit tes séances et leur parcours, et réécrit les mesures d’une séance que tu corriges.")
-        }
-    }
-
-    private var vo2max_status: String {
-        if let value = model.vo2maxMlPerKgMin {
-            return "\(Formatters.number_string(value, decimals: 1)) mL/min/kg"
-        }
-        return "Aucune"
-    }
-
-    /// Relance la demande d'autorisations HealthKit (sans effet si déjà accordées).
-    private func request_health_access_task() {
-        Task {
-            do {
-                try await HealthKitAuthorization.request_access()
-            } catch {
-                // Refus ou indisponible : l'état reste affiché tel quel.
             }
         }
     }
@@ -175,11 +147,11 @@ struct SettingsView: View {
 
     private var about_section: some View {
         Section {
-            MetricRow("Version", value: Self.version).accessibilityIdentifier("app-version")
+            MetricRow(tr("Version"), value: Self.version).accessibilityIdentifier("app-version")
         } header: {
-            Text("À propos")
+            Text(tr("À propos"))
         } footer: {
-            Text("La montre envoie chaque séance à l’iPhone dès qu’elle se termine, et reçoit tes réglages à chaque changement.")
+            Text(tr("La montre envoie chaque séance à l’iPhone dès qu’elle se termine, et reçoit tes réglages à chaque changement."))
         }
     }
 
@@ -191,6 +163,10 @@ struct SettingsView: View {
     }
 
     // MARK: - Liaisons
+
+    private var language_binding: Binding<String?> {
+        Binding(get: { model.settings.language }, set: { value in apply_setting { $0.language = value } })
+    }
 
     private var unit_system_binding: Binding<UnitSystem> {
         Binding(

@@ -71,13 +71,13 @@ public enum SessionResponse {
                   let b = mean(samples, cutB, s.endDate, gap), a > 0, b > 0 else { return }
             changes.append(Change(name: label, first: a, last: b, unit: unit, decimals: decimals))
         }
-        change(heart, "Fréquence cardiaque", "bpm")
-        change(s.runningSpeedSamples, "Vitesse", "m/s", decimals: 2)
-        change(s.powerSamples, "Puissance", "W")
-        change(s.cadenceSamples, "Cadence", "pas/min", gap: 90)
-        change(s.strideLengthSamples, "Longueur de pas", "m", decimals: 2)
-        change(s.verticalOscillationCmSamples, "Oscillation verticale", "cm", decimals: 1)
-        change(s.groundContactTimeMsSamples, "Contact au sol", "ms")
+        change(heart, tr("Fréquence cardiaque"), "bpm")
+        change(s.runningSpeedSamples, tr("Vitesse"), "m/s", decimals: 2)
+        change(s.powerSamples, tr("Puissance"), "W")
+        change(s.cadenceSamples, tr("Cadence"), tr("pas/min"), gap: 90)
+        change(s.strideLengthSamples, tr("Longueur de pas"), "m", decimals: 2)
+        change(s.verticalOscillationCmSamples, tr("Oscillation verticale"), "cm", decimals: 1)
+        change(s.groundContactTimeMsSamples, tr("Contact au sol"), "ms")
         let vertical: Double?
         if let bounce = mean(s.verticalOscillationCmSamples, s.startDate, s.endDate),
            let length = mean(s.strideLengthSamples, s.startDate, s.endDate), bounce > 0, length > 0 {
@@ -131,7 +131,7 @@ public enum SessionResponse {
     }
 
     private static func terrain(_ run: RunningSession) -> [Terrain] {
-        var groups = [Terrain(title: "Montée"), Terrain(title: "Plat"), Terrain(title: "Descente")]
+        var groups = [Terrain(title: tr("Montée")), Terrain(title: tr("Plat")), Terrain(title: tr("Descente"))]
         var origin: GPSSample?, last: GPSSample?
         var meters = 0.0
         for point in TrackSeries.normalized_points(run.gpsPoints) where point.timestamp >= run.startDate && point.timestamp <= run.endDate {

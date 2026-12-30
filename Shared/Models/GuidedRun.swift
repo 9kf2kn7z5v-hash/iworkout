@@ -242,12 +242,12 @@ public struct GuidedRun: Codable, Hashable, Sendable {
 public enum GuidedWords {
     public static func advice(_ gap: GuidedRun.Gap, _ target: TrainingBlock.Target) -> String {
         switch (target, gap) {
-        case (.cadence, .under): "Augmente la cadence"
-        case (.cadence, .over): "Allonge un peu la foulée"
-        case (.heart, .over), (.heartZone, .over): "Cœur trop haut, ralentis"
-        case (.heart, .under), (.heartZone, .under): "Cœur trop bas, accélère un peu"
-        case (_, .over): "Trop vite, ralentis"
-        case (_, .under): "Trop lent, accélère"
+        case (.cadence, .under): tr("Augmente la cadence")
+        case (.cadence, .over): tr("Allonge un peu la foulée")
+        case (.heart, .over), (.heartZone, .over): tr("Cœur trop haut, ralentis")
+        case (.heart, .under), (.heartZone, .under): tr("Cœur trop bas, accélère un peu")
+        case (_, .over): tr("Trop vite, ralentis")
+        case (_, .under): tr("Trop lent, accélère")
         }
     }
 
@@ -256,15 +256,15 @@ public enum GuidedWords {
         case .step:
             guard let step = run.current else { return nil }
             var words = step.title
-            if let place = step.place?.components(separatedBy: " · ").last?.replacingOccurrences(of: "/", with: " sur ") {
+            if let place = step.place?.components(separatedBy: " · ").last?.replacingOccurrences(of: "/", with: tr(" sur ")) {
                 words += " " + place
             }
             words += ". " + goal(step)
             if let target = target(step, zones: run.zones) { words += ", " + target }
             return words + "."
-        case .near: return "Plus que cinquante mètres."
+        case .near: return tr("Plus que cinquante mètres.")
         case .gap(let gap): return run.current.map { advice(gap, $0.target) + "." }
-        case .finished: return "Séance terminée. Bravo."
+        case .finished: return tr("Séance terminée. Bravo.")
         case .countdown, .back: return nil
         }
     }
@@ -273,11 +273,11 @@ public enum GuidedWords {
         switch step.goal {
         case .time: time(step.value)
         case .meters: step.value >= 1_000
-            ? Formatters.number_string(step.value / 1_000, decimals: step.value.truncatingRemainder(dividingBy: 1_000) == 0 ? 0 : 1) + " kilomètres"
-            : Formatters.number_string(step.value, decimals: 0) + " mètres"
-        case .calories: Formatters.number_string(step.value, decimals: 0) + " kilocalories"
-        case .ascent: Formatters.number_string(step.value, decimals: 0) + " mètres de dénivelé"
-        case .open: "touche Suivant quand tu es prêt"
+            ? Formatters.number_string(step.value / 1_000, decimals: step.value.truncatingRemainder(dividingBy: 1_000) == 0 ? 0 : 1) + tr(" kilomètres")
+            : Formatters.number_string(step.value, decimals: 0) + tr(" mètres")
+        case .calories: Formatters.number_string(step.value, decimals: 0) + tr(" kilocalories")
+        case .ascent: Formatters.number_string(step.value, decimals: 0) + tr(" mètres de dénivelé")
+        case .open: tr("touche Suivant quand tu es prêt")
         }
     }
 
@@ -286,16 +286,16 @@ public enum GuidedWords {
         let middle = (range.lowerBound + range.upperBound) / 2
         switch step.target {
         case .none: return nil
-        case .heartZone: return "zone \(step.zone)"
-        case .powerZone: return "zone de puissance \(step.zone)"
+        case .heartZone: return tr("zone \(step.zone)")
+        case .powerZone: return tr("zone de puissance \(step.zone)")
         case .pace:
-            let start = "à " + pace(middle)
-            guard step.isProgressive, let a = step.endLower, let b = step.endUpper else { return start + " au kilomètre" }
-            return "de " + pace(middle) + " à " + pace((a + b) / 2) + " au kilomètre"
-        case .speed: return "à \(Formatters.number_string(middle, decimals: 1)) kilomètres-heure"
-        case .heart: return "entre \(Int(range.lowerBound)) et \(Int(range.upperBound)) battements"
-        case .watts: return "entre \(Int(range.lowerBound)) et \(Int(range.upperBound)) watts"
-        case .cadence: return "entre \(Int(range.lowerBound)) et \(Int(range.upperBound)) pas par minute"
+            let start = tr("à ") + pace(middle)
+            guard step.isProgressive, let a = step.endLower, let b = step.endUpper else { return start + tr(" au kilomètre") }
+            return tr("de ") + pace(middle) + tr(" à ") + pace((a + b) / 2) + tr(" au kilomètre")
+        case .speed: return tr("à \(Formatters.number_string(middle, decimals: 1)) kilomètres-heure")
+        case .heart: return tr("entre \(Int(range.lowerBound)) et \(Int(range.upperBound)) battements")
+        case .watts: return tr("entre \(Int(range.lowerBound)) et \(Int(range.upperBound)) watts")
+        case .cadence: return tr("entre \(Int(range.lowerBound)) et \(Int(range.upperBound)) pas par minute")
         }
     }
 
@@ -308,7 +308,7 @@ public enum GuidedWords {
 
     private static func pace(_ seconds: Double) -> String {
         let total = Int(seconds.rounded())
-        return total % 60 == 0 ? "\(total / 60) minutes" : "\(total / 60) minutes \(total % 60)"
+        return total % 60 == 0 ? tr("\(total / 60) minutes") : tr("\(total / 60) minutes \(total % 60)")
     }
 }
 

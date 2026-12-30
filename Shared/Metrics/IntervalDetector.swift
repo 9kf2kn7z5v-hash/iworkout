@@ -136,14 +136,14 @@ public enum SessionKind: String, Codable, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .recovery: "Récupération"
-        case .easy: "Endurance"
-        case .long: "Sortie longue"
-        case .tempo: "Seuil"
-        case .intervals: "Fractionné"
-        case .progressive: "Progressif"
-        case .race: "Compétition"
-        case .unknown: "Non classée"
+        case .recovery: tr("Récupération")
+        case .easy: tr("Endurance")
+        case .long: tr("Sortie longue")
+        case .tempo: tr("Seuil")
+        case .intervals: tr("Fractionné")
+        case .progressive: tr("Progressif")
+        case .race: tr("Compétition")
+        case .unknown: tr("Non classée")
         }
     }
 

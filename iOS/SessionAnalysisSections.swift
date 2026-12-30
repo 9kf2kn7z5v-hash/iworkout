@@ -11,6 +11,8 @@ enum SignedPercentFormat {
         }
         return "\(sign)\(Formatters.number_string(value, decimals: 1)) %"
     }
+
+    static func whole(_ value: Double) -> String { String(format: "%+d %%", Int(value.rounded())) }
 }
 
 // MARK: - Performance (§11)
@@ -26,23 +28,23 @@ struct PerformanceSection: View {
     let unitSystem: UnitSystem
 
     var body: some View {
-        SectionCard(title: "Performance", systemImage: "chart.line.flattrend.xyaxis", tint: IWTheme.metricPace) {
+        SectionCard(title: tr("Performance"), systemImage: "chart.line.flattrend.xyaxis", tint: IWTheme.metricPace) {
             VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
                 if analysis.distanceSeriesSource == .derivedFromGps {
-                    UnavailableNote(message: "Série de distance dérivée du tracé GPS (séance antérieure au schéma v2) : splits et temps standards calculés sur ce tracé.", systemImage: "map")
+                    UnavailableNote(message: tr("Série de distance dérivée du tracé GPS (séance antérieure au schéma v2) : splits et temps standards calculés sur ce tracé."), systemImage: "map")
                 }
                 if analysis.kilometerSplits.isEmpty {
-                    UnavailableNote(message: "Splits indisponibles : aucune série de distance exploitable pour cette séance (ni distance système, ni tracé GPS suffisant).", systemImage: "tablecells")
+                    UnavailableNote(message: tr("Splits indisponibles : aucune série de distance exploitable pour cette séance (ni distance système, ni tracé GPS suffisant)."), systemImage: "tablecells")
                 } else {
                     splits_table
                 }
                 if let performance = analysis.performance {
                     if performance.standardTimes.isEmpty && performance.bestKilometerPaceSecPerKm == nil {
-                        UnavailableNote(message: "Aucun temps de référence calculable sur la distance enregistrée.", systemImage: "timer")
+                        UnavailableNote(message: tr("Aucun temps de référence calculable sur la distance enregistrée."), systemImage: "timer")
                     }
                     performance_rows(performance)
                 } else {
-                    UnavailableNote(message: "Analyse de performance indisponible.", systemImage: "timer")
+                    UnavailableNote(message: tr("Analyse de performance indisponible."), systemImage: "timer")
                 }
             }
         }
@@ -52,18 +54,18 @@ struct PerformanceSection: View {
     /// franchissement du seuil), jamais durée totale ÷ nombre de km.
     private var splits_table: some View {
         VStack(spacing: 2) {
-            Text("Allure en min/km · FC en bpm · D+/D− en m · Cadence en pas/min · Puissance en W")
+            Text(tr("Allure en min/km · FC en bpm · D+/D− en m · Cadence en pas/min · Puissance en W"))
                 .font(.system(size: 10))
                 .foregroundStyle(IWTheme.textSecondary)
                 .padding(.horizontal, 8)
             HStack(spacing: 6) {
                 Text("Km").frame(width: 34, alignment: .leading)
-                Text("Allure").frame(maxWidth: .infinity, alignment: .leading)
-                Text("FC").frame(width: 30, alignment: .trailing)
-                Text("D+").frame(width: 30, alignment: .trailing)
-                Text("D−").frame(width: 30, alignment: .trailing)
+                Text(tr("Allure")).frame(maxWidth: .infinity, alignment: .leading)
+                Text(tr("FC")).frame(width: 30, alignment: .trailing)
+                Text(tr("D+")).frame(width: 30, alignment: .trailing)
+                Text(tr("D−")).frame(width: 30, alignment: .trailing)
                 Text("Cad").frame(width: 30, alignment: .trailing)
-                Text("Pui").frame(width: 30, alignment: .trailing)
+                Text(tr("Pui")).frame(width: 30, alignment: .trailing)
             }
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(IWTheme.textSecondary)
@@ -171,19 +173,19 @@ struct PerformanceSection: View {
     private func performance_rows(_ performance: SessionRecords.Report) -> some View {
         VStack(spacing: 4) {
             if let best = performance.bestKilometerPaceSecPerKm {
-                DetailRow(title: "Meilleur kilomètre", value: Formatters.pace_string(sec_per_km: best, unitSystem: unitSystem))
+                DetailRow(title: tr("Meilleur kilomètre"), value: Formatters.pace_string(sec_per_km: best, unitSystem: unitSystem))
             }
             if let slowest = performance.slowestKilometerPaceSecPerKm {
-                DetailRow(title: "Kilomètre le plus lent", value: Formatters.pace_string(sec_per_km: slowest, unitSystem: unitSystem))
+                DetailRow(title: tr("Kilomètre le plus lent"), value: Formatters.pace_string(sec_per_km: slowest, unitSystem: unitSystem))
             }
             if let partial = final_partial_split {
-                DetailRow(title: "Dernier km partiel (\(Int(partial.distanceM.rounded())) m)", value: Formatters.pace_string(sec_per_km: partial.paceSecPerKm, unitSystem: unitSystem))
+                DetailRow(title: tr("Dernier km partiel (\(Int(partial.distanceM.rounded())) m)"), value: Formatters.pace_string(sec_per_km: partial.paceSecPerKm, unitSystem: unitSystem))
             }
             if let gap = performance.kilometerGapSecPerKm {
-                DetailRow(title: "Écart meilleur/lent", value: "\(Int(gap.rounded())) s/km")
+                DetailRow(title: tr("Écart meilleur/lent"), value: "\(Int(gap.rounded())) s/km")
             }
             if let consistency = performance.consistencyScore {
-                DetailRow(title: "Régularité", value: "\(Formatters.number_string(consistency, decimals: 0)) / 100")
+                DetailRow(title: tr("Régularité"), value: "\(Formatters.number_string(consistency, decimals: 0)) / 100")
             }
             standard_times_rows(performance.standardTimes)
         }
@@ -206,10 +208,10 @@ struct PerformanceSection: View {
     private func standard_times_rows(_ times: [SessionRecords.StandardTime]) -> some View {
         VStack(spacing: 4) {
             ForEach(times, id: \.distanceMeters) { time in
-                DetailRow(title: "Temps sur \(standard_distance_label(time.distanceMeters))", value: Formatters.duration_string(seconds: time.seconds))
+                DetailRow(title: tr("Temps sur \(standard_distance_label(time.distanceMeters))"), value: Formatters.duration_string(seconds: time.seconds))
             }
             if !times.isEmpty {
-                Text("Temps écoulés interpolés. Si la série manque, le temps total est retenu pour une distance atteinte et dépassée de 0,2 % au plus. Résultats non homologués.")
+                Text(tr("Temps écoulés interpolés. Si la série manque, le temps total est retenu pour une distance atteinte et dépassée de 0,2 % au plus. Résultats non homologués."))
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
             }
@@ -232,7 +234,7 @@ struct TechnicalSection: View {
     var versions: SystemVersions? = nil
 
     var body: some View {
-        SectionCard(title: "Qualité des données", systemImage: "checklist", tint: IWTheme.metricCadence) {
+        SectionCard(title: tr("Qualité des données"), systemImage: "checklist", tint: IWTheme.metricCadence) {
             VStack(alignment: .leading, spacing: IWTheme.cardSpacing) {
                 device_rows
                 battery_rows
@@ -280,15 +282,15 @@ struct TechnicalSection: View {
                 DetailRow(title: "iWorkout", value: appLabel)
             }
             if let gpsLabel {
-                DetailRow(title: "Source GPS", value: gpsLabel)
+                DetailRow(title: tr("Source GPS"), value: gpsLabel)
             }
             if externalSensors {
-                DetailRow(title: "Capteurs externes", value: "détectés")
+                DetailRow(title: tr("Capteurs externes"), value: tr("détectés"))
             }
             if session.deviceInfo != nil {
                 EmptyView()
             } else if versions == nil {
-                UnavailableNote(message: "Métadonnées appareil indisponibles (séance antérieure au schéma v2).", systemImage: "cpu")
+                UnavailableNote(message: tr("Métadonnées appareil indisponibles (séance antérieure au schéma v2)."), systemImage: "cpu")
             }
         }
     }
@@ -296,21 +298,21 @@ struct TechnicalSection: View {
     /// Variation de batterie signée (ex. "-8 %"), positive si la charge a augmenté.
     private func battery_delta_label(_ start: Double, _ end: Double) -> String {
         let delta = end - start
-        return String(format: "%+d %%", Int(delta.rounded()))
+        return SignedPercentFormat.whole(delta)
     }
 
     private var battery_rows: some View {
         VStack(spacing: 4) {
             if let start = session.watchBatteryStart?.percent, let end = session.watchBatteryEnd?.percent {
-                DetailRow(title: "Batterie montre", value: "\(Int(start.rounded())) % → \(Int(end.rounded())) % (\(battery_delta_label(start, end)))")
+                DetailRow(title: tr("Batterie montre"), value: "\(Int(start.rounded())) % → \(Int(end.rounded())) % (\(battery_delta_label(start, end)))")
             }
             if let start = session.phoneBatteryStart?.percent, let end = session.phoneBatteryEnd?.percent {
-                DetailRow(title: "Batterie iPhone", value: "\(Int(start.rounded())) % → \(Int(end.rounded())) % (\(battery_delta_label(start, end)))")
+                DetailRow(title: tr("Batterie iPhone"), value: "\(Int(start.rounded())) % → \(Int(end.rounded())) % (\(battery_delta_label(start, end)))")
             }
             if session.watchBatteryStart == nil && session.phoneBatteryStart == nil {
-                UnavailableNote(message: "Batteries : indisponibles pour cette séance.", systemImage: "battery.0")
+                UnavailableNote(message: tr("Batteries : indisponibles pour cette séance."), systemImage: "battery.0")
             } else {
-                Text("Consommation observée pendant la séance (GPS, écran, capteurs et autres apps inclus) : non attribuable précisément à iWorkout.")
+                Text(tr("Consommation observée pendant la séance (GPS, écran, capteurs et autres apps inclus) : non attribuable précisément à iWorkout."))
                     .font(IWTheme.label())
                     .foregroundStyle(IWTheme.textSecondary)
             }
@@ -327,25 +329,25 @@ struct TechnicalSection: View {
             if let last = samples.last {
                 var parts: [String] = []
                 if last.wifiConnected {
-                    parts.append("Wi-Fi")
+                    parts.append(tr("Wi-Fi"))
                 }
                 if last.cellularConnected {
-                    parts.append("cellulaire")
+                    parts.append(tr("cellulaire"))
                 }
                 if last.internetAvailable == false {
-                    parts.append("internet coupé")
+                    parts.append(tr("internet coupé"))
                 }
                 if let link = last.watchLinkReachable {
                     if link {
-                        parts.append("lien montre OK")
+                        parts.append(tr("lien montre OK"))
                     } else {
-                        parts.append("lien montre perdu")
+                        parts.append(tr("lien montre perdu"))
                     }
                 }
                 if !parts.isEmpty {
                     summary = parts.joined(separator: ", ")
                 } else {
-                    summary = "aucun chemin"
+                    summary = tr("aucun chemin")
                 }
             }
             for sample in samples {
@@ -356,12 +358,12 @@ struct TechnicalSection: View {
         }
         return VStack(spacing: 4) {
             if hasSamples {
-                DetailRow(title: "Connectivité (dernier état)", value: summary)
+                DetailRow(title: tr("Connectivité (dernier état)"), value: summary)
                 if lostLinks > 0 {
-                    DetailRow(title: "Périodes sans lien montre", value: Plural.text(lostLinks, "échantillon"))
+                    DetailRow(title: tr("Périodes sans lien montre"), value: Plural.text(lostLinks, "échantillon"))
                 }
             } else {
-                UnavailableNote(message: "Connectivité : non échantillonnée pour cette séance.", systemImage: "antenna.radiowaves.left.and.right")
+                UnavailableNote(message: tr("Connectivité : non échantillonnée pour cette séance."), systemImage: "antenna.radiowaves.left.and.right")
             }
         }
     }
@@ -371,12 +373,12 @@ struct TechnicalSection: View {
             if let quality = analysis.dataQuality {
                 ForEach(quality.metrics.prefix(8), id: \.metricName) { metric in
                     DetailRow(
-                        title: "\(metric.metricName) (\(metric.source.label))",
-                        value: "\(metric.reliability.label), \(metric.sampleCount) échantillons"
+                        title: "\(tr(stored: metric.metricName)) (\(metric.source.label))",
+                        value: tr("\(metric.reliability.label), \(metric.sampleCount) échantillons")
                     )
                 }
                 if let delta = quality.gpsTrackDeltaMeters {
-                    DetailRow(title: "Écart distance système / tracé GPS", value: "\(Int(delta.rounded())) m")
+                    DetailRow(title: tr("Écart distance système / tracé GPS"), value: "\(Int(delta.rounded())) m")
                 }
             }
         }
@@ -384,13 +386,13 @@ struct TechnicalSection: View {
 
     private func gps_quality_rows(_ quality: GPSQualityReport) -> some View {
         VStack(spacing: 4) {
-            DetailRow(title: "Qualité GPS", value: quality.level.label)
+            DetailRow(title: tr("Qualité GPS"), value: quality.level.label)
             if let mean = quality.meanAccuracy {
-                DetailRow(title: "Précision moyenne", value: "\(Int(mean.rounded())) m")
+                DetailRow(title: tr("Précision moyenne"), value: "\(Int(mean.rounded())) m")
             }
-            DetailRow(title: "Points valides / rejetés", value: "\(quality.validPointCount) / \(quality.rejectedPointCount)")
+            DetailRow(title: tr("Points valides / rejetés"), value: "\(quality.validPointCount) / \(quality.rejectedPointCount)")
             if quality.interruptionCount > 0 {
-                DetailRow(title: "Coupures GPS", value: "\(quality.interruptionCount)")
+                DetailRow(title: tr("Coupures GPS"), value: "\(quality.interruptionCount)")
             }
         }
     }

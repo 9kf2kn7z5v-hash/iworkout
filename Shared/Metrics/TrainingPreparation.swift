@@ -51,7 +51,7 @@ public enum TrainingPreparation {
         let referencePace = RunningMath.median(recent.compactMap(\.avgPaceSecPerKm)) ?? goal.pace
         let slots = min(goal.daysPerWeek, recent.count / 4)
         let budget = min(typical, recentVolume / Double(max(1, slots)), 5400)
-        let raceBlock = TrainingBlock(.work, .meters, goal.meters, name: "Objectif", target: .pace,
+        let raceBlock = TrainingBlock(.work, .meters, goal.meters, name: tr("Objectif"), target: .pace,
                                       lower: goal.pace - 5, upper: goal.pace + 5)
         var events: [TrainingEvent] = []
         func add(_ date: Date, _ name: String, _ steps: [TrainingBlock]) {
@@ -66,10 +66,10 @@ public enum TrainingPreparation {
         func proposal(_ note: String) -> Proposal {
             Proposal(events: events.sorted { $0.date < $1.date }, recentCount: recent.count,
                      weeklySeconds: recentVolume,
-                     notice: note + (raceBusy ? " Jour de course déjà occupé, aucune seconde séance ajoutée." : ""))
+                     notice: note + (raceBusy ? tr(" Jour de course déjà occupé, aucune seconde séance ajoutée.") : ""))
         }
         guard slots > 0, budget >= 900, totals.filter({ $0 > 0 }).count >= 3 else {
-            return proposal("Historique insuffisant pour proposer des séances. Seul l’objectif choisi est conservé.")
+            return proposal(tr("Historique insuffisant pour proposer des séances. Seul l’objectif choisi est conservé."))
         }
         let evidence = recent.contains { ($0.avgPaceSecPerKm ?? .infinity) <= goal.pace + 5 && $0.activeDuration >= 1200 }
         let offsets = slots == 3 ? [2, 4, 6] : slots == 2 ? [3, 6] : [4]
@@ -87,14 +87,14 @@ public enum TrainingPreparation {
                                              lower: goal.pace - 5, upper: goal.pace + 5)
                     let group = TrainingBlock(.group, children: [step], iterations: reps, recoverySeconds: 90)
                     let work = Double(reps) * effortTime + Double(reps - 1) * 90
-                    add(date, "Rappel d’allure · \(goal.name)",
+                    add(date, tr("Rappel d’allure · \(goal.name)"),
                         [.init(.warmup, .time, 600), group, .init(.cooldown, .time, duration - work - 600)])
                 } else {
-                    add(date, "Sortie facile · \(goal.name)", [.init(.free, .time, duration, name: "Allure confortable")])
+                    add(date, tr("Sortie facile · \(goal.name)"), [.init(.free, .time, duration, name: tr("Allure confortable"))])
                 }
             }
         }
-        return proposal(evidence ? "Rappels d’allure possibles si le créneau atteint 30 min. La cible a déjà été observée sur une sortie d’au moins 20 min."
-                                 : "Aucune sortie récente de 20 min à cette allure. Seules des sorties faciles sont proposées avant la compétition.")
+        return proposal(evidence ? tr("Rappels d’allure possibles si le créneau atteint 30 min. La cible a déjà été observée sur une sortie d’au moins 20 min.")
+                                 : tr("Aucune sortie récente de 20 min à cette allure. Seules des sorties faciles sont proposées avant la compétition."))
     }
 }

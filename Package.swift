@@ -5,6 +5,7 @@ import PackageDescription
 // services iOS/watchOS exigeant un appareil ou un simulateur.
 let package = Package(
     name: "iWorkoutHostTests",
+    defaultLocalization: "fr",
     platforms: [.macOS(.v14)],
     products: [.library(name: "iWorkoutShared", targets: ["iWorkoutShared"])],
     targets: [
@@ -24,12 +25,13 @@ let package = Package(
                 "Weather/WatchWeatherService.swift"
             ],
             sources: [
-                "Models", "Metrics", "Formats", "Store", "GPS", "Export", "Demo",
+                "Localization/AppLanguage.swift", "Localization/Translation.swift", "Models", "Metrics", "Formats", "Store", "GPS", "Export", "Demo",
                 "Engine/WorkoutState.swift", "Engine/HealthKitSafeUnits.swift",
                 "Compass/HeadingTracker.swift", "Weather/WeatherPresentation.swift",
                 "Weather/ArchiveWeatherService.swift", "Weather/AirQualityService.swift", "Weather/WeatherOutlook.swift",
                 "Sync/SyncMessage.swift", "Sync/SyncChunker.swift", "Sync/SessionConflictResolver.swift"
-            ]
+            ],
+            resources: [.process("Localization/en.json"), .process("Localization/es.json")]
         ),
         .testTarget(
             name: "iWorkoutSharedTests",

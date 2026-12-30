@@ -73,7 +73,7 @@ public struct TrainingReview: Sendable {
             var end: Date?
             let lap = laps[index]
             if guided != nil {
-                guard let lap else { issue = "Programme quitté avant cette étape."; break }
+                guard let lap else { issue = tr("Programme quitté avant cette étape."); break }
                 if lap.end - lap.start < 0.5 { continue }
             }
             let manual = lap.map { $0.end - $0.start } ?? manualDurations[index]
@@ -108,12 +108,12 @@ public struct TrainingReview: Sendable {
             }
 
             guard let end, end > cursor, end <= s.endDate else {
-                issue = block.goal == .open ? "Indique la durée de l’étape manuelle pour poursuivre."
-                  : "Étape non terminée ou mesures insuffisantes pour la délimiter."
+                issue = block.goal == .open ? tr("Indique la durée de l’étape manuelle pour poursuivre.")
+                  : tr("Étape non terminée ou mesures insuffisantes pour la délimiter.")
                 break
             }
             let seconds = RunningMath.active_duration(start: cursor, end: end, pauses: s.pauses)
-            guard seconds > 0 else { issue = "Durée active insuffisante."; break }
+            guard seconds > 0 else { issue = tr("Durée active insuffisante."); break }
             let distance = interpolated(distances, at: cursor).flatMap { start in
                 interpolated(distances, at: end).map { $0 - start }
             }
@@ -190,6 +190,8 @@ public struct TrainingReview: Sendable {
     /// Le programme dérivé est explicitement kilométrique, sans supposer le
     /// contenu des intervalles d'origine à partir d'une simple allure moyenne.
     public static func reuse(_ s: RunningSession) -> TrainingProgram {
+        let name = tr("Reprise du \(s.startDate.text(date: .numeric, time: .omitted))")
+        if s.isStrength { return TrainingProgram(name: name, reusing: s.strength ?? StrengthLog()) }
         let splits = SplitCalculator.compute_kilometer_splits(.init(startDate: s.startDate, endDate: s.endDate,
             pauses: s.pauses, distanceSamples: DistanceSeriesResolver.resolve(s).samples,
             stepCountSamples: [], heartRateSamples: [], cadenceSamples: [], powerSamples: [], gpsPoints: [],
@@ -199,12 +201,13 @@ public struct TrainingReview: Sendable {
             return TrainingBlock(.free, .meters, split.distanceM.rounded(), target: .pace,
                                  lower: pace.rounded() - 5, upper: pace.rounded() + 5)
         }
+        let activity = WorkoutSport(session: s) ?? .run
         if blocks.isEmpty || blocks.count != splits.count || blocks.count > 250 {
             blocks = [s.distanceMeters >= 1 ? TrainingBlock(.free, .meters, s.distanceMeters.rounded())
                 : TrainingBlock(.free, .time, max(1, s.activeDuration.rounded()))]
         }
         let pace = s.avgPaceSecPerKm ?? 360
-        return TrainingProgram(name: "Reprise du \(s.startDate.formatted(date: .numeric, time: .omitted))",
-            blocks: blocks, easyPace: (60...3600).contains(pace) ? pace.rounded() : 360)
+        return TrainingProgram(name: name,
+            blocks: blocks, easyPace: (60...3600).contains(pace) ? pace.rounded() : 360, activity: activity)
     }
 }

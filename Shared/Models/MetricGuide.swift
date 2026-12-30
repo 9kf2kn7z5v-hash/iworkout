@@ -8,35 +8,39 @@ public struct MetricGuide: Identifiable, Hashable, Sendable {
         case derived = "Calculée"
         case estimated = "Estimée"
 
+        public var label: String { tr(stored: rawValue) }
+
         public var meaning: String {
             switch self {
-            case .measured: "Lue directement sur un capteur ou dans Santé."
-            case .derived: "Obtenue par calcul à partir de mesures, sans modèle physiologique."
-            case .estimated: "Issue d’un modèle : une approximation, pas une mesure."
+            case .measured: tr("Lue directement sur un capteur ou dans Santé.")
+            case .derived: tr("Obtenue par calcul à partir de mesures, sans modèle physiologique.")
+            case .estimated: tr("Issue d’un modèle : une approximation, pas une mesure.")
             }
         }
     }
 
     public let id: String
-    public let title: String
     public let nature: Nature
-    public let definition: String
-    public let purpose: String
-    public let method: String
-    public let requires: String
-    public let limits: String
-    public let source: String?
+    /// Textes français d'origine, traduits à la lecture.
+    let french: Texts
+
+    struct Texts: Hashable, Sendable {
+        let title: String, definition: String, purpose: String, method: String, requires: String, limits: String
+        let source: String?
+    }
+
+    public var title: String { tr(stored: french.title) }
+    public var definition: String { tr(stored: french.definition) }
+    public var purpose: String { tr(stored: french.purpose) }
+    public var method: String { tr(stored: french.method) }
+    public var requires: String { tr(stored: french.requires) }
+    public var limits: String { tr(stored: french.limits) }
+    public var source: String? { french.source.map { tr(stored: $0) } }
 
     init(_ id: String, _ title: String, _ nature: Nature, definition: String, purpose: String, method: String, requires: String, limits: String, source: String? = nil) {
         self.id = id
-        self.title = title
         self.nature = nature
-        self.definition = definition
-        self.purpose = purpose
-        self.method = method
-        self.requires = requires
-        self.limits = limits
-        self.source = source
+        french = Texts(title: title, definition: definition, purpose: purpose, method: method, requires: requires, limits: limits, source: source)
     }
 
     public static func find(_ id: String) -> MetricGuide? { all.first { $0.id == id } }

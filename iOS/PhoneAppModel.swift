@@ -32,6 +32,8 @@ public final class PhoneAppModel: Observable {
     private(set) var vo2maxMlPerKgMin: Double?
     /// Âge déclaré dans l'app Santé (nil = indisponible), base du calcul des zones.
     private(set) var healthAgeYears: Int?
+    /// Sexe lu dans Santé ; nil s'il n'y est pas ou si l'accès est refusé.
+    private(set) var healthSex: TrimpCalculator.Gender?
     private(set) var zoneRecalculationMessage: String?
     /// Activités importées de l'app Santé (sources autres que cette application),
     /// accumulées page par page par la pagination de l'onglet Activités.
@@ -119,14 +121,7 @@ public final class PhoneAppModel: Observable {
     private(set) var removed: Set<UUID> = []
     /// Contenu de Santé à la dernière lecture réussie ; nil tant qu'elle n'a pas eu lieu.
     @ObservationIgnored private var healthContent: (ids: Set<UUID>, isReadable: Bool)?
-    private static let removedKey = "sessionsRemovedFromHealth", hidesKey = "hidesSessionsRemovedFromHealth"
-
-    var hides_removed: Bool = UserDefaults.standard.object(forKey: PhoneAppModel.hidesKey) as? Bool ?? true {
-        didSet {
-            UserDefaults.standard.set(hides_removed, forKey: Self.hidesKey)
-            refresh_sessions()
-        }
-    }
+    private static let removedKey = "sessionsRemovedFromHealth"
 
     // MARK: - Suppression d'une séance
 
@@ -210,7 +205,7 @@ public final class PhoneAppModel: Observable {
 
     enum MergeFailure: LocalizedError {
         case unreadable
-        var errorDescription: String? { "Une des activités n’a pas pu être lue en entier. Déverrouille l’iPhone puis réessaie." }
+        var errorDescription: String? { tr("Une des activités n’a pas pu être lue en entier. Déverrouille l’iPhone puis réessaie.") }
     }
 
     /// Enregistre la séance réunie, puis masque les originales. Elles restent intactes.
@@ -272,6 +267,8 @@ public final class PhoneAppModel: Observable {
         // Choix fait avant que la montre n'affiche le mannequin : il lui est transmis avec les réglages.
         if settings.mannequin == nil { settings.mannequin = UserDefaults.standard.string(forKey: Mannequin.key) }
         self.settings = settings
+        AppLanguage.apply(LaunchArguments.language ?? settings.language, persists: !LaunchArguments.is_demo_mode)
+        DayWidgetFeed.use(language: settings.language)
         self.healthKitReader = HealthKitReader()
         let reader = HealthKitActivityReader()
         self.activityReader = reader
@@ -287,6 +284,7 @@ public final class PhoneAppModel: Observable {
         self.recoveryService = RecoveryService(analyses: analysis)
         // Objectif entièrement initialisé : les fournisseurs capturent désormais `self` légalement.
         digests.use(settings)
+        digests.onHeartProfile = { [weak self] in self?.apply($0) }
         wire_sync()
         sync.set_settings_provider { [weak self] in
             self?.settings ?? AppSettings()
@@ -316,6 +314,7 @@ public final class PhoneAppModel: Observable {
         Task { await refresh_wellness() }
         maintenanceTask = Task(priority: .utility) {
             await reload_sessions()
+            await name_listens()
             if !LaunchArguments.is_demo_mode { await HealthSessionDeleter.shared.flush() }
             await refresh_vo2max()
             await refresh_health_workouts()
@@ -360,7 +359,32 @@ public final class PhoneAppModel: Observable {
         // Une lecture plus récente est partie entre-temps : elle seule compte.
         guard turn == wellnessTurn else { return }
         if let days { digests.use(days) } else { wellnessRead = .distantPast }
+        await refresh_profile()
         if !LaunchArguments.is_demo_mode { bodyMassKg = await HealthKitRecoveryReader().latest_body_mass_kg() ?? bodyMassKg }
+    }
+
+    /// Âge de Santé, sinon celui de l'année saisie dans l'app.
+    var ageYears: Int? {
+        healthAgeYears ?? settings.birthYear.map { max(0, Calendar(identifier: .gregorian).component(.year, from: Date()) - $0) }
+    }
+
+    /// Sexe et âge de Santé. Le sexe rejoint les réglages : la charge et la montre s'en servent.
+    func refresh_profile(asking: Bool = false) async {
+        if !LaunchArguments.is_demo_mode {
+            if asking { try? await HealthKitAuthorization.request_access() }
+            if let birthDate = await healthKitReader.fetch_date_of_birth() {
+                let years = Self.age_in_years(from: birthDate)
+                if healthAgeYears != years { healthAgeYears = years }
+            }
+            let sex = await healthKitReader.fetch_sex()
+            if healthSex != sex { healthSex = sex }
+            if let sex, settings.trimpGender != sex {
+                var updated = settings
+                updated.trimpGender = sex
+                save_settings(updated)
+            }
+        }
+        if let ageYears { digests.use(ageYears: ageYears) }
     }
 
     /// Retour au premier plan : reprend l'analyse de l'historique si elle a été interrompue
@@ -374,6 +398,7 @@ public final class PhoneAppModel: Observable {
         Task(priority: .utility) {
             await HealthSessionDeleter.shared.flush()
             await refresh_statistics_catalog()
+            await name_listens()
         }
         Task { await SleepCenter.shared.refresh() }
     }
@@ -416,7 +441,7 @@ public final class PhoneAppModel: Observable {
         Task { await conditions.load() }
         let store = self.store, merges = self.merges, deleted = self.deleted
         let summaries = merges.visible(runningSummaries).filter { !deleted.contains(health: $0) }, others = merges.visible(otherSummaries).filter { !deleted.contains(health: $0) }
-        let content = healthContent, before = removed, hides = hides_removed
+        let content = healthContent, before = removed
         // Comparer des centaines de séances prend du temps : c'est fait hors du fil d'affichage.
         let shownSessions = self.sessions, shownStatistics = statistics_sessions, shownEntries = all_entries
         let loaded = await Task.detached(priority: .userInitiated) { [weak self] in
@@ -425,7 +450,7 @@ public final class PhoneAppModel: Observable {
                 Task { @MainActor in self?.indexing = done == total ? nil : (done, total) }
             }
             let removed = content.flatMap { HealthDeletions.find(in: stored, present: $0.ids, isReadable: $0.isReadable) } ?? before
-            let sessions = merges.visible(hides ? stored.filter { !removed.contains($0.id) } : stored)
+            let sessions = merges.visible(stored.filter { !removed.contains($0.id) })
             let statistics = HealthWorkoutImporter.statistics_sessions(local: sessions, summaries: summaries)
             let entries = HistoryEntry.merge_and_sort(sessions: sessions, workouts: summaries + others)
             return (sessions == shownSessions ? nil : sessions, statistics == shownStatistics ? nil : statistics, removed,
@@ -550,10 +575,31 @@ public final class PhoneAppModel: Observable {
         if changed { refresh_sessions() }
     }
 
+    /// Donne leur titre aux sons sans nom, d'après la bibliothèque Musique et Spotify. Les séances des trois derniers jours
+    /// sont relues à chaque ouverture, car les lectures de la montre arrivent en différé ; les autres une seule fois.
+    func name_listens(again: Bool = false) async {
+        guard !LaunchArguments.is_demo_mode, !namingListens else { return }
+        namingListens = true
+        defer { namingListens = false }
+        let key = "listensNamedUntil", recent = Date().addingTimeInterval(-3 * 86_400)
+        let done = again ? .distantPast : UserDefaults.standard.object(forKey: key) as? Date ?? .distantPast
+        let waiting = sessions.filter { $0.endDate > min(done, recent) && $0.mediaEvents.contains(where: MediaMatcher.isUnnamed) }
+        var changed = false
+        if let first = waiting.map(\.startDate).min(), let last = waiting.map(\.endDate).max() {
+            let heard = await Task.detached(priority: .utility) { await MediaHistory.heard(in: DateInterval(start: first, end: last)) }.value
+            for session in waiting where !heard.isEmpty {
+                if (try? await update_session(session.id, { $0.mediaEvents = MediaMatcher.resolve($0.mediaEvents, with: heard, sessionEnd: $0.endDate) })) == true { changed = true }
+            }
+        }
+        if sessions_loaded, PhoneNowPlaying.isAuthorized { UserDefaults.standard.set(Date(), forKey: key) }
+        if changed { refresh_sessions() }
+    }
+    private var namingListens = false
+
     private(set) var force_sync_running = false
 
     public func force_sync() async -> String {
-        guard !force_sync_running else { return "Synchronisation déjà en cours." }
+        guard !force_sync_running else { return tr("Synchronisation déjà en cours.") }
         force_sync_running = true
         defer { force_sync_running = false }
         let watchRequested = sync.force_sync()
@@ -563,8 +609,8 @@ public final class PhoneAppModel: Observable {
         await refresh_vo2max()
         Task(priority: .utility) { await import_health_workouts() }
         return watchRequested
-            ? "Actualisation Santé effectuée. Demande envoyée à la montre."
-            : "Actualisation Santé demandée. La liaison avec la montre sera réessayée à son activation."
+            ? tr("Actualisation Santé effectuée. Demande envoyée à la montre.")
+            : tr("Actualisation Santé demandée. La liaison avec la montre sera réessayée à son activation.")
     }
 
     /// Charge la première page des activités de l'app Santé (pagination,
@@ -829,7 +875,7 @@ public final class PhoneAppModel: Observable {
                 healthAgeYears = Self.age_in_years(from: birthDate)
             }
             guard let zones = await healthKitReader.preferred_heart_rate_zones() else {
-                zoneRecalculationMessage = "Zones Apple indisponibles. Vérifie la version de watchOS et les autorisations Santé."
+                zoneRecalculationMessage = tr("Zones Apple indisponibles. Vérifie la version de watchOS et les autorisations Santé.")
                 return
             }
             var newSettings = settings
@@ -853,10 +899,10 @@ public final class PhoneAppModel: Observable {
                 UserDefaults.standard.set(true, forKey: "appleHeartRateZonesAppliedV1")
             }
             zoneRecalculationMessage = failures == 0
-                ? "Zones de Santé appliquées aux séances."
-                : "Certaines séances n’ont pas pu être enregistrées."
+                ? tr("Zones de Santé appliquées aux séances.")
+                : tr("Certaines séances n’ont pas pu être enregistrées.")
         } catch {
-            zoneRecalculationMessage = "Accès à Santé indisponible."
+            zoneRecalculationMessage = tr("Accès à Santé indisponible.")
         }
     }
 
@@ -865,13 +911,31 @@ public final class PhoneAppModel: Observable {
         Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year ?? 0
     }
 
+    /// FC de repos et maximale : elles suivent les mesures tant que l'utilisateur ne les règle pas lui-même.
+    private func apply(_ profile: HeartProfile) {
+        if let updated = profile.applied(to: settings) { save_settings(updated) }
+    }
+
+    /// Passe des valeurs mesurées aux valeurs réglées à la main, et inversement.
+    func set_manual_heart_profile(_ manual: Bool) {
+        var updated = settings
+        updated.manualHeartProfile = manual ? true : nil
+        save_settings(digests.heartProfile?.applied(to: updated) ?? updated)
+    }
+
     /// Persiste les nouveaux paramètres et les pousse immédiatement vers la montre.
     public func save_settings(_ newSettings: AppSettings) {
         var previous = settings
         previous.watchLayouts = newSettings.watchLayouts
         let changesPrograms = previous != newSettings || settings == newSettings
+        if previous.language != newSettings.language {
+            // Avant tout calcul : les textes des analyses se font dans la nouvelle langue.
+            AppLanguage.apply(newSettings.language, persists: !LaunchArguments.is_demo_mode)
+            DayWidgetFeed.use(language: newSettings.language)
+        }
         settings = newSettings
         digests.use(newSettings)
+        if previous.birthYear != newSettings.birthYear, let ageYears { digests.use(ageYears: ageYears) }
         Self.persist_settings(newSettings)
         sync.push_settings(newSettings)
         // Seuls les écrans de la montre ont changé : les programmes déjà envoyés restent valables.
@@ -893,8 +957,9 @@ public final class PhoneAppModel: Observable {
         sync.on_session_received = { [weak self] session in
             Task { @MainActor in
                 self?.refresh_sessions()
+                Task { await self?.reload_sessions(); await self?.name_listens() }
                 // Une séance guidée venue du calendrier s'associe à sa sortie.
-                if let eventID = session.guided?.eventID { TrainingLibrary.shared.associate(eventID, with: session.id) }
+                if let eventID = session.guided?.eventID ?? session.strength?.program?.eventID { TrainingLibrary.shared.associate(eventID, with: session.id) }
             }
         }
         sync.on_link_activated = { [weak self] in _ = self?.share_programs() }

@@ -156,14 +156,14 @@ public enum ActivityEditor {
         case empty, missingDistance, invalidDistance, invalidSelection, duplicate, differentSport, overlap, missingDuration
         public var errorDescription: String? {
             switch self {
-            case .empty: "La sélection ne conserve aucune durée exploitable."
-            case .missingDistance: "La série de distance ou le GPS ne couvre pas assez la séance pour la découper. La copie intégrale reste possible."
-            case .invalidDistance: "Indique une distance strictement positive pour une seule séance."
-            case .invalidSelection: "Place les deux bornes dans la séance, dans l’ordre chronologique."
-            case .duplicate: "La même activité est sélectionnée plusieurs fois."
-            case .differentSport: "Sélectionne des activités du même sport pour fusionner leurs mesures."
-            case .overlap: "Une activité est entièrement incluse dans une autre. Retire le doublon."
-            case .missingDuration: "Les pauses ne sont pas horodatées. Impossible de répartir fidèlement le temps actif sur une partie de la séance."
+            case .empty: tr("La sélection ne conserve aucune durée exploitable.")
+            case .missingDistance: tr("La série de distance ou le GPS ne couvre pas assez la séance pour la découper. La copie intégrale reste possible.")
+            case .invalidDistance: tr("Indique une distance strictement positive pour une seule séance.")
+            case .invalidSelection: tr("Place les deux bornes dans la séance, dans l’ordre chronologique.")
+            case .duplicate: tr("La même activité est sélectionnée plusieurs fois.")
+            case .differentSport: tr("Sélectionne des activités du même sport pour fusionner leurs mesures.")
+            case .overlap: tr("Une activité est entièrement incluse dans une autre. Retire le doublon.")
+            case .missingDuration: tr("Les pauses ne sont pas horodatées. Impossible de répartir fidèlement le temps actif sur une partie de la séance.")
             }
         }
     }

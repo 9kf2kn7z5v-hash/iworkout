@@ -122,7 +122,7 @@ extension RacePrediction {
             guard projected.isFinite && projected > 0 else { return nil }
             let reliable = references.count >= 2 && slowest <= current * 1.05 &&
                 references.allSatisfy { $0.source != .summary } && target / source <= 2
-            let confidence = reliable && target == source && races.count >= 3 ? "Élevée" : reliable ? "Modérée" : "Faible"
+            let confidence = reliable && target == source && races.count >= 3 ? tr("Élevée") : reliable ? tr("Modérée") : tr("Faible")
             return Outlook(target: target, record: record, current: current, projected: projected,
                            potential: equivalent(potential), potentialSource: potential,
                            references: references, range: references.count > 1 ? current...slowest : nil,

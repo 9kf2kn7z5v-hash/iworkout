@@ -43,10 +43,10 @@ struct CalculateWorkoutPace: AppIntent {
     @Parameter(title: "Durée en minutes", inclusiveRange: (0.1, 14400.0)) var minutes: Double
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
         guard (0.1...1000).contains(kilometers), (0.1...14400).contains(minutes) else {
-            throw $kilometers.needsValueError("Indique une distance et une durée positives.")
+            throw $kilometers.needsValueError(IntentDialog(stringLiteral: tr("Indique une distance et une durée positives.")))
         }
         let value = Formatters.pace_string(sec_per_km: minutes * 60 / kilometers)
-        return .result(value: value, dialog: "Allure moyenne à tenir · \(value)")
+        return .result(value: value, dialog: IntentDialog(stringLiteral: tr("Allure moyenne à tenir · \(value)")))
     }
 }
 
@@ -82,11 +82,11 @@ private struct WorkoutEntryModifier: ViewModifier {
                       let tool = WorkoutDestination(rawValue: name) else { return }
                 access.destination = tool
             }
-            .alert("Autoriser les anneaux", isPresented: $router.asksForRings) {
-                Button("Ouvrir Santé") { if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) } }
-                Button("Plus tard", role: .cancel) {}
+            .alert(tr("Autoriser les anneaux"), isPresented: $router.asksForRings) {
+                Button(tr("Ouvrir Santé")) { if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) } }
+                Button(tr("Plus tard"), role: .cancel) {}
             } message: {
-                Text("Dans Santé, touche ta photo de profil, puis Apps, puis iWorkout, et active « Activité ». Le widget se remplit ensuite tout seul.")
+                Text(tr("Dans Santé, touche ta photo de profil, puis Apps, puis iWorkout, et active « Activité ». Le widget se remplit ensuite tout seul."))
             }
             .sheet(item: $router.destination) { destination in
                 NavigationStack {
@@ -101,7 +101,7 @@ private struct WorkoutEntryModifier: ViewModifier {
                     }
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Fermer") { access.destination = nil }
+                            Button(tr("Fermer")) { access.destination = nil }
                         }
                     }
                 }
@@ -126,20 +126,16 @@ extension View {
     func workoutQuickAccess() -> some View { modifier(WorkoutEntryModifier()) }
 }
 
-struct WorkoutLiveSettings: View {
+/// Suivi de la course sur l'écran verrouillé et la Dynamic Island.
+struct WorkoutLiveRow: View {
     @AppStorage("showRunOnLockScreen") private var enabled = false
     @State private var manager = RunLiveManager.shared
 
     var body: some View {
-        Section {
-            Toggle("Suivi sur l’écran verrouillé", isOn: $enabled)
-            if let message = manager.issue, enabled {
-                Text(message).font(.footnote).foregroundStyle(IWTheme.textSecondary)
-            }
-        } header: {
-            Text("Pendant la course")
-        } footer: {
-            Text("Durée, distance et allure de la montre, sur l’écran verrouillé et la Dynamic Island. Ouvre iWorkout au début de la course.")
+        Toggle(tr("Suivi sur l’écran verrouillé"), isOn: $enabled)
+            .accessibilityIdentifier("live-toggle")
+        if let message = manager.issue, enabled {
+            Text(message).font(.footnote).foregroundStyle(IWTheme.textSecondary)
         }
     }
 }
@@ -155,7 +151,7 @@ struct WorkoutLiveSettings: View {
         let request = generation
         let running = Activity<RunLiveAttributes>.activities
         guard enabled, ActivityAuthorizationInfo().areActivitiesEnabled else {
-            issue = enabled ? "Les activités en direct sont désactivées dans les réglages système." : nil
+            issue = enabled ? tr("Les activités en direct sont désactivées dans les réglages système.") : nil
             started = nil
             for activity in running { await Self.end(activity.id) }
             return
@@ -192,7 +188,7 @@ struct WorkoutLiveSettings: View {
                 _ = try Activity<RunLiveAttributes>.request(attributes: .init(runID: snapshot.sessionID), content: content)
                 started = snapshot.sessionID
             } catch {
-                issue = "Impossible d’afficher le suivi. \(error.localizedDescription)"
+                issue = tr("Impossible d’afficher le suivi. \(error.localizedDescription)")
             }
         }
     }

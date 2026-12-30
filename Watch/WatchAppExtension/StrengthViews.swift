@@ -12,7 +12,12 @@ extension Muscle {
 enum StrengthText {
     static func kilos(_ value: Double) -> String { Formatters.number_string(value, decimals: value.rounded() == value ? 0 : 1) }
     static func clock(_ seconds: Double) -> String { WorkoutClock.text(seconds, precise: false) }
-    static func rest(_ seconds: Int) -> String { seconds == 0 ? "Sans rappel" : clock(Double(seconds)) }
+    /// « 10 × 50 kg », « 10 rép. » ou « 50 kg » ; nil si rien n'est noté.
+    static func target(_ reps: Int?, _ kilos: Double?) -> String? {
+        guard let kilos else { return reps.map { tr("\($0) rép.") } }
+        return (reps.map { "\($0) × " } ?? "") + self.kilos(kilos) + " kg"
+    }
+    static func rest(_ seconds: Int) -> String { seconds == 0 ? tr("Sans rappel") : clock(Double(seconds)) }
 }
 
 /// Avant le départ : les muscles du jour, puis « Démarrer ».
@@ -26,8 +31,8 @@ struct MusclePickerView: View {
         ScrollView {
             VStack(spacing: 5) {
                 HStack(spacing: 6) {
-                    shortcut("Haut", Muscle.upper)
-                    shortcut("Bas", Muscle.lower)
+                    shortcut(tr("Haut"), Muscle.upper)
+                    shortcut(tr("Bas"), Muscle.lower)
                 }
                 MuscleGrid(muscles: Muscle.allCases, selected: chosen) { muscle in
                     if let index = chosen.firstIndex(of: muscle) { chosen.remove(at: index) } else { chosen.append(muscle) }
@@ -36,17 +41,17 @@ struct MusclePickerView: View {
             .padding(.horizontal, 4)
         }
         .safeAreaInset(edge: .bottom, spacing: 4) {
-            WideButton(title: "Démarrer", color: WatchTheme.lime) { start(chosen) }
+            WideButton(title: tr("Démarrer"), color: WatchTheme.lime) { start(chosen) }
                 .padding(.horizontal, 4).background(.black)
                 .accessibilityIdentifier("strength-start")
         }
-        .navigationTitle("Muscles")
+        .navigationTitle(tr("Muscles"))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button(action: close) { Image(systemName: "chevron.left") }.accessibilityLabel("Retour")
+                Button(action: close) { Image(systemName: "chevron.left") }.accessibilityLabel(tr("Retour"))
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { options = .alerts } label: { Image(systemName: "bell.fill") }.accessibilityLabel("Vibrations et alertes")
+                Button { options = .alerts } label: { Image(systemName: "bell.fill") }.accessibilityLabel(tr("Vibrations et alertes"))
             }
         }
         .sheet(item: $options) { WorkoutOptionsView(sheet: $0, sport: .strength) }
@@ -110,7 +115,7 @@ private struct WideButton: View {
 /// Écran principal de la musculation. Il ne montre que l'étape en cours : la série, ou le repos.
 struct StrengthSetsPage: View {
     @Environment(WorkoutEngine.self) private var engine
-    private enum Sheet: String, Identifiable { case muscle, note, rest; var id: String { rawValue } }
+    private enum Sheet: String, Identifiable { case muscle, plan, note, rest; var id: String { rawValue } }
     @State private var sheet: Sheet?
 
     init() {
@@ -127,36 +132,47 @@ struct StrengthSetsPage: View {
         let log = self.log
         VStack(alignment: .leading, spacing: 4) {
             if let muscle = log.current {
-                header(muscle)
+                header(muscle, log.currentStep?.exercise.title ?? muscle.title)
                 Group {
                     if log.isWorking { working(log, muscle) } else if log.restSince != nil { resting(log) } else { ready(muscle) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 action(log, muscle)
             } else {
-                Text("Quel muscle travailles-tu ?").font(.system(size: 20, weight: .semibold, design: .rounded))
+                Text(tr("Quel muscle travailles-tu ?")).font(.system(size: 20, weight: .semibold, design: .rounded))
                     .frame(maxHeight: .infinity)
-                WideButton(title: "Choisir", color: WatchTheme.lime) { sheet = .muscle }
+                WideButton(title: tr("Choisir"), color: WatchTheme.lime) { sheet = .muscle }
             }
         }
         .sheet(item: $sheet) { item in
             Group { switch item {
             case .muscle: MuscleChoice { engine.choose_muscle($0); sheet = nil }
-            case .note: if let last = self.log.sets.last { SetNoteView(entry: last, rank: self.log.count(last.muscle)) }
-            case .rest: RestChoice { sheet = nil }
+            case .plan:
+                SetNoteView(title: tr("Série ") + (self.log.current.map { rank(self.log, $0) } ?? "1"), target: engine.setTarget) { engine.plan_set(reps: $0, kilos: $1) }
+            case .note:
+                if let last = self.log.sets.last {
+                    SetNoteView(title: tr("Série \(self.log.doneStep.map(\.number) ?? self.log.count(last.muscle))"), target: StrengthTarget(reps: last.reps, kilos: last.kilos),
+                                remove: { engine.remove_set(last.id) }) { engine.note_set(last.id, reps: $0, kilos: $1) }
+                }
+            case .rest: RestChoice(planned: self.log.programRest, plan: engine.set_program_rest) { sheet = nil }
             } }
             .presentationBackground(.black)
         }
     }
 
-    private func header(_ muscle: Muscle) -> some View {
+    /// « 2/4 » dans un programme, « 2 » sinon.
+    private func rank(_ log: StrengthLog, _ muscle: Muscle) -> String {
+        log.step(muscle).map { "\($0.number)/\($0.exercise.sets.count)" } ?? "\(log.count(muscle) + 1)"
+    }
+
+    private func header(_ muscle: Muscle, _ title: String) -> some View {
         HStack(spacing: 6) {
             Button { sheet = .muscle } label: {
                 // Le nom entier d'abord : il rétrécit sur les petites montres au lieu d'être coupé.
                 ViewThatFits(in: .horizontal) {
                     ForEach([20.0, 17, 14, 12], id: \.self) { size in
                         HStack(spacing: 4) {
-                            Text(muscle.title).lineLimit(1)
+                            Text(title).lineLimit(1)
                             Image(systemName: "chevron.down").font(.system(size: size * 0.6, weight: .bold))
                         }
                         .font(.system(size: size, weight: .semibold, design: .rounded))
@@ -166,32 +182,55 @@ struct StrengthSetsPage: View {
                 .frame(minHeight: 32).contentShape(Rectangle())
             }
             .layoutPriority(1)
-            .buttonStyle(.plain).accessibilityHint("Change de muscle").accessibilityIdentifier("strength-muscle")
+            .buttonStyle(.plain).accessibilityHint(tr("Change de muscle")).accessibilityIdentifier("strength-muscle")
             Spacer(minLength: 0)
             HStack(spacing: 3) {
                 Text(WatchTheme.number(engine.liveMetrics.heartRateBpm)).monospacedDigit()
                 BeatingHeart(size: 12)
             }
             .font(.system(size: 18, weight: .medium, design: .rounded))
-            .accessibilityElement(children: .ignore).accessibilityLabel("Fréquence cardiaque \(WatchTheme.number(engine.liveMetrics.heartRateBpm))")
+            .accessibilityElement(children: .ignore).accessibilityLabel(tr(grouped: "Fréquence cardiaque \(WatchTheme.number(engine.liveMetrics.heartRateBpm))"))
             .fixedSize()
         }
     }
 
+    /// Avant la première série : ce qu'on va soulever, à régler d'un toucher.
     private func ready(_ muscle: Muscle) -> some View {
-        HStack {
-            Text("Prêt ?").font(.system(size: 34, weight: .medium, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
-                .layoutPriority(1)
-            Spacer(minLength: 4)
-            MuscleCloseUp(muscle: muscle).frame(minWidth: 34)
+        let target = engine.setTarget
+        return HStack(spacing: 8) {
+            Button { sheet = .plan } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    if target.isEmpty { Text(tr("Rép. et poids")).font(.system(size: 18, weight: .medium, design: .rounded)).lineLimit(2) }
+                    if let reps = target.reps { Text(tr(grouped: "\(reps) rép.")) }
+                    if let kilos = target.kilos { Text(StrengthText.kilos(kilos) + " kg") }
+                }
+                .font(.system(size: 26, weight: .medium, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.leading, 12).padding(.trailing, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .overlay(alignment: .topTrailing) { pencil.padding(8) }
+                .background(WatchTheme.card, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(.plain).accessibilityHint(tr("Règle les répétitions et le poids")).accessibilityIdentifier("strength-plan")
+            MuscleCloseUp(muscle: muscle).frame(minWidth: 34, maxWidth: 60)
         }
     }
 
+    private var pencil: some View { Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.7)) }
+
+    /// Le numéro de la série est sur le bouton : une ligne de plus déborderait sur les petites montres.
     private func working(_ log: StrengthLog, _ muscle: Muscle) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 0) {
                 timer(log.openSince, color: .white)
-                caption("Série \(log.count(muscle) + 1)")
+                Button { sheet = .plan } label: {
+                    let target = engine.setTarget
+                    HStack(spacing: 5) {
+                        Text(StrengthText.target(target.reps, target.kilos) ?? tr("Régler")).lineLimit(1).minimumScaleFactor(0.6)
+                        pencil
+                    }
+                    .font(.system(size: 17, weight: .medium, design: .rounded))
+                    .padding(.horizontal, 10).frame(minHeight: 32).background(WatchTheme.card, in: Capsule())
+                }
+                .buttonStyle(.plain).padding(.top, 3).accessibilityHint(tr("Règle les répétitions et le poids")).accessibilityIdentifier("strength-plan")
             }
             .layoutPriority(1)
             Spacer(minLength: 4)
@@ -202,33 +241,42 @@ struct StrengthSetsPage: View {
     private func resting(_ log: StrengthLog) -> some View {
         HStack(spacing: 8) {
             Button { sheet = .rest } label: { RestClock(since: log.restSince, target: Double(engine.restSeconds)).contentShape(Rectangle()) }
-                .buttonStyle(.plain).accessibilityHint("Règle la durée du repos").accessibilityIdentifier("strength-rest")
-            if let last = log.sets.last {
-                Button { sheet = .note } label: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if last.reps == nil, last.kilos == nil { Text("Noter la série").font(.system(size: 16, weight: .medium, design: .rounded)).lineLimit(2) }
-                        if let reps = last.reps { Text("\(reps) rép.") }
-                        if let kilos = last.kilos { Text(StrengthText.kilos(kilos) + " kg") }
-                    }
-                    .font(.system(size: 20, weight: .medium, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
-                    .padding(.leading, 10).padding(.trailing, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .overlay(alignment: .topTrailing) {
-                        Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.7)).padding(8)
-                    }
-                    .background(WatchTheme.card, in: RoundedRectangle(cornerRadius: 16))
+                .buttonStyle(.plain).accessibilityHint(tr("Règle la durée du repos")).accessibilityIdentifier("strength-rest")
+            VStack(spacing: 4) {
+                if let last = log.sets.last {
+                    setCard(tr("En cours"), StrengthText.target(last.reps, last.kilos) ?? tr("Noter")) { sheet = .note }.accessibilityIdentifier("strength-note")
                 }
-                .buttonStyle(.plain).accessibilityIdentifier("strength-note")
+                let next = engine.setTarget
+                setCard(log.isProgramDone ? tr("En plus") : tr("Suivante"), StrengthText.target(next.reps, next.kilos) ?? tr("Régler")) { sheet = .plan }.accessibilityIdentifier("strength-plan")
             }
         }
     }
 
+    /// La série finie, à corriger, ou la suivante, à préparer.
+    private func setCard(_ title: String, _ value: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 2) {
+                    Text(title).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.75))
+                    Spacer(minLength: 0)
+                    pencil
+                }
+                Text(value).font(.system(size: 18, weight: .medium, design: .rounded))
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(WatchTheme.card, in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain).accessibilityHint(tr("Règle les répétitions et le poids"))
+    }
+
     @ViewBuilder private func action(_ log: StrengthLog, _ muscle: Muscle) -> some View {
         if isPaused {
-            WideButton(title: "Reprendre", color: WatchTheme.time) { engine.resume_session() }
+            WideButton(title: tr("Reprendre"), color: WatchTheme.time) { engine.resume_session() }
         } else if log.isWorking {
-            WideButton(title: "Fin de série", color: muscle.color) { engine.finish_set() }.accessibilityIdentifier("strength-finish")
+            WideButton(title: tr("Fin de la série \(rank(log, muscle))"), color: muscle.color) { engine.finish_set() }.accessibilityIdentifier("strength-finish")
         } else {
-            WideButton(title: "Lancer la série \(log.count(muscle) + 1)", color: WatchTheme.lime) { engine.begin_set() }.accessibilityIdentifier("strength-begin")
+            WideButton(title: tr("Lancer la série \(rank(log, muscle))"), color: WatchTheme.lime) { engine.begin_set() }.accessibilityIdentifier("strength-begin")
         }
     }
 
@@ -238,10 +286,6 @@ struct StrengthSetsPage: View {
                 .font(.system(size: 52, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.5)
         }
-    }
-
-    private func caption(_ text: String) -> some View {
-        Text(text).font(.system(size: 16, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.75))
     }
 }
 
@@ -262,7 +306,7 @@ private struct RestClock: View {
                 VStack(spacing: -2) {
                     Text(target == 0 ? StrengthText.clock(done) : left > 0 ? StrengthText.clock(left.rounded(.up)) : "+" + StrengthText.clock(-left))
                         .font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(color)
-                    Text(isOver ? "fini" : "repos").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.75))
+                    Text(isOver ? tr("fini") : tr("repos")).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.75))
                 }
                 .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
             }
@@ -282,7 +326,7 @@ private struct MuscleChoice: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 MuscleGrid(muscles: planned, selected: [engine.strength?.current].compactMap { $0 }, toggle: choose)
-                if !planned.isEmpty, !others.isEmpty { Text("Autres").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4) }
+                if !planned.isEmpty, !others.isEmpty { Text(tr("Autres")).font(.footnote).foregroundStyle(.secondary).padding(.leading, 4) }
                 MuscleGrid(muscles: others, selected: [], toggle: choose)
             }
         }
@@ -290,12 +334,16 @@ private struct MuscleChoice: View {
 }
 
 struct RestChoice: View {
-    @AppStorage(WorkoutEngine.restKey) private var rest = 120
+    @AppStorage(WorkoutEngine.restKey) private var stored = 120
+    /// Repos de l'exercice prévu, à régler à la place du réglage général.
+    var planned: Int? = nil
+    var plan: (Int) -> Void = { _ in }
     let done: () -> Void
+    private var rest: Int { planned ?? stored }
 
     var body: some View {
         List(WorkoutEngine.restChoices, id: \.self) { value in
-            Button { rest = value; done() } label: {
+            Button { if planned == nil { stored = value } else { plan(value) }; done() } label: {
                 HStack {
                     Text(StrengthText.rest(value))
                     Spacer()
@@ -304,33 +352,34 @@ struct RestChoice: View {
             }
             .accessibilityAddTraits(value == rest ? .isSelected : [])
         }
-        .navigationTitle("Repos")
+        .navigationTitle(tr("Repos"))
     }
 }
 
-/// Répétitions et poids de la dernière série. La couronne règle la valeur choisie.
+/// Répétitions et poids d'une série, finie ou à venir. La couronne règle la valeur choisie.
 private struct SetNoteView: View {
-    @Environment(WorkoutEngine.self) private var engine
     @Environment(\.dismiss) private var dismiss
     private enum Field: Hashable { case reps, kilos }
-    let entry: StrengthSet
-    let rank: Int
+    let title: String
+    /// Absent pour une série à venir.
+    let remove: (() -> Void)?
+    let save: (Int, Double) -> Void
     @State private var reps: Double
     @State private var kilos: Double
     /// Crans de la couronne, sans rapport avec le poids : c'est `CrownDial` qui les convertit.
     @State private var crown = 0.0
     @FocusState private var field: Field?
 
-    init(entry: StrengthSet, rank: Int) {
-        self.entry = entry; self.rank = rank
-        _reps = State(initialValue: Double(entry.reps ?? 0))
-        _kilos = State(initialValue: entry.kilos ?? 0)
+    init(title: String, target: StrengthTarget, remove: (() -> Void)? = nil, save: @escaping (Int, Double) -> Void) {
+        self.title = title; self.remove = remove; self.save = save
+        _reps = State(initialValue: Double(target.reps ?? 0))
+        _kilos = State(initialValue: target.kilos ?? 0)
     }
 
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                box(reps > 0 ? "\(Int(reps))" : "--", "rép.", .reps)
+                box(reps > 0 ? "\(Int(reps))" : "--", tr("rép."), .reps)
                     .digitalCrownRotation($reps, from: 0, through: 60, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
                 box(kilos > 0 ? StrengthText.kilos(kilos) : "--", "kg", .kilos)
                     .digitalCrownRotation($crown, from: -10_000, through: 10_000, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
@@ -340,19 +389,21 @@ private struct SetNoteView: View {
                 step("plus", 1)
             }
             HStack(spacing: 6) {
-                Button(role: .destructive) { engine.remove_set(entry.id); dismiss() } label: {
-                    Image(systemName: "trash").foregroundStyle(WatchTheme.heart).frame(width: 46, height: 42).background(WatchTheme.heart.opacity(0.2), in: Capsule())
+                if let remove {
+                    Button(role: .destructive) { remove(); dismiss() } label: {
+                        Image(systemName: "trash").foregroundStyle(WatchTheme.heart).frame(width: 46, height: 42).background(WatchTheme.heart.opacity(0.2), in: Capsule())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel(tr("Supprimer la série"))
                 }
-                .buttonStyle(.plain).accessibilityLabel("Supprimer la série")
                 WideButton(title: "OK", color: WatchTheme.lime) {
-                    engine.note_set(entry.id, reps: Int(reps.rounded()), kilos: (kilos * 2).rounded() / 2)
+                    save(Int(reps.rounded()), (kilos * 2).rounded() / 2)
                     dismiss()
                 }
                 .accessibilityIdentifier("note-done")
             }
         }
         .padding(.horizontal, 4)
-        .navigationTitle("Série \(rank)")
+        .navigationTitle(title)
         .onAppear { field = .reps }
         .onChange(of: Int(crown.rounded())) { old, new in kilos = CrownDial.turn(kilos, steps: new - old) }
     }
@@ -371,7 +422,7 @@ private struct SetNoteView: View {
         .focusEffectDisabled()
         .onTapGesture { field = target }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(target == .reps ? "Répétitions" : "Poids en kilos").accessibilityValue(value)
+        .accessibilityLabel(target == .reps ? tr("Répétitions") : tr("Poids en kilos")).accessibilityValue(value)
         .accessibilityAdjustableAction { change(target, $0 == .increment ? 1 : -1) }
     }
 
@@ -380,7 +431,7 @@ private struct SetNoteView: View {
             Image(systemName: symbol).font(.system(size: 18, weight: .bold)).frame(maxWidth: .infinity, minHeight: 36).background(WatchTheme.card, in: Capsule())
         }
         .buttonRepeatBehavior(.enabled)
-        .buttonStyle(.plain).accessibilityLabel(sign > 0 ? "Augmenter" : "Diminuer")
+        .buttonStyle(.plain).accessibilityLabel(sign > 0 ? tr("Augmenter") : tr("Diminuer"))
     }
 
     /// Un toucher ajoute une répétition, ou 1 kg. Maintenu, le bouton se répète.
@@ -405,7 +456,7 @@ struct StrengthSummary: View {
                 .frame(height: 120).frame(maxWidth: .infinity)
             }
             if report.sets > 0 {
-                Text("\(report.sets) série\(report.sets > 1 ? "s" : "")" + (report.volume.map { " · \(Formatters.number_string($0, decimals: 0)) kg" } ?? ""))
+                Text(tr(grouped: "\(report.sets) série\(report.sets > 1 ? "s" : "")") + (report.volume.map { " · \(Formatters.number_string($0, decimals: 0)) kg" } ?? ""))
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
             }
             ForEach(report.parts) { part in
@@ -417,7 +468,7 @@ struct StrengthSummary: View {
                 }
                 .font(.system(size: 15))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(part.sets > 0 ? "\(part.muscle.title), \(part.sets) séries" : part.muscle.title)
+                .accessibilityLabel(part.sets > 0 ? tr("\(part.muscle.title), \(part.sets) séries") : part.muscle.title)
             }
         }
     }

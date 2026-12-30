@@ -11,9 +11,9 @@ public enum PaceSpeedMetric: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var label: String {
         if self == .pace {
-            return "Allure"
+            return tr("Allure")
         }
-        return "Vitesse"
+        return tr("Vitesse")
     }
 }
 
@@ -37,17 +37,17 @@ public enum PaceSpeedSeries {
         public func label(unitSystem: UnitSystem) -> String {
             var result = ""
             if self == .gpsSpeed {
-                result = "Vitesse fournie par les positions GPS"
+                result = tr("Vitesse fournie par les positions GPS")
             } else if self == .derivedFromGPSSpeed {
-                result = "Allure convertie depuis la vitesse GPS"
+                result = tr("Allure convertie depuis la vitesse GPS")
             } else if self == .recordedPace {
-                result = "Dérivée du tracé GPS (pas de série de vitesse enregistrée pour cette séance)"
+                result = tr("Dérivée du tracé GPS (pas de série de vitesse enregistrée pour cette séance)")
             } else if self == .recordedSpeed {
-                result = "HealthKit — vitesse de course (runningSpeed)"
+                result = tr("HealthKit — vitesse de course (runningSpeed)")
             } else if self == .derivedFromPace {
-                result = "Convertie depuis l'allure du tracé GPS (v = 3600 / a)"
+                result = tr("Convertie depuis l'allure du tracé GPS (v = 3600 / a)")
             } else {
-                result = "Convertie depuis la vitesse HealthKit (a = 3600 / v)"
+                result = tr("Convertie depuis la vitesse HealthKit (a = 3600 / v)")
             }
             return result
         }

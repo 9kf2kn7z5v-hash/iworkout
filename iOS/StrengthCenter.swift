@@ -15,7 +15,7 @@ final class StrengthCenter {
         sessions = activities.filter(\.isStrength).sorted { $0.startDate > $1.startDate }
         rebuild()
         Task {
-            do { overrides = try await StrengthStore.shared.load(); issue = nil } catch { issue = "Tes corrections de musculation n’ont pas pu être lues. Déverrouille l’iPhone puis réessaie." }
+            do { overrides = try await StrengthStore.shared.load(); issue = nil } catch { issue = tr("Tes corrections de musculation n’ont pas pu être lues. Déverrouille l’iPhone puis réessaie.") }
             rebuild()
         }
     }
@@ -52,8 +52,16 @@ enum StrengthText {
     static func number(_ value: Double) -> String { Formatters.number_string(value, decimals: value.rounded() == value ? 0 : 1) }
     static func kilos(_ value: Double) -> String { number(value) + " kg" }
     static func volume(_ value: Double) -> String { Formatters.number_string(value, decimals: 0) + " kg" }
-    static func sets(_ count: Int) -> String { "\(count) série\(count > 1 ? "s" : "")" }
-    static func reps(_ count: Int) -> String { "\(count) répétition\(count > 1 ? "s" : "")" }
+    static func sets(_ count: Int) -> String { tr("\(count) série\(count > 1 ? "s" : "")") }
+    static func rest(_ seconds: Int) -> String { seconds == 0 ? tr("sans rappel de repos") : tr("repos ") + clock(Double(seconds)) }
+    /// Repos d'un exercice, qui peut changer d'une série à l'autre.
+    static func rest(_ exercise: StrengthExercise) -> String {
+        let rests = Set(exercise.allRests.filter { $0 > 0 })
+        guard let low = rests.min(), let high = rests.max() else { return rest(0) }
+        if low < high { return tr("repos ") + clock(Double(low)) + tr(" à ") + clock(Double(high)) }
+        return rest(low) + (exercise.allRests.contains(0) ? tr(" selon la série") : "")
+    }
+    static func reps(_ count: Int) -> String { tr("\(count) répétition\(count > 1 ? "s" : "")") }
     /// Écart signé, vide s'il est nul.
     static func change(_ value: Double, _ unit: String = "") -> String? {
         value == 0 ? nil : (value > 0 ? "+" : "−") + number(abs(value)) + unit

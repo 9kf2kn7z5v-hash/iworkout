@@ -12,9 +12,9 @@ public enum MetricChartAxis: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var label: String {
         if self == .distance {
-            return "Distance"
+            return tr("Distance")
         }
-        return "Temps"
+        return tr("Temps")
     }
 }
 

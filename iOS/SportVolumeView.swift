@@ -14,8 +14,8 @@ struct SportVolumeView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                Picker("Période", selection: $period) {
-                    ForEach(SportVolume.Period.allCases) { Text($0.rawValue).tag($0) }
+                Picker(tr("Période"), selection: $period) {
+                    ForEach(SportVolume.Period.allCases) { Text(tr(stored: $0.rawValue)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 Text(subtitle).font(.subheadline).foregroundStyle(IWTheme.textSecondary)
@@ -24,15 +24,15 @@ struct SportVolumeView: View {
                     let span = SportVolume.span(period, now: Date())
                     ForEach(volumes) { SportVolumeCard(volume: $0, span: span, comparesToDate: period == .year || period == .month) }
                 } else if volumes == nil || (!model.statistics_catalog_loaded && !model.statistics_catalog_failed) {
-                    ChartSkeleton(height: 190, label: "Lecture de l’historique")
+                    ChartSkeleton(height: 190, label: tr("Lecture de l’historique"))
                 } else {
-                    UnavailableNote(message: "Aucune activité sur ces deux périodes.", systemImage: "figure.run", unlock: "choisir une période plus longue.")
+                    UnavailableNote(message: tr("Aucune activité sur ces deux périodes."), systemImage: "figure.run", unlock: tr("choisir une période plus longue."))
                 }
             }
             .padding(IWTheme.cardPadding)
         }
         .screen_background()
-        .navigationTitle("Volume par sport").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(tr("Volume par sport")).navigationBarTitleDisplayMode(.inline)
         .task { await model.refresh_daily_walking() }
         .task(id: Request(period: period, revision: model.volume_revision)) {
             let activities = model.volume_activities, period = self.period
@@ -43,10 +43,10 @@ struct SportVolumeView: View {
 
     private var subtitle: String {
         switch period {
-        case .week: "Cette semaine et la précédente"
-        case .month: "Ce mois et le précédent"
-        case .year: "Depuis le 1er janvier, comparé à l’année dernière"
-        case .rolling: "12 derniers mois, comparés aux 12 précédents"
+        case .week: tr("Cette semaine et la précédente")
+        case .month: tr("Ce mois et le précédent")
+        case .year: tr("Depuis le 1er janvier, comparé à l’année dernière")
+        case .rolling: tr("12 derniers mois, comparés aux 12 précédents")
         }
     }
 
@@ -80,8 +80,8 @@ private struct SportVolumeCard: View {
     }
 
     var body: some View {
-        SectionCard(title: volume.sport, systemImage: SportVolumeView.icon(volume.sport), tint: IWTheme.accent) {
-            Text(bucket.map { "\(Self.period($0, span)) · comparé" } ?? "\(Formatters.duration_string(seconds: volume.currentSeconds)) passées, contre \(Formatters.duration_string(seconds: volume.previousSeconds))")
+        SectionCard(title: tr(stored: volume.sport), systemImage: SportVolumeView.icon(volume.sport), tint: IWTheme.accent) {
+            Text(bucket.map { tr("\(Self.period($0, span)) · comparé") } ?? tr("\(Formatters.duration_string(seconds: volume.currentSeconds)) passées, contre \(Formatters.duration_string(seconds: volume.previousSeconds))"))
                 .font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
             HStack(alignment: .firstTextBaseline) {
                 total(bucket?.previous ?? volume.previous, span.previousName, IWTheme.textSecondary, .leading)
@@ -118,9 +118,9 @@ private struct SportVolumeCard: View {
             }
             .frame(height: 190)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(volume.sport) : \(text(volume.previous)) \(span.previousName), \(text(volume.current)) \(span.currentName)")
+            .accessibilityLabel("\(tr(stored: volume.sport)) : \(text(volume.previous)) \(span.previousName), \(text(volume.current)) \(span.currentName)")
             if comparesToDate, volume.previous > 0 {
-                Text("À la même date, \(span.previousName.first?.isNumber == true ? "en \(span.previousName)" : "le mois précédent") : \(text(volume.previousToDate))")
+                Text(tr(grouped: "À la même date, \(span.previousName.first?.isNumber == true ? tr("en \(span.previousName)") : tr("le mois précédent")) : \(text(volume.previousToDate))"))
                     .font(.caption).monospacedDigit().foregroundStyle(IWTheme.textSecondary)
             }
         }
@@ -130,9 +130,9 @@ private struct SportVolumeCard: View {
 
     private func bar(_ item: SportVolume.Bucket, _ value: Double, _ series: String) -> some ChartContent {
         let gap = 0.4, side = series == span.previousName ? -gap : 0
-        return RectangleMark(xStart: .value("Début", Double(item.id) + side), xEnd: .value("Fin", Double(item.id) + side + gap - 0.03),
-                             yStart: .value("Base", 0), yEnd: .value(unit, amount(value)))
-            .foregroundStyle(by: .value("Période", series))
+        return RectangleMark(xStart: .value(tr("Début"), Double(item.id) + side), xEnd: .value(tr("Fin"), Double(item.id) + side + gap - 0.03),
+                             yStart: .value(tr("Base"), 0), yEnd: .value(unit, amount(value)))
+            .foregroundStyle(by: .value(tr("Période"), series))
             .cornerRadius(volume.buckets.count > 12 ? 1 : 3)
             .opacity(selected == nil || selected == item.id ? 1 : 0.35)
     }
@@ -142,7 +142,7 @@ private struct SportVolumeCard: View {
     private static func period(_ item: SportVolume.Bucket, _ span: SportVolume.Span) -> String {
         guard span.current.indices.contains(item.id) else { return item.label }
         let date = span.current[item.id].start
-        return span.labels.count == 12 ? date.formatted(.dateTime.month(.wide)).capitalized : span.labels.count == 7 ? date.formatted(.dateTime.weekday(.wide)).capitalized : "Le \(item.label)"
+        return span.labels.count == 12 ? date.formatted(.dateTime.locale(.app).month(.wide)).capitalized : span.labels.count == 7 ? date.formatted(.dateTime.locale(.app).weekday(.wide)).capitalized : tr("Le \(item.label)")
     }
 
     private func total(_ value: Double, _ name: String, _ color: Color, _ alignment: HorizontalAlignment) -> some View {
@@ -162,7 +162,7 @@ private struct DailyWalkingCard: View {
     var body: some View {
         let year = Calendar.current.component(.year, from: Date())
         let sums = Dictionary(grouping: months) { Calendar.current.component(.year, from: $0.month) }.mapValues { $0.reduce(0) { $0 + $1.meters } }
-        SectionCard(title: "À pied, toute la journée", systemImage: "shoeprints.fill", tint: IWTheme.accent) {
+        SectionCard(title: tr("À pied, toute la journée"), systemImage: "shoeprints.fill", tint: IWTheme.accent) {
             HStack {
                 ForEach([year - 1, year], id: \.self) { value in
                     VStack(alignment: value == year ? .trailing : .leading, spacing: 2) {
@@ -174,7 +174,7 @@ private struct DailyWalkingCard: View {
             }
             PeriodBarChart(bars: months.map { PeriodBar(date: $0.month, value: model.units.length($0.meters)) }, unit: .month, tint: IWTheme.accent,
                            format: { "\(model.units.number($0)) \(model.units.lengthUnit)" }, height: 140, identifier: "daily-walking", currentIsPartial: true)
-            Text("Tous tes pas comptés par Santé, marche et course, même sans séance lancée. Les cartes en dessous ne comptent que les séances enregistrées.")
+            Text(tr("Tous tes pas comptés par Santé, marche et course, même sans séance lancée. Les cartes en dessous ne comptent que les séances enregistrées."))
                 .font(.caption).foregroundStyle(IWTheme.textSecondary)
         }
     }

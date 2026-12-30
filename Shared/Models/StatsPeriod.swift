@@ -7,11 +7,11 @@ public enum StatsPeriod: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .lastDays: "7 derniers jours"
-        case .week: "Cette semaine, depuis lundi"
-        case .month: "Ce mois-ci"
-        case .year: "Depuis le 1er janvier"
-        case .rolling: "12 derniers mois"
+        case .lastDays: tr("7 derniers jours")
+        case .week: tr("Cette semaine, depuis lundi")
+        case .month: tr("Ce mois-ci")
+        case .year: tr("Depuis le 1er janvier")
+        case .rolling: tr("12 derniers mois")
         }
     }
 

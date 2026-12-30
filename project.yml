@@ -25,6 +25,11 @@ settings:
     CURRENT_PROJECT_VERSION: "4"
     DEVELOPMENT_LANGUAGE: fr
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # Outils du propriétaire (iOS/AdminAccess.swift) : YES seulement par scripts/deploy-devices.sh.
+    IW_ADMIN: "NO"
+    # Identifiant public de l'app créée sur developer.spotify.com, adresse de retour « iworkout-spotify://callback ».
+    # Vide : la ligne Spotify des réglages n'apparaît pas.
+    SPOTIFY_CLIENT_ID: ""
 
 targets:
 
@@ -87,10 +92,12 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
+        IWorkoutAdmin: $(IW_ADMIN)
         # Animations jusqu'à 120 images/s sur les iPhone Pro.
         CADisableMinimumFrameDurationOnPhone: true
         StravaOAuthClientID: $(STRAVA_CLIENT_ID)
         StravaTokenBrokerURL: $(STRAVA_TOKEN_BROKER_URL)
+        SpotifyClientID: $(SPOTIFY_CLIENT_ID)
         CFBundleURLTypes:
           - CFBundleURLName: fr.belmokhtar.iworkout.strava
             CFBundleURLSchemes:
@@ -161,8 +168,10 @@ targets:
         excludes:
           - Info.plist
           - iWorkoutWatchApp.entitlements
-      # Même mannequin que sur l'iPhone.
+      # Même mannequin, mêmes zones cardiaques et mêmes courbes que sur l'iPhone.
       - path: iOS/MannequinShapes.swift
+      - path: iOS/HeartZonesStrip.swift
+      - path: iOS/RecentChart.swift
       - path: Watch/WatchAppExtension
         excludes:
           - Info.plist
@@ -279,6 +288,8 @@ targets:
     platform: watchOS
     sources:
       - Widgets/Kit
+      # Textes traduits : la complication n'embarque pas le reste du module partagé.
+      - Shared/Localization
     # La complication ronde montre la même icône que l'app (WATCH_ICON), réduite à la taille d'un cadran.
     postBuildScripts:
       - name: Icône de la complication

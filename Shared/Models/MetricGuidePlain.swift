@@ -3,7 +3,7 @@ import Foundation
 /// Version « en clair » de chaque fiche : sans jargon, avec un exemple ou une image, et ce qu'il
 /// faut en faire. Les détails techniques restent plus bas dans la fiche.
 extension MetricGuide {
-    public var plain: String { Self.plainTexts[id] ?? Self.basicPlainTexts[id] ?? definition }
+    public var plain: String { (Self.plainTexts[id] ?? Self.basicPlainTexts[id]).map { tr(stored: $0) } ?? definition }
 
     static let plainTexts: [String: String] = [
         "vo2": "C’est la taille de ton moteur. Plus le chiffre est haut, plus ton corps sait utiliser d’oxygène, et plus tu cours vite sans t’épuiser. Autour de 35 à 45 pour un coureur loisir, 50 à 60 pour un bon coureur de club, plus de 70 chez les professionnels. Regarde surtout s’il monte au fil des mois.",

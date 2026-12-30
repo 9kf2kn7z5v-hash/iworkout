@@ -47,11 +47,11 @@ struct SessionDetailView: View {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     header_section(facts)
                     if facts.isInterrupted {
-                        Label("Séance interrompue", systemImage: "exclamationmark.triangle")
+                        Label(tr("Séance interrompue"), systemImage: "exclamationmark.triangle")
                             .font(.caption2).foregroundStyle(.yellow)
                     }
                     if case .session(let session) = entry, let log = session.strength {
-                        DetailSectionCard(title: "Musculation", systemImage: "dumbbell.fill") { StrengthSummary(log: log) }
+                        DetailSectionCard(title: tr("Musculation"), systemImage: "dumbbell.fill") { StrengthSummary(log: log) }
                     }
                     if hasTrack { track_section(facts) }
                     summary_section(facts)
@@ -69,10 +69,10 @@ struct SessionDetailView: View {
                 }
                 .padding(8)
             } else {
-                ProgressView("Chargement…")
+                ProgressView(tr("Chargement…"))
             }
         }
-        .navigationTitle("Détail")
+        .navigationTitle(tr("Détail"))
         .task(id: entry.id) { await detail.load_detail(for: entry) }
         .task(id: revision) { await refresh_facts() }
     }
@@ -106,7 +106,7 @@ struct SessionDetailView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(Formatters.session_date(facts.startDate) + " · " + facts.sourceLabel)
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
-            Text(facts.activityTypeName)
+            Text(tr(stored: facts.activityTypeName))
                 .font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(WatchTheme.lime)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(primary_value(facts))
@@ -128,7 +128,7 @@ struct SessionDetailView: View {
     /// Durée totale seulement quand elle diffère : sans pause, elle répéterait la même valeur.
     private func primary_subtitle(_ facts: SessionDetailFacts) -> String? {
         let active = facts.activeDuration ?? facts.totalDuration
-        let total = facts.totalDuration - active >= 1 ? Formatters.duration_string(seconds: facts.totalDuration) + " au total" : nil
+        let total = facts.totalDuration - active >= 1 ? Formatters.duration_string(seconds: facts.totalDuration) + tr(" au total") : nil
         guard facts.distanceMeters != nil else { return total }
         return ([Formatters.duration_string(seconds: active)] + [total].compactMap { $0 }).joined(separator: " · ")
     }
@@ -136,16 +136,16 @@ struct SessionDetailView: View {
     // MARK: - Résumé (durée active, allure moyenne, calories)
 
     private func summary_section(_ facts: SessionDetailFacts) -> some View {
-        DetailSectionCard(title: "Résumé", systemImage: "speedometer") {
+        DetailSectionCard(title: tr("Résumé"), systemImage: "speedometer") {
             LazyVGrid(columns: gridColumns, spacing: 6) {
                 if let active = facts.activeDuration {
-                    DetailStatTile(label: "Durée active", value: Formatters.duration_string(seconds: active))
+                    DetailStatTile(label: tr("Durée active"), value: Formatters.duration_string(seconds: active))
                 } else {
-                    DetailStatTile(label: "Durée", value: Formatters.duration_string(seconds: facts.totalDuration))
+                    DetailStatTile(label: tr("Durée"), value: Formatters.duration_string(seconds: facts.totalDuration))
                 }
-                if facts.distanceMeters != nil { DetailStatTile(label: "Allure moy.", value: dash(Formatters.pace_string(sec_per_km: facts.avgPaceSecPerKm))) }
-                DetailStatTile(label: "Calories", value: kcal_string(facts.activeEnergyKcal))
-                if facts.distanceMeters != nil { DetailStatTile(label: "Distance", value: dash_distance(facts.distanceMeters)) }
+                if facts.distanceMeters != nil { DetailStatTile(label: tr("Allure moy."), value: dash(Formatters.pace_string(sec_per_km: facts.avgPaceSecPerKm))) }
+                DetailStatTile(label: tr("Calories"), value: kcal_string(facts.activeEnergyKcal))
+                if facts.distanceMeters != nil { DetailStatTile(label: tr("Distance"), value: dash_distance(facts.distanceMeters)) }
             }
 
         }
@@ -154,30 +154,30 @@ struct SessionDetailView: View {
     // MARK: - Allure (moyenne, meilleur km, vitesses)
 
     private func pace_section(_ facts: SessionDetailFacts) -> some View {
-        DetailSectionCard(title: "Allure", systemImage: "figure.run") {
+        DetailSectionCard(title: tr("Allure"), systemImage: "figure.run") {
             LazyVGrid(columns: gridColumns, spacing: 6) {
-                DetailStatTile(label: "Moyenne", value: dash(Formatters.pace_string(sec_per_km: facts.avgPaceSecPerKm)))
-                DetailStatTile(label: "Meilleur km", value: dash(Formatters.pace_string(sec_per_km: facts.bestKilometerPaceSecPerKm)))
-                DetailStatTile(label: "Vitesse moy.", value: speed_string(facts.avgSpeedKmh))
-                DetailStatTile(label: "Vitesse max", value: speed_string(facts.maxSpeedKmh))
+                DetailStatTile(label: tr("Moyenne"), value: dash(Formatters.pace_string(sec_per_km: facts.avgPaceSecPerKm)))
+                DetailStatTile(label: tr("Meilleur km"), value: dash(Formatters.pace_string(sec_per_km: facts.bestKilometerPaceSecPerKm)))
+                DetailStatTile(label: tr("Vitesse moy."), value: speed_string(facts.avgSpeedKmh))
+                DetailStatTile(label: tr("Vitesse max"), value: speed_string(facts.maxSpeedKmh))
             }
-            DetailProvenanceCaption(text: "Calculé depuis la distance et le temps enregistrés ; meilleur km interpolé sur le tracé.")
+            DetailProvenanceCaption(text: tr("Calculé depuis la distance et le temps enregistrés ; meilleur km interpolé sur le tracé."))
         }
     }
 
     // MARK: - Cardio (min/max/moyenne, graphique, zones colorées)
 
     private func cardio_section(_ facts: SessionDetailFacts) -> some View {
-        DetailSectionCard(title: "Cardio", systemImage: "heart.fill") {
+        DetailSectionCard(title: tr("Cardio"), systemImage: "heart.fill") {
             LazyVGrid(columns: gridColumns, spacing: 6) {
-                DetailStatTile(label: "FC min", value: bpm_string(facts.minHeartRate))
-                DetailStatTile(label: "FC moyenne", value: bpm_string(facts.avgHeartRate))
-                DetailStatTile(label: "FC max", value: bpm_string(facts.maxHeartRate))
-                DetailStatTile(label: "Zones", value: zones_summary(facts))
+                DetailStatTile(label: tr("FC min"), value: bpm_string(facts.minHeartRate))
+                DetailStatTile(label: tr("FC moyenne"), value: bpm_string(facts.avgHeartRate))
+                DetailStatTile(label: tr("FC max"), value: bpm_string(facts.maxHeartRate))
+                DetailStatTile(label: tr("Zones"), value: zones_summary(facts))
             }
             heart_rate_chart(facts)
             zone_bars(facts)
-            DetailProvenanceCaption(text: "Mesures HealthKit ; zones calculées depuis les réglages en vigueur.")
+            DetailProvenanceCaption(text: tr("Mesures HealthKit ; zones calculées depuis les réglages en vigueur."))
         }
     }
 
@@ -195,7 +195,7 @@ struct SessionDetailView: View {
             if points.count >= 2 {
                 Chart(points) { point in
                     LineMark(
-                        x: .value("Temps", point.timestamp),
+                        x: .value(tr("Temps"), point.timestamp),
                         y: .value("bpm", point.value)
                     )
                     .interpolationMethod(.monotone)
@@ -207,7 +207,7 @@ struct SessionDetailView: View {
                 }
                 .frame(height: 90)
             } else {
-                DetailUnavailableLabel(text: "Courbe cardio indisponible.")
+                DetailUnavailableLabel(text: tr("Courbe cardio indisponible."))
             }
         }
     }
@@ -216,14 +216,14 @@ struct SessionDetailView: View {
     private func zone_bars(_ facts: SessionDetailFacts) -> some View {
         let total = facts.zoneSeconds.values.reduce(0, +)
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Zones cardiaques").font(.caption.bold())
+            Text(tr("Zones cardiaques")).font(.caption.bold())
             ForEach(facts.heartRateZones.zones, id: \.index) { zone in
                 let seconds = max(0, facts.zoneSeconds[zone.index] ?? 0)
                 let fraction = total > 0 ? min(1, seconds / total) : 0
                 let color = Self.zoneColors[min(4, max(0, zone.index - 1))]
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
-                        Text("Z\(zone.index) · \(zone.name)").lineLimit(1).minimumScaleFactor(0.8)
+                        Text("Z\(zone.index) · \(zone.title)").lineLimit(1).minimumScaleFactor(0.8)
                         Spacer(minLength: 2)
                         Text("\(Int((fraction * 100).rounded())) %").monospacedDigit()
                     }
@@ -264,9 +264,9 @@ struct SessionDetailView: View {
     // MARK: - Performance (splits kilométriques + VO2max)
 
     private func performance_section(_ facts: SessionDetailFacts) -> some View {
-        DetailSectionCard(title: "Performance", systemImage: "timer") {
+        DetailSectionCard(title: tr("Performance"), systemImage: "timer") {
             splits_block(facts)
-            DetailProvenanceCaption(text: "Splits calculés (interpolation exacte des franchissements) ; VO2max = mesure Santé uniquement.")
+            DetailProvenanceCaption(text: tr("Splits calculés (interpolation exacte des franchissements) ; VO2max = mesure Santé uniquement."))
         }
     }
 
@@ -279,9 +279,9 @@ struct SessionDetailView: View {
                 }
             }
         } else if detail.isLoading && splits_pending(facts) {
-            DetailLoadingLabel(text: "Analyse en cours…")
+            DetailLoadingLabel(text: tr("Analyse en cours…"))
         } else {
-            DetailUnavailableLabel(text: "Splits kilométriques indisponibles (tracé insuffisant).")
+            DetailUnavailableLabel(text: tr("Splits kilométriques indisponibles (tracé insuffisant)."))
         }
     }
 
@@ -296,7 +296,7 @@ struct SessionDetailView: View {
     private func split_row(_ split: SessionSplit) -> some View {
         var label = "km \(split.index)"
         if split.kind == .finalPartial {
-            label = "Final"
+            label = tr("Final")
         }
         var pace = "—"
         if let splitPace = split.paceSecPerKm {
@@ -319,7 +319,7 @@ struct SessionDetailView: View {
     }
 
     private func vo2max_section(_ facts: SessionDetailFacts) -> some View {
-        DetailSectionCard(title: "VO₂ max", systemImage: "lungs.fill") {
+        DetailSectionCard(title: tr("VO₂ max"), systemImage: "lungs.fill") {
             vo2max_block(facts)
         }
     }
@@ -333,7 +333,7 @@ struct SessionDetailView: View {
                     label: "VO2max",
                     value: "\(dash(Formatters.number_string(vo2max.valueMlPerKgMin, decimals: 1))) mL/min/kg"
                 )
-                Text("Mesuré le \(vo2max.sampleDate.formatted(date: .abbreviated, time: .shortened)) · Santé")
+                Text(tr(grouped: "Mesuré le \(vo2max.sampleDate.text(date: .abbreviated, time: .shortened)) · Santé"))
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -345,35 +345,35 @@ struct SessionDetailView: View {
                     label: "VO2max",
                     value: "\(dash(Formatters.number_string(undated, decimals: 1))) mL/min/kg"
                 )
-                Text("Date de mesure non conservée par la source.")
+                Text(tr("Date de mesure non conservée par la source."))
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
         } else {
-            DetailUnavailableLabel(text: "VO2max indisponible (aucune mesure Santé).")
+            DetailUnavailableLabel(text: tr("VO2max indisponible (aucune mesure Santé)."))
         }
     }
 
     // MARK: - Biomécanique (cadence, longueur de pas, puissance)
 
     private func biomechanics_section(_ facts: SessionDetailFacts) -> some View {
-        DetailSectionCard(title: "Biomécanique", systemImage: "shoeprints.fill") {
+        DetailSectionCard(title: tr("Biomécanique"), systemImage: "shoeprints.fill") {
             if biomechanics_available(facts) {
                 LazyVGrid(columns: gridColumns, spacing: 6) {
-                    DetailStatTile(label: "Cadence moy.", value: spm_string(facts.cadenceAvgSpm))
-                    DetailStatTile(label: "Cadence min", value: spm_string(facts.cadenceMinSpm))
-                    DetailStatTile(label: "Longueur de pas", value: step_length_string(facts.stepLengthMeters))
-                    DetailStatTile(label: "Puissance moy.", value: watts_string(facts.powerAvgW))
-                    DetailStatTile(label: "Oscillation", value: metric_string(facts.verticalOscillationCm, unit: "cm"))
-                    DetailStatTile(label: "Contact sol", value: metric_string(facts.groundContactMs, unit: "ms"))
+                    DetailStatTile(label: tr("Cadence moy."), value: spm_string(facts.cadenceAvgSpm))
+                    DetailStatTile(label: tr("Cadence min"), value: spm_string(facts.cadenceMinSpm))
+                    DetailStatTile(label: tr("Longueur de pas"), value: step_length_string(facts.stepLengthMeters))
+                    DetailStatTile(label: tr("Puissance moy."), value: watts_string(facts.powerAvgW))
+                    DetailStatTile(label: tr("Oscillation"), value: metric_string(facts.verticalOscillationCm, unit: "cm"))
+                    DetailStatTile(label: tr("Contact sol"), value: metric_string(facts.groundContactMs, unit: "ms"))
                 }
                 if let powerMax = facts.powerMaxW {
-                    DetailValueRow(label: "Puissance max", value: watts_string(powerMax))
+                    DetailValueRow(label: tr("Puissance max"), value: watts_string(powerMax))
                 }
-                DetailProvenanceCaption(text: "Cadence calculée depuis la foulée ; puissance et pas = mesures HealthKit.")
+                DetailProvenanceCaption(text: tr("Cadence calculée depuis la foulée ; puissance et pas = mesures HealthKit."))
             } else {
-                DetailUnavailableLabel(text: "Biomécanique indisponible pour cette séance (pas de cadence, pas ni puissance enregistrés).")
+                DetailUnavailableLabel(text: tr("Biomécanique indisponible pour cette séance (pas de cadence, pas ni puissance enregistrés)."))
             }
         }
     }
@@ -395,24 +395,24 @@ struct SessionDetailView: View {
     // MARK: - Altimétrie (dénivelés et altitudes)
 
     private func elevation_section(_ facts: SessionDetailFacts) -> some View {
-        DetailSectionCard(title: "Altimétrie", systemImage: "mountain.2.fill") {
+        DetailSectionCard(title: tr("Altimétrie"), systemImage: "mountain.2.fill") {
             if let elevation = facts.elevation {
                 LazyVGrid(columns: gridColumns, spacing: 6) {
-                    DetailStatTile(label: "Dénivelé +", value: meters_string(elevation.positiveElevationM))
-                    DetailStatTile(label: "Dénivelé −", value: meters_string(elevation.negativeElevationM))
-                    DetailStatTile(label: "Altitude min", value: meters_string(elevation.minElevationM))
-                    DetailStatTile(label: "Altitude max", value: meters_string(elevation.maxElevationM))
+                    DetailStatTile(label: tr("Dénivelé +"), value: meters_string(elevation.positiveElevationM))
+                    DetailStatTile(label: tr("Dénivelé −"), value: meters_string(elevation.negativeElevationM))
+                    DetailStatTile(label: tr("Altitude min"), value: meters_string(elevation.minElevationM))
+                    DetailStatTile(label: tr("Altitude max"), value: meters_string(elevation.maxElevationM))
                 }
                 if elevation.profile.count >= 2 {
                     elevation_chart(elevation, distanceMeters: facts.distanceMeters)
                 } else {
-                    DetailUnavailableLabel(text: "Profil d’altitude indisponible.")
+                    DetailUnavailableLabel(text: tr("Profil d’altitude indisponible."))
                 }
-                DetailProvenanceCaption(text: "Calculé depuis le tracé GPS (précision verticale typique 5–15 m, deadband 2 m).")
+                DetailProvenanceCaption(text: tr("Calculé depuis le tracé GPS (précision verticale typique 5–15 m, deadband 2 m)."))
             } else if detail.isLoading && elevation_pending(facts) {
-                DetailLoadingLabel(text: "Analyse en cours…")
+                DetailLoadingLabel(text: tr("Analyse en cours…"))
             } else {
-                DetailUnavailableLabel(text: "Altimétrie indisponible (pas de tracé exploitable).")
+                DetailUnavailableLabel(text: tr("Altimétrie indisponible (pas de tracé exploitable)."))
             }
         }
     }
@@ -463,7 +463,7 @@ struct SessionDetailView: View {
     // MARK: - Météo (observation enregistrée ou archive identifiée)
 
     private func weather_section(_ facts: SessionDetailFacts) -> some View {
-        DetailSectionCard(title: "Météo", systemImage: "cloud.sun.fill") {
+        DetailSectionCard(title: tr("Météo"), systemImage: "cloud.sun.fill") {
             if let weather = facts.weather {
                 HStack(spacing: 6) {
                     Image(systemName: weather.displaySymbol)
@@ -472,25 +472,25 @@ struct SessionDetailView: View {
                     Text("\(dash(Formatters.number_string(weather.temperatureCelsius, decimals: 0)))°C")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                    Text("ressenti \(dash(Formatters.number_string(weather.apparentTemperatureCelsius, decimals: 0)))°C")
+                    Text(tr(grouped: "ressenti \(dash(Formatters.number_string(weather.apparentTemperatureCelsius, decimals: 0)))°C"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: gridColumns, spacing: 6) {
-                    DetailStatTile(label: "Humidité", value: humidity_string(weather.humidity))
-                    DetailStatTile(label: "Vent", value: wind_string(weather.windSpeedMs, from: weather.windFromDegrees))
-                    DetailStatTile(label: "Rafales", value: gust_string(weather.windGustMs))
-                    DetailStatTile(label: "Précipitations", value: precipitation_string(weather.precipitationIntensityMmH))
+                    DetailStatTile(label: tr("Humidité"), value: humidity_string(weather.humidity))
+                    DetailStatTile(label: tr("Vent"), value: wind_string(weather.windSpeedMs, from: weather.windFromDegrees))
+                    DetailStatTile(label: tr("Rafales"), value: gust_string(weather.windGustMs))
+                    DetailStatTile(label: tr("Précipitations"), value: precipitation_string(weather.precipitationIntensityMmH))
                 }
                 if let origin = facts.weatherOrigin {
                     DetailProvenanceCaption(
-                        text: "\(origin.label) — observation du \(weather.observedAt.formatted(date: .abbreviated, time: .shortened))."
+                        text: tr("\(origin.label) — observation du \(weather.observedAt.text(date: .abbreviated, time: .shortened)).")
                     )
                 }
             } else if detail.isLoading {
-                DetailLoadingLabel(text: "Chargement de la météo…")
+                DetailLoadingLabel(text: tr("Chargement de la météo…"))
             } else {
-                DetailUnavailableLabel(text: "Météo indisponible pour cette séance (jamais la météo actuelle à la place).")
+                DetailUnavailableLabel(text: tr("Météo indisponible pour cette séance (jamais la météo actuelle à la place)."))
             }
         }
     }
@@ -498,21 +498,21 @@ struct SessionDetailView: View {
     // MARK: - Parcours (carte et tracé)
 
     private func track_section(_ facts: SessionDetailFacts) -> some View {
-        DetailSectionCard(title: "Parcours", systemImage: "map.fill") {
+        DetailSectionCard(title: tr("Parcours"), systemImage: "map.fill") {
             if facts.trackPoints.count >= 2 {
                 TrackMapView(points: facts.trackPoints, region: track_region(facts))
                     .frame(height: 110)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 if facts.gpsMeanAccuracyMeters != nil || facts.gpsWorstAccuracyMeters != nil {
                     DetailValueRow(
-                        label: "Précision GPS",
+                        label: tr("Précision GPS"),
                         value: gps_accuracy_string(facts)
                     )
                 }
             } else if detail.isLoading && track_pending(facts) {
-                DetailLoadingLabel(text: "Tracé en cours de chargement…")
+                DetailLoadingLabel(text: tr("Tracé en cours de chargement…"))
             } else {
-                DetailUnavailableLabel(text: "Aucun tracé enregistré pour cette séance.")
+                DetailUnavailableLabel(text: tr("Aucun tracé enregistré pour cette séance."))
             }
         }
     }
@@ -598,7 +598,7 @@ struct SessionDetailView: View {
     private func spm_string(_ value: Double?) -> String {
         var result = "—"
         if let value {
-            result = "\(Int(value.rounded())) ppm"
+            result = tr("\(Int(value.rounded())) ppm")
         }
         return result
     }
@@ -673,7 +673,7 @@ struct SessionDetailView: View {
             result = "±\(Int(mean.rounded())) m"
         }
         if let worst = facts.gpsWorstAccuracyMeters {
-            result += " (pire \(Int(worst.rounded())) m)"
+            result += tr(" (pire \(Int(worst.rounded())) m)")
         }
         return result
     }
@@ -703,7 +703,7 @@ private func make_preview_session() -> RunningSession {
     return session
 }
 
-#Preview("Séance iWorkout") {
+#Preview(tr("Séance iWorkout")) {
     let store = SessionStore()
     let provider = SessionDetailProvider(
         store: store,

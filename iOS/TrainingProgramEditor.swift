@@ -21,13 +21,13 @@ struct TrainingForecastView: View {
         switch Result(catching: { try program.forecast(zones: zones) }) {
         case .success(let forecast):
             VStack(alignment: .leading, spacing: 10) {
-                Text("\(forecast.steps.count) étapes · \(forecast.unknown == 0 ? "Estimation" : "Estimation partielle")")
+                Text(tr(grouped: "\(forecast.steps.count) étapes · \(forecast.unknown == 0 ? tr("Estimation") : tr("Estimation partielle"))"))
                     .font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                 if forecast.seconds > 0 {
                     let distance = model.settings.unitSystem == .imperial
                         ? Formatters.distance_string_imperial(meters: forecast.meters)
                         : Formatters.distance_string(meters: forecast.meters)
-                    Text("\(Formatters.duration_string(seconds: forecast.seconds)) · \(distance)")
+                    Text(Formatters.duration_string(seconds: forecast.seconds) + (program.activity.hasDistance ? " · " + distance : ""))
                         .font(.title2.bold().monospacedDigit())
                 }
                 Canvas { context, size in
@@ -41,7 +41,7 @@ struct TrainingForecastView: View {
                 }.frame(height: 60).accessibilityHidden(true)
                 if forecast.seconds > 0 {
                     ForEach(0..<3, id: \.self) { i in
-                        let titles = ["Facile · 0 à 3", "Modéré · 4 à 6", "Soutenu · 7 à 10"]
+                        let titles = [tr("Facile · 0 à 3"), tr("Modéré · 4 à 6"), tr("Soutenu · 7 à 10")]
                         let colors = [IWTheme.metricCadence, IWTheme.metricPace, IWTheme.metricHeartRate]
                         LabeledContent {
                             Text("\(Formatters.number_string(forecast.minutesByIntensity[i], decimals: 1)) min")
@@ -49,13 +49,13 @@ struct TrainingForecastView: View {
                             Label(titles[i], systemImage: "circle.fill").foregroundStyle(colors[i])
                         }
                     }.font(.caption.monospacedDigit())
-                    Text("Charge prévue · \(Formatters.number_string(forecast.plannedLoad, decimals: 0)) unités")
+                    Text(tr(grouped: "Charge prévue · \(Formatters.number_string(forecast.plannedLoad, decimals: 0)) unités"))
                         .font(.subheadline.bold())
                 }
                 if forecast.unknown > 0 {
-                    Text("\(Plural.text(forecast.unknown, "étape")) sans durée connue (manuelle, kcal ou D+), hors totaux.").font(.footnote)
+                    Text(tr(grouped: "\(Plural.text(forecast.unknown, "étape")) sans durée connue (manuelle, kcal ou D+), hors totaux.")).font(.footnote)
                 }
-                Text("Une barre par étape. Sa hauteur traduit la difficulté visée sur 10. Charge = somme des minutes × difficulté. Allure au milieu de la plage ou allure de référence.").font(.caption).foregroundStyle(IWTheme.textSecondary)
+                Text(tr(grouped: "Une barre par étape. Sa hauteur traduit la difficulté visée sur 10. Charge = somme des minutes × difficulté.\(program.activity.hasDistance ? tr(" Allure au milieu de la plage ou allure de référence.") : "")")).font(.caption).foregroundStyle(IWTheme.textSecondary)
             }.padding(.vertical, 6)
         case .failure(let error):
             Label(error.localizedDescription, systemImage: "info.circle").font(.footnote).foregroundStyle(IWTheme.textSecondary)
@@ -76,30 +76,43 @@ struct TrainingProgramEditor: View {
         NavigationStack {
             ThemedList {
                 Section {
-                    TextField("Nom de la séance", text: $program.name).accessibilityIdentifier("training-name")
-                    Toggle("Favori", isOn: $program.favorite)
-                    TimeControl(label: "Référence / km", value: $program.easyPace, bounds: 60...3600, increment: 5)
+                    TextField(tr("Nom de la séance"), text: $program.name).accessibilityIdentifier("training-name")
+                    Picker(tr("Type d’activité"), selection: Binding(get: { program.activity }, set: { program.setActivity($0) })) {
+                        ForEach(WorkoutSport.allCases.filter(\.hasDistance), id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("training-sport")
+                    Toggle(tr("Favori"), isOn: $program.favorite)
+                    if program.activity.hasDistance {
+                        TimeControl(label: tr("Référence / km"), value: $program.easyPace, bounds: 60...3600, increment: 5)
+                    }
+                }
+                if !program.suitsActivity {
+                    Section {
+                        Button(tr("Adapter les étapes")) { withAnimation { program.adaptToActivity() } }.accessibilityIdentifier("training-adapt")
+                    } footer: {
+                        Text(tr("Les fins d’étape que ce type d’activité ne mesure pas deviennent manuelles, et leurs cibles libres."))
+                    }
                 }
                 TrainingForecastView(program: program, zones: model.settings.heartRateZones)
-                TrainingBlockList(blocks: $program.blocks, editing: $editing)
+                TrainingBlockList(blocks: $program.blocks, editing: $editing, sport: program.activity)
                 Section("Apple Watch") {
                     TrainingWatchPreview(program: program, zones: model.settings.heartRateZones)
                 }
             }
             // Sur la liste, pas sur une section : attachée à des lignes, la fenêtre refermait tout l'éditeur.
             .sheet(item: $editing) { draft in
-                TrainingBlockEditor(block: draft.block) { edited in
+                TrainingBlockEditor(block: draft.block, sport: program.activity) { edited in
                     withAnimation {
                         program.blocks = draft.isNew ? TrainingOutline.appending(edited, to: draft.group, in: program.blocks)
                             : TrainingOutline.replacing(edited, in: program.blocks)
                     }
                 }
             }
-            .navigationTitle("Composer").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(tr("Composer")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { discard = true } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Annuler")) { discard = true } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer") {
+                    Button(tr("Enregistrer")) {
                         if save(program) { dismiss() } else { saveFailed = true }
                     }
                     .disabled((try? program.expanded(zones: model.settings.heartRateZones)) == nil)
@@ -107,12 +120,12 @@ struct TrainingProgramEditor: View {
                 }
                 ToolbarItem(placement: .bottomBar) { EditButton() }
             }
-            .confirmationDialog("Abandonner les modifications ?", isPresented: $discard, titleVisibility: .visible) {
-                Button("Abandonner", role: .destructive) { dismiss() }
+            .confirmationDialog(tr("Abandonner les modifications ?"), isPresented: $discard, titleVisibility: .visible) {
+                Button(tr("Abandonner"), role: .destructive) { dismiss() }
             }
-            .alert("Enregistrement impossible", isPresented: $saveFailed) {
-                Button("Fermer") {}
-            } message: { Text("La bibliothèque locale est inaccessible. Tes modifications restent ouvertes.") }
+            .alert(tr("Enregistrement impossible"), isPresented: $saveFailed) {
+                Button(tr("Fermer")) {}
+            } message: { Text(tr("La bibliothèque locale est inaccessible. Tes modifications restent ouvertes.")) }
         }.interactiveDismissDisabled()
     }
 }
@@ -130,6 +143,7 @@ private struct TrainingBlockDraft: Identifiable {
 private struct TrainingBlockList: View {
     @Binding var blocks: [TrainingBlock]
     @Binding var editing: TrainingBlockDraft?
+    let sport: WorkoutSport
     /// Change l'identité des lignes après un déplacement refusé : la liste a déjà bougé la ligne à l'écran.
     @State private var refusals = 0
 
@@ -153,11 +167,11 @@ private struct TrainingBlockList: View {
                 withAnimation { for id in ids { blocks = TrainingOutline.removing(id, from: blocks) } }
             }
             .id(refusals)
-            add("Ajouter une étape ou une série", to: nil, depth: 0).accessibilityIdentifier("training-add-block")
+            add(tr("Ajouter une étape ou une série"), to: nil, depth: 0).accessibilityIdentifier("training-add-block")
         } header: {
-            Text("Déroulé")
+            Text(tr("Déroulé"))
         } footer: {
-            Text("Touche un bloc pour le modifier. Maintiens-le puis glisse-le pour le déplacer, y compris dans une série ou en dehors. Balaye vers la droite pour le dupliquer, vers la gauche pour le retirer.")
+            Text(tr("Touche un bloc pour le modifier. Maintiens-le puis glisse-le pour le déplacer, y compris dans une série ou en dehors. Balaye vers la droite pour le dupliquer, vers la gauche pour le retirer."))
         }
     }
 
@@ -167,9 +181,9 @@ private struct TrainingBlockList: View {
                 guides(row.depth + 1)
                 VStack(alignment: .leading, spacing: 4) {
                     if row.block.children.isEmpty {
-                        Text("Série vide. Glisse une étape ici ou ajoutes-en une.").font(.footnote).foregroundStyle(IWTheme.textSecondary)
+                        Text(tr("Série vide. Glisse une étape ici ou ajoutes-en une.")).font(.footnote).foregroundStyle(IWTheme.textSecondary)
                     }
-                    add("Ajouter à \(row.block.iterations) × \(row.block.title)", to: row.block.id, depth: row.depth + 1).font(.subheadline)
+                    add(tr("Ajouter à \(row.block.iterations) × \(row.block.title)"), to: row.block.id, depth: row.depth + 1).font(.subheadline)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -178,17 +192,17 @@ private struct TrainingBlockList: View {
             Button { editing = TrainingBlockDraft(block: row.block) } label: {
                 HStack(spacing: 10) {
                     guides(row.depth)
-                    TrainingBlockRow(block: row.block, listsChildren: false)
+                    TrainingBlockRow(block: row.block, sport: sport, listsChildren: false)
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityHint(row.depth == 0 ? "" : "Dans une série, niveau \(row.depth)")
+            .accessibilityHint(row.depth == 0 ? "" : tr("Dans une série, niveau \(row.depth)"))
             .accessibilityIdentifier("training-block")
             // Pas de menu contextuel : son appui long empêcherait de glisser la ligne.
-            .accessibilityAction(named: "Monter") { step(row, down: false) }
-            .accessibilityAction(named: "Descendre") { step(row, down: true) }
+            .accessibilityAction(named: tr("Monter")) { step(row, down: false) }
+            .accessibilityAction(named: tr("Descendre")) { step(row, down: true) }
             .swipeActions(edge: .leading) {
-                Button("Dupliquer", systemImage: "plus.square.on.square") { duplicate(row) }.tint(IWTheme.accent)
+                SwipeButton(tr("Dupliquer"), "plus.square.on.square", .duplicate) { duplicate(row) }
             }
         }
     }
@@ -209,15 +223,18 @@ private struct TrainingBlockList: View {
         Menu {
             ForEach(TrainingBlock.Role.allCases, id: \.self) { role in
                 if role != .group || depth < 4 {
-                    Button(role.rawValue) {
+                    Button(role.title(for: sport)) {
                         editing = TrainingBlockDraft(block: role == .group
-                                        ? TrainingBlock(.group, children: [.init(.work, .meters, 400)], iterations: 3, recoverySeconds: 60)
+                                        ? TrainingBlock(.group, children: [firstStep], iterations: 3, recoverySeconds: 60)
                                         : TrainingBlock(role, role == .free ? .open : .time), group: group, isNew: true)
                     }
                 }
             }
         } label: { Label(title, systemImage: "plus.circle.fill").multilineTextAlignment(.leading) }
     }
+
+    /// Première étape d'une série neuve : 400 m quand la distance se mesure, sinon une série à valider soi-même.
+    private var firstStep: TrainingBlock { sport.hasDistance ? .init(.work, .meters, 400) : .init(.work, .open) }
 
     private func step(_ row: TrainingOutline.Row, down: Bool) {
         withAnimation { blocks = TrainingOutline.stepping(blocks, row.block.id, down: down) }
@@ -230,6 +247,7 @@ private struct TrainingBlockList: View {
 
 struct TrainingBlockRow: View {
     let block: TrainingBlock
+    var sport = WorkoutSport.run
     /// Faux quand le contenu d'une série est déjà affiché dessous.
     var listsChildren = true
 
@@ -242,15 +260,15 @@ struct TrainingBlockRow: View {
                     Text("\(block.iterations) × \(block.title)").font(.headline)
                     if listsChildren {
                         Text(block.children.map { child in
-                            child.role == .group ? "\(child.iterations) × \(child.title)" : "\(child.title) · \(child.goalText)"
+                            child.role == .group ? "\(child.iterations) × \(child.title)" : "\(child.title(for: sport)) · \(child.goalText)"
                         }.joined(separator: " + ")).font(.subheadline)
                     }
                     if block.recoverySeconds > 0, block.iterations > 1 {
-                        Text("\(Formatters.duration_string(seconds: block.recoverySeconds)) entre les répétitions")
+                        Text(tr(grouped: "\(Formatters.duration_string(seconds: block.recoverySeconds)) entre les répétitions"))
                             .font(.caption).foregroundStyle(IWTheme.textSecondary)
                     }
                 } else {
-                    Text("\(block.title) · \(block.goalText)").font(.headline)
+                    Text("\(block.title(for: sport)) · \(block.goalText)").font(.headline)
                     Text("\(block.targetText) · \(block.rpe)/10").font(.subheadline).foregroundStyle(IWTheme.textSecondary)
                 }
             }
@@ -276,6 +294,7 @@ struct TimeControl: View {
 
 private struct TrainingBlockEditor: View {
     @State var block: TrainingBlock
+    let sport: WorkoutSport
     let save: (TrainingBlock) -> Void
     @Environment(PhoneAppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -285,7 +304,7 @@ private struct TrainingBlockEditor: View {
         var checked = block
         if block.role == .group { checked.children = [.init(.work)] }
         do {
-            _ = try TrainingProgram(name: "Bloc", blocks: [checked]).expanded(zones: model.settings.heartRateZones)
+            _ = try TrainingProgram(name: tr("Bloc"), blocks: [checked], activity: sport).expanded(zones: model.settings.heartRateZones)
             return nil
         } catch { return error.localizedDescription }
     }
@@ -294,23 +313,23 @@ private struct TrainingBlockEditor: View {
         NavigationStack {
             ThemedList {
                 Section {
-                    TextField("Consigne facultative", text: $block.name)
+                    TextField(tr("Consigne facultative"), text: $block.name)
                     if block.role != .group {
-                        Picker("Type", selection: $block.role) {
-                            ForEach(TrainingBlock.Role.allCases.filter { $0 != .group }, id: \.self) { Text($0.rawValue).tag($0) }
+                        Picker(tr("Type"), selection: $block.role) {
+                            ForEach(TrainingBlock.Role.allCases.filter { $0 != .group }, id: \.self) { Text($0.title(for: sport)).tag($0) }
                         }
-                        Stepper("Difficulté visée · \(block.rpe)/10", value: $block.rpe, in: 0...10)
+                        Stepper(tr(grouped: "Difficulté visée · \(block.rpe)/10"), value: $block.rpe, in: 0...10)
                     }
                 }
                 if block.role == .group {
                     Section {
-                        Stepper("Répéter \(block.iterations) fois", value: $block.iterations, in: 1...50)
+                        Stepper(tr(grouped: "Répéter \(block.iterations) fois"), value: $block.iterations, in: 1...50)
                         if block.iterations > 1 {
-                            TimeControl(label: "Récupération", value: $block.recoverySeconds, bounds: 0...86400, increment: 5)
-                            if block.recoverySeconds > 0 { Toggle("Récupération passive", isOn: $block.passiveRecovery) }
+                            TimeControl(label: tr("Récupération"), value: $block.recoverySeconds, bounds: 0...86400, increment: 5)
+                            if block.recoverySeconds > 0 { Toggle(tr("Récupération passive"), isOn: $block.passiveRecovery) }
                         }
                     } footer: {
-                        Text("La récupération s’insère uniquement entre les répétitions. Pour des récupérations personnalisées, règle ce délai sur zéro puis ajoute tes propres blocs dans le déroulé.")
+                        Text(tr("La récupération s’insère uniquement entre les répétitions. Pour des récupérations personnalisées, règle ce délai sur zéro puis ajoute tes propres blocs dans le déroulé."))
                     }
                 } else {
                     goalSection
@@ -318,20 +337,20 @@ private struct TrainingBlockEditor: View {
                 }
                 if let validation { Text(validation).font(.footnote).foregroundStyle(IWTheme.textSecondary) }
             }
-            .navigationTitle(block.role.rawValue).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(block.role.title(for: sport)).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Annuler")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Valider") { save(block); dismiss() }.disabled(validation != nil)
+                    Button(tr("Valider")) { save(block); dismiss() }.disabled(validation != nil)
                 }
             }
         }.interactiveDismissDisabled()
     }
 
     private var goalSection: some View {
-        Section("Fin de l’étape") {
-            Picker("Objectif", selection: $block.goal) {
-                ForEach(TrainingBlock.Goal.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        Section(tr("Fin de l’étape")) {
+            Picker(tr("Objectif"), selection: $block.goal) {
+                ForEach(TrainingBlock.Goal.allCases.filter { $0.isAvailable(for: sport) || $0 == block.goal }, id: \.self) { Text(tr(stored: $0.rawValue)).tag($0) }
             }.onChange(of: block.goal) { _, goal in
                 switch goal {
                 case .meters: block.value = 400
@@ -342,32 +361,32 @@ private struct TrainingBlockEditor: View {
             }
             switch block.goal {
             case .time:
-                TimeControl(label: "Durée", value: $block.value, increment: 60)
-                number("Durée exacte en secondes", $block.value)
-            case .meters: number("Mètres", $block.value)
-            case .calories: number("Kilocalories", $block.value)
-            case .ascent: number("Dénivelé positif en m", $block.value)
-            case .open: Text("Passe à la suite quand tu le souhaites.").font(.footnote)
+                TimeControl(label: tr("Durée"), value: $block.value, increment: 60)
+                number(tr("Durée exacte en secondes"), $block.value)
+            case .meters: number(tr("Mètres"), $block.value)
+            case .calories: number(tr("Kilocalories"), $block.value)
+            case .ascent: number(tr("Dénivelé positif en m"), $block.value)
+            case .open: Text(tr("Passe à la suite quand tu le souhaites.")).font(.footnote)
             }
         }
     }
 
     private func number(_ label: String, _ value: Binding<Double>) -> some View {
         LabeledContent(label) {
-            TextField(label, value: value, format: .number.grouping(.never)).keyboardType(.decimalPad)
+            TextField(label, value: value, format: .number.locale(.app).grouping(.never)).keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing).frame(maxWidth: 105).monospacedDigit()
         }
     }
 
     private var targetSection: some View {
-        Section("Intensité et alertes") {
-            Picker("Cible", selection: $block.target) {
-                ForEach(TrainingBlock.Target.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        Section(tr("Intensité et alertes")) {
+            Picker(tr("Cible"), selection: $block.target) {
+                ForEach(TrainingBlock.Target.allCases.filter { $0.isAvailable(for: sport) || $0 == block.target }, id: \.self) { Text(tr(stored: $0.rawValue)).tag($0) }
             }.onChange(of: block.target) { _, target in
                 block.setProgressive(false)
                 switch target {
-                case .pace: (block.lower, block.upper) = (295, 305)
-                case .speed: (block.lower, block.upper) = (11, 12)
+                case .pace: (block.lower, block.upper) = sport == .walk ? (640, 680) : (295, 305)
+                case .speed: (block.lower, block.upper) = sport == .walk ? (5, 6) : (11, 12)
                 case .heart: (block.lower, block.upper) = (130, 145)
                 case .watts, .powerZone: (block.lower, block.upper) = (200, 230)
                 case .cadence: (block.lower, block.upper) = (165, 175)
@@ -376,22 +395,22 @@ private struct TrainingBlockEditor: View {
                 }
             }
             if block.target == .heartZone || block.target == .powerZone {
-                Stepper("Zone \(block.zone)", value: $block.zone, in: 1...(block.target == .heartZone ? 5 : 7))
+                Stepper(tr(grouped: "Zone \(block.zone)"), value: $block.zone, in: 1...(block.target == .heartZone ? 5 : 7))
             }
             if block.target == .pace {
-                bounds(block.isProgressive ? "Au début" : nil, $block.lower, $block.upper)
+                bounds(block.isProgressive ? tr("Au début") : nil, $block.lower, $block.upper)
             } else if block.target == .heartZone {
                 if let zone = block.range(model.settings.heartRateZones) {
-                    Text("Selon tes réglages · \(Int(zone.lowerBound)) à \(Int(zone.upperBound)) bpm")
+                    Text(tr(grouped: "Selon tes réglages · \(Int(zone.lowerBound)) à \(Int(zone.upperBound)) bpm"))
                         .font(.footnote).foregroundStyle(IWTheme.textSecondary)
                 }
             } else if block.target != .none {
                 if block.target == .powerZone {
-                    Text("Renseigne les bornes personnelles de cette zone en watts.").font(.footnote)
+                    Text(tr("Renseigne les bornes personnelles de cette zone en watts.")).font(.footnote)
                 }
-                bounds(block.isProgressive ? "Au début" : nil, $block.lower, $block.upper)
+                bounds(block.isProgressive ? tr("Au début") : nil, $block.lower, $block.upper)
                 let limits = block.target.allowed
-                Text("Plage admise · \(limits.lowerBound.formatted()) à \(limits.upperBound.formatted()) \(block.target.unit)")
+                Text(tr(grouped: "Plage admise · \(limits.lowerBound.formatted()) à \(limits.upperBound.formatted()) \(block.target.unit)"))
                     .font(.caption).foregroundStyle(IWTheme.textSecondary)
             }
             if block.target.canProgress { progression }
@@ -401,27 +420,27 @@ private struct TrainingBlockEditor: View {
     @ViewBuilder private func bounds(_ title: String?, _ lower: Binding<Double>, _ upper: Binding<Double>) -> some View {
         if let title { Text(title).font(.subheadline.bold()).foregroundStyle(IWTheme.textSecondary) }
         if block.target == .pace {
-            TimeControl(label: "Rapide / km", value: lower, bounds: 60...3600)
-            TimeControl(label: "Lente / km", value: upper, bounds: 60...3600)
+            TimeControl(label: tr("Rapide / km"), value: lower, bounds: 60...3600)
+            TimeControl(label: tr("Lente / km"), value: upper, bounds: 60...3600)
         } else {
-            number("Minimum · \(block.target.unit)", lower)
-            number("Maximum · \(block.target.unit)", upper)
+            number(tr("Minimum · \(block.target.unit)"), lower)
+            number(tr("Maximum · \(block.target.unit)"), upper)
         }
     }
 
     @ViewBuilder private var progression: some View {
         if block.canProgress {
-            Toggle("Cible progressive", isOn: Binding(get: { block.isProgressive }, set: { on in withAnimation { block.setProgressive(on) } }))
+            Toggle(tr("Cible progressive"), isOn: Binding(get: { block.isProgressive }, set: { on in withAnimation { block.setProgressive(on) } }))
                 .accessibilityIdentifier("training-progressive")
             if block.isProgressive {
-                bounds("À la fin", Binding(get: { block.endLower ?? block.lower }, set: { block.endLower = $0 }),
+                bounds(tr("À la fin"), Binding(get: { block.endLower ?? block.lower }, set: { block.endLower = $0 }),
                        Binding(get: { block.endUpper ?? block.upper }, set: { block.endUpper = $0 }))
                 TargetRamp(block: block, zones: model.settings.heartRateZones)
-                Text("La plage visée glisse du début à la fin de l’étape, sur la montre comme sur l’iPhone. L’app Exercice d’Apple ne connaît pas ce réglage : elle alerte sur toute la plage, du départ à l’arrivée.")
+                Text(tr("La plage visée glisse du début à la fin de l’étape, sur la montre comme sur l’iPhone. L’app Exercice d’Apple ne connaît pas ce réglage : elle alerte sur toute la plage, du départ à l’arrivée."))
                     .font(.caption).foregroundStyle(IWTheme.textSecondary)
             }
         } else {
-            Text("Une cible progressive demande une fin mesurable : durée, distance, calories ou dénivelé.")
+            Text(tr("Une cible progressive demande une fin mesurable : durée, distance, calories ou dénivelé."))
                 .font(.caption).foregroundStyle(IWTheme.textSecondary)
         }
     }
@@ -441,10 +460,10 @@ private struct TargetRamp: View {
             let margin = (envelope.upperBound - envelope.lowerBound) * 0.12
             let low = envelope.lowerBound - margin, high = envelope.upperBound + margin
             Chart(points, id: \.x) { point in
-                AreaMark(x: .value("Avancement", point.x), yStart: .value("Minimum", point.range.lowerBound),
-                         yEnd: .value("Maximum", point.range.upperBound))
+                AreaMark(x: .value(tr("Avancement"), point.x), yStart: .value(tr("Minimum"), point.range.lowerBound),
+                         yEnd: .value(tr("Maximum"), point.range.upperBound))
                     .foregroundStyle(block.tint.opacity(0.25))
-                LineMark(x: .value("Avancement", point.x), y: .value("Milieu", (point.range.lowerBound + point.range.upperBound) / 2))
+                LineMark(x: .value(tr("Avancement"), point.x), y: .value(tr("Milieu"), (point.range.lowerBound + point.range.upperBound) / 2))
                     .foregroundStyle(block.tint).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }
             .chartYScale(domain: .automatic(includesZero: false, reversed: block.target == .pace, dataType: Double.self) { $0 = [low, high] })
@@ -453,7 +472,7 @@ private struct TargetRamp: View {
                 AxisMarks(values: [0, 0.5, 1]) { mark in
                     AxisGridLine()
                     AxisValueLabel(anchor: mark.index == 0 ? .topLeading : mark.index == 2 ? .topTrailing : .top) {
-                        Text(["Début", "Moitié", "Fin"][mark.index])
+                        Text([tr("Début"), tr("Moitié"), tr("Fin")][mark.index])
                     }
                 }
             }
@@ -465,7 +484,7 @@ private struct TargetRamp: View {
             }
             .frame(height: 130).padding(.vertical, 6)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Cible progressive : \(block.targetText)")
+            .accessibilityLabel(tr(grouped: "Cible progressive : \(block.targetText)"))
         }
     }
 }

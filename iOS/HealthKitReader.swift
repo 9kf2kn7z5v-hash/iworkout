@@ -88,6 +88,16 @@ public final class HealthKitReader: Sendable {
         return result
     }
 
+    /// Sexe déclaré dans l'app Santé (nil si absent, refusé ou « autre »).
+    public func fetch_sex() -> TrimpCalculator.Gender? {
+        guard HealthKitAuthorization.is_available(), let value = try? store.biologicalSex().biologicalSex else { return nil }
+        switch value {
+        case .male: return .male
+        case .female: return .female
+        default: return nil
+        }
+    }
+
     /// Quantité brute de la dernière mesure antérieure ou égale à `date`,
     /// via une requête bornée à 1 échantillon.
     private func fetch_latest_vo2max_quantity(before date: Date) async -> HKQuantity? {

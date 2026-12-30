@@ -50,14 +50,14 @@ struct DayBoardView: View {
                 .frame(width: size, height: size).widgetAccentable().accessibilityHidden(true)
                 if board.needsRings == true {
                     Link(destination: URL(string: "iworkout-action://rings")!) {
-                        Text("Touche ici pour autoriser les anneaux").font(.system(size: 11, weight: .semibold)).foregroundStyle(Self.move)
+                        Text(tr("Touche ici pour autoriser les anneaux")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Self.move)
                             .multilineTextAlignment(.center).lineLimit(2).frame(height: 32)
                     }
                 } else {
                     HStack(spacing: 4) {
-                        goal("Bouger", board.move, board.moveIsTime ? "min" : "kcal", Self.move)
-                        goal("Exercice", board.exercise, "min", Self.exercise)
-                        goal("Debout", board.stand, "h", Self.stand)
+                        goal(tr("Bouger"), board.move, board.moveIsTime ? "min" : "kcal", Self.move)
+                        goal(tr("Exercice"), board.exercise, "min", Self.exercise)
+                        goal(tr("Debout"), board.stand, "h", Self.stand)
                     }
                     .frame(height: 32)
                 }
@@ -68,7 +68,7 @@ struct DayBoardView: View {
                 NightRing(night: board.sleep).frame(width: size, height: size).accessibilityHidden(true)
                 VStack(spacing: 0) {
                     Text(board.sleep.map { span($0.asleep) } ?? "—").font(Self.figure)
-                    Text(board.sleep.map { "Score estimé : \($0.word)" } ?? "Nuit non mesurée").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                    Text(board.sleep.map { tr("Score estimé : \($0.word)") } ?? tr("Nuit non mesurée")).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                 }
                 .frame(height: 32)
                 .accessibilityElement(children: .ignore)
@@ -79,7 +79,7 @@ struct DayBoardView: View {
             .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Ouvre la carte Sommeil")
+            .accessibilityHint(tr("Ouvre la carte Sommeil"))
         }
     }
 
@@ -90,16 +90,16 @@ struct DayBoardView: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(ring.map { "\(name) : \(whole($0.value)) sur \(whole($0.goal)) \(unit)" } ?? "\(name) : pas de mesure")
+        .accessibilityLabel(ring.map { tr("\(name) : \(whole($0.value)) sur \(whole($0.goal)) \(unit)") } ?? tr("\(name) : pas de mesure"))
     }
 
     private var night: String {
-        guard let sleep = board.sleep else { return "Nuit non mesurée" }
+        guard let sleep = board.sleep else { return tr("Nuit non mesurée") }
         let stages = SleepNight.Stage.allCases.compactMap { stage -> String? in
             let seconds = sleep.phases.filter { $0.stage == stage }.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
             return seconds >= 60 ? "\(stage.label) \(span(seconds))" : nil
         }
-        return "Sommeil \(span(sleep.asleep)), score estimé \(sleep.score) sur 100. " + stages.joined(separator: ", ")
+        return tr("Sommeil \(span(sleep.asleep)), score estimé \(sleep.score) sur 100. ") + stages.joined(separator: ", ")
     }
 
     private func span(_ seconds: TimeInterval) -> String {
@@ -114,13 +114,13 @@ struct DayBoardView: View {
     /// Restant sur départ : « 72/85 ».
     private var energy: some View {
         let level = board.energy?.level(at: date), start = board.energy.map { Double($0.morning) }
-        return gauge("bolt.fill", level.map { "\(whole($0))/\(whole(start ?? 0))" }, "énergie", level: level, start: start, colors: Self.vivid)
-            .accessibilityLabel(level.map { "Énergie : \(whole($0)), sur \(whole(start ?? 0)) au réveil" } ?? "Énergie non mesurée")
+        return gauge("bolt.fill", level.map { "\(whole($0))/\(whole(start ?? 0))" }, tr("énergie"), level: level, start: start, colors: Self.vivid)
+            .accessibilityLabel(level.map { tr("Énergie : \(whole($0)), sur \(whole(start ?? 0)) au réveil") } ?? tr("Énergie non mesurée"))
     }
 
     private var stress: some View {
-        gauge("waveform.path.ecg", board.stress?.word, "stress estimé", note: board.stress.map { hour($0.latest) }, level: board.stress?.level, colors: Self.calm)
-            .accessibilityLabel(board.stress.map { "Stress estimé : \($0.word), relevé \(hour($0.latest))" } ?? "Stress : pas assez de relevés")
+        gauge("waveform.path.ecg", board.stress?.word, tr("stress estimé"), note: board.stress.map { hour($0.latest) }, level: board.stress?.level, colors: Self.calm)
+            .accessibilityLabel(board.stress.map { tr("Stress estimé : \($0.word), relevé \(hour($0.latest))") } ?? tr("Stress : pas assez de relevés"))
     }
 
     /// Une valeur, son nom, puis une barre remplie jusqu'au niveau. Les couleurs tiennent à la place dans la barre.
@@ -153,9 +153,9 @@ struct DayBoardView: View {
     /// Calées sur les bords des barres : à gauche, au centre, à droite.
     private var facts: some View {
         HStack(spacing: 0) {
-            fact(board.meters.map { decimal($0 / (board.imperial ? 1_609.344 : 1_000)) }, board.imperial ? "mi" : "km", "Distance", .leading)
-            fact(board.steps.map(whole), "", "Pas", .center)
-            fact(board.heart.map { whole($0.value) }, "bpm", board.heart.map { "Pouls · \(hour($0.timestamp))" } ?? "Pouls", .trailing)
+            fact(board.meters.map { decimal($0 / (board.imperial ? 1_609.344 : 1_000)) }, board.imperial ? "mi" : "km", tr("Distance"), .leading)
+            fact(board.steps.map(whole), "", tr("Pas"), .center)
+            fact(board.heart.map { whole($0.value) }, "bpm", board.heart.map { tr("Pouls · \(hour($0.timestamp))") } ?? tr("Pouls"), .trailing)
         }
     }
 
@@ -173,10 +173,10 @@ struct DayBoardView: View {
 
     // MARK: Textes
 
-    private func whole(_ value: Double) -> String { value.rounded().formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "fr_FR"))) }
-    private func decimal(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "fr_FR"))) }
+    private func whole(_ value: Double) -> String { value.rounded().formatted(.number.locale(.app).precision(.fractionLength(0))) }
+    private func decimal(_ value: Double) -> String { value.formatted(.number.locale(.app).precision(.fractionLength(1))) }
     private func hour(_ time: Date) -> String {
-        Calendar.current.isDate(time, inSameDayAs: date) ? time.formatted(date: .omitted, time: .shortened) : "hier"
+        Calendar.current.isDate(time, inSameDayAs: date) ? time.text(date: .omitted, time: .shortened) : tr("hier")
     }
 }
 

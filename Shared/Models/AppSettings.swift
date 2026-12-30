@@ -34,6 +34,12 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var watchLayouts: WatchLayouts?
     /// Mannequin de musculation choisi, « male » ou « female ». Nil : suit `trimpGender`.
     public var mannequin: String?
+    /// Vrai si l'utilisateur règle lui-même ses FC de repos et maximale. Sinon, elles suivent ses mesures.
+    public var manualHeartProfile: Bool?
+    /// Année de naissance saisie dans l'app. Elle ne sert que si Santé ne donne pas la date.
+    public var birthYear: Int?
+    /// Langue choisie, « fr », « en » ou « es ». Nil : celle de l'appareil.
+    public var language: String?
 
     public init(
         maxGPSErrorMeters: Double = 30,
@@ -84,6 +90,9 @@ public struct AppSettings: Codable, Hashable, Sendable {
         // Un affichage illisible ne doit pas faire perdre les autres réglages.
         self.watchLayouts = (try? container.decodeIfPresent(WatchLayouts.self, forKey: .watchLayouts)) ?? nil
         self.mannequin = (try? container.decodeIfPresent(String.self, forKey: .mannequin)) ?? nil
+        self.manualHeartProfile = (try? container.decodeIfPresent(Bool.self, forKey: .manualHeartProfile)) ?? nil
+        self.birthYear = (try? container.decodeIfPresent(Int.self, forKey: .birthYear)) ?? nil
+        self.language = (try? container.decodeIfPresent(String.self, forKey: .language)) ?? nil
     }
 }
 
@@ -95,9 +104,9 @@ public enum UnitSystem: String, Codable, CaseIterable, Sendable {
     public var label: String {
         switch self {
         case .metric:
-            return "Métrique"
+            return tr("Métrique")
         case .imperial:
-            return "Impérial"
+            return tr("Impérial")
         }
     }
 }

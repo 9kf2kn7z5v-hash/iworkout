@@ -9,17 +9,17 @@ enum HomeCard: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .conditions: "Météo et pollens"
-        case .progress: "Progression"
-        case .readiness: "Énergie du jour"
-        case .sleep: "Sommeil"
-        case .tools: "Mes outils"
-        case .fitness: "Condition physique"
-        case .observations: "Ce que disent tes données"
-        case .level: "Niveau et projection"
-        case .load: "Charge de la semaine"
-        case .favorites: "Favoris"
-        case .recent: "Activités récentes"
+        case .conditions: tr("Météo et pollens")
+        case .progress: tr("Progression")
+        case .readiness: tr("Énergie du jour")
+        case .sleep: tr("Sommeil")
+        case .tools: tr("Mes outils")
+        case .fitness: tr("Condition physique")
+        case .observations: tr("Ce que disent tes données")
+        case .level: tr("Niveau et projection")
+        case .load: tr("Charge de la semaine")
+        case .favorites: tr("Favoris")
+        case .recent: tr("Activités récentes")
         }
     }
 }
@@ -66,8 +66,8 @@ struct HomeLayoutEditor: View {
     @Binding var layout: HomeLayout
 
     var body: some View {
-        CardLayoutEditor(order: $layout.order, hidden: $layout.hidden, name: \.title, title: "Mon accueil", reset: "Rétablir l’accueil d’origine",
-                         note: "Maintiens la poignée pour déplacer une carte.", isOriginal: layout == HomeLayout()) { layout = HomeLayout() }
+        CardLayoutEditor(order: $layout.order, hidden: $layout.hidden, name: \.title, title: tr("Mon accueil"), reset: tr("Rétablir l’accueil d’origine"),
+                         note: tr("Maintiens la poignée pour déplacer une carte."), isOriginal: layout == HomeLayout()) { layout = HomeLayout() }
     }
 }
 
@@ -76,8 +76,8 @@ struct SessionLayoutEditor: View {
     @Binding var layout: SessionLayout
 
     var body: some View {
-        CardLayoutEditor(order: Binding(get: { layout.suited }, set: { layout.reorder($0) }), hidden: $layout.hidden, name: \.title, title: layout.isStrength ? "Page de musculation" : "Page d’une activité", reset: "Rétablir la page d’origine",
-                         note: "Maintiens la poignée pour déplacer une carte. Ce choix vaut pour \(layout.isStrength ? "toutes tes séances de musculation" : "toutes tes activités, sauf la musculation"). Une carte sans mesure n’apparaît pas, et rien n’est effacé quand tu en masques une.",
+        CardLayoutEditor(order: Binding(get: { layout.suited }, set: { layout.reorder($0) }), hidden: $layout.hidden, name: \.title, title: layout.isStrength ? tr("Page de musculation") : tr("Page d’une activité"), reset: tr("Rétablir la page d’origine"),
+                         note: tr("Maintiens la poignée pour déplacer une carte. Ce choix vaut pour \(layout.isStrength ? tr("toutes tes séances de musculation") : tr("toutes tes activités, sauf la musculation")). Une carte sans mesure n’apparaît pas, et rien n’est effacé quand tu en masques une."),
                          isOriginal: layout == SessionLayout(strength: layout.isStrength)) { layout = SessionLayout(strength: layout.isStrength) }
     }
 }

@@ -48,10 +48,10 @@ public enum WindRelativeMath {
         case front = "FACE", right = "DROITE", back = "DOS", left = "GAUCHE"
         public var spoken: String {
             switch self {
-            case .front: "de face"
-            case .right: "de droite"
-            case .back: "de dos"
-            case .left: "de gauche"
+            case .front: tr("de face")
+            case .right: tr("de droite")
+            case .back: tr("de dos")
+            case .left: tr("de gauche")
             }
         }
     }

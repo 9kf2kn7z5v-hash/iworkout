@@ -1,9 +1,14 @@
 import AppIntents
 import SwiftUI
 import WidgetKit
+#if os(iOS)
+import iWorkoutShared
+#endif
 
 @main
 struct WorkoutWidgets: WidgetBundle {
+    init() { WidgetLanguage.refresh() }
+
     var body: some Widget {
         #if os(watchOS)
         LauncherWidget()
@@ -13,6 +18,17 @@ struct WorkoutWidgets: WidgetBundle {
         DayWidget()
         WorkoutToolsWidget()
         RunLiveWidget()
+        #endif
+    }
+}
+
+/// Langue des textes : celle de l'app sur l'iPhone, celle de la montre pour ses complications.
+enum WidgetLanguage {
+    static func refresh() {
+        #if os(iOS)
+        AppLanguage.apply(DayShareStore.language, persists: false)
+        #else
+        AppLanguage.apply(nil, persists: false)
         #endif
     }
 }
@@ -37,8 +53,8 @@ enum RaceLength: String, AppEnum, Sendable {
         case .five: "5 km"
         case .ten: "10 km"
         case .fifteen: "15 km"
-        case .half: "Semi"
-        case .full: "Marathon"
+        case .half: tr("Semi")
+        case .full: tr("Marathon")
         }
     }
 }
@@ -58,6 +74,7 @@ private struct PaceEntry: TimelineEntry {
     let half: String
 
     init(_ configuration: RacePaceConfiguration) {
+        WidgetLanguage.refresh()
         date = Date()
         let duration = min(max(configuration.minutes, 5), 1440) * 60 + min(max(configuration.seconds, 0), 59)
         let pace = Int((Double(duration) / configuration.distance.kilometers).rounded())
@@ -81,7 +98,7 @@ private struct PaceProvider: AppIntentTimelineProvider {
         Timeline(entries: [PaceEntry(configuration)], policy: .never)
     }
     func recommendations() -> [AppIntentRecommendation<RacePaceConfiguration>] {
-        [AppIntentRecommendation(intent: RacePaceConfiguration(), description: "10 km en 50 min")]
+        [AppIntentRecommendation(intent: RacePaceConfiguration(), description: tr("10 km en 50 min"))]
     }
 }
 
@@ -106,14 +123,14 @@ private struct PaceCard: View {
         #endif
         default:
             VStack(alignment: .leading, spacing: 3) {
-                Label("Objectif · \(entry.distance)", systemImage: "target")
+                Label(tr(grouped: "Objectif · \(entry.distance)"), systemImage: "target")
                     .widgetAccentable().font(.caption.bold())
                 Text("\(entry.kilometerPace) /km").font(.title2.bold().monospacedDigit())
-                Text("Arrivée · \(entry.total)").font(.caption.monospacedDigit())
+                Text(tr(grouped: "Arrivée · \(entry.total)")).font(.caption.monospacedDigit())
                 #if os(iOS)
                 if family == .systemSmall {
                     Divider()
-                    Text("Mi-course · \(entry.half)").font(.caption2.monospacedDigit())
+                    Text(tr(grouped: "Mi-course · \(entry.half)")).font(.caption2.monospacedDigit())
                 }
                 #endif
             }.lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .leading)
@@ -127,13 +144,13 @@ private struct RacePaceWidget: Widget {
             PaceCard(entry: entry)
                 .containerBackground(.background, for: .widget)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Objectif \(entry.distance) en \(entry.total), allure de \(entry.kilometerPace) par kilomètre")
+                .accessibilityLabel(tr(grouped: "Objectif \(entry.distance) en \(entry.total), allure de \(entry.kilometerPace) par kilomètre"))
                 #if os(iOS)
                 .widgetURL(URL(string: "iworkout-action://routes"))
                 #endif
         }
-        .configurationDisplayName("Allure cible")
-        .description("Choisis une distance et ton chrono pour afficher l’allure moyenne à tenir.")
+        .configurationDisplayName(tr("Allure cible"))
+        .description(tr("Choisis une distance et ton chrono pour afficher l’allure moyenne à tenir."))
         #if os(iOS)
         .supportedFamilies([.systemSmall, .accessoryInline, .accessoryCircular, .accessoryRectangular])
         #else
@@ -146,7 +163,10 @@ private struct RacePaceWidget: Widget {
 import ActivityKit
 
 private struct ToolsProvider: TimelineProvider {
-    struct Entry: TimelineEntry { let date = Date() }
+    struct Entry: TimelineEntry {
+        let date = Date()
+        init() { WidgetLanguage.refresh() }
+    }
     func placeholder(in context: Context) -> Entry { Entry() }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry()) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
@@ -159,18 +179,18 @@ private struct WorkoutToolsWidget: Widget {
         StaticConfiguration(kind: "iWorkoutLaunch", provider: ToolsProvider()) { _ in
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
                 GridRow {
-                    action("Entraînements", icon: "calendar", target: "training")
-                    action("Parcours", icon: "map", target: "routes")
+                    action(tr("Entraînements"), icon: "calendar", target: "training")
+                    action(tr("Parcours"), icon: "map", target: "routes")
                 }
                 GridRow {
-                    action("Journal", icon: "book.closed", target: "journal")
-                    action("Suivi live", icon: "figure.run", target: "live")
+                    action(tr("Journal"), icon: "book.closed", target: "journal")
+                    action(tr("Suivi live"), icon: "figure.run", target: "live")
                 }
             }
             .containerBackground(.background, for: .widget)
         }
-        .configurationDisplayName("Mes outils")
-        .description("Accès direct au calendrier, aux parcours, au journal et au suivi.")
+        .configurationDisplayName(tr("Mes outils"))
+        .description(tr("Accès direct au calendrier, aux parcours, au journal et au suivi."))
         .supportedFamilies([.systemMedium])
     }
 
@@ -192,7 +212,7 @@ private struct RunLiveWidget: Widget {
         context.isStale ? "antenna.radiowaves.left.and.right.slash" : context.state.paused ? "pause.fill" : "figure.run"
     }
     private func title(_ context: ActivityViewContext<RunLiveAttributes>) -> String {
-        context.isStale ? "Signal en attente" : context.state.paused ? "En pause" : "Course"
+        context.isStale ? tr("Signal en attente") : context.state.paused ? tr("En pause") : tr("Course")
     }
     private func values(_ context: ActivityViewContext<RunLiveAttributes>) -> some View {
         HStack {

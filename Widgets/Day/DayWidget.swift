@@ -6,6 +6,12 @@ import iWorkoutShared
 private struct DayEntry: TimelineEntry {
     let date: Date
     let board: DayBoard
+
+    init(date: Date, board: DayBoard) {
+        WidgetLanguage.refresh()
+        self.date = date
+        self.board = board
+    }
 }
 
 private struct DayProvider: TimelineProvider {
@@ -110,8 +116,8 @@ struct DayWidget: Widget {
             DayBoardView(board: entry.board, date: entry.date)
                 .containerBackground(DayBoardView.background, for: .widget)
         }
-        .configurationDisplayName("Ma journée")
-        .description("Anneaux, nuit, énergie, distance, pas, pouls. Le stress et le score de sommeil sont estimés par iWorkout.")
+        .configurationDisplayName(tr("Ma journée"))
+        .description(tr("Anneaux, nuit, énergie, distance, pas, pouls. Le stress et le score de sommeil sont estimés par iWorkout."))
         .supportedFamilies([.systemLarge])
     }
 }

@@ -23,11 +23,11 @@ struct HomeView: View {
     var body: some View {
         Group {
             if engine.state == .ending {
-                ProgressView("Sauvegarde…")
+                ProgressView(tr("Sauvegarde…"))
             } else if engine.state.is_active || shows_terminal_screen {
                 live_screen
             } else if engine.state == .preparing {
-                ProgressView("Démarrage…")
+                ProgressView(tr("Démarrage…"))
             } else if let departure {
                 CountdownView {
                     self.departure = nil
@@ -91,7 +91,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 4)
             }
-            .navigationTitle("Exercice")
+            .navigationTitle(tr("Exercice"))
             .navigationDestination(item: $options) { sport in
                 SportOptionsView(sport: sport, detail: detail(sport)) {
                     options = nil
@@ -102,33 +102,34 @@ struct HomeView: View {
     }
 
     private func begin(_ sport: WorkoutSport) {
-        if sport == .strength { picksMuscles = true } else { ready = sport }
+        guard sport == .strength else { ready = sport; return }
+        // Les muscles d'une séance préparée sont déjà choisis.
+        if engine.strengthPlan == nil { picksMuscles = true } else { Task { await engine.start_session(.strength) } }
     }
 
     private func detail(_ sport: WorkoutSport) -> String {
-        if sport == .strength { return "Séries et repos" }
-        guard sport.isRun else { return "Objectif libre" }
-        if let program = engine.selectedProgram?.program.name { return program }
+        if let program = engine.selectedProgram?.program, program.fits(sport) { return program.name }
+        if sport == .strength { return tr("Séries et repos") }
         if sport == .run, let activeCourse {
             return activeCourse.title + " · " + Formatters.distance_string(meters: activeCourse.total)
         }
-        return "Objectif libre"
+        return tr("Objectif libre")
     }
 
     /// Bannière de récupération après crash ou interruption système.
     private var recovery_banner: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Séance non terminée", systemImage: "exclamationmark.arrow.circlepath")
+            Label(tr("Séance non terminée"), systemImage: "exclamationmark.arrow.circlepath")
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(WatchTheme.time)
                 .lineLimit(1).minimumScaleFactor(0.8)
-            Button("Récupérer") { engine.recover_pending_snapshot() }.tint(WatchTheme.time)
-            Button("Ne pas la garder", role: .destructive) { confirmsDiscard = true }
+            Button(tr("Récupérer")) { engine.recover_pending_snapshot() }.tint(WatchTheme.time)
+            Button(tr("Ne pas la garder"), role: .destructive) { confirmsDiscard = true }
         }
         .font(.system(size: 15, weight: .medium)).buttonStyle(.bordered).controlSize(.small)
         .padding(10).background(WatchTheme.card, in: RoundedRectangle(cornerRadius: 22))
-        .confirmationDialog("Supprimer la séance non terminée ?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
-            Button("Supprimer", role: .destructive) { engine.discard_pending_snapshot() }
-            Button("Annuler", role: .cancel) {}
+        .confirmationDialog(tr("Supprimer la séance non terminée ?"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
+            Button(tr("Supprimer"), role: .destructive) { engine.discard_pending_snapshot() }
+            Button(tr("Annuler"), role: .cancel) {}
         }
     }
 }
@@ -161,7 +162,7 @@ private struct SportCard: View {
                     .padding(9).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Options, " + sport.title).accessibilityIdentifier("options-" + sport.rawValue)
+            .accessibilityLabel(tr("Options, ") + sport.title).accessibilityIdentifier("options-" + sport.rawValue)
         }
     }
 }
@@ -178,18 +179,16 @@ private struct SportOptionsView: View {
             Button(action: start) {
                 Label {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Démarrer").font(.headline)
+                        Text(tr("Démarrer")).font(.headline)
                         Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
                 } icon: { Image(systemName: "play.fill").foregroundStyle(WatchTheme.lime) }
             }
             .accessibilityIdentifier("options-start")
-            if sport.isRun {
-                NavigationLink { ProgramListView() } label: {
-                    Label { Text("Séances guidées") } icon: { Image(systemName: "list.bullet.rectangle").foregroundStyle(WatchTheme.lime) }
-                }
-                .accessibilityIdentifier("guided-choice")
+            NavigationLink { ProgramListView(sport: sport) } label: {
+                Label { Text(tr("Séances guidées")) } icon: { Image(systemName: "list.bullet.rectangle").foregroundStyle(WatchTheme.lime) }
             }
+            .accessibilityIdentifier("guided-choice")
             if sport == .strength {
                 NavigationLink { RestChoiceScreen() } label: { RestRow() }.accessibilityIdentifier("rest-choice")
             }
@@ -205,12 +204,12 @@ private struct SportOptionsView: View {
                     } icon: { Image(systemName: screen.kind.symbol).foregroundStyle(WatchTheme.lime) }
                 }
             } header: {
-                Text("Écrans")
+                Text(tr("Écrans"))
             } footer: {
-                Text("À modifier sur l’iPhone : Réglages, puis Apple Watch.")
+                Text(tr("À modifier sur l’iPhone : Réglages, puis Apple Watch."))
             }
         }
-        .navigationTitle("Options")
+        .navigationTitle(tr("Options"))
     }
 }
 
@@ -219,7 +218,7 @@ private struct RestRow: View {
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Repos entre les séries")
+                Text(tr("Repos entre les séries"))
                 Text(StrengthText.rest(rest)).font(.footnote).foregroundStyle(.secondary)
             }
         } icon: { Image(systemName: "timer").foregroundStyle(WatchTheme.lime) }
@@ -248,7 +247,7 @@ private struct CountdownView: View {
         .padding(14).contentShape(Rectangle())
         .onTapGesture { finish() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Départ dans \(count). Touche pour démarrer maintenant.").accessibilityAddTraits(.isButton)
+        .accessibilityLabel(tr(grouped: "Départ dans \(count). Touche pour démarrer maintenant.")).accessibilityAddTraits(.isButton)
         .task {
             withAnimation(.linear(duration: 3)) { progress = 0 }
             for value in [3, 2, 1] {

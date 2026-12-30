@@ -182,7 +182,7 @@ public final class WorkoutEngine: NSObject {
         } else if sport == .strength {
             live.distanceMeters = 0; live.avgPaceSecPerKm = nil; live.currentPaceSecPerKm = nil; live.heartRateBpm = 132; live.zoneIndex = 2; live.activeEnergyKcal = 148
         }
-        if arguments.contains("--watch-notice") { notice = WorkoutNotice(title: "Kilomètre 3", value: "05:12") }
+        if arguments.contains("--watch-notice") { notice = WorkoutNotice(title: tr("Kilomètre 3"), value: "05:12") }
         if sport == .strength {
             var log = StrengthLog(muscles: [.chest, .shoulders, .triceps])
             for index in 0..<3 {
@@ -302,7 +302,7 @@ public final class WorkoutEngine: NSObject {
     public func start_session(_ sport: WorkoutSport = .run, muscles: [Muscle] = []) async {
         if state == .idle {
             self.sport = sport
-            strength = sport == .strength ? StrengthLog(muscles: muscles) : nil
+            strength = sport == .strength ? strengthPlan.map(StrengthLog.init(program:)) ?? StrengthLog(muscles: muscles) : nil
             restSignaled = false
             set_state(.preparing)
             pendingStartBatches = []
@@ -311,7 +311,7 @@ public final class WorkoutEngine: NSObject {
                     // Les capteurs allumés sur l'écran de départ s'éteignent aussi.
                     cool_down()
                     locationService.stop()
-                    set_state(.error(message: "Impossible de sauvegarder la séance précédente. Réessaie la récupération."))
+                    set_state(.error(message: tr("Impossible de sauvegarder la séance précédente. Réessaie la récupération.")))
                     return
                 }
                 try await HealthKitAuthorization.request_access()
@@ -386,8 +386,8 @@ public final class WorkoutEngine: NSObject {
         newSession.deviceInfo = make_device_info()
         newSession.watchBatteryStart = read_watch_battery(at: now)
         newSession.distanceSamples = [MetricSample(timestamp: now, value: 0)]
-        guided = !sport.isRun ? nil : selectedProgram.flatMap {
-            GuidedRun($0.program, zones: $0.zones, eventID: $0.date == nil ? nil : $0.id)
+        guided = selectedProgram.flatMap {
+            $0.program.fits(sport) && $0.program.exercises == nil ? GuidedRun($0.program, zones: $0.zones, eventID: $0.date == nil ? nil : $0.id) : nil
         }
         selectedProgram = nil
         newSession.guided = guided
@@ -1101,11 +1101,11 @@ public final class WorkoutEngine: NSObject {
             switch event {
             case .kilometer(let number, let seconds) where SessionAlert.kilometer.isOn:
                 StrongHaptic.go.play()
-                show_notice(WorkoutNotice(title: "Kilomètre \(number)", value: Formatters.duration_string(seconds: seconds)))
+                show_notice(WorkoutNotice(title: tr("Kilomètre \(number)"), value: Formatters.duration_string(seconds: seconds)))
                 return
             case .zone(let zone) where SessionAlert.zone.isOn:
                 StrongHaptic.tap.play()
-                show_notice(WorkoutNotice(title: "Zone cardiaque", value: "Zone \(zone)", zone: zone))
+                show_notice(WorkoutNotice(title: tr("Zone cardiaque"), value: tr("Zone \(zone)"), zone: zone))
             default: break
             }
         }
@@ -1117,8 +1117,17 @@ public final class WorkoutEngine: NSObject {
 
     /// Durée de repos avant la vibration, en secondes ; 0 : jamais. Réglée sur la montre.
     public static let restKey = "strengthRestSeconds"
-    public static let restChoices = [0, 45, 60, 90, 120, 150, 180, 240]
-    public var restSeconds: Int { UserDefaults.standard.object(forKey: Self.restKey) as? Int ?? 120 }
+    public static let restChoices = StrengthExercise.restChoices
+    /// Le repos prévu par l'exercice passe avant le réglage de la montre.
+    public var restSeconds: Int { strength?.programRest ?? UserDefaults.standard.object(forKey: Self.restKey) as? Int ?? 120 }
+
+    public func set_program_rest(_ seconds: Int) { change_strength { $0.setProgramRest(seconds) } }
+
+    /// Exercices choisis avant le départ.
+    public var strengthPlan: StrengthPlan? {
+        guard let item = selectedProgram, let exercises = item.program.exercises else { return nil }
+        return StrengthPlan(name: item.program.name, exercises: exercises, eventID: item.date == nil ? nil : item.id)
+    }
 
     public func choose_muscle(_ muscle: Muscle) { change_strength { $0.choose(muscle) } }
 
@@ -1136,12 +1145,22 @@ public final class WorkoutEngine: NSObject {
     }
 
     private func finish_set(at date: Date) {
-        guard let muscle = strength?.current else { return }
-        // Seules les séries notées servent de proposition : rien n'est inventé pour la première.
-        let known = strength?.last(muscle).map { ($0.reps, $0.kilos) } ?? StrengthMemory.last(muscle)
+        let target = setTarget, isChosen = strength?.planned != nil || strength?.currentStep?.target.isEmpty == false
         restSignaled = false
-        change_strength { $0.finish(at: date, reps: known.0, kilos: known.1) }
+        change_strength { $0.finish(at: date, reps: target.reps, kilos: target.kilos) }
+        if isChosen, let set = strength?.sets.last { StrengthMemory.keep(set) }
     }
+
+    /// Répétitions et poids de la série en cours ou de la suivante : le réglage de l'utilisateur, sinon le programme,
+    /// sinon la dernière série du muscle, sinon la séance précédente. Rien n'est inventé pour une première fois.
+    public var setTarget: StrengthTarget {
+        strength?.proposal { muscle in
+            let known = StrengthMemory.last(muscle)
+            return StrengthTarget(reps: known.0, kilos: known.1)
+        } ?? StrengthTarget()
+    }
+
+    public func plan_set(reps: Int?, kilos: Double?) { change_strength { $0.plan(StrengthTarget(reps: reps, kilos: kilos)) } }
 
     public func note_set(_ id: UUID, reps: Int?, kilos: Double?) {
         change_strength { $0.note(id, reps: reps, kilos: kilos) }
@@ -1388,7 +1407,7 @@ public final class WorkoutEngine: NSObject {
                 hasPendingSnapshot = true
                 currentSession = nil
                 workoutService = nil
-                set_state(.error(message: "Séance non sauvegardée. Récupération disponible."))
+                set_state(.error(message: tr("Séance non sauvegardée. Récupération disponible.")))
                 publish_final_live_snapshot(session: session, end: end)
                 return
             }
@@ -1500,7 +1519,7 @@ public final class WorkoutEngine: NSObject {
                 Task { await self.end_session(at: now) }
             }
         case .ended:
-            if state.is_active { handle_session_failure(message: "Séance arrêtée par Santé.") }
+            if state.is_active { handle_session_failure(message: tr("Séance arrêtée par Santé.")) }
         default:
             break
         }

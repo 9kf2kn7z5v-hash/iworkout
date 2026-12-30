@@ -78,9 +78,9 @@ public enum HistoryEntry: Identifiable, Hashable, Sendable {
     public var title: String {
         switch self {
         case .session(let session):
-            session.name.flatMap { $0.isEmpty || $0.hasPrefix("Importée depuis") ? nil : $0 } ?? session.activityTypeName
+            session.name.flatMap { $0.isEmpty || $0.hasPrefix("Importée depuis") ? nil : $0 } ?? tr(stored: session.activityTypeName)
         case .healthWorkout(let workout):
-            workout.name.flatMap { $0.isEmpty ? nil : $0 } ?? workout.activityTypeName
+            workout.name.flatMap { $0.isEmpty ? nil : $0 } ?? tr(stored: workout.activityTypeName)
         }
     }
 

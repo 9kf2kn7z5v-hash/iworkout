@@ -76,6 +76,7 @@ struct iWorkoutApp: App {
             .workoutQuickAccess()
             .modifier(ThemeLettering())
             .environment(model)
+            .environment(\.locale, .app)
         #if DEBUG
         // Mode vérification : textes dynamiques agrandis (XXXL) pour la capture ;
         // le réglage système n'est pas pilotable en simulateur headless.

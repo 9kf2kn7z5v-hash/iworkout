@@ -64,6 +64,9 @@ final class StrengthUITests: ScreenCase {
 
     func testMannequinSetting() {
         launch("settings")
+        open("profile-settings")
+        expect(any("profile-sex"))
+        expect(any("profile-age"))
         let picker = any("mannequin")
         reveal(picker)
         for name in ["Femme", "Homme"] {

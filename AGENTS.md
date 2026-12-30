@@ -20,7 +20,7 @@ Cette commande compile les deux apps, vérifie les signatures, installe l'iPhone
 | Remettre seulement la montre, avec le dernier build | `./scripts/install-watch.sh` |
 | Voir la date de fin de la signature | `/usr/bin/python3 scripts/renew-signature.py status` |
 | Renouveler les trois apps sans attendre | `renew` (alias de `~/.zshrc`), ou `/usr/bin/python3 scripts/renew-signature.py renew --force` |
-| Compiler et installer CookNote ou Grape | `/usr/bin/python3 scripts/renew-signature.py install CookNote` (ou `Grape`) |
+| Compiler et installer CookNote ou Grab | `/usr/bin/python3 scripts/renew-signature.py install CookNote` (ou `Grab`) |
 
 `install` et `install-watch.sh` prennent ce qui se trouve dans `.deploy-derived`, y compris le build d'une autre session. En cas de doute, utiliser `all`.
 
@@ -57,14 +57,14 @@ Cette commande compile les deux apps, vérifie les signatures, installe l'iPhone
 
 ## La limite de 7 jours
 
-Le compte Apple est gratuit : iOS et watchOS refusent d'ouvrir l'app 7 jours après la création de ses profils. Aucun code dans l'app ne peut l'éviter. `scripts/renew-signature.py` renouvelle donc la signature depuis le Mac et réinstalle la même version, sans recompiler. Il gère iWorkout, CookNote et Grape, chacune séparément.
+Le compte Apple est gratuit : iOS et watchOS refusent d'ouvrir l'app 7 jours après la création de ses profils. Aucun code dans l'app ne peut l'éviter. `scripts/renew-signature.py` renouvelle donc la signature depuis le Mac et réinstalle la même version, sans recompiler. Il gère iWorkout, CookNote et Grab, chacune séparément.
 
 - Une tâche macOS (`fr.belmokhtar.iworkout.signature`) lance ce contrôle toutes les heures. Elle agit quand il reste moins de 3 jours.
 - Elle attend si une séance est en cours, si un appareil est injoignable, si l'app a été retirée ou si une version inconnue est installée.
 - Journal : `~/Library/Logs/iWorkout-signature.log`. Version gardée : `~/Library/Application Support/iWorkout-signature`.
 - `enable` et `disable` gèrent la tâche. Ne pas la désactiver sans l'accord de l'utilisateur.
 
-**Quota Apple : 10 identifiants par période de 7 jours, pour toutes les apps du compte.** iWorkout en utilise 4, CookNote 2 et Grape 2. Une nouvelle extension, une nouvelle app ou des tests d'écran sur l'iPhone physique en consomment d'autres et peuvent bloquer le renouvellement. Lancer ces tests sur simulateur.
+**Quota Apple : 10 identifiants par période de 7 jours, pour toutes les apps du compte.** iWorkout en utilise 4, CookNote 2 et Grab 2. Une nouvelle extension, une nouvelle app ou des tests d'écran sur l'iPhone physique en consomment d'autres et peuvent bloquer le renouvellement. Lancer ces tests sur simulateur.
 
 ## Pannes connues
 
